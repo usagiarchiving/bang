@@ -2018,6 +2018,7 @@ export function init() {
             try { localStorage.setItem(SION_CACHE, JSON.stringify({ data: sion.data, cfg: sion.cfg })); } catch (e) {}
         } catch (e) { console.error(e); if (!sion.data) sion.data = { letters: {}, chat: [] }; }
         sionCheckNew(quiet);
+        sionReplyResume();
         drawSionBtn();
         const typingIn = w => w && w.el.contains(document.activeElement) && document.activeElement.matches('[data-sn=q], [data-sn=lreply], [data-sn=msg], [data-call=in]');
         if (wins.sion && !typingIn(wins.sion)) renderWin('sion');
@@ -3250,6 +3251,29 @@ export function init() {
     // *OOC: 지시사항*: 메시지 안에 그대로 저장하되 대화창엔 안 보임 (수정을 열면 보임). 시온은 그 뒤 답부터 따름 · 메시지와 같이 90일 지나면 사라짐
     const OOC_RE = /\*\s*OOC\s*[:：][\s\S]*?\*/gi;
     const noOoc = t => String(t || '').replace(OOC_RE, ' ').replace(/[ \t]{2,}/g, ' ').trim();
+    // 답장 받기: 마지막으로 보낸 뒤 1분 동안 더 안 보내면 그때 한 번에 (글·사진 전부 읽고 생각 시작)
+    const REPLY_WAIT = 60000, PENDING = 'sion_reply_pending';
+    function sionReplyLater() {
+        clearTimeout(sion.timer);
+        try { localStorage.setItem(PENDING, String(Date.now())); } catch (e) {}
+        sion.timer = setTimeout(sionReplyNow, REPLY_WAIT);
+    }
+    function sionReplyCancel() { clearTimeout(sion.timer); sion.timer = null; try { localStorage.removeItem(PENDING); } catch (e) {} }
+    function sionReplyNow() {
+        let pend = null; try { pend = localStorage.getItem(PENDING); } catch (e) {}
+        if (!sion.timer && !pend) return;
+        sionReplyCancel();
+        sionRun('chat');
+    }
+    // 1분 안에 앱을 나가거나 닫으면: 나갈 때 바로 보내고, 그래도 못 보냈으면 다음에 열 때 보냄
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && sion.timer) sionReplyNow(); });
+    function sionReplyResume() {
+        let t = 0; try { t = Number(localStorage.getItem(PENDING) || 0); } catch (e) {}
+        if (!t || sion.timer || !sion.data) return;
+        const last = (sion.data.chat || []).slice(-1)[0];
+        if (!last || last.from !== 'me') { sionReplyCancel(); return; }   // 그 사이 답이 왔음
+        sion.timer = setTimeout(sionReplyNow, Math.max(0, REPLY_WAIT - (Date.now() - t)));
+    }
     function sionSendChat(st) {
         const text = (st.draft || '').trim().slice(0, SION_MAX);
         if (!text || !sion.data || sionNeedToken()) return;
@@ -3264,12 +3288,11 @@ export function init() {
         sion.data.chat.push(m);
         st.draft = ''; st.stick = true; st.favs = false; st.searching = false; st.q = '';
         // 여러 개를 이어 보내면 마지막 걸 보내고 잠깐 기다렸다가 한 번에 답장 받기
-        clearTimeout(sion.timer);
-        sion.timer = setTimeout(() => { sion.timer = null; sionRun('chat'); }, 4000);
+        sionReplyLater();
         renderWin('sion');
         const t = wins.sion && wins.sion.el.querySelector('[data-sn=msg]'); if (t) t.focus();
         sionCommit('시온에게 메시지', cur => { if (!cur.chat.some(x => x.id === m.id)) cur.chat.push(m); }).catch(e => {
-            clearTimeout(sion.timer); sion.timer = null;
+            sionReplyCancel();
             sion.data.chat = sion.data.chat.filter(x => x.id !== m.id);
             if (wins.sion) { wins.sion.st.draft = text; renderWin('sion'); }
             mjAlert('메시지를 보내지 못했어요.\n' + (e.message || e));
@@ -3287,11 +3310,10 @@ export function init() {
             const m = { id: uid('m'), from: 'me', text: '', img: up.path, land, at: stamp() };
             sion.data.chat.push(m);
             st.stick = true; st.favs = false; st.searching = false; st.q = '';
-            clearTimeout(sion.timer);
-            sion.timer = setTimeout(() => { sion.timer = null; sionRun('chat'); }, 4000);
+            sionReplyLater();
             renderWin('sion');
             sionCommit('시온에게 사진', cur => { if (!cur.chat.some(x => x.id === m.id)) cur.chat.push(m); }, { [up.path]: up.sha }).catch(e => {
-                clearTimeout(sion.timer); sion.timer = null;
+                sionReplyCancel();
                 sion.data.chat = sion.data.chat.filter(x => x.id !== m.id); renderWin('sion');
                 mjAlert('사진을 보내지 못했어요.\n' + (e.message || e));
             });
