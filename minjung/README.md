@@ -5,7 +5,7 @@
 
 - 사진: `minjung/images/outfit/` (오늘의 옷), `minjung/images/icons/` (메뉴 아이콘)
 - 방 배경·캐릭터 그림: `minjung/assets/` (바꾸려면 같은 이름으로 덮어쓰기)
-  - `living-mobile.webp` 모바일용 거실 · `living-pc.webp` PC용 거실 · `bedroom.webp` 침실 · `character.webp` 캐릭터(배경 투명)
+  - `living-mobile.webp` 모바일용 거실 · `living-pc.webp` PC용 거실 · `bedroom.webp` 침실 · `character.webp` 캐릭터(배경 투명) · `home.webp` 홈 스티커(배경 투명)
 
 ## 공통 규칙
 
@@ -174,7 +174,8 @@ To Do 탭은 이 파일이 아니라 기존 투두(`data/todos.json`)를 그대�
   "backgrounds": [ { "id": "living", "mobile": "minjung/assets/living-mobile.webp", "pc": "minjung/assets/living-pc.webp" } ],
   "character": "minjung/assets/character.webp",
   "layout":   { "mobile": { "x": 50, "h": 80 }, "pc": { "x": 50, "h": 90 } },
-  "stickers": { "mobile": [ { "id": "st...", "img": "minjung/images/stickers/....png", "x": 30, "y": 24, "w": 28 } ], "pc": [] }
+  "stickers": { "mobile": [ { "id": "st...", "img": "minjung/images/stickers/....png", "x": 30, "y": 24, "w": 28 } ], "pc": [] },
+  "home":     { "mobile": { "x": 85, "y": 72, "w": 17 }, "pc": { "x": 92, "y": 85, "w": 6.5 } }
 }
 ```
 
@@ -189,6 +190,7 @@ To Do 탭은 이 파일이 아니라 기존 투두(`data/todos.json`)를 그대�
 | `character` | 캐릭터 그림 (배경 투명한 PNG 추천) |
 | `layout.mobile` / `layout.pc` | 캐릭터 가운데 위치 `x`(%) · 높이 `h`(화면 높이의 %). 바닥에 붙어 있어서 아래 빈 공간 없음 |
 | `stickers.mobile` / `stickers.pc` | 스티커 목록. 가운데 위치 `x`·`y`(%) · 너비 `w`(화면 너비의 %) |
+| `home` | 홈 스티커(누르면 홈으로). `home.mobile` / `home.pc` 가운데 위치 `x`·`y`(%) · 너비 `w`(화면 너비의 %), 기본은 오른쪽 아래. `home.img` 바꾼 그림 (없으면 `minjung/assets/home.webp`). 꾹 → Room → **Home sticker** 에서 그림 바꾸기·기본으로 되돌리기, **Edit layout** 에서 끌어 옮기고 모서리로 크기 |
 | `sticker_lib` | 내 스티커 모음 (그림 경로 목록). **다이어리 스티커 서랍과 같이 씀** — 여기 있는 그림은 방에서 떼도 파일을 지우지 않아요 |
 
 모바일(폭 744px 미만)과 PC·아이패드는 배치를 따로 저장해요.

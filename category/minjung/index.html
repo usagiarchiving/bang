@@ -1,5 +1,5 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="category/minjung/minjung.css?v=51">
+<link rel="stylesheet" href="category/minjung/minjung.css?v=52">
 
 <div class="mj-root mj-booting" id="mj-root">
     <div class="mj-desk">
@@ -14,6 +14,8 @@
                     <div class="mj-bgs" id="mj-bgs"></div>
                     <img class="mj-char" id="mj-char" alt="" draggable="false">
                     <div class="mj-stickers" id="mj-stickers"></div>
+                    <!-- 홈 스티커: 누르면 홈으로 (꾹 → Room → Home sticker 에서 그림·위치·크기) -->
+                    <button class="mj-home" id="mj-home" title="Home" aria-label="Home"></button>
                 </div>
                 <div class="mj-date" id="mj-date"></div>
                 <!-- 날짜 아래: 오늘의 퀘스트 (루틴) -->
@@ -42,6 +44,6 @@
 
 <!-- 모듈은 브라우저가 한 번만 실행하므로, 들어올 때마다 init()을 불러 새로 그림 -->
 <script type="module">
-    import { init } from './category/minjung/minjung.js?v=61';
+    import { init } from './category/minjung/minjung.js?v=62';
     init();
 </script>

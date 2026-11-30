@@ -41,6 +41,9 @@ const DEFAULT_BGS = [
 ];
 const DEFAULT_CHAR = 'minjung/assets/character.webp';
 const DEFAULT_LAYOUT = { mobile: { x: 50, h: 72 }, pc: { x: 50, h: 90 } };   // 캐릭터 가운데 위치(%) · 높이(%)
+// 홈 스티커(누르면 홈으로): 기본은 오른쪽 아래, 대사창 바로 위. x, y = 가운데(%) · w = 너비(화면 너비의 %)
+const DEFAULT_HOME_IMG = 'minjung/assets/home.webp';
+const DEFAULT_HOME = { mobile: { x: 85, y: 72, w: 17 }, pc: { x: 92, y: 85, w: 6.5 } };
 const DEFAULT_STEPS = { morning: ['세안', '토너', '로션', '선크림'], night: ['클렌징', '토너', '세럼', '크림'], etc: ['팩', '각질 케어'], shower: ['샴푸', '트리트먼트', '바디워시', '바디로션'] };
 
 const MEAL_SLOTS = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snack', 'Snack'], ['night', 'Late night']];
@@ -177,9 +180,11 @@ function normalize(d) {
     if (!st.character) st.character = DEFAULT_CHAR;
     st.layout = st.layout && typeof st.layout === 'object' ? st.layout : {};
     st.stickers = st.stickers && typeof st.stickers === 'object' ? st.stickers : {};
+    st.home = st.home && typeof st.home === 'object' && !Array.isArray(st.home) ? st.home : {};
     ['mobile', 'pc'].forEach(k => {
         if (!st.layout[k] || typeof st.layout[k].x !== 'number') st.layout[k] = Object.assign({}, DEFAULT_LAYOUT[k]);
         if (!Array.isArray(st.stickers[k])) st.stickers[k] = [];
+        if (!st.home[k] || typeof st.home[k].x !== 'number') st.home[k] = Object.assign({}, DEFAULT_HOME[k]);
     });
     LISTS.forEach(k => { d[k] = Array.isArray(d[k]) ? d[k] : []; });
     if (!Array.isArray(d.quests)) d.quests = clone(DEFAULT_QUESTS);
@@ -340,7 +345,7 @@ export function init() {
     const beautySubs = () => [['all', 'All']].concat(S().beauty_slots.filter(x => x.tab).map(x => [x.key, x.label]));
     const tabsOf = id => WIN[id].dyn ? ['All'].concat(libTypes().map(x => x[1])) : WIN[id].tabs;
     let bgIdx = -1;                 // -1: 아직 안 정함 (밤 20시~아침 7시는 침실로 시작)
-    let edit = null;                // 배치 편집 중: { k, char: {x,h}, stickers: [...], files: {} }
+    let edit = null;                // 배치 편집 중: { k, char: {x,h}, home: {x,y,w}, stickers: [...], files: {} }
 
     function bgList() { return S().backgrounds; }
     function bgSrc(b) { return (lay() === 'pc' ? (b.pc || b.mobile) : (b.mobile || b.pc)) || ''; }
@@ -383,11 +388,22 @@ export function init() {
                 ${edit ? '<button class="del" data-sdel="1" aria-label="지우기">✕</button><span class="rz" data-rz="1"></span>' : ''}
             </div>`).join('');
     }
+    // 홈 스티커: 누르면 홈(시온이랑 같이 있는 방)으로. 그림·위치·크기는 꾹 눌러서 바꿈
+    const homeImg = () => (S().home && S().home.img) || DEFAULT_HOME_IMG;
+    function homeLayout() { return (edit && edit.home) || (S().home && S().home[lay()]) || DEFAULT_HOME[lay()]; }
+    function drawHome() {
+        const el = $('mj-home'); if (!el) return;
+        const p = homeImg();
+        if (el.dataset.src !== p) { el.dataset.src = p; el.innerHTML = imgTag(p).replace(' loading="lazy"', '') + '<span class="rz" data-rz="1"></span>'; }
+        const h = homeLayout();
+        el.style.left = h.x + '%'; el.style.top = h.y + '%'; el.style.width = h.w + '%';
+    }
     function applyRoom() {
         game.classList.toggle('bg-off', bgOff());
         game.classList.toggle('editing', !!edit);
         drawChar();
         drawStickers();
+        drawHome();
     }
 
     // 옆으로 밀어서 배경 바꾸기 + 꾹 누르면(0.6초) 편집 메뉴
@@ -440,6 +456,7 @@ export function init() {
                     { label: 'Off', cls: 'main', run: () => save('방 off', d => { d.settings.bg_off = true; }) }, { label: 'Cancel', cls: 'ghost' }]) },
             { label: `Edit layout · ${k}`, run: startEdit },
             { label: 'Add sticker', run: () => { startEdit(); addSticker(); } },
+            { label: 'Home sticker', run: homeMenu },
             { label: 'Change character', run: () => pickFile(changeChar) },
             { label: 'Backgrounds', run: () => openWin('room') },
             { label: 'Cancel', cls: 'ghost' }
@@ -450,7 +467,7 @@ export function init() {
     function startEdit() {
         if (edit) return;
         const k = lay();
-        edit = { k, char: Object.assign({}, S().layout[k]), stickers: clone(S().stickers[k]), files: {} };
+        edit = { k, char: Object.assign({}, S().layout[k]), home: Object.assign({}, homeLayout()), stickers: clone(S().stickers[k]), files: {} };
         const bar = document.createElement('div');
         bar.className = 'mj-edit-bar';
         bar.innerHTML = `
@@ -461,7 +478,7 @@ export function init() {
                 ${bgOff() ? '' : `<label class="size">Size <input type="range" min="30" max="140" value="${edit.char.h}" data-e="size"></label>
                 <button class="mj-link" data-e="reset">reset</button>`}
             </div>
-            <div class="hint">${bgOff() ? 'Drag stickers · corner to resize' : 'Drag Minjung left/right · drag stickers · corner to resize'}</div>`;
+            <div class="hint">${bgOff() ? 'Drag stickers & home · corner to resize' : 'Drag Minjung left/right · drag stickers & home · corner to resize'}</div>`;
         game.appendChild(bar);
         bar.addEventListener('click', e => {
             const b = e.target.closest('[data-e]'); if (!b) return;
@@ -488,10 +505,58 @@ export function init() {
         const round = o => { Object.keys(o).forEach(key => { if (typeof o[key] === 'number') o[key] = Math.round(o[key] * 10) / 10; }); return o; };
         save('배치 수정 (' + k + ')', d => {
             d.settings.layout[k] = round(Object.assign({}, ed.char));
+            d.settings.home[k] = round(Object.assign({}, ed.home));
             d.settings.stickers[k] = ed.stickers.map(t => round(Object.assign({}, t)));
             if (added.length) d.settings.sticker_lib = [...new Set((d.settings.sticker_lib || []).concat(added))];
         }, files);
     }
+    /* ---- 홈 스티커: 누르면 홈 / 꾹 → Room → Home sticker 에서 그림·위치·크기 ---- */
+    function openHome() {
+        sheet('Home', '시온이랑 같이 있는 방 — 곧 열려요.', [{ label: 'OK', cls: 'main' }]);
+    }
+    function homeMenu() {
+        const k = lay();
+        const items = [
+            { label: `Move / resize · ${k === 'pc' ? 'PC' : 'Mobile'}`, run: startEdit },
+            { label: 'Change image', run: chooseHomeImg },
+        ];
+        if (S().home.img) items.push({ label: 'Default image', run: () => save('홈 스티커 기본 그림', d => { delete d.settings.home.img; }) });
+        items.push({ label: 'Default position & size', run: () => save('홈 스티커 위치 기본 (' + k + ')', d => { d.settings.home[k] = Object.assign({}, DEFAULT_HOME[k]); }) });
+        items.push({ label: 'Cancel', cls: 'ghost' });
+        sheet('Home sticker', 'Tap it to go home.', items);
+    }
+    // 그림 고르기: 내 스티커 모음에서 또는 새로 올리기 (새로 올린 그림은 모음에도 들어가서 나중에 다시 쓸 수 있음)
+    function chooseHomeImg() {
+        if (!window.ghdb.hasToken()) { mjAlert('저장하려면 오른쪽 위 자물쇠에 GitHub 토큰을 넣어 주세요.'); return; }
+        const lib = stickerLib();
+        const upload = () => pickFile(async f => {
+            try {
+                toast('uploading…');
+                const { path, sha } = await uploadImage(f, 'stickers', 800, 'image/png');
+                const files = {}; files[path] = sha;
+                save('홈 스티커 그림', d => {
+                    d.settings.home.img = path;
+                    d.settings.sticker_lib = [...new Set((d.settings.sticker_lib || []).concat(path))];
+                }, files);
+            } catch (e) { mjAlert('그림을 올리지 못했어요.\n' + (e.message || e)); }
+        });
+        if (!lib.length) return upload();
+        const old = game.querySelector('.mj-ask'); if (old) old.remove();
+        const box = document.createElement('div');
+        box.className = 'mj-ask';
+        box.innerHTML = `<div class="mj-ask-card"><div class="mj-ask-t">Home image</div><div class="mj-ask-s">My stickers (shared with Diary)</div>
+            <div class="mj-stk-lib">${lib.map(p => `<button data-p="${esc(p)}">${imgTag(p)}</button>`).join('')}</div>
+            <div class="mj-ask-list"><button class="main" data-up="1">Upload new</button><button class="ghost">Cancel</button></div></div>`;
+        game.appendChild(box);
+        box.addEventListener('click', e => {
+            const b = e.target.closest('[data-p]'), up = e.target.closest('[data-up]');
+            if (!b && !up && !e.target.closest('.ghost') && e.target.closest('.mj-ask-card')) return;
+            box.remove();
+            if (b) { const p = b.dataset.p; save('홈 스티커 그림', d => { d.settings.home.img = p; }); }
+            if (up) upload();
+        });
+    }
+
     // 내 스티커 모음 = settings.sticker_lib (다이어리 스티커 서랍과 같이 씀) + 방에 붙인 것
     function stickerLib() {
         return [...new Set((S().sticker_lib || []).concat(S().stickers.pc.map(t => t.img), S().stickers.mobile.map(t => t.img)))].filter(Boolean);
@@ -533,9 +598,18 @@ export function init() {
         const r = $('mj-scene').getBoundingClientRect();
         const del = e.target.closest('[data-sdel]');
         const stkEl = e.target.closest('.mj-stk');
+        const homeEl = e.target.closest('.mj-home');
         if (del && stkEl) { edit.stickers = edit.stickers.filter(t => t.id !== stkEl.dataset.id); drawStickers(); return; }
         let move;
-        if (stkEl) {
+        if (homeEl) {
+            const t = edit.home, sx = e.clientX, sy = e.clientY, o = Object.assign({}, t);
+            if (e.target.closest('[data-rz]')) move = ev => { t.w = Math.max(3, Math.min(60, o.w + (ev.clientX - sx) / r.width * 200)); homeEl.style.width = t.w + '%'; };
+            else move = ev => {
+                t.x = Math.max(0, Math.min(100, o.x + (ev.clientX - sx) / r.width * 100));
+                t.y = Math.max(0, Math.min(100, o.y + (ev.clientY - sy) / r.height * 100));
+                homeEl.style.left = t.x + '%'; homeEl.style.top = t.y + '%';
+            };
+        } else if (stkEl) {
             const t = edit.stickers.find(x => x.id === stkEl.dataset.id);
             const sx = e.clientX, sy = e.clientY, o = Object.assign({}, t);
             if (e.target.closest('[data-rz]')) move = ev => { t.w = Math.max(5, Math.min(100, o.w + (ev.clientX - sx) / r.width * 200)); stkEl.style.width = t.w + '%'; };
@@ -637,6 +711,7 @@ export function init() {
     $('mj-hp').addEventListener('click', () => openWin('hp'));
     $('mj-quest').addEventListener('click', () => openWin('quest'));
     $('mj-sion').addEventListener('click', () => openSion('Message'));
+    $('mj-home').addEventListener('click', () => { if (!edit) openHome(); });
     $('mj-noti').addEventListener('click', e => { e.stopPropagation(); if (root.querySelector('.mj-noti-panel')) notiClose(); else notiOpen(); });
 
     /* ---------------- 퀘스트 ---------------- */

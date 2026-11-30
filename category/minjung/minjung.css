@@ -84,12 +84,28 @@
 .mj-stk { position: absolute; transform: translate(-50%, -50%); }
 .mj-stk img { width: 100%; height: auto; display: block; pointer-events: none; -webkit-user-drag: none; }
 
+/* 홈 스티커 (누르면 홈으로) — 위치·크기는 JS가 저장된 배치로 */
+.mj-home {
+    position: absolute; z-index: 3; transform: translate(-50%, -50%); padding: 0; border: 0; background: none;
+    cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.mj-home img {
+    width: 100%; height: auto; display: block; pointer-events: none; -webkit-user-drag: none;
+    filter: drop-shadow(0 3px 4px rgba(150, 100, 115, .22)); transition: transform .14s ease-out;
+}
+.mj-home:active img { transform: scale(.93) translateY(1px); }
+@media (hover: hover) { .mj-home:hover img { transform: translateY(-2px); } }
+.mj-home .rz { display: none; }
+.mj-game.editing .mj-home { outline: 1px dashed var(--mj-deep); cursor: move; touch-action: none; }
+.mj-game.editing .mj-home .rz { display: block; }
+.mj-game.editing .mj-home img { transform: none; }
+
 /* 배치 편집 중 */
 .mj-game.editing .mj-dialog, .mj-game.editing .mj-nav, .mj-game.editing .mj-date, .mj-game.editing .mj-hp { opacity: .3; pointer-events: none; }
 .mj-game.editing .mj-char { pointer-events: auto; cursor: ew-resize; outline: 1px dashed rgba(236, 156, 180, .9); outline-offset: -1px; touch-action: none; }
 .mj-game.editing .mj-stk { pointer-events: auto; outline: 1px dashed var(--mj-deep); cursor: move; touch-action: none; }
 .mj-stk .del { position: absolute; top: -9px; right: -9px; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--mj-line); background: #fff; color: var(--mj-deep); font-size: 10px; padding: 0; line-height: 1; }
-.mj-stk .rz { position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px; border-radius: 50%; background: var(--mj-tag); border: 2px solid #fff; cursor: nwse-resize; }
+.mj-stk .rz, .mj-home .rz { position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px; border-radius: 50%; background: var(--mj-tag); border: 2px solid #fff; cursor: nwse-resize; }
 .mj-edit-bar {
     position: absolute; left: 8px; right: 8px; top: 8px; z-index: 30; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;
     background: rgba(255, 253, 253, .95); border: 1px solid var(--mj-line); border-radius: 4px;
