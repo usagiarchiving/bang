@@ -733,3 +733,7 @@ body.loading .st-bl, .home-mode.sheet-open .st-bl { visibility: hidden; }
 .hm-talk .st-talk-act { margin-top: 16px; margin-bottom: 0; }   /* 아래는 안 띄움 */
 .hm-talk .st-talk-day + .st-talk-act { margin-top: 6px; }
 .hm-talk.kt .st-talk-b.line { border-style: solid; }
+/* 폰 가로: 전체 화면처럼 — 네 모서리 것들(뒤로·날짜·날짜 밑 줄·위치 알약·MENU·외출 중) 숨김, 세로로 돌리면 다시 보임 */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .home-mode .hm-top, .home-mode .st-sumline, .home-mode .st-bl, .home-mode .hm-side, .home-mode .st-status, .home-mode .st-loc { display: none !important; }
+}
