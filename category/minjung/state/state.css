@@ -199,23 +199,26 @@ body.home-mode button, body.home-mode input, body.home-mode select { font-family
 
 /* ---------------- 위: 상태창 (누가 어디서 뭐 하는지) ---------------- */
 .st-status {
-  position: fixed; z-index: 10; left: 10px; top: calc(48px + env(safe-area-inset-top)); width: min(320px, calc(100vw - 76px));
-  display: flex; flex-direction: column; padding: 4px; border-radius: 4px;
-  background: rgba(255, 253, 253, .86); border: 1px solid var(--line2); box-shadow: 0 0 0 2px rgba(255, 255, 255, .5), 0 4px 14px rgba(150, 100, 115, .12);
+  position: fixed; z-index: 10; left: 8px; top: calc(46px + env(safe-area-inset-top)); width: min(320px, calc(100vw - 76px));
+  display: flex; flex-direction: column; gap: 1px;
+}
+/* 뒤 칸 없이 글자만: 흰 테두리로 어느 배경에서도 읽히게 */
+.st-status .st-row, .st-status .st-sum {
+  color: #4a4245; text-shadow: 1px 0 0 #fff, -1px 0 0 #fff, 0 1px 0 #fff, 0 -1px 0 #fff, 1px 1px 0 #fff, -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 0 0 6px rgba(255, 255, 255, .9);
 }
 .st-status button { box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 7px; min-width: 0; width: 100%; margin: 0; border: 0; border-radius: 3px; background: none; color: inherit; font-family: inherit; text-align: left; }
-.st-status button:active { background: var(--card3); }
-.st-status .st-sum { padding: 3px 6px 5px; font-family: 'Galmuri9', sans-serif; font-size: 10px; color: var(--muted); border-bottom: 1px dashed var(--line2); border-radius: 0; margin-bottom: 2px; }
+.st-status button:active { opacity: .7; }
+.st-status .st-sum { padding: 2px 6px; font-size: 11px; }
 .st-auto { margin-left: auto; color: var(--deep); }
-.st-row { padding: 5px 6px; font-size: 12px; color: var(--ink); }
+.st-row { padding: 4px 6px; font-size: 13px; }
 .st-row b {
-  flex: none; padding: 1px 7px; border-radius: 2px; color: #fff; font-size: 11px; font-weight: 700;
+  text-shadow: none; flex: none; padding: 1px 7px; border-radius: 2px; color: #fff; font-size: 11px; font-weight: 700;
   background: var(--tag); text-shadow: 0 1px 0 rgba(214, 120, 150, .45);
 }
 .st-row.si b { background: var(--si-tag); text-shadow: 0 1px 0 var(--si-shadow); }
-.st-where { flex: none; font-size: 11px; color: var(--deep); }
-.st-row.si .st-where { color: var(--si-deep); }
-.st-row.out .st-where { color: var(--muted); }
+.st-where { flex: none; font-size: 12px; font-weight: 700; color: #d77f9c; }
+.st-row.si .st-where { color: #6f9884; }
+.st-row.out .st-where { color: #8f8287; }
 .st-act { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st-act.wait { color: var(--muted); animation: stBlink 1.2s steps(2) infinite; }
 @keyframes stBlink { 50% { opacity: .45; } }
@@ -260,3 +263,21 @@ body.home-mode button, body.home-mode input, body.home-mode select { font-family
 .st-btn.main { flex: 2; background: var(--c-tag); border-color: var(--c-tag); color: #fff; font-weight: 700; text-shadow: 0 1px 0 var(--c-shadow); }
 .st-btn:disabled { opacity: .5; cursor: default; }
 .st-btn.ghost { color: var(--muted); }
+
+.hm-ta { height: auto; padding: 8px 10px; line-height: 1.5; resize: vertical; font-family: var(--f-body); }
+
+/* ---------------- 시온 말풍선 (만졌을 때) ---------------- */
+.st-bubble {
+  position: fixed; z-index: 12; transform: translate(-50%, -100%); max-width: min(240px, 70vw); padding: 7px 11px; pointer-events: none;
+  background: #fff; border: 1.5px solid var(--si-tag); border-radius: 10px; color: var(--ink); font-size: 12px; line-height: 1.5;
+  box-shadow: 0 3px 10px rgba(90, 135, 112, .18); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  animation: stBub .16s ease-out; transition: opacity .25s;
+}
+.st-bubble::after {
+  content: ''; position: absolute; left: 50%; bottom: -6px; width: 9px; height: 9px; transform: translateX(-50%) rotate(45deg);
+  background: #fff; border-right: 1.5px solid var(--si-tag); border-bottom: 1.5px solid var(--si-tag);
+}
+.st-bubble.off { opacity: 0; }
+.st-bubble[hidden] { display: none; }
+@keyframes stBub { from { transform: translate(-50%, -90%) scale(.9); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .st-bubble { animation: none; } }

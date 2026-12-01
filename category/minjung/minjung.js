@@ -549,7 +549,7 @@ export function init() {
                 return sionCommit(message, cur => {
                     const st = cur.state = cur.state || {};
                     ['me', 'ctx'].forEach(k => { if (mine[k]) st[k] = mine[k]; });
-                    if (mine.sion_note) st.sion_note = mine.sion_note; else delete st.sion_note;
+                    ['sion_note', 'examples'].forEach(k => { if (mine[k]) st[k] = mine[k]; else delete st[k]; });
                 });
             },
             // 시온 AI 실행 (GitHub Actions letter.yml state) → 끝나면 새 letters.json 을 받아 둠

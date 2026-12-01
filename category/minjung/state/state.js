@@ -5,6 +5,8 @@
    - 시온: 집 · 외출,  지금: 집에서 · 같이 외출 · 잠 → 시간대(낮/저녁/밤)에 맞춰 상황별 배경
    - 캐릭터를 꾹 누르면 상태 카드: 민정은 하는 일(여러 개 + etc.), 시온은 지시사항
      → 시온 AI(GitHub Actions letter.py state, Gemini 3번 키부터)가 시온이 뭘 하는지 정하고 말함
+   - 시온 AI가 표정(눈)·모션·혼자 하는 모션·만졌을 때 반응(말풍선)까지 정함
+   - 집: 거실·침실·부엌·서재 (민정이 하는 일에 맞춰 방이 바뀜: 요리·밥 → 부엌, 공부·일·독서 → 서재, 잠·자기 전 → 침실)
    - 설정은 김민정 기록 settings.state, AI 상태는 minjung/letters.json 의 state (부모 화면의 window.__mjState)
    ========================================================================== */
 (() => {
@@ -25,6 +27,7 @@
 
   /* ---------------- 설정 ---------------- */
   const BG = [
+    ['living', '거실'], ['bedroom', '침실'], ['kitchen', '부엌'], ['study', '서재'],
     ['berry', '분홍 방'], ['cozy', '벽난로 거실'], ['room', '밤 거실'],
     ['grass', '숲 잔디밭'], ['meadow', '초원'], ['sunset', '노을 들판'], ['night', '밤 캠핑'],
     ['snowday', '맑은 눈밭'], ['snow', '눈 오는 숲'], ['xmas', '크리스마스 마을'], ['aurora', '오로라 언덕'], ['pond', '얼음 호수'], ['cabin', '모닥불 오두막']
@@ -37,7 +40,7 @@
   const winter = () => { const m = new Date().getMonth(); return m === 11 || m <= 1; };
   const defMap = () => {
     const w = winter();
-    return { home_day: 'berry', home_eve: 'cozy', home_night: 'room', sleep: 'room',
+    return { home_day: 'living', home_eve: 'living', home_night: 'living', sleep: 'bedroom',
       out_day: w ? 'snowday' : 'grass', out_eve: w ? 'xmas' : 'sunset', out_night: w ? 'aurora' : 'night' };
   };
 
@@ -120,7 +123,16 @@
   }
 
   /* ---------------- 지금 상황 → 누가 보일지 · 배경 ---------------- */
-  let dressing = false, lastKey = '';
+  // 집에 있을 때 민정이 하는 일에 맞춰 방 (6시간 안에 고른 것만)
+  const ROOM_OF = [[['요리', '밥'], 'kitchen'], [['공부', '일', '독서'], 'study'], [['자기 전'], 'bedroom']];
+  function actRoom() {
+    const me = ai().me || {};
+    if (!me.at || Date.now() - Date.parse(me.at) > 6 * 3600000) return '';
+    const acts = me.acts || [];
+    const hit = ROOM_OF.find(([ws]) => ws.some(w => acts.includes(w)));
+    return hit ? hit[1] : '';
+  }
+  let dressing = false, lastKey = '', lastPh = '';
   function situation() {
     const ms = meState();
     const me = ms.st, si = cfg.si === 'out' ? 'out' : 'home', ph = phase();
@@ -128,14 +140,20 @@
     const key = mode === 'together' ? 'out_' + ph : mode === 'sleep' ? 'sleep' : 'home_' + ph;
     const inSi = mode === 'together' || si === 'home', inMj = mode === 'together' || me === 'home';
     const map = Object.assign(defMap(), cfg.map || {});
-    return { me, si, ph, mode, key, inSi, inMj, bg: map[key], ms };
+    const room = mode === 'home' && inMj && cfg.byAct !== false ? actRoom() : '';
+    return { me, si, ph, mode, key, inSi, inMj, bg: room || map[key], room, ms };
   }
+  const OUR_ROOMS = new Set(['living', 'bedroom', 'kitchen', 'study']);
   function apply(force) {
     const s = situation();
+    window.HOME_PHASE = s.ph;
     if (H) {
       if (H.GS.bg !== s.bg) H.set('bg', s.bg);
+      else if (lastPh && lastPh !== s.ph && OUR_ROOMS.has(s.bg)) H.rebuild();   // 시간대가 바뀌면 창밖·불빛 다시
       if (!dressing) H.presence(s.inSi, s.inMj);
     }
+    lastPh = s.ph;
+    applyFace();
     drawTop(s);
     const k = s.key + s.inSi + s.inMj;
     if (force || k !== lastKey) { lastKey = k; if (!thinking) say(...openLine(s)); }
@@ -165,7 +183,7 @@
     const siAct = thinking ? '생각 중…' : (st.sion && st.sion.act) || (s.inSi ? '꾹 눌러서 물어보기' : '');
     const mjAct = myActs(st) || (s.inMj ? '꾹 눌러서 고르기' : '');
     $('#stStatus').innerHTML = `
-      <button class="st-sum" type="button" data-open-sit>${esc(sumText(s))} · ${PH[s.ph]}<span class="st-auto">${s.ms.manual ? '' : '자동'}</span></button>
+      <button class="st-sum" type="button" data-open-sit>${esc(sumText(s))} · ${PH[s.ph]}${OUR_ROOMS.has(s.bg) ? ' · ' + esc((BG.find(b => b[0] === s.bg) || [0, ''])[1]) : ''}<span class="st-auto">${s.ms.manual ? '' : '자동'}</span></button>
       <button class="st-row si${s.inSi ? '' : ' out'}" type="button" data-card="${SI}"><b>${esc(short(n.si))}</b><span class="st-where">${where(s.inSi, s.si)}</span><span class="st-act${thinking ? ' wait' : ''}">${esc(siAct)}</span></button>
       <button class="st-row mj${s.inMj ? '' : ' out'}" type="button" data-card="${MJ}"><b>${esc(short(n.mj))}</b><span class="st-where">${where(s.inMj, s.me)}</span><span class="st-act">${esc(mjAct)}</span></button>`;
     const sl = document.querySelectorAll('#slotSeg button');
@@ -207,13 +225,80 @@
   }
   const clip = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
   window.HOME_TAP = i => {
-    const n = names(), st = ai();
-    if (i === SI) {
-      if (st.sion && st.sion.line && fresh(st.sion.at)) return say(n.si, st.sion.line, SI);
-      const l = P && P.sionLine ? P.sionLine() : '';
-      say(n.si, clip(l, 90) || pick(LINES[phase()]), SI);
-    } else { const l = P && P.myLine ? P.myLine() : ''; say(n.mj, clip(l, 90) || '…', MJ); }
+    if (i === SI) { touchSion(); return true; }       // 시온: 점프 대신 말풍선 반응
+    const n = names(), l = P && P.myLine ? P.myLine() : '';
+    say(n.mj, clip(l, 90) || '…', MJ);
+    return false;
   };
+
+  /* ---------------- 시온: 표정(눈) · 모션 · 혼자 하는 모션 · 만졌을 때 반응 (AI가 정함) ---------------- */
+  // 눈: half 반쯤 감은(기본) · dot 놀람 · smile 기분 좋음 · sleepy 졸림/잠
+  const EYES = new Set(['half', 'dot', 'smile', 'sleepy']);
+  const MOTIONS = new Set(['wave', 'hop', 'spin', 'clap', 'bow', 'sway', 'stretch', 'tilt', 'shake', 'shiver', 'jump', 'slip', 'hug', 'highfive', 'facebow']);
+  const PAIR = new Set(['hug', 'highfive', 'facebow']);
+  const TOUCH_DEF = [{ say: '응?', face: 'dot', motion: 'tilt' }, { say: '왜, 심심해?', face: 'smile', motion: 'hop' }, { say: '간지러워.', face: 'smile', motion: 'shake' }];
+  let baseEye = null, faceTemp = null, faceT = 0, touchI = 0, lastMotionAt = '';
+  const sionAI = () => ai().sion || {};
+  function stateFace() {
+    const s = situation(), sio = sionAI();
+    if (s.mode === 'sleep') return 'sleepy';
+    if (sio.face && EYES.has(sio.face) && fresh(sio.at)) return sio.face;
+    return baseEye || 'half';
+  }
+  function applyFace() {
+    if (!H || !H.face || dressing) return;
+    if (baseEye == null) baseEye = (H.CS[SI] && H.CS[SI].eye) || 'half';
+    H.face(SI, faceTemp || stateFace());
+  }
+  function play(motion) {
+    if (!H || !MOTIONS.has(motion)) return;
+    const c = H.chars;
+    if (PAIR.has(motion)) { if (c[SI].root.visible && c[MJ].root.visible) H.act(motion); }
+    else if (c[SI].root.visible) H.act(motion, c[SI]);
+  }
+  function touchSion() {
+    const sio = sionAI(), list = (Array.isArray(sio.touch) && sio.touch.length && fresh(sio.at) ? sio.touch : TOUCH_DEF);
+    const r = list[touchI++ % list.length] || {};
+    bubble(r.say || '응?');
+    if (EYES.has(r.face)) { faceTemp = r.face; applyFace(); clearTimeout(faceT); faceT = setTimeout(() => { faceTemp = null; applyFace(); }, 2600); }
+    play(MOTIONS.has(r.motion) ? r.motion : 'tilt');
+  }
+  // 새 상태가 오면 그 모션 한 번 + 표정
+  function onNewSion() {
+    const sio = sionAI();
+    applyFace();
+    if (sio.at && sio.at !== lastMotionAt) { lastMotionAt = sio.at; if (sio.motion) setTimeout(() => play(sio.motion), 600); }
+  }
+  // 혼자 하는 모션: 30~60초마다 (창·카드가 열려 있으면 쉼)
+  function idleLoop() {
+    setTimeout(idleLoop, 30000 + Math.random() * 30000);
+    if (!H || openSheet || !$('#stPop').hidden || document.hidden) return;
+    const sio = sionAI(), s = situation();
+    if (!s.inSi || s.mode === 'sleep') return;
+    const list = (Array.isArray(sio.idle) && sio.idle.length && fresh(sio.at) ? sio.idle : ['sway', 'tilt', 'stretch']).filter(m => MOTIONS.has(m));
+    if (list.length) play(pick(list));
+  }
+
+  /* ---------------- 말풍선 (시온 머리 위, 3D 위치를 따라감) ---------------- */
+  const bub = document.createElement('div');
+  bub.className = 'st-bubble'; bub.hidden = true;
+  document.body.appendChild(bub);
+  let bubT = 0, bubRaf = 0;
+  function bubble(text) {
+    bub.textContent = text;
+    bub.hidden = false; bub.classList.remove('off');
+    clearTimeout(bubT); bubT = setTimeout(() => { bub.classList.add('off'); bubT = setTimeout(() => { bub.hidden = true; }, 250); }, 3200);
+    cancelAnimationFrame(bubRaf);
+    const track = () => {
+      if (bub.hidden || !H || typeof THREE === 'undefined') return;
+      const c = H.chars[SI], r = gl.getBoundingClientRect(), v = new THREE.Vector3();
+      c.root.getWorldPosition(v); v.y += 2.15; v.project(H.camera);
+      bub.style.left = (r.left + (v.x + 1) / 2 * r.width) + 'px';
+      bub.style.top = (r.top + (1 - v.y) / 2 * r.height) + 'px';
+      bubRaf = requestAnimationFrame(track);
+    };
+    track();
+  }
   $('#hmDialog').addEventListener('click', () => say(...openLine(situation())));
 
   /* ---------------- 시온 AI: 지금 뭐 하는지 정하고 말하기 ---------------- */
@@ -230,8 +315,8 @@
     } catch (e) { console.error(e); }
     thinking = false;
     const st = ai();
-    if (st.sion && st.sion.at && st.sion.at !== before) { drawTop(); say(n.si, st.sion.line || '…', SI); }
-    else { drawTop(); say('', '시온이 대답을 못 했어요. 잠시 뒤 다시 꾹 눌러 주세요.', -1); }
+    if (st.sion && st.sion.at && st.sion.at !== before) { apply(); say(n.si, st.sion.line || '…', SI); onNewSion(); }
+    else { apply(); say('', '시온이 대답을 못 했어요. 잠시 뒤 다시 꾹 눌러 주세요.', -1); }
   }
 
   /* ---------------- 꾹 누르면 상태 카드 ---------------- */
@@ -319,7 +404,7 @@
       closeCard();
       if (!P || !P.ai) return;
       P.ai.local(st => { st.me = { acts, etc, at: new Date().toISOString() }; });
-      drawTop();
+      apply();
       askSion('민정 하는 일');
       return;
     }
@@ -335,9 +420,11 @@
   /* ---------------- 꾸민 모습 저장 (bg·누가 보일지 같은 화면 상태는 빼고) ---------------- */
   const SKIP = new Set(['bg', 'duo', 'slot', 'who', 'reclen']);
   window.HOME_PERSIST = look => {
+    const c = JSON.parse(JSON.stringify(look.c));
+    if (c[SI]) { if (dressing) baseEye = c[SI].eye; else if (baseEye) c[SI].eye = baseEye; }   // AI가 바꾼 눈은 저장 안 함
     if (!P || !P.look) return;
     const g = {}; Object.keys(look.g).forEach(k => { if (!SKIP.has(k)) g[k] = look.g[k]; });
-    P.look({ g, c: JSON.parse(JSON.stringify(look.c)) });
+    P.look({ g, c });
   };
   const slotTint = () => { if (H) document.body.classList.toggle('slot-si', H.GS.slot === String(SI)); };
   const sseg = $('#slotSeg'); if (sseg) sseg.addEventListener('click', () => setTimeout(slotTint, 0));
@@ -359,7 +446,7 @@
     closeSheets(true);
     openSheet = id;
     if (id === 'sit') drawSit();
-    if (id === 'dress' && H) { dressing = true; H.presence(true, true); slotTint(); }
+    if (id === 'dress' && H) { if (baseEye && H.face) H.face(SI, baseEye); dressing = true; H.presence(true, true); slotTint(); }
     SHEETS[id].classList.add('open');
     document.body.classList.add('sheet-open');
     document.querySelectorAll('.hm-side button').forEach(b => b.classList.toggle('on', b.dataset.open === id));
@@ -393,6 +480,10 @@
       <p class="hm-h">상황별 배경</p>
       <div class="hm-map">${SITS.map(([k, l]) => `<label class="${k === s.key ? 'now' : ''}" for="hm-map-${k}">${esc(l)}${k === s.key ? ' · 지금' : ''}</label>
         <select id="hm-map-${k}" data-map="${k}">${BG.map(([v, nm]) => `<option value="${v}"${v === map[k] ? ' selected' : ''}>${esc(nm)}</option>`).join('')}</select>`).join('')}</div>
+      <div class="hm-row"><span>방</span><div>${chips('byAct', [['on', '하는 일에 맞춰'], ['off', '상황별 배경대로']], cfg.byAct === false ? 'off' : 'on')}
+        <p class="hm-why">요리·밥 → 부엌, 공부·일·독서 → 서재, 자기 전 → 침실 (집에 있을 때, 6시간 안에 고른 것)</p></div></div>
+      <p class="hm-h">시온 대사 예시 (State용 · 비우면 BANG 말투 예시만)</p>
+      <label class="hm-field"><span>시온이 State에서 말할 때 참고해요</span><textarea class="hm-in hm-ta" id="hm-ex" rows="4" maxlength="800" placeholder="예: 자기야 이리 와. / 또 밤새려고? 안 돼.">${esc(ai().examples || '')}</textarea></label>
       <p class="hm-h">자동 규칙</p>
       <label class="hm-field"><span>ATracker에서 '이동'으로 볼 활동 이름 (쉼표로 여러 개)</span><input class="hm-in" id="hm-r-move" value="${esc(moveWords().join(', '))}"></label>
       <p class="hm-h">이름</p>
@@ -406,6 +497,7 @@
     const k = b.closest('[data-k]').dataset.k, v = b.dataset.v;
     if (k === 'me') setCfg(v === 'auto' ? { me: undefined, meAt: undefined } : { me: v, meAt: new Date().toISOString() }, 'State: 민정 ' + b.textContent);
     else if (k === 'si') setCfg({ si: v === 'out' ? 'out' : undefined }, 'State: 시온 ' + b.textContent);
+    else if (k === 'byAct') setCfg({ byAct: v === 'off' ? false : undefined }, 'State: 방 ' + b.textContent);
     else setCfg({ mode: v === 'auto' ? undefined : v }, 'State: 지금 ' + b.textContent);
     apply();
   });
@@ -416,6 +508,10 @@
       const list = e.target.value.split(/[,，]/).map(x => x.trim()).filter(Boolean);
       setCfg({ rules: list.length ? { move: list } : undefined }, 'State: 자동 규칙');
       loadAT().then(() => apply());
+    }
+    if (e.target.id === 'hm-ex' && P && P.ai) {
+      const ex = e.target.value.trim();
+      P.ai.write('State: 시온 대사 예시', st => { if (ex) st.examples = ex; else delete st.examples; });
     }
     if (e.target.id === 'hm-n-si' || e.target.id === 'hm-n-mj') {
       setCfg({ names: { si: $('#hm-n-si').value.trim(), mj: $('#hm-n-mj').value.trim() } }, 'State: 이름');
@@ -432,6 +528,8 @@
       const s = situation(), sio = ai().sion || {};
       if (s.inSi && P && P.ai && P.ai.hasToken() && !(sio.at && Date.now() - Date.parse(sio.at) < 3600000)) askSion('시온 상태');
     });
+    setTimeout(idleLoop, 20000);
+    lastMotionAt = sionAI().at || '';
     setInterval(() => apply(), 60000);
     setInterval(() => loadAT().then(() => apply()), 3 * 60000);
     setInterval(() => loadWeather().then(() => drawTop()), 30 * 60000);

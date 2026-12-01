@@ -1038,6 +1038,10 @@ def make_call(store, cfg, call_id):
 
 # ---------------------------------------------------------------- State: 집에서 시온이 지금 뭘 하는지 정하고 민정에게 한마디
 STATE_PLACE = {'home': '집', 'together': '둘이 같이 외출 중', 'sleep': '집, 잘 시간'}
+STATE_EYES = {'half': '반쯤 감은 눈(기본)', 'dot': '동그란 점 눈(놀람)', 'smile': '웃는 눈(기분 좋음)', 'sleepy': '졸린 눈(졸림·잠)'}
+STATE_MOTIONS = {'wave': '손 흔들기', 'hop': '콩콩', 'spin': '빙그르', 'clap': '박수', 'bow': '꾸벅', 'sway': '흔들흔들', 'stretch': '기지개',
+                 'tilt': '갸웃', 'shake': '도리도리', 'shiver': '덜덜', 'jump': '점프', 'slip': '꽈당',
+                 'hug': '민정 꼭 안기(둘 다 있을 때)', 'highfive': '하이파이브(둘 다 있을 때)', 'facebow': '마주 보고 인사(둘 다 있을 때)'}
 
 
 def make_state(store, cfg):
@@ -1061,9 +1065,15 @@ def make_state(store, cfg):
               f"# 오늘 민정의 기록 (참고)\n{clip(gather(day, upto=t.strftime('%H:%M')), 1200) or '(아직 없음)'}\n\n"
               f"# 최근 메시지\n{chat_history(store, 8, days=1) or '(없음)'}\n\n"
               f"# 최근 State (같은 걸 반복하지 말 것)\n{log}\n\n"
+              f"{('# State 대사 예시 (말투 참고)' + chr(10) + clip(st.get('examples'), 800) + chr(10) + chr(10)) if (st.get('examples') or '').strip() else ''}"
               "# 할 일\n시온이 지금 뭘 하고 있는지 자연스럽게 정하고, 민정에게 지금 건넬 말을 해. "
               "민정이 하는 일에 맞춰 옆에서 같이 하거나 챙겨 줘도 되고, 자기 일을 하고 있어도 돼. 행동은 자유롭게 정해. 지시사항이 있으면 따라.\n"
-              '아래 JSON만 출력: {"act": "시온이 지금 하는 일 (20자 안팎, 예: 소파에서 책 읽는 중)", "line": "민정에게 하는 말 (한두 문장, 괄호·행동 묘사 없이)"}')
+              "3D 화면 속 시온(고양이)의 표정과 몸짓도 정해. 기분·상황에 맞게, 민정이 있으면 먼저 다가가 안기거나 하이파이브 같은 상호작용도 해도 돼.\n"
+              f"- face(눈): {', '.join(f'{k}={v}' for k, v in STATE_EYES.items())}\n"
+              f"- motion·idle·touch.motion(몸짓): {', '.join(f'{k}={v}' for k, v in STATE_MOTIONS.items())}\n"
+              '아래 JSON만 출력: {"act": "시온이 지금 하는 일 (20자 안팎, 예: 소파에서 책 읽는 중)", "line": "민정에게 하는 말 (한두 문장, 괄호·행동 묘사 없이)", '
+              '"face": "지금 눈", "motion": "지금 한 번 하는 몸짓", "idle": ["혼자 가끔 하는 몸짓 2~3개"], '
+              '"touch": [{"say": "민정이 시온을 톡 건드렸을 때 말풍선 한 줄 (15자 안팎)", "face": "눈", "motion": "몸짓"}, 3개]}')
     # State: 3번 키부터 (BANG → AI 의 state_key 로 바꿀 수 있음), 막히면 기다리지 않고 바로 다른 모델로
     kn = str(AI(cfg, 'state_key', '3'))
     models = list(dict.fromkeys(cfg['models']['light'] + cfg['models']['letter']))
@@ -1078,7 +1088,22 @@ def make_state(store, cfg):
     if not act and not line:
         print('비어 있는 답이에요.')
         return None
-    return {'state': {'act': act, 'line': line or '…', 'at': stamp(t), 'model': model}}
+    eye = lambda v: v if v in STATE_EYES else None
+    mo = lambda v: v if v in STATE_MOTIONS else None
+    touch = []
+    for x in (j.get('touch') or [])[:4] if isinstance(j.get('touch'), list) else []:
+        if isinstance(x, dict) and str(x.get('say') or '').strip():
+            r = {'say': clip(re.sub(r'\s+', ' ', re.sub(r'[(（][^)）]*[)）]', '', str(x['say']))).strip(), 40)}
+            if eye(x.get('face')): r['face'] = x['face']
+            if mo(x.get('motion')): r['motion'] = x['motion']
+            touch.append(r)
+    out = {'act': act, 'line': line or '…', 'at': stamp(t), 'model': model}
+    if eye(j.get('face')): out['face'] = j['face']
+    if mo(j.get('motion')): out['motion'] = j['motion']
+    idle = [m for m in (j.get('idle') or []) if isinstance(j.get('idle'), list) and mo(m)][:4]
+    if idle: out['idle'] = idle
+    if touch: out['touch'] = touch
+    return {'state': out}
 
 
 # ---------------------------------------------------------------- 통화를 끊은 뒤: 통화 내용을 이어서 메시지
