@@ -534,6 +534,30 @@ export function init() {
         }),
         look: lk => { lookNext = lk; clearTimeout(lookT); lookT = setTimeout(flushLook, 2500); },
         myLine: () => { const l = db.lines.slice().sort(byNewest)[0]; return l ? l.text : ''; },
+        // 토끼를 누르면 나온 민정 대사를 Status 대사창에서 바로 고치기 (없으면 새로)
+        myLineObj: () => { const l = db.lines.slice().sort(byNewest)[0]; return l ? { id: l.id, text: l.text } : null; },
+        editLine: (id, text) => {
+            text = String(text || '').trim(); if (!text) return;
+            const old = id && db.lines.find(x => x.id === id);
+            if (old) upsert('lines', Object.assign({}, old, { text, at: stamp() }), '대사 고침 (Status)');
+            else upsert('lines', { id: uid(PREFIX.lines), date: todayKey(), time: hmOf(new Date()), text, at: stamp() }, '대사 (Status)');
+        },
+        // 방 뒷벽 액자 사진: settings.status.frames.<방>[0|1] (사진은 minjung/images/status/)
+        img: p => imgSrc(p),
+        setFrame: async (room, i, file) => {
+            if (!window.ghdb.hasToken()) { mjAlert('저장하려면 오른쪽 위 자물쇠에 GitHub 토큰을 넣어 주세요.'); return null; }
+            const cur = ((S().status || {}).frames || {})[room] || [], old = cur[i], files = {};
+            let path = null;
+            if (file) { const up = await uploadImage(file, 'status', 1200, 'image/jpeg'); path = up.path; files[path] = up.sha; }
+            const used = p => Object.values((S().status || {}).frames || {}).some(list => (list || []).some((x, k) => x === p && !(list === cur && k === i)));
+            if (old && old.startsWith(IMG_DIR) && !used(old)) files[old] = null;
+            await save('Status 액자 사진', d => {
+                const st = d.settings.status = d.settings.status || {}, fr = st.frames = st.frames || {}, list = fr[room] = (fr[room] || []).slice();
+                list[i] = path; while (list.length && !list[list.length - 1]) list.pop();
+                if (!list.length) delete fr[room];
+            }, files);
+            return path;
+        },
         sionLine: () => { const a = lastAi(); return a && a.kind !== 'call' ? (a.text || '') : ''; },
         place: () => (sion.cfg && sion.cfg.place) || ((localPlace() || {}).p) || null,
         readJSON: (path, fb) => repo.readJSON(path, fb),

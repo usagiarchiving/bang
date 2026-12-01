@@ -305,11 +305,16 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
 /* 꾸민 캐릭터·화면 설정: 김민정 기록(settings.status.look)을 먼저, 없으면 이 기기, 그것도 없으면 기본값 */
 (function () {
   var P = null; try { P = parent.__mjStatus || null; } catch (e) {}
-  var DEF = {"g":{"look":"ps1","tone":"scene","who":"both","reclen":"motion","bg":"xmas","scenery":"on","spin":"off","duo":"on","slot":"0","res":"1080","lines":"360","shade":"smooth","screen":"soft","affine":"on","dither":"on","colors":"15","scan":"off","jitter":"1","bright":"mid","poly":"high"},"c":[{"species":"cat","build":"chibi","earType":"auto","tailType":"auto","belly":"off","body":"#789b8a","earCol":"auto","innerCol":"auto","limbCol":"auto","tailCol":"auto","markCol":"auto","bellyCol":"auto","eye":"half","brow":"none","browCol":"auto","eyeCol":"#405446","tilt":"none","hl":"off","odd":"off","eyeRCol":"#3a78d8","mouth":"cat","mouthCol":"auto","nose":"none","noseCol":"#2a2228","muzzle":"off","muzzleCol":"auto","scar":"none","scarCol":"#b5565e","band":"none","bandCol":"#f2c9a0","blush":"none","blushCol":"#ff8ca5","beakCol":"auto","neck2Col":"auto","hat":"none","hatCol":"auto","glasses":"none","glassCol":"#2b2730","lensCol":"#1c1a22","sunPos":"eyes","back":"none","backCol":"auto","neck":"none","neckCol":"#e8475a"},{"species":"bunny","build":"chibi","earType":"auto","tailType":"auto","belly":"on","body":"#565352","earCol":"auto","innerCol":"auto","limbCol":"auto","tailCol":"auto","markCol":"auto","bellyCol":"auto","eye":"smile","brow":"none","browCol":"auto","eyeCol":"#272626","tilt":"none","hl":"off","odd":"off","eyeRCol":"#3a78d8","mouth":"smile","mouthCol":"#272626","nose":"none","noseCol":"#2a2228","muzzle":"off","muzzleCol":"auto","scar":"none","scarCol":"#b5565e","band":"none","bandCol":"#f2c9a0","blush":"none","blushCol":"#e3abb9","beakCol":"auto","neck2Col":"auto","hat":"none","hatCol":"#4f9ad8","glasses":"none","glassCol":"#2b2730","lensCol":"#1c1a22","sunPos":"eyes","back":"none","backCol":"auto","neck":"none","neckCol":"#f2c14e"}]};
-  var look = null;
-  try { var c = P && P.cfg(); look = c && c.look; } catch (e) {}
+  var DEF = {"g":{"look":"ps1","tone":"scene","who":"both","reclen":"motion","bg":"xmas","scenery":"on","spin":"off","duo":"on","slot":"0","res":"1080","lines":"480","shade":"smooth","screen":"soft","affine":"on","dither":"on","colors":"15","scan":"off","jitter":"1","bright":"mid","poly":"high"},"c":[{"species":"cat","build":"chibi","earType":"auto","tailType":"auto","belly":"off","body":"#789b8a","earCol":"auto","innerCol":"auto","limbCol":"auto","tailCol":"auto","markCol":"auto","bellyCol":"auto","eye":"half","brow":"none","browCol":"auto","eyeCol":"#405446","tilt":"none","hl":"off","odd":"off","eyeRCol":"#3a78d8","mouth":"cat","mouthCol":"#405446","nose":"none","noseCol":"#2a2228","muzzle":"off","muzzleCol":"auto","scar":"none","scarCol":"#b5565e","band":"none","bandCol":"#f2c9a0","blush":"none","blushCol":"#ff8ca5","beakCol":"auto","neck2Col":"auto","hat":"none","hatCol":"auto","glasses":"none","glassCol":"#2b2730","lensCol":"#1c1a22","sunPos":"eyes","back":"none","backCol":"auto","neck":"none","neckCol":"#e8475a"},{"species":"bunny","build":"chibi","earType":"auto","tailType":"auto","belly":"on","body":"#565352","earCol":"auto","innerCol":"auto","limbCol":"auto","tailCol":"auto","markCol":"auto","bellyCol":"auto","eye":"smile","brow":"none","browCol":"auto","eyeCol":"#272626","tilt":"none","hl":"off","odd":"off","eyeRCol":"#3a78d8","mouth":"smile","mouthCol":"#272626","nose":"none","noseCol":"#2a2228","muzzle":"off","muzzleCol":"auto","scar":"none","scarCol":"#b5565e","band":"none","bandCol":"#f2c9a0","blush":"none","blushCol":"#e3abb9","beakCol":"auto","neck2Col":"auto","hat":"none","hatCol":"#4f9ad8","glasses":"none","glassCol":"#2b2730","lensCol":"#1c1a22","sunPos":"eyes","back":"none","backCol":"auto","neck":"none","neckCol":"#f2c14e"}]};
+  var look = null, v = 0;
+  try { var c = P && P.cfg(); look = c && c.look; v = (c && c.lookV) || 0; } catch (e) {}
   if (!look || !look.c) { try { look = JSON.parse(localStorage.getItem('mj-status-3d') || 'null'); } catch (e) {} }
   if (!look || !look.c) look = DEF;
+  else if (v < 6) {   // 한 번만: 화질 480p, 놀이 '랜덤'으로 바뀐 시온을 민트 고양이로 되돌림(입 색 = 눈 색)
+    look.g = look.g || {}; look.g.lines = '480';
+    look.c = look.c || []; look.c[0] = JSON.parse(JSON.stringify(DEF.c[0]));
+    window.__lookMigrated = true;
+  }
   look.v4 = 1; look.v5 = 1;
   try { localStorage.setItem('mj-status-3d', JSON.stringify(look)); } catch (e) {}
 })();
@@ -1050,6 +1055,7 @@ const XK = {
 };
 function scenery(bg){
   const W = world;
+  window.HOME_FRAMES = [];
   if (HROOM[bg]){ HROOM[bg](W); return; }
   if (bg==='xmas'){
     halo(W, [-12,15,-46], '#fff2c8', 9, 0.6); put(W, new THREE.SphereGeometry(2.2,24,16), '#fff4d6', [-12,15,-46], null, null, {unlit:true, nofog:true});
@@ -2734,7 +2740,10 @@ function homeWindow(W, p, w, h, frame, curtain){
   if (curtain) [-1,1].forEach(q => put(g, rbox(0.5,h+0.7,0.12,0.05), curtain, [q*(w/2+0.2),-0.2,0.22], null, null, {rough:1}));
   return g;
 }
-function homeFrame(W, p, w, h, frame, art){ const g = grp(W, p); put(g, rbox(w,h,0.08,0.02), frame, [0,0,0]); put(g, new THREE.PlaneGeometry(w*0.78,h*0.74), art, [0,0,0.05], null, null, {unlit:true}); return g; }
+function homeFrame(W, p, w, h, frame, art, idx){ const g = grp(W, p); put(g, rbox(w,h,0.08,0.02), frame, [0,0,0]);
+  const m = put(g, new THREE.PlaneGeometry(w*0.78,h*0.74), art, [0,0,0.05], null, null, {unlit:true});
+  if (idx != null){ m.userData.frame = idx; m.userData.aspect = (w*0.78)/(h*0.74); (window.HOME_FRAMES = window.HOME_FRAMES || [])[idx] = m; }   // 꾹 누르면 사진 바꾸기 (status.js)
+  return g; }
 // 아글라오네마 (마이홈과 같은 모양: 흰 화분, 넓고 끝이 뾰족한 잎 — 진초록 가장자리 + 연두빛 안쪽 + 흰 잎맥)
 function homeAglaonema(W, p, k){
   const g = grp(W, p, k || 1);
@@ -2753,7 +2762,7 @@ function homeAglaonema(W, p, k){
 // 캐릭터 뒤 화면에 보이는 자리(뒷벽 가운데 위쪽·양옆)를 채우는 공통 꾸밈: 창문 · 액자 · 벽선반 · 아글라오네마
 function homeBackdrop(W, o){
   homeWindow(W, [o.wx, 3.3, -7.05], 2.0, 1.7, o.frame, o.curtain);
-  homeFrame(W, [o.fx, 3.9, -7.1], 1.05, 0.8, o.frame, o.art1); homeFrame(W, [o.fx + (o.fx < 0 ? 1.0 : -1.0), 3.55, -7.1], 0.6, 0.78, o.frame, o.art2);
+  homeFrame(W, [o.fx, 3.9, -7.1], 1.05, 0.8, o.frame, o.art1, 0); homeFrame(W, [o.fx + (o.fx < 0 ? 1.0 : -1.0), 3.55, -7.1], 0.6, 0.78, o.frame, o.art2, 1);
   K.wallShelf(grp(W, [o.sx, 2.6, -6.95]), o.shelf, o.items);
   homeAglaonema(W, [o.px, 0, -4.9], 1.0);
 }
@@ -2855,6 +2864,14 @@ const HROOM = {
 };
 // 얼굴(눈)만 잠깐 바꾸기 — 꾸민 모습에는 저장 안 함 (status.js 가 원래 눈으로 되돌림)
 function homeFace(i, eye, mouth){ const ch = chars[i]; if (!ch || !ch.built) return; if (ch.s.eye === eye && (!mouth || ch.s.mouth === mouth)) return; ch.s.eye = eye; if (mouth) ch.s.mouth = mouth; use(ch); drawFace(); }
+// 꾸미기 되돌리기: 저장한 모습으로 (저장 안 하고 닫으면)
+function homeReset(lk){
+  if (!lk) return;
+  Object.keys(lk.g || {}).forEach(k => { if (k in GS && !['bg','duo','slot','who','reclen'].includes(k)) GS[k] = lk.g[k]; });
+  (lk.c || []).forEach((c, i) => { if (CS[i]) Object.assign(CS[i], c); });
+  chars.forEach(ch => { if (ch.built) build(ch); });
+  resize(); applyFilters(); syncPanel();
+}
 
 /* ================= home: 상황에 따라 누가 보일지 ================= */
 function presence(a, b){
@@ -2867,7 +2884,7 @@ function presence(a, b){
   chars.forEach(c => { c.root.position.x = c.baseX; c.shadow.position.x = c.baseX; });
   placeCamera(); syncPanel();
 }
-window.HOME = { set, act, presence, chars, syncPanel, camera, scene, world, face: homeFace, rebuild: () => { applyBg(); applyLight(); }, get GS(){ return GS; }, get CS(){ return CS; }, resetYaw: () => { yaw = 0; yawVel = 0; } };
+window.HOME = { set, act, presence, chars, syncPanel, camera, scene, world, face: homeFace, rebuild: () => { applyBg(); applyLight(); }, reset: homeReset, get GS(){ return GS; }, get CS(){ return CS; }, resetYaw: () => { yaw = 0; yawVel = 0; } };
 
 /* ================= start ================= */
 build(chars[0]); applyBg(); layoutChars(); syncPanel(); resize(); try { window.HOME_READY && window.HOME_READY(); } catch(e){ console.error(e); }

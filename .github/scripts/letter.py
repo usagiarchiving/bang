@@ -1045,7 +1045,7 @@ def make_call(store, cfg, call_id):
 # ---------------------------------------------------------------- Status: 집에서 시온이 지금 뭘 하는지 정하고 민정에게 한마디
 STATUS_PLACE = {'home': '집', 'together': '둘이 같이 외출 중', 'sleep': '집, 잘 시간'}
 # 게임처럼 미리 정해 둔 기분(상태이상). 사이트가 기분마다 눈·몸짓·만졌을 때 대사를 정해 둠 → AI는 이름 하나만 고름
-STATUS_MOODS = {'calm': '평온', 'happy': '기분 좋음', 'love': '애정(안기고 싶음)', 'surprised': '놀람', 'sleepy': '졸림',
+STATUS_MOODS = {'calm': '평온(기본)', 'happy': '너무너무 행복함(정말 드물게만)', 'love': '애정(안기고 싶음)', 'surprised': '놀람', 'sleepy': '졸림',
                 'bored': '지루함', 'sulky': '삐짐', 'tired': '피곤'}
 
 
@@ -1063,7 +1063,7 @@ def make_status(store, cfg):
     ex = P(cfg, 'status')
     prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. 민정이 'Status'(둘이 사는 작은 3D 집) 화면을 보고 있어.\n\n"
               f"# 지금 상황\n- 장소: {STATUS_PLACE.get(ctx.get('mode'), '집')} · 방: {ctx.get('bg') or '-'} · 시간대: {({'day': '낮', 'eve': '저녁', 'night': '밤'}).get(ctx.get('ph'), '-')} · 날씨: {ctx.get('weather') or '-'}\n"
-              f"- 시온: {where(ctx.get('si', 'home'))}\n- 민정: {where(ctx.get('me', 'home'))} · 지금 하는 일: {doing}\n"
+              f"- 시온: {where(ctx.get('si', 'home'))}\n- 민정: {where(ctx.get('me', 'home'))}{(' (' + ctx['place'] + ')') if ctx.get('place') and ctx.get('place') not in ('집', '외출') else ''} · 지금 하는 일: {doing}\n"
               f"{('- 민정이 직접 쓴 말(읽고 알아서 판단): ' + etc + chr(10)) if etc else ''}\n"
               f"# 시온에게 주는 지시사항\n{(st.get('sion_note') or '').strip() or '(없음 — 알아서)'}\n\n"
               f"{trip_note(cfg, day)}"
@@ -1074,7 +1074,7 @@ def make_status(store, cfg):
               f"{('# Status 대사 예시 (말투 참고)' + chr(10) + clip(ex, 1200) + chr(10) + chr(10)) if ex else ''}"
               "# 할 일\n시온이 지금 뭘 하고 있는지 자연스럽게 정하고, 민정에게 지금 건넬 말을 해. "
               "민정이 하는 일에 맞춰 옆에서 같이 하거나 챙겨 줘도 되고, 자기 일을 하고 있어도 돼. 행동은 자유롭게 정해. 지시사항이 있으면 따라.\n"
-              f"그리고 지금 시온의 기분을 하나 골라: {', '.join(f'{k}={v}' for k, v in STATUS_MOODS.items())}\n"
+              f"그리고 지금 시온의 기분을 하나 골라 (시온은 차분한 편이라 대부분 calm, happy는 정말 행복할 때만): {', '.join(f'{k}={v}' for k, v in STATUS_MOODS.items())}\n"
               '아래 JSON만 출력: {"act": "시온이 지금 하는 일 (20자 안팎, 예: 소파에서 책 읽는 중)", "line": "민정에게 하는 말 (한두 문장, 괄호·행동 묘사 없이)", "mood": "기분 이름 하나"}')
     # Status: 3번 키부터 (BANG → AI 의 status_key 로 바꿀 수 있음), 막히면 기다리지 않고 바로 다른 모델로
     kn = str(AI(cfg, 'status_key', '3'))
