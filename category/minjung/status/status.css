@@ -747,3 +747,6 @@ body.loading .st-bl, .home-mode.sheet-open .st-bl { visibility: hidden; }
 body.st-clean .hm-top, body.st-clean .st-sumline, body.st-clean .st-bl, body.st-clean .hm-side, body.st-clean .st-status, body.st-clean .st-loc { opacity: 0; pointer-events: none; transition: opacity .35s; }
 .hm-top, .st-sumline, .st-bl, .hm-side, .st-status { transition: opacity .25s; }
 .st-full-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+
+/* 메인 대사: 5줄까지 보임 (4·5줄은 위아래로 똑같이 늘어남 — status.js placeDialog) */
+.home-mode .hm-say { max-height: 8.6em; }
