@@ -2864,7 +2864,9 @@ const HROOM = {
   }
 };
 // 얼굴(눈)만 잠깐 바꾸기 — 꾸민 모습에는 저장 안 함 (status.js 가 원래 눈으로 되돌림)
-function homeFace(i, eye, mouth){ const ch = chars[i]; if (!ch || !ch.built) return; if (ch.s.eye === eye && (!mouth || ch.s.mouth === mouth)) return; ch.s.eye = eye; if (mouth) ch.s.mouth = mouth; use(ch); drawFace(); }
+// f = { eye, mouth, brow, blush } (없는 칸은 그대로)
+function homeFace(i, f){ const ch = chars[i]; if (!ch || !ch.built || !f) return; let ch2 = false;
+  ['eye','mouth','brow','blush'].forEach(k => { if (f[k] && ch.s[k] !== f[k]){ ch.s[k] = f[k]; ch2 = true; } }); if (ch2){ use(ch); drawFace(); } }
 // 꾸미기 되돌리기: 저장한 모습으로 (저장 안 하고 닫으면)
 function homeReset(lk){
   if (!lk) return;

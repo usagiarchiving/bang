@@ -25,6 +25,9 @@
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const X_ICON = '<svg viewBox="0 0 24 24" width="14" height="14"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.6"><path d="M19 5L5 19"/><path d="M19 19L5 5"/></g></svg>';
   const gl = $('#gl');
+  const sumEl = document.createElement('p');   // 오른쪽 위 날짜 밑 작은 줄
+  sumEl.className = 'st-sumline'; sumEl.addEventListener('click', () => showSheet('sit'));
+  document.body.appendChild(sumEl);
   const locBtn = document.createElement('button');   // 왼쪽 아래: 민정 위치
   locBtn.type = 'button'; locBtn.id = 'stLoc'; locBtn.className = 'st-loc'; locBtn.setAttribute('aria-label', '민정 위치 바꾸기');
   document.body.appendChild(locBtn);
@@ -63,17 +66,20 @@
   };
   const PAIR = new Set(['hug', 'highfive', 'facebow']);
   // 리액션: [이름, 눈, 몸짓, 머리 위 기호] — 꾹 → 리액션 탭에서 고르면 그 캐릭터가 함
+  // 리액션: [이름, 표정 {눈 e, 입 m, 눈썹 b, 볼 c}, 몸짓, 옆에 뜨는 기호]
+  // 눈 half·bean·smile·sleepy·flat·dot / 입 cat(ω)·arch(ㅅ)·smile·open(헤)·dash(일자) / 눈썹 flat·arch·worry(처진)·angry / 볼 cheek
+  const F = (e, m, b, c) => { const o = { eye: e, mouth: m }; if (b) o.brow = b; if (c) o.blush = c; return o; };   // 안 적은 칸은 원래 모습
   const REACT = [
-    ['기본', [['안녕!', 'smile', 'wave', '~'], ['해피', 'smile', 'hop', '✿'], ['박수', 'smile', 'clap', '✦'], ['아하!', 'dot', 'jump', '!']]],
-    ['느끼함', [['씨익', 'half', 'tilt', '✧'], ['나참', 'flat', 'shake', '…'], ['쿨쿨', 'sleepy', '', 'z'], ['실연', 'flat', 'slip', '♡'], ['짜잔!', 'smile', 'spin', '★']]],
-    ['단순활발', [['절레절레', 'flat', 'shake', '~'], ['웃기', 'smile', 'hop', '♪'], ['꾸벅', 'half', 'bow', '·'], ['씁쓸', 'half', 'tilt', '…'], ['맡겨줘', 'smile', 'jump', '✓']]],
-    ['먹보', [['아차!', 'dot', 'slip', '!'], ['부끄럼', 'smile', 'sway', '///'], ['머뭇', 'half', 'tilt', '…'], ['울기', 'sleepy', 'shiver', '｡ﾟ'], ['잘난체', 'smile', 'spin', '✦']]],
-    ['무뚝뚝', [['끄덕끄덕', 'half', 'bow', '·'], ['뭐', 'dot', '', '?'], ['쓴웃음', 'half', 'tilt', ';'], ['곤란', 'flat', 'tilt', ';;'], ['번뜩', 'dot', 'jump', '!']]],
-    ['성숙함', [['깜짝', 'dot', 'jump', '!!'], ['고민', 'flat', 'tilt', '…'], ['한숨', 'flat', 'bow', '～'], ['조용', 'flat', '', '.'], ['러브', 'smile', 'hug', '♥']]],
-    ['아이돌', [['싱글벙글', 'smile', 'sway', '♪'], ['응?', 'dot', 'tilt', '?'], ['하품', 'sleepy', 'stretch', 'o'], ['버럭', 'flat', 'stomp', '#'], ['꽁꽁이', 'flat', 'shiver', '❄']]],
-    ['운동광', [['힘내', 'smile', 'jump', '!'], ['뜨악!', 'dot', 'shiver', '!?'], ['당황', 'dot', 'shiver', ';'], ['재채기', 'sleepy', 'shake', '*'], ['댄스', 'smile', 'spin', '♪']]],
-    ['친절함', [['까딱', 'half', 'tilt', '~'], ['신바람', 'smile', 'hop', '♫'], ['실망', 'flat', 'bow', '…'], ['덜덜덜', 'dot', 'shiver', ';;'], ['상상', 'half', 'sway', '○']]],
-    ['더', [['왁!', 'dot', 'jump', '!'], ['겁주기', 'flat', 'stomp', '!']]]
+    ['기본', [['안녕!', F('smile', 'open'), 'wave', '~'], ['해피', F('smile', 'open', '', 'cheek'), 'hop', '✿'], ['박수', F('smile', 'open'), 'clap', '✦'], ['아하!', F('dot', 'open', 'arch'), 'jump', '!']]],
+    ['느끼함', [['씨익', F('half', 'smile', 'flat'), 'tilt', '✧'], ['나참', F('flat', 'dash', 'worry'), 'shake', '…'], ['쿨쿨', F('sleepy', 'cat'), '', 'z'], ['실연', F('sleepy', 'arch', 'worry'), 'slip', '♡'], ['짜잔!', F('smile', 'open'), 'spin', '★']]],
+    ['단순활발', [['절레절레', F('flat', 'dash'), 'shake', '~'], ['웃기', F('smile', 'open'), 'hop', '♪'], ['꾸벅', F('sleepy', 'smile'), 'bow', '·'], ['씁쓸', F('half', 'arch', 'worry'), 'tilt', '…'], ['맡겨줘', F('smile', 'smile', 'arch'), 'jump', '✓']]],
+    ['먹보', [['아차!', F('dot', 'open', 'worry'), 'slip', '!'], ['부끄럼', F('smile', 'arch', '', 'cheek'), 'sway', '///'], ['머뭇', F('half', 'dash', 'worry', 'cheek'), 'tilt', '…'], ['울기', F('sleepy', 'arch', 'worry'), 'shiver', '｡ﾟ'], ['잘난체', F('half', 'smile', 'flat'), 'spin', '✦']]],
+    ['무뚝뚝', [['끄덕끄덕', F('half', 'dash'), 'bow', '·'], ['뭐', F('dot', 'dash'), '', '?'], ['쓴웃음', F('half', 'smile', 'worry'), 'tilt', ';'], ['곤란', F('flat', 'arch', 'worry'), 'tilt', ';;'], ['번뜩', F('dot', 'open', 'arch'), 'jump', '!']]],
+    ['성숙함', [['깜짝', F('dot', 'open'), 'jump', '!!'], ['고민', F('flat', 'dash', 'worry'), 'tilt', '…'], ['한숨', F('flat', 'arch', 'worry'), 'bow', '～'], ['조용', F('sleepy', 'dash'), '', '.'], ['러브', F('smile', 'cat', '', 'cheek'), 'hug', '♥']]],
+    ['아이돌', [['싱글벙글', F('smile', 'smile'), 'sway', '♪'], ['응?', F('dot', 'cat'), 'tilt', '?'], ['하품', F('sleepy', 'open'), 'stretch', 'o'], ['버럭', F('flat', 'open', 'angry'), 'stomp', '#'], ['꽁꽁이', F('flat', 'arch', 'angry'), 'shiver', '❄']]],
+    ['운동광', [['힘내', F('smile', 'open', 'arch'), 'jump', '!'], ['뜨악!', F('dot', 'open', 'worry'), 'shiver', '!?'], ['당황', F('dot', 'arch', 'worry', 'cheek'), 'shiver', ';'], ['재채기', F('sleepy', 'open'), 'shake', '*'], ['댄스', F('smile', 'open'), 'spin', '♪']]],
+    ['친절함', [['까딱', F('half', 'smile'), 'tilt', '~'], ['신바람', F('smile', 'open'), 'hop', '♫'], ['실망', F('flat', 'arch', 'worry'), 'bow', '…'], ['덜덜덜', F('dot', 'dash', 'worry'), 'shiver', ';;'], ['상상', F('half', 'smile'), 'sway', '○']]],
+    ['더', [['왁!', F('dot', 'open', 'angry'), 'jump', '!'], ['겁주기', F('flat', 'open', 'angry'), 'stomp', '!']]]
   ];
   const REACT_BY = {}; REACT.forEach(([, list]) => list.forEach(r => { REACT_BY[r[0]] = r; }));
   // 시온 기분 → 머리 위 생각 말풍선의 카오모지
@@ -245,25 +251,18 @@
     const myActs = s.my.acts.concat(s.my.etc ? [s.my.etc] : []).join(', ');
     const mjAct = myActs;
     const m = mood(), room = OUR_ROOMS.has(s.bg) ? ' · ' + (BG.find(b => b[0] === s.bg) || [0, ''])[1] : '';
-    const dd = (() => { const [y, mo, da] = ((P && P.since && P.since()) || '2026-01-02').split('-').map(Number), t = new Date(); return Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - new Date(y, mo - 1, da)) / 86400000) + 1; })();
-    const folded = (() => { try { return localStorage.getItem('st-fold') === '1'; } catch (e) { return false; } })();
-    $('#stStatus').classList.toggle('folded', folded);
-    $('#stStatus').innerHTML = `
-      <button class="pp-sum" type="button" data-fold><span class="pp-sumtx">⌂ <i>|</i> ${esc(sumText(s))} <i>|</i> ${PH[s.ph]}${esc(room.replace(' · ', ' | '))}${s.ms.manual ? '' : ' <i>|</i> 자동'}</span><span class="pp-caret">⌄</span></button>
-      <div class="pp-body">
-        <div class="pp-rel"><span>${esc(short(n.si))} ♥ ${esc(short(n.mj))}</span><b>♥ D+${dd}</b></div>
-        ${s.inSi ? `<button class="pp-th" type="button" data-card="${SI}"><span class="pp-kao">${esc(thinking ? '( ･ω･ )…' : KAO[m])}</span><span class="pp-bub"><b>${esc(short(n.si))}</b> ${esc(siAct)}${thinking ? '' : ` <em class="st-mood m-${m}">${MOODS[m].ko}</em>`}</span></button>`
-          : `<p class="pp-away">${esc(short(n.si))}은 지금 ${s.si === 'out' ? '밖에 있어요' : '없어요'}</p>`}
-      </div>`;
+    // 왼쪽 위: 카오모지 + 시온 상태만 (카드 없이)
+    $('#stStatus').innerHTML = s.inSi ? `<button class="pp-th" type="button" data-card="${SI}"><span class="pp-kao">${esc(thinking ? '( ･ω･ )…' : KAO[m])}</span><span class="pp-bub">${esc(siAct)}${thinking ? '' : ` <em class="st-mood m-${m}">${MOODS[m].ko}</em>`}</span></button>` : '';
+    // 날짜 밑 작은 줄: 둘 다 집 · 낮 · 서재
+    sumEl.textContent = `${sumText(s)} · ${PH[s.ph]}${room}${s.ms.manual ? '' : ' · 자동'}`;
     // 왼쪽 아래: 민정 위치 · 하는 일 (누르면 바로 바꾸기)
-    $('#stLoc').innerHTML = `<b>${esc(short(n.mj))}</b><span class="st-where">${esc(s.mode === 'together' ? '같이 외출' : s.ms.place)}</span>${mjAct && s.inMj ? `<span class="st-act">${esc(mjAct)}</span>` : ''}${s.ms.manual ? '' : '<i class="st-mood m-auto">자동</i>'}`;
+    $('#stLoc').innerHTML = `<span class="st-pl">${esc(s.mode === 'together' ? '같이 외출' : s.ms.place)}</span>${mjAct && s.inMj ? `<span class="st-pa">${esc(mjAct)}</span>` : ''}`;
     $('#stLoc').classList.toggle('out', !s.inMj);
     const sl = document.querySelectorAll('#slotSeg button');
     if (sl[SI]) sl[SI].textContent = short(n.si);
     if (sl[MJ]) sl[MJ].textContent = short(n.mj);
   }
   $('#stStatus').addEventListener('click', e => {
-    if (e.target.closest('[data-fold]')) { const f = !$('#stStatus').classList.contains('folded'); try { localStorage.setItem('st-fold', f ? '1' : '0'); } catch (er) {} $('#stStatus').classList.toggle('folded', f); return; }
     const r = e.target.closest('[data-card]'); if (r) openCard(+r.dataset.card);
   });
 
@@ -320,7 +319,7 @@
     H.chars.forEach(c => { if (!c.root.visible) return; c.root.getWorldPosition(v3); v3.y = 0; v3.project(H.camera); y = Math.max(y, r.top + (1 - v3.y) / 2 * r.height); });
     if (!y) { box.style.top = ''; box.style.bottom = ''; return; }
     const h = box.offsetHeight || 80;
-    box.style.top = Math.round(Math.min(y + 40, innerHeight - h - 14)) + 'px';
+    box.style.top = Math.round(Math.min(y + 62, innerHeight - h - 14)) + 'px';
     box.style.bottom = 'auto';
   }
   addEventListener('resize', () => setTimeout(placeDialog, 50));
@@ -330,19 +329,21 @@
      민정 카드에서 표정을 직접 고르면 1시간 유지 · 민정 입은 기본(웃음), ㅡ ㅡ·점 눈일 땐 ㅅ (ㅡㅅㅡ) */
   const MJ_FACES = [['auto', '자동'], ['bean', '까만 콩'], ['smile', '웃는'], ['sleepy', '졸린'], ['flat', 'ㅡ ㅡ'], ['dot', '점']];
   const FACE_HOLD = 3600000;
-  let baseEye = [null, null], baseMouth = [null, null], faceTemp = [null, null], faceT = [0, 0], mjEye = 'bean', mjT = 0;
+  const FK = ['eye', 'mouth', 'brow', 'blush'];
+  const pickF = c => { const o = {}; FK.forEach(k => { o[k] = c && c[k]; }); return o; };
+  let base = [null, null], faceTemp = [null, null], faceT = [0, 0], mjEye = 'bean', mjT = 0;
   const mjManual = () => cfg.mjFace && cfg.mjFaceAt && Date.now() - Date.parse(cfg.mjFaceAt) < FACE_HOLD ? cfg.mjFace : '';
   const sleepyNow = s => s.mode === 'sleep' || s.bg === 'bedroom';
   function applyFaces() {
     if (!H || !H.face || dressing) return;
-    if (baseEye[SI] == null) {
-      baseEye = [(H.CS[SI] && H.CS[SI].eye) || 'half', (H.CS[MJ] && H.CS[MJ].eye) || 'bean'];
-      baseMouth = [(H.CS[SI] && H.CS[SI].mouth) || 'cat', (H.CS[MJ] && H.CS[MJ].mouth) || 'smile'];
-    }
+    if (!base[SI]) base = [pickF(H.CS[SI]), pickF(H.CS[MJ])];
     const s = situation();
-    H.face(SI, faceTemp[SI] || (sleepyNow(s) ? 'sleepy' : MOODS[mood()].eye));
-    const e = faceTemp[MJ] || mjManual() || (sleepyNow(s) ? 'sleepy' : mjEye);
-    H.face(MJ, e, e === 'flat' || e === 'dot' ? 'arch' : baseMouth[MJ]);
+    // 원래 모습 위에 (리액션 표정이 있으면 그걸) 얹음
+    const si = Object.assign({}, base[SI], { eye: sleepyNow(s) ? 'sleepy' : MOODS[mood()].eye }, faceTemp[SI] || {});
+    H.face(SI, si);
+    const e = mjManual() || (sleepyNow(s) ? 'sleepy' : mjEye);
+    const mj = Object.assign({}, base[MJ], { eye: e, mouth: e === 'flat' || e === 'dot' ? 'arch' : base[MJ].mouth }, faceTemp[MJ] || {});
+    H.face(MJ, mj);
   }
   function mjBlinkLoop() {
     clearTimeout(mjT);
@@ -362,8 +363,8 @@
   // 리액션: 표정 3초 + 몸짓 + 머리 위 기호
   function react(who, name) {
     const r = REACT_BY[name]; if (!r || !H) return;
-    const [, eye, motion, icon] = r;
-    faceTemp[who] = eye; applyFaces();
+    const [, face, motion, icon] = r;
+    faceTemp[who] = face; applyFaces();
     clearTimeout(faceT[who]); faceT[who] = setTimeout(() => { faceTemp[who] = null; applyFaces(); }, 3200);
     if (motion) play(motion, who);
     emote(who, icon, name);
@@ -473,7 +474,7 @@
     const track = () => {
       if (d.hidden || !H || !v3) return;
       const r = gl.getBoundingClientRect();
-      H.chars[who].root.getWorldPosition(v3); v3.y += 2.45; v3.project(H.camera);
+      H.chars[who].root.getWorldPosition(v3); v3.y += 0.55; v3.x += who === SI ? -0.95 : 0.95; v3.project(H.camera);
       d.style.left = (r.left + (v3.x + 1) / 2 * r.width) + 'px';
       d.style.top = (r.top + (1 - v3.y) / 2 * r.height) + 'px';
       emoRaf[who] = requestAnimationFrame(track);
@@ -693,13 +694,13 @@
   let savedLook = null, dirty = false;
   const lookOf = () => {
     const c = JSON.parse(JSON.stringify(H.CS)), g = {};
-    [SI, MJ].forEach(i => { if (!c[i]) return; if (baseEye[i]) c[i].eye = baseEye[i]; if (baseMouth[i]) c[i].mouth = baseMouth[i]; });
+    [SI, MJ].forEach(i => { if (c[i] && base[i]) FK.forEach(k => { if (base[i][k] != null) c[i][k] = base[i][k]; }); });
     Object.keys(H.GS).forEach(k => { if (!SKIP.has(k)) g[k] = H.GS[k]; });
     return { g, c };
   };
   window.HOME_PERSIST = look => {
     if (!dressing) return;
-    [SI, MJ].forEach(i => { if (look.c[i]) { baseEye[i] = look.c[i].eye; baseMouth[i] = look.c[i].mouth; } });
+    [SI, MJ].forEach(i => { if (look.c[i]) base[i] = pickF(look.c[i]); });
     dirty = true; drawDressBar();
   };
   function drawDressBar() {
@@ -717,7 +718,7 @@
   function revertLook(quiet) {
     if (!H || !dirty || !savedLook) return;
     H.reset(savedLook);
-    [SI, MJ].forEach(i => { baseEye[i] = savedLook.c[i] && savedLook.c[i].eye; baseMouth[i] = savedLook.c[i] && savedLook.c[i].mouth; });
+    [SI, MJ].forEach(i => { if (savedLook.c[i]) base[i] = pickF(savedLook.c[i]); });
     dirty = false; drawDressBar();
     if (!quiet) say('', '저장 안 해서 원래 모습으로 되돌렸어요.', -1);
   }
@@ -748,7 +749,7 @@
     closeSheets(true);
     openSheet = id;
     if (id === 'sit') drawSit();
-    if (id === 'dress' && H) { [SI, MJ].forEach(i => { if (baseEye[i] && H.face) H.face(i, baseEye[i], baseMouth[i]); }); savedLook = lookOf(); dirty = false; drawDressBar(); dressing = true; H.presence(true, true); slotTint(); }
+    if (id === 'dress' && H) { [SI, MJ].forEach(i => { if (base[i] && H.face) H.face(i, base[i]); }); savedLook = lookOf(); dirty = false; drawDressBar(); dressing = true; H.presence(true, true); slotTint(); }
     SHEETS[id].classList.add('open');
     document.body.classList.add('sheet-open');
     document.querySelectorAll('.hm-side button').forEach(b => b.classList.toggle('on', b.dataset.open === id));
