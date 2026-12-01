@@ -1065,6 +1065,7 @@ def make_status(store, cfg):
               f"# 지금 상황\n- 장소: {STATUS_PLACE.get(ctx.get('mode'), '집')} · 방: {ctx.get('bg') or '-'} · 시간대: {({'day': '낮', 'eve': '저녁', 'night': '밤'}).get(ctx.get('ph'), '-')} · 날씨: {ctx.get('weather') or '-'}\n"
               f"- 시온: {where(ctx.get('si', 'home'))}\n- 민정: {where(ctx.get('me', 'home'))}{(' (' + ctx['place'] + ')') if ctx.get('place') and ctx.get('place') not in ('집', '외출') else ''} · 지금 하는 일: {doing}\n"
               f"{('- 민정이 직접 쓴 말(읽고 알아서 판단): ' + etc + chr(10)) if etc else ''}\n"
+              f"{('- 민정이 Status를 ' + str(ctx.get('gapH')) + '시간 만에 열었어 (오래 안 왔으면 한숨 쉬거나 삐져도 돼 → sulky)' + chr(10)) if (ctx.get('gapH') or 0) >= 18 else ''}\n"
               f"# 시온에게 주는 지시사항\n{(st.get('sion_note') or '').strip() or '(없음 — 알아서)'}\n\n"
               f"{trip_note(cfg, day)}"
               f"# 기억\n{memory(store)}\n\n"

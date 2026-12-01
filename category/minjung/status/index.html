@@ -5,6 +5,7 @@
 <meta name="theme-color" content="#f6eef0">
 <title>Status</title>
 <link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 /* VOICE: 크리스마스 밤, 불 끈 거실 — 벽난로와 트리 불빛만 켜진 포근하고 차분한 방
    IDEA: 벽돌 벽난로. 무대는 아치형 화덕 안, 위 선반엔 전구 달린 솔잎 갈런드, 아래는 돌 받침
@@ -187,7 +188,7 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
 </style>
 <link rel="stylesheet" href="status.css?v=1">
 </head>
-<body class="home-mode">
+<body class="home-mode loading">
 <div class="app">
   <header class="top">
     <svg class="string" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8 Q150 52 300 8 T600 8 T900 8 T1200 8" fill="none" stroke="#3e4a36" stroke-width="2"></path></svg>
@@ -210,7 +211,7 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
           <div class="rec" id="rec" hidden="">LOADING…</div>
           <div class="recguide" id="recGuide" hidden=""></div>
           <div class="press" id="press" hidden="">끌어서 돌리기 · 톡 점프 · 꾹 누르면 상태</div>
-          <div class="boot" id="boot"><div><i></i>Status<small>집에 들어가는 중</small></div></div>
+          <div class="boot st-load" id="boot"><div class="st-load-in"><img class="st-load-home" src="../../../minjung/assets/home.webp" alt="" draggable="false"><p class="st-load-title">Status</p><div class="st-load-bar"><span id="stLoadBar"></span></div><p class="st-load-msg" id="stLoadMsg">문 여는 중…</p><p class="st-load-tip" id="stLoadTip"></p></div></div>
           <div class="err" id="err" hidden=""></div>
         </section>
       </div>
@@ -2889,7 +2890,7 @@ window.HOME = { set, act, presence, chars, syncPanel, camera, scene, world, face
 /* ================= start ================= */
 build(chars[0]); applyBg(); layoutChars(); syncPanel(); resize(); try { window.HOME_READY && window.HOME_READY(); } catch(e){ console.error(e); }
 requestAnimationFrame(animate);
-setTimeout(() => $('#boot').classList.add('gone'), reduceMotion ? 0 : 1300);
+window.HOME_BOOT_DONE = () => { $('#boot').classList.add('gone'); document.body.classList.remove('loading'); }; setTimeout(window.HOME_BOOT_DONE, 8000);
 })();
 </script>
 <script src="status.js?v=1"></script>

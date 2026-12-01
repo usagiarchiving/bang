@@ -564,6 +564,7 @@ export function init() {
         names: () => [((db.profile || []).find(x => x.label === '이름') || {}).value || '김민정', '하시온'],
         close: closeStatus,
         moods: () => clone(statusCfg()),
+        since: () => (sion.cfg && sion.cfg.since) || '2026-01-02',
         ai: {
             get: () => clone((sion.data && sion.data.status) || {}),
             local: stLocal,
