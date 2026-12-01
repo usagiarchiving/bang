@@ -1109,7 +1109,7 @@ def make_status(store, cfg):
     says = [r for r in talk if r.get('kind') in (None, 'line')]   # kind 'act' = 하는 일 기록 (말 아님), 'line' = 민정 한 줄 바뀜 (대답함)
     said = says[-1] if says and says[-1].get('from') == 'me' else None   # 대화창에서 민정이 방금 한 말 (아직 대답 안 함)
     prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. 민정이 'Status'(둘이 사는 작은 3D 집) 화면을 보고 있어.\n\n"
-              f"# 지금 상황\n- 장소: {STATUS_PLACE.get(ctx.get('mode'), '집')} · 방: {ctx.get('bg') or '-'} · 시간대: {({'day': '낮', 'eve': '저녁', 'night': '밤'}).get(ctx.get('ph'), '-')} · 날씨: {ctx.get('weather') or '-'}\n"
+              f"# 지금 상황\n- 장소: {STATUS_PLACE.get(ctx.get('mode'), '집')} · 방: {ctx.get('bg') or '-'} · 시간대: {({'dawn': '해 뜰 무렵(새벽)', 'day': '낮', 'eve': '저녁', 'dusk': '해 질 무렵(저녁)', 'night': '밤'}).get(ctx.get('ph'), '-')} · 날씨: {ctx.get('weather') or '-'}\n"
               f"- 시온: {where(ctx.get('si', 'home'))}\n- 민정: {where(ctx.get('me', 'home'))}{(' (' + ctx['place'] + ')') if ctx.get('place') and ctx.get('place') not in ('집', '외출') else ''} · 지금 하는 일: {doing}\n"
               f"{('- 민정이 직접 쓴 말(읽고 알아서 판단): ' + etc + chr(10)) if etc else ''}\n"
               f"{('- 민정이 Status를 ' + str(ctx.get('gapH')) + '시간 만에 열었어 (오래 안 왔으면 한숨 쉬거나 삐져도 돼 → sulky)' + chr(10)) if (ctx.get('gapH') or 0) >= 18 else ''}\n"

@@ -157,17 +157,19 @@
       wx = { t: Math.round(j.current.temperature_2m), d: wdesc(j.current.weather_code) };
     } catch (e) {}
   }
+  // 시간대: 마이홈처럼 해 뜨는·지는 시각 앞뒤 40분은 새벽(dawn)·저녁(dusk), 그 밖은 낮·밤 (날씨를 못 받으면 7:10 / 17:20)
   function phase() {
-    const now = Date.now();
-    if (sun && sun.rise && sun.set) {
-      if (now < sun.rise - 20 * 60000 || now > sun.set + 45 * 60000) return 'night';
-      if (now >= sun.set - 70 * 60000) return 'eve';
-      return 'day';
-    }
-    const h = new Date().getHours() + new Date().getMinutes() / 60;
-    return h >= 7 && h < 17 ? 'day' : h >= 17 && h < 19.5 ? 'eve' : 'night';
+    const now = Date.now(), d = new Date();
+    let rise = sun && sun.rise, set = sun && sun.set;
+    if (!rise || !set) { const a = new Date(d), b = new Date(d); a.setHours(7, 10, 0, 0); b.setHours(17, 20, 0, 0); rise = a.getTime(); set = b.getTime(); }
+    const m = 40 * 60000;
+    if (now < rise - m || now > set + m) return 'night';
+    if (Math.abs(now - rise) <= m) return 'dawn';
+    if (Math.abs(now - set) <= m) return 'dusk';
+    return 'day';
   }
-  const PH = { day: '낮', eve: '저녁', night: '밤' };
+  const phKey = p => p === 'dusk' ? 'eve' : p === 'dawn' ? 'day' : p;   // 상황별 배경·대사는 낮·저녁·밤 3개로
+  const PH = { dawn: '새벽', day: '낮', dusk: '저녁', night: '밤' };
 
   /* ---------------- 캘린더 (아이폰 + ATracker): 이동 → 집/외출, 지금 진행 중인 일 → 하는 일 자동 ---------------- */
   let moves = [], calNow = [];
@@ -222,7 +224,7 @@
     const me = ms.st, si = cfg.si === 'out' ? 'out' : 'home', ph = phase();
     let mode = cfg.mode === 'together' || cfg.mode === 'sleep' ? cfg.mode : 'home';
     if (mode === 'home' && me === 'home' && my.acts.includes('숙면')) mode = 'sleep';     // 숙면이면 잠
-    const key = mode === 'together' ? 'out_' + ph : mode === 'sleep' ? 'sleep' : 'home_' + ph;
+    const key = mode === 'together' ? 'out_' + phKey(ph) : mode === 'sleep' ? 'sleep' : 'home_' + phKey(ph);
     const inSi = mode === 'together' || si === 'home', inMj = mode === 'together' || me === 'home';
     const map = defMap(); Object.keys(cfg.map || {}).forEach(k => { if (BG.some(b => b[0] === cfg.map[k])) map[k] = cfg.map[k]; });
     const room = mode === 'home' && inMj && cfg.byAct !== false ? actRoom(my) : '';
@@ -310,7 +312,7 @@
     if (s.inSi && sio.line && fresh(sio.at)) return [n.si, sio.line, SI];
     if (s.mode === 'together') return [n.si, s.ph === 'night' ? '밤공기 좋네요. 손 줘요.' : '같이 나오니까 좋네요.', SI];
     if (s.mode === 'sleep' && s.inSi && s.inMj) return [n.si, '잘 자요. 내일 봐요.', SI];
-    if (s.inSi && s.inMj) return [n.si, pick(LINES[s.ph]), SI];
+    if (s.inSi && s.inMj) return [n.si, pick(LINES[phKey(s.ph)]), SI];
     if (s.inSi) return [n.si, '보고 싶은데. 언제 와요?', SI];
     if (s.inMj) return [n.mj, short(n.si) + '이 아직 밖이야… 조금만 기다리자.', MJ];
     return ['', '지금은 둘 다 밖이에요. 불 꺼진 빈 집.', -1];
@@ -644,7 +646,7 @@
     }
     if (card.kind === 'frame') {
       const p = ((cfg.frames || {})[frameRoom()] || [])[card.i];
-      el.innerHTML = head('액자 ' + (card.i + 1), (BG.find(b => b[0] === H.GS.bg) || [0, ''])[1]) + `
+      el.innerHTML = head(card.i === 2 && H.GS.bg === 'study' ? '모니터' : '액자 ' + (card.i + 1), (BG.find(b => b[0] === H.GS.bg) || [0, ''])[1]) + `
         ${card.err ? `<p class="st-hint" style="color:#d77f9c">${esc(card.err)}</p>` : ''}
         <div class="st-photo">${card.busy ? '<p class="st-wait">올리는 중…</p>' : p ? `<img src="${esc(P.img(p))}" alt="">` : '<p class="st-wait">아직 사진이 없어요</p>'}</div>
         <div class="st-btns">${p ? '<button class="st-btn ghost" type="button" data-fdel>기본으로</button>' : '<button class="st-btn ghost" type="button" data-x>닫기</button>'}<button class="st-btn main" type="button" data-fpick${card.busy ? ' disabled' : ''}>${p ? '사진 바꾸기' : '사진 넣기'}</button></div>`;
