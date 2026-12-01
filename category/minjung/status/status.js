@@ -215,7 +215,7 @@
   function actRoom(me) {
     if (me.acts.includes('숙면')) return 'bedroom';
     if (['공부', '작업', '독서'].some(a => me.acts.includes(a))) return 'study';
-    if (/요리|밥|식사|설거지|커피|차/.test(me.etc)) return 'kitchen';
+    if (/요리|밥|식사|설거지|커피|차/.test((me.etc || '') + ' ' + (me.memo || ''))) return 'kitchen';
     return '';
   }
   let dressing = false, lastKey = '', lastPh = '';
@@ -227,7 +227,10 @@
     const key = mode === 'together' ? 'out_' + phKey(ph) : mode === 'sleep' ? 'sleep' : 'home_' + phKey(ph);
     const inSi = mode === 'together' || si === 'home', inMj = mode === 'together' || me === 'home';
     const map = defMap(); Object.keys(cfg.map || {}).forEach(k => { if (BG.some(b => b[0] === cfg.map[k])) map[k] = cfg.map[k]; });
-    const room = mode === 'home' && inMj && cfg.byAct !== false ? actRoom(my) : '';
+    // 방: 시온 AI가 고른 방(부엌에서 저녁 준비 · 공부 → 서재 · 잘 자 → 침실, 3시간 동안 · 그 뒤 민정이 하는 일을 바꾸면 그게 먼저) → 하는 일에 맞춰
+    const sio = ai().sion || {}, aiMe = ai().me || {};
+    const aiRoom = ['living', 'kitchen', 'study', 'bedroom'].includes(sio.room) && fresh(sio.at, 3) && !(aiMe.at && sio.at && aiMe.at > sio.at) ? sio.room : '';
+    const room = mode === 'home' && inMj ? (aiRoom && !(aiRoom === 'living' && cfg.byAct !== false && actRoom(my)) ? aiRoom : cfg.byAct !== false ? actRoom(my) : '') : '';
     const now = cfg.nowBg && BG.some(b => b[0] === cfg.nowBg) ? cfg.nowBg : '';   // 꾹 눌러 고른 지금 배경이 먼저
     return { me, si, ph, mode, key, inSi, inMj, bg: now || room || map[key], auto: room || map[key], my, ms };
   }
