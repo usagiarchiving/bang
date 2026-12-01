@@ -275,8 +275,8 @@
     const m = mood(), room = OUR_ROOMS.has(s.bg) ? ' · ' + (BG.find(b => b[0] === s.bg) || [0, ''])[1] : '';
     // 왼쪽 위: 카오모지 + 시온 상태만 (카드 없이)
     $('#stStatus').innerHTML = !s.inSi && s.si === 'out' ? `<button class="pp-ret" type="button" data-sireturn>${esc(short(n.si))} 외출 중 · 돌아오기</button>` : '';
-    setThink(SI, s.inSi ? (thinking ? '생각 중…' : esc(siAct) + (sio.act && fresh(sio.at, 6) ? ` <em class="st-mood m-${m}">${MOODS[m].ko}</em>` : '')) : '');
-    setThink(MJ, s.inMj && mjAct ? esc(mjAct) : '');
+    setThink(SI, s.inSi ? (thinking ? '생각 중…' : esc(siAct)) : '');   // 기분(삐짐 등)은 꾹 눌러 카드에서
+    setThink(MJ, s.inMj && mjAct ? esc(s.my.acts.concat(s.my.etc ? [s.my.etc] : []).join(' · ')) + ' 하는 중' : '');
     refreshTags();
     // 날짜 밑 작은 줄: 둘 다 집 · 낮 · 서재
     sumEl.textContent = `${sumText(s)} · ${PH[s.ph]}${room}${s.ms.manual ? '' : ' · 자동'}`;
@@ -307,10 +307,13 @@
       const c = H.chars[i];
       if (hideAll || !c.root.visible || document.body.classList.contains('loading')) { d.style.visibility = 'hidden'; return; }
       d.style.visibility = '';
-      c.root.getWorldPosition(tv); const nar = !wide(); tv.y += nar ? 2.75 : 2.25; tv.x += i === SI ? (nar ? -0.55 : -0.95) : (nar ? 0.55 : 0.95); tv.project(H.camera);
+      // 꼬리(동그라미 둘)는 늘 그 캐릭터 가운데 위. 주머니는 시온은 왼쪽으로, 민정은 오른쪽으로 늘어남
+      c.root.getWorldPosition(tv); tv.y += 2.5; tv.project(H.camera);
       const x = r.left + (tv.x + 1) / 2 * r.width, y = r.top + (1 - tv.y) / 2 * r.height, w = d.offsetWidth, h = d.offsetHeight;
-      d.style.left = Math.max(8, Math.min(innerWidth - w - 8, i === SI ? x - w : x)) + 'px';
-      d.style.top = Math.max(56, y - h) + 'px';
+      const left = Math.max(8, Math.min(innerWidth - w - 8, i === SI ? x + 34 - w : x - 34));
+      d.style.left = left + 'px';
+      d.style.top = Math.max(56, y - h - 18) + 'px';
+      d.style.setProperty('--tx', Math.max(10, Math.min(w - 10, x - left)) + 'px');
     });
   })();
   $('#stStatus').addEventListener('click', e => {

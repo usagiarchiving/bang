@@ -654,8 +654,7 @@ body.loading .st-bl, .home-mode.sheet-open .st-bl { visibility: hidden; }
 .st-think i { position: absolute; border-radius: 50%; background: #fff; border: 1.5px solid currentColor; border-color: inherit; }
 .st-think .d1 { width: 9px; height: 7px; bottom: -11px; }
 .st-think .d2 { width: 5px; height: 4px; bottom: -19px; }
-.st-think.si .d1 { right: 12px; } .st-think.si .d2 { right: 4px; }
-.st-think.mj .d1 { left: 12px; } .st-think.mj .d2 { left: 4px; }
+.st-think .d1 { left: calc(var(--tx, 50%) - 4.5px); } .st-think .d2 { left: calc(var(--tx, 50%) - 2.5px); }
 .st-think .st-mood { margin-left: 3px; vertical-align: 1px; }
 .st-try { flex: none; height: 30px; padding: 0 14px; margin: 0; white-space: nowrap; }
 .st-think .st-mood { white-space: nowrap; display: inline-block; }
