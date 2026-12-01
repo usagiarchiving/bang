@@ -687,10 +687,23 @@
     return best;        // 몸을 눌렀을 때만 (빈 곳은 -1)
   }
   window.HOME_PICK = pickChar;
+  // 침실 무드등: 꾹 누르면 켜고 끄기 (settings.status.lampOff)
+  window.HOME_LAMP_OFF = () => !!cfg.lampOff;
+  function pickLamp(x, y) {
+    const list = (window.HOME_LAMPS || []).filter(Boolean);
+    if (!list.length || !H) return false;
+    const r = gl.getBoundingClientRect(), rc = new THREE.Raycaster();
+    rc.setFromCamera(new THREE.Vector2((x - r.left) / r.width * 2 - 1, -((y - r.top) / r.height) * 2 + 1), H.camera);
+    const hit = rc.intersectObjects(list, false)[0]; if (!hit) return false;
+    const ch = H.chars.filter(c => c.root.visible).map(c => rc.intersectObject(c.root, true)[0]).filter(Boolean);
+    return !ch.some(c => c.distance < hit.distance);
+  }
   gl.addEventListener('pointerdown', e => {
     clearTimeout(lp && lp.t);
     const x = e.clientX, y = e.clientY;
-    lp = { x, y, t: setTimeout(() => { lp = null; const fi = pickFrame(x, y); if (fi >= 0) return openExtra('frame', { i: fi }); const i = pickChar(x, y); if (navigator.vibrate) try { navigator.vibrate(12); } catch (er) {} if (i >= 0) openCard(i); else openExtra('now'); }, 520) };   // 빈 배경을 꾹 → NOW 배경
+    lp = { x, y, t: setTimeout(() => { lp = null;
+      if (pickLamp(x, y)) { setCfg({ lampOff: cfg.lampOff ? undefined : true }, cfg.lampOff ? 'Status: 무드등 켬' : 'Status: 무드등 끔'); if (navigator.vibrate) try { navigator.vibrate(12); } catch (er) {} if (H) { H.rebuild(); apply(); } return; }
+      const fi = pickFrame(x, y); if (fi >= 0) return openExtra('frame', { i: fi }); const i = pickChar(x, y); if (navigator.vibrate) try { navigator.vibrate(12); } catch (er) {} if (i >= 0) openCard(i); else openExtra('now'); }, 520) };   // 빈 배경을 꾹 → NOW 배경
   });
   gl.addEventListener('pointermove', e => { if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 9) { clearTimeout(lp.t); lp = null; } });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => gl.addEventListener(ev, () => { if (lp) { clearTimeout(lp.t); lp = null; } }));
