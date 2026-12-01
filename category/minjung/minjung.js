@@ -450,8 +450,9 @@ export function init() {
     game.addEventListener('contextmenu', e => e.preventDefault());       // 꾹 누를 때 폰 메뉴가 뜨지 않게
 
     // 가운데 작은 창 (메뉴·확인용)
-    function sheet(title, sub, items) {
-        const old = game.querySelector('.mj-ask'); if (old) old.remove();
+    function sheet(title, sub, items, host) {
+        host = host || game;
+        const old = host.querySelector(':scope > .mj-ask'); if (old) old.remove();
         const box = document.createElement('div');
         box.className = 'mj-ask';
         box.innerHTML = `
@@ -460,7 +461,7 @@ export function init() {
                 ${sub ? `<div class="mj-ask-s">${sub}</div>` : ''}
                 <div class="mj-ask-list">${items.map((it, i) => `<button class="${it.cls || ''}" data-i="${i}">${it.label}</button>`).join('')}</div>
             </div>`;
-        game.appendChild(box);
+        host.appendChild(box);
         box.addEventListener('click', e => {
             const b = e.target.closest('[data-i]');
             if (!b && e.target.closest('.mj-ask-card')) return;
@@ -611,7 +612,7 @@ export function init() {
         const box = document.createElement('div');
         box.id = 'mj-status';
         box.className = 'mj-status';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=1" title="Status"></iframe>';
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=ffefe948" title="Status"></iframe>';
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         window.addEventListener('hashchange', closeStatus, { once: true });     // 다른 메뉴로 가면 닫음
@@ -1258,6 +1259,7 @@ export function init() {
                 case 'call-end': endCall(); break;
                 case 'call-send': callSendTyped(); break;
                 case 'sn-callback': startCall(); break;
+                case 'sn-with': withMenu(); break;
                 case 'sn-favs': st.favs = !st.favs; st.stick = true; fresh(); break;
                 case 'sn-search': st.searching = !st.searching; st.q = ''; st.lfavs = false; st.stick = true; fresh(); if (st.searching) { const q = el.querySelector('[data-sn=q]'); if (q) q.focus(); } break;
                 case 'sn-push': sionPushToggle(); break;
@@ -2514,8 +2516,42 @@ export function init() {
                 <div class="sn-b${ph ? ' sn-photo' : ''}" data-id="${esc(r.id)}">${inner}${r.fav ? `<i class="sn-heart">${SN_SVG.heart(true)}</i>` : ''}</div></div>`;
         });
         if (!filtered && (sion.wait.chat || sion.wait.aftercall)) html += '<div class="sn-row you tail"><div class="sn-b sn-typing"><i></i><i></i><i></i></div></div>';
+        if (!filtered && !q && !st.favs) html += withChip();
         if (!c.length && !sion.wait.chat) html += empty(st.favs ? '하트를 누른 메시지가 없어요.<br>말풍선을 꾹 누르면 하트를 줄 수 있어요.' : q ? '찾는 메시지가 없어요.' : `아침 · 점심 · 저녁에 ${esc(contact())}한테서 메시지가 와요`);
         return html;
+    }
+    /* 같이 있을 때(Status 설정: 민정 집 + 시온 집, 또는 시온이랑 함께): 마지막 메시지 밑 가운데에 시온 카오모지 + 하는 일
+       누르면 '지금 어디?' → 위치 바꾸기·함께 끄기 (채팅 기록은 안 남김, 다시 켜는 건 Status에서) */
+    const ST_KAO = { calm: '( ˘_˘ )', happy: '(｡•ᴗ•｡)', love: '(˘ᵕ˘)♡', surprised: '( ꒪o꒪ )', sleepy: '( ˘ω˘ )zZ', bored: '( ¬_¬ )', sulky: '( ˘^˘ )', tired: '( ´ー｀)' };
+    const ST_PLACES = ['집', '외출', '학교', '일', '산책'];
+    const stPlace = st => ({ home: '집', out: '외출' })[st.me] || st.me || '집';
+    function withNow() {
+        const st = S().status || {};
+        if (st.mode === 'together') return 'out';
+        return stPlace(st) === '집' && st.si !== 'out' ? 'home' : '';
+    }
+    function withChip() {
+        if (!withNow()) return '';
+        const s = (sion.data && sion.data.status && sion.data.status.sion) || {}, fresh = h => s.at && Date.now() - Date.parse(s.at) < h * 3600000;
+        const m = s.mood && fresh(3) && ST_KAO[s.mood] ? s.mood : 'calm';
+        return `<button class="sn-with" data-act="sn-with" type="button"><span class="k">${esc(ST_KAO[m])}</span><span class="a">${esc(s.act && fresh(6) ? s.act : '옆에 있는 중')}</span></button>`;
+    }
+    function withMenu() {
+        const st = S().status || {}, cur = stPlace(st), list = Array.isArray(st.places) && st.places.length ? st.places.filter(Boolean) : ST_PLACES.slice();
+        if (!list.includes('집')) list.unshift('집');
+        const put = (msg, fn) => statusSave(msg, d => { const o = d.settings.status = Object.assign({}, d.settings.status || {}); fn(o); Object.keys(o).forEach(k => o[k] === undefined && delete o[k]); });
+        const done = () => { if (wins.sion) renderWin('sion'); };
+        const items = list.map(p => ({ label: (p === cur ? '✓ ' : '') + esc(p), cls: p === cur ? 'main' : '', run: () => {
+            if (p === cur) return;
+            put('Status: 민정 ' + p, o => { o.me = p; o.meAt = new Date().toISOString(); if (p === '집') o.mode = undefined; });
+            done();
+        } }));
+        items.push({ label: '시온이랑 함께 끄기', run: () => {
+            put('Status: 함께 끝', o => { if (stPlace(o) === '집') { o.si = 'out'; o.mode = undefined; } else o.mode = undefined; });
+            done();
+        } });
+        items.push({ label: '닫기', cls: 'ghost' });
+        sheet('지금 어디?', withNow() === 'out' ? '시온이랑 같이 ' + esc(cur) : '둘 다 집', items, wins.sion && wins.sion.el);
     }
     function sionTools(st) {
         const pushOn = sion.push === true;
