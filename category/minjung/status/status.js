@@ -333,11 +333,20 @@
   note.className = 'st-note'; note.hidden = true; document.body.appendChild(note);
   let noteT = 0;
   function showNote(t) { note.textContent = t; note.hidden = false; clearTimeout(noteT); noteT = setTimeout(() => { note.hidden = true; }, 3200); }
+  // 대사창 이름표 = 카오모지: 시온은 왼쪽 위와 같은 기분 카오모지(흰 알약), 민정은 AI가 고른 것 (없으면 기본)
+  const MJ_KAO_DEF = '( •ᴗ• )';
+  const mjKao = () => { const sio = ai().sion || {}; return sio.mj_kao && fresh(sio.at, 6) ? sio.mj_kao : MJ_KAO_DEF; };
+  const tagOf = (who, name) => who === SI ? KAO[mood()] : who === MJ ? mjKao() : (name || '');
+  function refreshTags() {
+    if (sayWho === SI || sayWho === MJ) $('#hmName').textContent = tagOf(sayWho);
+    $('#hmName2').textContent = tagOf(MJ);
+    $('#hmDialog').classList.toggle('kao', sayWho === SI || sayWho === MJ);
+  }
   function mjFill() {
     if (mjCard) return;
     const o = P && P.myLineObj ? P.myLineObj() : null;
     mjCardLine = o; mjCard = [names().mj, o ? o.text : '…'];
-    $('#hmName2').textContent = mjCard[0]; $('#hmSay2').textContent = mjCard[1];
+    $('#hmName2').textContent = tagOf(MJ); $('#hmSay2').textContent = mjCard[1];
   }
   function applyWide() {
     document.body.classList.toggle('st-wide', wide());
@@ -346,7 +355,7 @@
       $('#hmDialog').classList.add('si');
       if (sayWho !== SI || !$('#hmSay').textContent) {
         const sio = ai().sion || {}, m = siMain || [names().si, sio.line || '…'];
-        siMain = m; $('#hmName').textContent = m[0]; if (!typers.si || !$('#hmSay').textContent) $('#hmSay').textContent = m[1]; sayWho = SI;
+        siMain = m; $('#hmName').textContent = tagOf(SI); if (!typers.si || !$('#hmSay').textContent) $('#hmSay').textContent = m[1]; sayWho = SI;
       }
     }
   }
@@ -355,14 +364,15 @@
     if (wide()) {
       if (who === MJ) {
         mjCardLine = keep ? sayLine : null; mjCard = [name, String(text || '')];
-        $('#hmName2').textContent = name || ''; typeInto($('#hmSay2'), mjCard[1], 'mj');
+        $('#hmName2').textContent = tagOf(MJ); typeInto($('#hmSay2'), mjCard[1], 'mj');
         return;
       }
       if (who !== SI) { showNote(String(text || '')); return; }
     }
     if (who === SI) siMain = [name, text];
     sayWho = who; if (who !== MJ || !keep) sayLine = who === MJ && keep ? sayLine : null;
-    $('#hmName').textContent = name || '';
+    $('#hmName').textContent = tagOf(who, name);
+    $('#hmDialog').classList.toggle('kao', who === SI || who === MJ);
     $('#hmDialog').classList.toggle('si', who === SI);
     typeInto($('#hmSay'), String(text || ''), 'si');
   }
@@ -481,6 +491,7 @@
   let lastMoodAt = '';
   function onNewSion() {
     const sio = ai().sion || {};
+    refreshTags();
     applyFaces();
     if (sio.at && sio.at !== lastMoodAt) { lastMoodAt = sio.at; setTimeout(() => play(MOODS[mood()].enter), 600); }
   }
