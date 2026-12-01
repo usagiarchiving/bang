@@ -207,7 +207,7 @@
   // 민정이 하는 일: 꾹 눌러 고른 게 3시간 안이면 그것, 아니면 캘린더에서 자동
   function myNow() {
     const m = ai().me || {};
-    if (m.at && !m.auto && fresh(m.at, 3)) return { acts: (m.acts || []).filter(a => a !== 'etc.'), etc: m.etc || '', auto: false };
+    if (m.at && !m.auto && fresh(m.at, 3)) return { acts: (m.acts || []).filter(a => a !== 'etc.'), etc: m.etc || '', memo: m.memo || '', auto: false };
     return { acts: calNow.slice(), etc: '', auto: true };
   }
 
@@ -276,7 +276,7 @@
     // 왼쪽 위: 카오모지 + 시온 상태만 (카드 없이)
     $('#stStatus').innerHTML = !s.inSi && s.si === 'out' ? `<button class="pp-ret" type="button" data-sireturn>${esc(short(n.si))} 외출 중 · 돌아오기</button>` : '';
     setThink(SI, s.inSi ? (thinking ? '생각 중…' : esc(siAct)) : '');   // 기분(삐짐 등)은 꾹 눌러 카드에서
-    setThink(MJ, s.inMj && mjAct ? esc(s.my.acts.concat(s.my.etc ? [s.my.etc] : []).join(' · ')) + ' 하는 중' : '');
+    setThink(MJ, !s.inMj ? '' : s.my.memo ? esc(s.my.memo) : mjAct ? esc(s.my.acts.concat(s.my.etc ? [s.my.etc] : []).join(' · ')) + ' 하는 중' : '');   // 메모가 있으면 메모 그대로
     refreshTags();
     // 날짜 밑 작은 줄: 둘 다 집 · 낮 · 서재
     sumEl.textContent = `${sumText(s)} · ${PH[s.ph]}${room}${s.ms.manual ? '' : ' · 자동'}`;

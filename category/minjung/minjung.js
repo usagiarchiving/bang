@@ -612,7 +612,7 @@ export function init() {
         const box = document.createElement('div');
         box.id = 'mj-status';
         box.className = 'mj-status';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=6fd5a714" title="Status"></iframe>';
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=b4e74ca0" title="Status"></iframe>';
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         window.addEventListener('hashchange', closeStatus, { once: true });     // 다른 메뉴로 가면 닫음
