@@ -35,7 +35,7 @@
 
   /* ---------------- 설정 ---------------- */
   const BG = [
-    ['living', '거실'], ['bedroom', '침실'], ['kitchen', '부엌'], ['study', '서재'],
+    ['living', '거실'], ['bedroom', '침실'], ['kitchen', '부엌'], ['study', '서재'], ['street', '동네 길'],
     ['berry', '분홍 방'], ['cozy', '벽난로 거실'], ['room', '밤 거실'],
     ['grass', '숲 잔디밭'], ['meadow', '초원'], ['night', '밤 캠핑'],
     ['snowday', '맑은 눈밭'], ['snow', '눈 오는 숲'], ['xmas', '크리스마스 마을'], ['pond', '얼음 호수'], ['cabin', '모닥불 오두막']
@@ -47,9 +47,10 @@
     ['out_day', '같이 외출 · 낮'], ['out_eve', '같이 외출 · 저녁'], ['out_night', '같이 외출 · 밤']
   ];
   // 민정이 하는 일 (아이폰 캘린더 이름과 같게) — 캘린더에서 자동으로 고르고, 꾹 눌러 직접 고를 수도
-  const ACTS_DEF = ['숙면', '공부', '독서', '마음', '운동', '작업', '취미', '집안일'];
+  const ACTS_DEF = ['숙면', '공부', '독서', '마음', '운동', '작업', '취미', '집안일', '장보기'];
   // 하는 일 목록 (민정 카드 '목록 고치기'로 추가·이름 바꾸기·지우기 → settings.status.acts). 숙면·etc.는 고정
-  const actList = () => { const l = (Array.isArray(cfg.acts) && cfg.acts.length ? cfg.acts : ACTS_DEF).filter(a => a && a !== 'etc.'); return (l.includes('숙면') ? l : ['숙면'].concat(l)).concat('etc.'); };
+  const actList = () => { let l = (Array.isArray(cfg.acts) && cfg.acts.length ? cfg.acts : ACTS_DEF).filter(a => a && a !== 'etc.');
+    if (Array.isArray(cfg.acts) && !cfg.actsV && !l.includes('장보기')) l = l.concat('장보기');   /* 새로 생긴 '장보기'는 고친 목록에도 (목록을 다시 저장하면 그대로) */ return (l.includes('숙면') ? l : ['숙면'].concat(l)).concat('etc.'); };
   const winter = () => { const m = new Date().getMonth(); return m === 11 || m <= 1; };
   const defMap = () => {
     const w = winter();
@@ -233,7 +234,8 @@
     const hmNow = new Date().getHours() * 60 + new Date().getMinutes(), lateBed = hmNow >= 23 * 60 + 30 || hmNow < 5 * 60;   // 밤 11시 30분 넘으면 침실 (새벽 5시까지)
     const room = mode === 'home' && inMj && lateBed ? 'bedroom' : mode === 'home' && inMj ? (aiRoom && !(aiRoom === 'living' && cfg.byAct !== false && actRoom(my)) ? aiRoom : cfg.byAct !== false ? actRoom(my) : '') : '';
     const now = cfg.nowBg && BG.some(b => b[0] === cfg.nowBg) ? cfg.nowBg : '';   // 꾹 눌러 고른 지금 배경이 먼저
-    return { me, si, ph, mode, key, inSi, inMj, bg: now || room || map[key], auto: room || map[key], my, ms };
+    const shop = my.acts.includes('장보기') && mode !== 'sleep' ? 'street' : '';   // 장보기 → 동네 길
+    return { me, si, ph, mode, key, inSi, inMj, bg: now || shop || room || map[key], auto: shop || room || map[key], my, ms };
   }
   function apply(force) {
     const s = situation();
@@ -961,7 +963,7 @@
         const vals = card.adraft.map(x => x.v), was = new Set(card.acts);
         card.acts = new Set([...was].filter(a => a === 'etc.'));
         card.adraft.forEach(x => { if (x.o && was.has(x.o)) card.acts.add(x.v); });   // 이름 바꾼 건 고른 채로
-        setCfg({ acts: vals.join('|') === ACTS_DEF.join('|') ? undefined : vals }, 'Status: 하는 일 목록');
+        setCfg({ acts: vals.join('|') === ACTS_DEF.join('|') ? undefined : vals, actsV: 2 }, 'Status: 하는 일 목록');
         card.aedit = false; return drawCard();
       }
     }
