@@ -592,3 +592,8 @@ body.loading .st-bl, .home-mode.sheet-open .st-bl { visibility: hidden; }
 .st-talk-act span { margin-left: 6px; font-size: 9.5px; opacity: .7; }
 .st-talk-act.mj { background: #fdf3f6; color: #b06f86; }
 .st-talk-act.si { background: #f1f7f4; color: #5f8a75; }
+.st-talk-in .st-send { display: grid; place-items: center; width: 44px; height: 38px; padding: 0; }
+.st-talk-act b { margin-right: 5px; font-size: 12px; }
+.st-with-seg { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); }
+/* MENU 글씨 흰 번짐 없음 */
+.home-mode .hm-side button, .home-mode .hm-side button.on { text-shadow: none; }

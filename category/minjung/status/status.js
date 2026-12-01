@@ -30,10 +30,8 @@
   document.body.appendChild(sumEl);
   const locBtn = document.createElement('button');   // 왼쪽 아래: 민정 위치
   locBtn.type = 'button'; locBtn.id = 'stLoc'; locBtn.className = 'st-loc'; locBtn.setAttribute('aria-label', '민정 위치 바꾸기');
-  const withBtn = document.createElement('button');   // 시온이랑 함께 (같이 외출)
-  withBtn.type = 'button'; withBtn.className = 'st-with';
   const blBox = document.createElement('div'); blBox.className = 'st-bl';
-  blBox.append(locBtn, withBtn); document.body.appendChild(blBox);
+  blBox.append(locBtn); document.body.appendChild(blBox);
 
   /* ---------------- 설정 ---------------- */
   const BG = [
@@ -256,7 +254,7 @@
   };
   function sumText(s) {
     const n = names();
-    if (s.mode === 'together') return '같이 외출';
+    if (s.mode === 'together') return '같이 ' + (s.ms.place === '외출' ? '외출' : s.ms.place);
     if (s.mode === 'sleep') return '자는 중';
     if (s.inSi && s.inMj) return '둘 다 집';
     if (!s.inSi && !s.inMj) return '둘 다 외출';
@@ -276,10 +274,8 @@
     // 날짜 밑 작은 줄: 둘 다 집 · 낮 · 서재
     sumEl.textContent = `${sumText(s)} · ${PH[s.ph]}${room}${s.ms.manual ? '' : ' · 자동'}`;
     // 왼쪽 아래: 민정 위치 · 하는 일 (누르면 바로 바꾸기)
-    $('#stLoc').innerHTML = `<span class="st-pl">${esc(s.mode === 'together' ? '같이 외출' : s.ms.place)}</span>${mjAct && s.inMj ? `<span class="st-pa">${esc(mjAct)}</span>` : ''}`;
+    $('#stLoc').innerHTML = `<span class="st-pl">${esc(s.ms.place + (s.mode === 'together' ? ' · 함께' : ''))}</span>${mjAct && s.inMj ? `<span class="st-pa">${esc(mjAct)}</span>` : ''}`;
     $('#stLoc').classList.toggle('out', !s.inMj);
-    withBtn.textContent = s.mode === 'together' ? '시온이랑 함께 ✓' : '시온이랑 함께';
-    withBtn.classList.toggle('on', s.mode === 'together');
     const sl = document.querySelectorAll('#slotSeg button');
     if (sl[SI]) sl[SI].textContent = short(n.si);
     if (sl[MJ]) sl[MJ].textContent = short(n.mj);
@@ -347,7 +343,15 @@
     box.style.top = Math.round(Math.min(y + 62, innerHeight - h - 14)) + 'px';
     box.style.bottom = 'auto';
   }
-  addEventListener('resize', () => setTimeout(placeDialog, 50));
+  addEventListener('resize', () => setTimeout(() => { placeDialog(); placeTalk(); }, 50));
+  // 대화창은 위쪽 끝이 캐릭터 발밑까지 (폰)
+  function placeTalk() {
+    const box = SHEETS.talk; if (!box) return;
+    if (openSheet !== 'talk' || innerWidth >= 760 || !H || !v3) { box.style.height = ''; return; }
+    const r = gl.getBoundingClientRect(); let y = 0;
+    H.chars.forEach(c => { if (!c.root.visible) return; c.root.getWorldPosition(v3); v3.y = 0; v3.project(H.camera); y = Math.max(y, r.top + (1 - v3.y) / 2 * r.height); });
+    if (y) box.style.height = Math.round(innerHeight - Math.max(y + 8, 90)) + 'px';
+  }
 
   /* ---------------- 표정 ----------------
      시온: 기분대로 · 민정(토끼): 까만 콩 ↔ 웃는 눈 랜덤 · 둘 다 침실이나 잠이면 졸린 눈
@@ -617,6 +621,7 @@
           <div class="st-prow"><input class="st-in" id="stPnew" placeholder="새 위치 (예: 카페)" maxlength="12"><button type="button" class="st-btn main st-padd" data-padd>추가</button></div></div>
         <div class="st-btns"><button class="st-btn ghost" type="button" data-pdefault>기본으로</button><button class="st-btn main" type="button" data-pdone>다 했어요</button></div>` : `
         <div class="st-f col"><div class="st-seg st-locs">${[['auto', '자동']].concat(list.map(p => [p, p])).map(([v, l]) => `<button type="button" data-loc="${esc(v)}" aria-pressed="${v === cur}">${esc(l)}</button>`).join('')}</div>
+          <div class="st-seg st-with-seg"><button type="button" data-with aria-pressed="${withOn()}">시온이랑 함께</button></div>
           <p class="st-hint">${s.ms.manual ? hm(s.ms.t0) + '에 고름' : '자동은 집'}</p></div>
         <div class="st-btns"><button class="st-btn ghost" type="button" data-pedit>목록 고치기</button><button class="st-btn main" type="button" data-x>닫기</button></div>`);
       return;
@@ -683,7 +688,14 @@
     }
   }
   locBtn.addEventListener('click', () => openExtra('loc'));
-  withBtn.addEventListener('click', () => { const on = cfg.mode === 'together'; setCfg({ mode: on ? undefined : 'together' }, on ? 'Status: 함께 끝' : 'Status: 시온이랑 함께'); apply(); });
+  // 시온이랑 함께: 집이면 시온이 집에 있는지(보통 켜짐), 밖이면 같이 외출(cfg.mode 'together')
+  const withOn = () => { const pl = placeOf(cfg.me || '집'); return pl === '집' ? cfg.si !== 'out' && cfg.mode !== 'sleep' : cfg.mode === 'together'; };
+  function toggleWith() {
+    const pl = placeOf(cfg.me || '집'), on = withOn();
+    if (pl === '집') setCfg(on ? { si: 'out', mode: undefined } : { si: undefined, mode: undefined }, on ? 'Status: 시온 외출' : 'Status: 시온이랑 함께');
+    else setCfg(on ? { mode: undefined } : { mode: 'together', si: undefined }, on ? 'Status: 함께 끝' : 'Status: 시온이랑 함께');
+    apply();
+  }
   function savePlaces(list) { setCfg({ places: list }, 'Status: 위치 목록'); }
   $('#stPop').addEventListener('click', async e => {
     if (e.target.id === 'stPop' || e.target.closest('[data-x]')) return closeCard();
@@ -695,7 +707,8 @@
     }
     if (card.kind === 'loc') {
       const b = e.target.closest('[data-loc]');
-      if (b) { const v = b.dataset.loc; setCfg(v === 'auto' ? { me: undefined, meAt: undefined } : { me: v, meAt: new Date().toISOString() }, 'Status: 민정 ' + v); closeCard(); apply(); return; }
+      if (b) { const v = b.dataset.loc, home = v === 'auto' || v === '집'; setCfg(Object.assign(v === 'auto' ? { me: undefined, meAt: undefined } : { me: v, meAt: new Date().toISOString() }, home && cfg.mode === 'together' ? { mode: undefined } : {}), 'Status: 민정 ' + v); apply(); return drawExtra(); }
+      if (e.target.closest('[data-with]')) { toggleWith(); return drawExtra(); }
       if (e.target.closest('[data-pedit]')) { card.edit = true; return drawExtra(); }
       if (e.target.closest('[data-pdone]')) { card.edit = false; return drawExtra(); }
       if (e.target.closest('[data-pdefault]')) { setCfg({ places: undefined }, 'Status: 위치 목록 기본'); return drawExtra(); }
@@ -860,7 +873,7 @@
     if (openSheet === id) { closeSheets(); return; }
     closeSheets(true);
     openSheet = id;
-    if (id === 'talk') drawTalk(true);
+    if (id === 'talk') { drawTalk(true); setTimeout(placeTalk, 330); }
     if (id === 'sit') { staging = true; sitDirty = false; sitSnap = JSON.parse(JSON.stringify(cfg)); drawSit(); }
     if (id === 'dress' && H) { [SI, MJ].forEach(i => { if (base[i] && H.face) H.face(i, base[i]); }); savedLook = lookOf(); dirty = false; drawDressBar(); dressing = true; H.presence(true, true); slotTint(); }
     SHEETS[id].classList.add('open');
@@ -898,12 +911,12 @@
       const sep = day !== lastDay ? `<p class="st-talk-day">${day}</p>` : '';
       lastDay = day;
       const me = r.from === 'me';
-      if (r.kind === 'act') return `${sep}<p class="st-talk-act ${me ? 'mj' : 'si'}"><b>${esc(short(me ? n.mj : n.si))}</b>${esc(r.text || '')}<span>${hm(d)}</span></p>`;
+      if (r.kind === 'act') return `${sep}<p class="st-talk-act ${me ? 'mj' : 'si'}"><b>${me ? '🐰' : '🐱'}</b>${esc(r.text || '')}<span>${hm(d)}</span></p>`;
       return `${sep}<div class="st-talk-row ${me ? 'mj' : 'si'}"><p class="st-talk-b">${esc(r.text || '')}</p><span class="st-talk-t">${hm(d)}</span></div>`;
     }).join('') + (thinking ? `<div class="st-talk-row si"><p class="st-talk-b wait">…</p></div>` : '');
     box.innerHTML = `<div class="hm-sheet-h"><b>대화</b><span class="hm-sp"></span><button class="hm-x" type="button" aria-label="닫기">${X_ICON}</button></div>
       <div class="st-talk-list">${items}</div>
-      <form class="st-talk-in"><textarea rows="1" maxlength="600">${esc(talkDraft)}</textarea><button type="submit" class="st-btn main"${thinking ? ' disabled' : ''}>말하기</button></form>`;
+      <form class="st-talk-in"><textarea rows="1" maxlength="600">${esc(talkDraft)}</textarea><button type="submit" class="st-btn main st-send" aria-label="보내기"${thinking ? ' disabled' : ''}><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M2.6 9.1 16.5 2.9c.7-.3 1.4.4 1.1 1.1l-6.2 13.9c-.3.7-1.3.7-1.5-.1l-1.4-5.2a1 1 0 0 0-.7-.7L2.7 10.6c-.8-.2-.8-1.2-.1-1.5z"/></svg></button></form>`;
     box.querySelector('.hm-x').addEventListener('click', () => closeSheets());
     const ta = box.querySelector('textarea'), nl = box.querySelector('.st-talk-list');
     ta.addEventListener('input', () => { talkDraft = ta.value; });
