@@ -755,7 +755,7 @@
     }
     if (card.kind === 'line') {
       el.innerHTML = head(short(n.mj), '대사 고치기') + `
-        <label class="st-f col"><span>${card.id ? '김민정 화면의 가장 최근 대사를 고쳐요' : '새 대사로 남겨요'}</span><textarea class="st-in" id="stLine" rows="3" maxlength="300">${esc(card.text || '')}</textarea></label>
+        <label class="st-f col"><span>${card.id ? '김민정 화면의 가장 최근 대사를 고쳐요' : '새 대사로 남겨요'}</span><textarea class="st-in" id="stLine" rows="3" maxlength="300" placeholder="${esc(card.text || '')}"></textarea></label>
         <div class="st-btns"><button class="st-btn ghost" type="button" data-x>닫기</button><button class="st-btn main" type="button" data-line-save>저장</button></div>`;
       return;
     }
