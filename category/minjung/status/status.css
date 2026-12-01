@@ -599,3 +599,18 @@ body.loading .st-bl, .home-mode.sheet-open .st-bl { visibility: hidden; }
 .home-mode .hm-side button, .home-mode .hm-side button.on { text-shadow: none; }
 .st-talk-b.line { border-style: dashed; }
 .st-talk-b.line b { display: block; margin-bottom: 2px; font-size: 10px; font-weight: 700; color: #b06f86; }
+/* 꾸미기: 캐릭터 크기 (둘이 같이 · PC/모바일 따로) */
+.st-size { display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-bottom: 1px solid var(--line); background: var(--card); font-size: 11px; color: var(--muted); }
+.st-size span { flex: none; }
+.st-size input { flex: 1; min-width: 0; accent-color: #e9a5bb; }
+.st-size b { flex: none; width: 38px; text-align: right; font-weight: 400; color: var(--ink); }
+@media (min-width: 760px) {
+  /* PC: 날짜 밑 줄 살짝 띄우기 */
+  .st-sumline { top: calc(47px + env(safe-area-inset-top)); }
+  /* PC: 창 열렸을 때 검은 여백 대신 밝은 바탕 + 미리보기 오른쪽 아래에 메뉴를 펼쳐 둠 (바로 다른 창으로) */
+  html:has(body.home-mode.sheet-open), body.home-mode.sheet-open { background: #f6eef0; }
+  .home-mode.sheet-open .hm-side { display: flex; right: calc(var(--sheet-w) + 28px + 18px); bottom: calc(22px + env(safe-area-inset-bottom)); z-index: 31; }
+  .home-mode.sheet-open .hm-menu-list[hidden] { display: flex; }
+  .home-mode.sheet-open .hm-menu-btn { display: none; }
+  .home-mode.sheet-open .hm-side button.on { color: #b0708a; font-weight: 700; }
+}

@@ -230,6 +230,7 @@
   }
   function apply(force) {
     const s = situation();
+    reCam();
     window.HOME_PHASE = s.ph;
     if (H) {
       if (H.GS.bg !== s.bg) H.set('bg', s.bg);
@@ -343,7 +344,7 @@
     box.style.top = Math.round(Math.min(y + 62, innerHeight - h - 14)) + 'px';
     box.style.bottom = 'auto';
   }
-  addEventListener('resize', () => setTimeout(() => { placeDialog(); placeTalk(); }, 50));
+  addEventListener('resize', () => setTimeout(() => { placeDialog(); placeTalk(); reCam(); drawSize(); }, 50));
   // 대화창은 위쪽 끝이 캐릭터 발밑까지 (폰)
   function placeTalk() {
     const box = SHEETS.talk; if (!box) return;
@@ -835,8 +836,22 @@
     b.querySelector('.st-dirty').textContent = dirty ? '저장 안 한 게 있어요' : '';
     b.querySelectorAll('button').forEach(x => { x.disabled = !dirty; });
   }
+  // 캐릭터 크기 (둘이 같이, PC·모바일 따로): settings.status.size = { pc, mo } (%), 꾸미기에서 '저장'해야 저장
+  const SIZE_DEF = { pc: 86, mo: 100 };
+  const dev = () => innerWidth >= 760 ? 'pc' : 'mo';
+  let sizeDraft = null;
+  const sizeOf = k => { const v = (sizeDraft || cfg.size || {})[k]; return v >= 50 && v <= 150 ? v : SIZE_DEF[k]; };
+  window.HOME_ZOOM = () => 100 / sizeOf(dev());
+  function reCam() { if (H && H.placeCamera) H.placeCamera(); }
+  function drawSize() {
+    const b = SHEETS.dress && SHEETS.dress.querySelector('.st-size'); if (!b) return;
+    const k = dev(), v = sizeOf(k);
+    b.querySelector('span').textContent = '크기 · ' + (k === 'pc' ? 'PC' : '모바일');
+    b.querySelector('input').value = v; b.querySelector('b').textContent = v + '%';
+  }
   function saveLook() {
     if (!H) return;
+    if (sizeDraft) { setCfg({ size: sizeDraft }, 'Status: 캐릭터 크기'); sizeDraft = null; }
     const lk = lookOf();
     if (P && P.look) P.look(lk);
     savedLook = JSON.parse(JSON.stringify(lk)); dirty = false; drawDressBar();
@@ -845,6 +860,7 @@
   function revertLook(quiet) {
     if (!H || !dirty || !savedLook) return;
     H.reset(savedLook);
+    if (sizeDraft) { sizeDraft = null; reCam(); drawSize(); }
     [SI, MJ].forEach(i => { if (savedLook.c[i]) base[i] = pickF(savedLook.c[i]); });
     dirty = false; drawDressBar();
     if (!quiet) say('', '저장 안 해서 원래 모습으로 되돌렸어요.', -1);
@@ -869,6 +885,14 @@
     bar.className = 'st-dress-bar';
     bar.innerHTML = '<span class="st-dirty"></span><button type="button" class="st-btn ghost" data-revert>되돌리기</button><button type="button" class="st-btn main" data-savelook>저장</button>';
     SHEETS.dress.querySelector('.hm-sheet-h').after(bar);
+    const sz = document.createElement('label');
+    sz.className = 'st-size';
+    sz.innerHTML = '<span></span><input type="range" min="60" max="130" step="2"><b></b>';
+    bar.after(sz);
+    sz.querySelector('input').addEventListener('input', e => {
+      sizeDraft = Object.assign({ pc: sizeOf('pc'), mo: sizeOf('mo') }, { [dev()]: +e.target.value });
+      reCam(); drawSize(); dirty = true; drawDressBar();
+    });
     bar.addEventListener('click', e => { if (e.target.closest('[data-savelook]')) saveLook(); if (e.target.closest('[data-revert]')) revertLook(true); });
   }
   function showSheet(id) {
@@ -877,6 +901,7 @@
     openSheet = id;
     if (id === 'talk') { drawTalk(true); setTimeout(placeTalk, 330); }
     if (id === 'sit') { staging = true; sitDirty = false; sitSnap = JSON.parse(JSON.stringify(cfg)); drawSit(); }
+    if (id === 'dress') drawSize();
     if (id === 'dress' && H) { [SI, MJ].forEach(i => { if (base[i] && H.face) H.face(i, base[i]); }); savedLook = lookOf(); dirty = false; drawDressBar(); dressing = true; H.presence(true, true); slotTint(); }
     SHEETS[id].classList.add('open');
     document.body.classList.add('sheet-open');
