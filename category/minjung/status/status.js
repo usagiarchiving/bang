@@ -26,7 +26,7 @@
   const X_ICON = '<svg viewBox="0 0 24 24" width="14" height="14"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.6"><path d="M19 5L5 19"/><path d="M19 19L5 5"/></g></svg>';
   const gl = $('#gl');
   const sumEl = document.createElement('p');   // 오른쪽 위 날짜 밑 작은 줄
-  sumEl.className = 'st-sumline'; sumEl.addEventListener('click', () => showSheet('sit'));
+  sumEl.className = 'st-sumline'; sumEl.addEventListener('click', () => openExtra('loc'));   // 날짜 밑 줄을 누르면 바로 민정 위치 바꾸기
   document.body.appendChild(sumEl);
   const locBtn = document.createElement('button');   // 왼쪽 아래: 민정 위치
   locBtn.type = 'button'; locBtn.id = 'stLoc'; locBtn.className = 'st-loc'; locBtn.setAttribute('aria-label', '민정 위치 바꾸기');
@@ -547,7 +547,7 @@
   }
 
   /* ---------------- 시온 AI: 지금 뭐 하는지 · 한마디 · 기분 ---------------- */
-  async function askSion(why) {
+  async function askSion(why, pre) {
     if (!P || !P.ai || thinking) return;
     if (!P.ai.hasToken()) { say('', 'GitHub 토큰이 있어야 시온한테 물어볼 수 있어요.', -1); return; }
     const s = situation(), n = names(), before = (ai().sion || {}).at || '';
@@ -556,13 +556,16 @@
       await P.ai.write('Status: ' + (why || '시온 상태'), st => {
         st.ctx = { gapH: Math.round(gapH), mode: s.mode, me: s.inMj ? 'home' : 'out', place: s.ms.place, si: s.inSi ? 'home' : 'out', ph: s.ph, bg: (BG.find(b => b[0] === s.bg) || [0, ''])[1], weather: wx ? `${wx.d} ${wx.t}°` : '', at: new Date().toISOString() };
         if (s.my.auto) st.me = { acts: s.my.acts, etc: '', at: new Date().toISOString(), auto: true };   // 캘린더에서 자동으로 고른 것도 시온이 알게
+        if (pre) pre(st);
       });
+      if (openSheet === 'talk') drawTalk();
       await P.ai.run();
     } catch (e) { console.error(e); }
     thinking = false;
     const st = ai();
     if (st.sion && st.sion.at && st.sion.at !== before) { apply(); say(n.si, st.sion.line || '…', SI); onNewSion(); }
-    else { apply(); say('', '시온이 대답을 못 했어요. 잠시 뒤 다시 꾹 눌러 주세요.', -1); }
+    else { apply(); say('', '시온이 대답을 못 했어요. 잠시 뒤 다시 해 주세요.', -1); }
+    if (openSheet === 'talk') drawTalk();
   }
 
   /* ---------------- 꾹 누르면 상태 카드 ---------------- */
@@ -808,7 +811,7 @@
   const sseg = $('#slotSeg'); if (sseg) sseg.addEventListener('click', () => setTimeout(slotTint, 0));
 
   /* ---------------- 올라오는 창 (상황 · 놀이 · 꾸미기) ---------------- */
-  const SHEETS = { sit: $('#hmSit'), play: $('.controls'), dress: $('.menu') };
+  const SHEETS = { sit: $('#hmSit'), play: $('.controls'), dress: $('.menu'), talk: $('#hmTalk') };
   let openSheet = null;
   function header(el, title) {
     const h = document.createElement('div');
@@ -830,6 +833,7 @@
     if (openSheet === id) { closeSheets(); return; }
     closeSheets(true);
     openSheet = id;
+    if (id === 'talk') drawTalk(true);
     if (id === 'sit') { staging = true; sitDirty = false; sitSnap = JSON.parse(JSON.stringify(cfg)); drawSit(); }
     if (id === 'dress' && H) { [SI, MJ].forEach(i => { if (base[i] && H.face) H.face(i, base[i]); }); savedLook = lookOf(); dirty = false; drawDressBar(); dressing = true; H.presence(true, true); slotTint(); }
     SHEETS[id].classList.add('open');
@@ -852,6 +856,40 @@
   const setMenu = open => { menuList.hidden = !open; menuBtn.setAttribute('aria-expanded', String(open)); menuBtn.classList.toggle('on', open); };
   menuBtn.addEventListener('click', () => setMenu(menuList.hidden));
   menuList.addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b && SHEETS[b.dataset.open]) { setMenu(false); showSheet(b.dataset.open); } });
+
+  /* ---------------- 대화 창: 같이 있을 때 옆에서 직접 하는 말 (letters.json status.talk) ---------------- */
+  // 메시지(문자)와는 따로 — 시온 AI는 둘 다 같은 기억으로 봄. 같이 있을 때 점심·저녁·밤·새벽 선톡도 여기로 와요.
+  let talkDraft = '';
+  function drawTalk(jump) {
+    const box = SHEETS.talk;
+    if (!box) return;
+    const n = names(), rows = (ai().talk || []).slice(-80);
+    const list = box.querySelector('.st-talk-list'), keep = list && list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+    let lastDay = '';
+    const items = rows.map(r => {
+      const d = new Date(r.at), day = `${d.getMonth() + 1}월 ${d.getDate()}일`;
+      const sep = day !== lastDay ? `<p class="st-talk-day">${day}</p>` : '';
+      lastDay = day;
+      const me = r.from === 'me';
+      return `${sep}<div class="st-talk-row ${me ? 'mj' : 'si'}">${me ? '' : `<span class="st-talk-who">${esc(short(n.si))}</span>`}<p class="st-talk-b">${esc(r.text || '')}</p><span class="st-talk-t">${hm(d)}</span></div>`;
+    }).join('') + (thinking ? `<div class="st-talk-row si"><span class="st-talk-who">${esc(short(n.si))}</span><p class="st-talk-b wait">…</p></div>` : '');
+    box.innerHTML = `<div class="hm-sheet-h"><b>대화</b><span class="hm-sub">옆에서 말하기</span><span class="hm-sp"></span><button class="hm-x" type="button" aria-label="닫기">${X_ICON}</button></div>
+      <div class="st-talk-list">${items || '<p class="st-talk-empty">아직 나눈 말이 없어요.<br>같이 있을 때 옆에서 말을 걸어 봐요.</p>'}</div>
+      <form class="st-talk-in"><textarea rows="1" maxlength="600" placeholder="${esc(short(n.si))}한테 말하기">${esc(talkDraft)}</textarea><button type="submit" class="st-btn main"${thinking ? ' disabled' : ''}>말하기</button></form>`;
+    box.querySelector('.hm-x').addEventListener('click', () => closeSheets());
+    const ta = box.querySelector('textarea'), nl = box.querySelector('.st-talk-list');
+    ta.addEventListener('input', () => { talkDraft = ta.value; });
+    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover: hover)').matches) { e.preventDefault(); sendTalk(); } });
+    box.querySelector('form').addEventListener('submit', e => { e.preventDefault(); sendTalk(); });
+    if (jump || keep) nl.scrollTop = nl.scrollHeight;
+  }
+  function sendTalk() {
+    const text = talkDraft.trim();
+    if (!text || thinking) return;
+    if (!P || !P.ai || !P.ai.hasToken()) { say('', 'GitHub 토큰이 있어야 시온이랑 대화할 수 있어요.', -1); return; }
+    talkDraft = '';
+    askSion('대화', st => { st.talk = (st.talk || []).concat([{ id: 'm' + Date.now().toString(36), from: 'me', text, at: new Date().toISOString() }]).slice(-200); });
+  }
 
   /* ---------------- 상황 창 ---------------- */
   function chips(name, opts, cur) {

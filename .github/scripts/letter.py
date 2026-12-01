@@ -407,10 +407,13 @@ def enforce_bubbles(parts, limit=4):
 def chat_history(store, n=24, days=3):
     """최근 대화 — 단기 기억 위주: 최근 days일 안의 것만, 최대 n개"""
     cut = (now() - timedelta(days=days)).isoformat()
-    rows = [r for r in store['chat'] if r['at'] >= cut][-n:]
+    talk = [dict(r, _talk=True) for r in ((store.get('status') or {}).get('talk') or []) if r.get('at')]
+    rows = sorted([r for r in store['chat'] + talk if r['at'] >= cut], key=lambda r: r['at'])[-n:]
     who = lambda r: '시온' if r['from'] == 'ai' else '민정'
 
     def line(r):
+        if r.get('_talk'):   # 같은 집에서 옆에서 직접 한 말 (Status)
+            return f"[{r['at'][5:16].replace('T', ' ')}] (옆에서) {who(r)}: {r.get('text') or ''}"
         if r.get('kind') == 'call':   # 통화 기록
             what = '부재중 전화' if r.get('status') == 'missed' else f"통화 {r.get('text', '')}"
             return f"[{r['at'][5:16].replace('T', ' ')}] ({who(r)}이(가) 건 {what})"
@@ -666,6 +669,24 @@ def make_memory(store, cfg, day, new_body):
 
 
 # ---------------------------------------------------------------- 아침·점심·저녁 메시지
+def together():
+    """지금 민정이랑 시온이 같이 있는지 — Status 설정(민정 위치 기본 집, 시온 기본 집, '시온이랑 함께')"""
+    st = ((load('minjung/minjung.json', {}) or {}).get('settings') or {}).get('status') or {}
+    if st.get('mode') == 'together':
+        return 'out'
+    place = {'home': '집', 'out': '외출'}.get(st.get('me'), st.get('me')) or '집'
+    return 'home' if place == '집' and st.get('si') != 'out' else ''
+
+
+def together_note():
+    w = together()
+    if w == 'home':
+        return '# 지금 상황\n민정이랑 같은 집에 같이 있어. 문자를 받았어도 옆에 있으니 떨어져 있는 말투(보고 싶다, 언제 와)는 쓰지 마.\n\n'
+    if w == 'out':
+        return '# 지금 상황\n민정이랑 같이 외출해 있어 (옆에 있음).\n\n'
+    return ''
+
+
 def make_message(store, cfg, slot):
     t = now()
     day = t.strftime('%Y-%m-%d')
@@ -676,6 +697,24 @@ def make_message(store, cfg, slot):
     if any(r.get('slot') == slot and r['at'][:10] == day for r in store['chat']):
         print(f'{day} {SLOTS[slot]} 메시지는 이미 있어요.')
         return None
+    w = together()
+    if w and slot in ('lunch', 'evening', 'night', 'dawn'):
+        talk = (store.get('status') or {}).get('talk') or []
+        if any(r.get('slot') == slot and r['at'][:10] == day for r in talk):
+            print(f'{day} {SLOTS[slot]} Status 말 걸기는 이미 있어요.')
+            return None
+        prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. 민정이랑 {'같은 집에' if w == 'home' else '같이 외출해서'} 옆에 있어. "
+                  f"{SLOTS[slot]} 무렵이라 문자 대신 옆에서 먼저 말을 걸어.\n"
+                  f"{P(cfg, slot, '')}\n\n# 기억\n{memory(store)}\n\n# 최근 대화\n{chat_history(store, 10, days=0.5) or '(없음)'}\n\n"
+                  f"# 오늘 지금까지 민정의 기록\n{clip(gather(day, upto=t.strftime('%H:%M')), 1200) or '(아직 없음)'}\n\n"
+                  f"{('# Status 대사 예시' + chr(10) + clip(P(cfg, 'status'), 800) + chr(10) + chr(10)) if P(cfg, 'status') else ''}"
+                  "# 쓰는 법\n- 옆에서 하는 말 한두 문장만. 괄호·행동 묘사 없이.")
+        text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=2048, think=TH(cfg, 'status'))
+        line = re.sub(r'\s{2,}', ' ', re.sub(r'[(（][^)）]*[)）]', '', clean(text)).replace('\n', ' ')).strip()
+        if not line:
+            return None
+        at = stamp(t)
+        return {'status_talk': [{'id': new_id('t'), 'from': 'ai', 'text': line, 'at': at, 'slot': slot, 'model': model}], 'status_line': {'line': line, 'at': at, 'model': model}}
     yesterday = (t - timedelta(days=1)).strftime('%Y-%m-%d')
     focus = P(cfg, slot, {'lunch': '점심 무렵 안부.', 'evening': '저녁 안부.', 'night': '밤 안부.', 'dawn': '새벽에 문득.', 'tripam': '여행 중인 민정에게 아침 연락.'}.get(slot, ''))
     prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. 민정에게 {SLOTS[slot]} 메시지를 먼저 보내 (선톡).\n{focus}\n"
@@ -986,6 +1025,7 @@ def make_chat(store, cfg):
     imgs = new_photos(chat)   # 먼저 표시해 둬야 대화 기록에 '아래 첨부'가 붙음
     ringing = any(c.get('status') in ('ringing', 'live') for c in store.get('calls') or [])
     prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. 민정이 메시지를 보냈어. 이어서 답장해.\n\n"
+              f"{together_note()}"
               f"{trip_note(cfg, day)}"
               f"# 기억\n{memory(store)}\n\n"
               f"# 오늘 민정의 기록 (참고)\n{clip(gather(day, upto=t.strftime('%H:%M')), 2500) or '(아직 없음)'}\n\n"
@@ -1061,6 +1101,8 @@ def make_status(store, cfg):
     etc = (me.get('etc') or '').strip() if fresh_me else ''
     log = '\n'.join(f"[{x.get('at', '')[11:16]}] 시온: {x.get('act', '')} ({STATUS_MOODS.get(x.get('mood'), '')}) — {x.get('line', '')}" for x in (st.get('log') or [])[-6:]) or '(없음)'
     ex = P(cfg, 'status')
+    talk = st.get('talk') or []
+    said = talk[-1] if talk and talk[-1].get('from') == 'me' else None   # 대화창에서 민정이 방금 한 말 (아직 대답 안 함)
     prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. 민정이 'Status'(둘이 사는 작은 3D 집) 화면을 보고 있어.\n\n"
               f"# 지금 상황\n- 장소: {STATUS_PLACE.get(ctx.get('mode'), '집')} · 방: {ctx.get('bg') or '-'} · 시간대: {({'day': '낮', 'eve': '저녁', 'night': '밤'}).get(ctx.get('ph'), '-')} · 날씨: {ctx.get('weather') or '-'}\n"
               f"- 시온: {where(ctx.get('si', 'home'))}\n- 민정: {where(ctx.get('me', 'home'))}{(' (' + ctx['place'] + ')') if ctx.get('place') and ctx.get('place') not in ('집', '외출') else ''} · 지금 하는 일: {doing}\n"
@@ -1073,6 +1115,7 @@ def make_status(store, cfg):
               f"# 최근 메시지\n{chat_history(store, 8, days=1) or '(없음)'}\n\n"
               f"# 최근 Status (같은 걸 반복하지 말 것)\n{log}\n\n"
               f"{('# Status 대사 예시 (말투 참고)' + chr(10) + clip(ex, 1200) + chr(10) + chr(10)) if ex else ''}"
+              f"{('# 민정이 방금 옆에서 한 말 (여기에 대답해)' + chr(10) + said['text'] + chr(10) + chr(10)) if said else ''}"
               "# 할 일\n시온이 지금 뭘 하고 있는지 자연스럽게 정하고, 민정에게 지금 건넬 말을 해. "
               "민정이 하는 일에 맞춰 옆에서 같이 하거나 챙겨 줘도 되고, 자기 일을 하고 있어도 돼. 행동은 자유롭게 정해. 지시사항이 있으면 따라.\n"
               f"그리고 지금 시온의 기분을 하나 골라 (시온은 차분한 편이라 대부분 calm, happy는 정말 행복할 때만): {', '.join(f'{k}={v}' for k, v in STATUS_MOODS.items())}\n"
@@ -1092,7 +1135,9 @@ def make_status(store, cfg):
         print('비어 있는 답이에요.')
         return None
     out = {'act': act, 'line': line or '…', 'mood': j.get('mood') if j.get('mood') in STATUS_MOODS else 'calm', 'at': stamp(t), 'model': model}
-    return {'status': out}
+    if not said:   # 들어올 때마다 하는 한마디는 대화 기록엔 안 남김 (대화창에서 말 걸었을 때만)
+        return {'status': out}
+    return {'status': out, 'status_talk': [{'id': new_id('t'), 'from': 'ai', 'text': out['line'], 'at': out['at'], 'model': model, 're': said.get('id')}]}
 
 
 # ---------------------------------------------------------------- 통화를 끊은 뒤: 통화 내용을 이어서 메시지
@@ -1218,6 +1263,13 @@ def apply(store, patch):
         st = store.setdefault('status', {})
         st['sion'] = patch['status']
         st['log'] = ((st.get('log') or []) + [patch['status']])[-30:]
+    if patch.get('status_talk'):
+        st = store.setdefault('status', {})
+        ids = {r.get('id') for r in st.get('talk') or []}
+        st['talk'] = ((st.get('talk') or []) + [r for r in patch['status_talk'] if r['id'] not in ids])[-200:]
+    if patch.get('status_line'):
+        st = store.setdefault('status', {})
+        st['sion'] = dict(st.get('sion') or {}, **patch['status_line'])
     lt = patch.get('letter')
     if lt:
         old = store['letters'].get(lt['date'])
@@ -1322,6 +1374,8 @@ def notices_of(patch, cfg):
         out += [{'title': title, 'body': '사진' if PHOTO.fullmatch(t) else clip(t, 180), 'tab': 'Notice', 'tag': f"sion-am-{b['date']}-{i}"} for i, t in enumerate(sion_lines(b))]
     out += [{'title': title, 'body': '사진' if PHOTO.fullmatch(r['text']) else clip(r['text'], 180), 'tab': 'Message', 'tag': 'sion-' + r['id']}
             for r in patch.get('chat') or [] if r['from'] == 'ai']
+    out += [{'title': title, 'body': '(옆에서) ' + clip(r['text'], 170), 'tab': 'Status', 'tag': 'sion-' + r['id']}
+            for r in patch.get('status_talk') or [] if r['from'] == 'ai' and r.get('slot')]
     if patch.get('letter'):
         out.append({'title': title, 'body': '편지가 도착했어요 ♡', 'tab': 'Letter', 'tag': 'sion-letter'})
     if patch.get('reply'):
