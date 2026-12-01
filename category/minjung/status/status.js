@@ -274,7 +274,7 @@
     // 날짜 밑 작은 줄: 둘 다 집 · 낮 · 서재
     sumEl.textContent = `${sumText(s)} · ${PH[s.ph]}${room}${s.ms.manual ? '' : ' · 자동'}`;
     // 왼쪽 아래: 민정 위치 · 하는 일 (누르면 바로 바꾸기)
-    $('#stLoc').innerHTML = `<span class="st-pl">${esc(s.ms.place + (s.mode === 'together' ? ' · 함께' : ''))}</span>${mjAct && s.inMj ? `<span class="st-pa">${esc(mjAct)}</span>` : ''}`;
+    $('#stLoc').innerHTML = `<span class="st-pl">${esc(s.ms.place)}</span>${mjAct && s.inMj ? `<span class="st-pa">${esc(mjAct)}</span>` : ''}`;
     $('#stLoc').classList.toggle('out', !s.inMj);
     const sl = document.querySelectorAll('#slotSeg button');
     if (sl[SI]) sl[SI].textContent = short(n.si);
