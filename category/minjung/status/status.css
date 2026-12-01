@@ -614,3 +614,15 @@ body.loading .st-bl, .home-mode.sheet-open .st-bl { visibility: hidden; }
   .home-mode.sheet-open .hm-menu-btn { display: none; }
   .home-mode.sheet-open .hm-side button.on { color: #b0708a; font-weight: 700; }
 }
+/* MENU 글씨 더 잘 보이게 (흰 번짐 없이 진하게) */
+.home-mode .hm-side button, .home-mode .hm-side button.on { color: #3a2f33; font-size: 12px; font-weight: 700; text-shadow: none;
+  padding: 5px 11px; border-radius: 12px; background: rgba(255, 253, 253, .9); box-shadow: 0 2px 8px rgba(60, 30, 40, .12); }
+.hm-menu-list { gap: 5px; }
+.home-mode .hm-menu-btn { margin-top: 3px; letter-spacing: .1em; }
+.home-mode .hm-menu-btn.on, .home-mode.sheet-open .hm-side button.on { color: #c2577d; }
+/* 놀이 → 상호작용 */
+.st-inter { padding: 4px 14px 10px; border-bottom: 1px solid var(--line); }
+.st-inter .hm-h { margin: 8px 0 2px; }
+.st-gap { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.st-gap input { width: 64px; height: 30px; padding: 0 8px; border-radius: 3px; border: 1px solid var(--line2); background: #fff; color: var(--ink); font: inherit; font-size: 12px; }
+.st-gap i { font-style: normal; }

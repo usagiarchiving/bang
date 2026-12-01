@@ -455,12 +455,18 @@
     if (a.some(x => ['취미', '마음'].includes(x))) return ['싱글벙글', '신바람', '상상'];
     return ['안녕!', '해피', '응?', '싱글벙글', '왁!'].concat(s.ph === 'night' ? ['하품'] : []);
   }
+  // 상호작용(자동 리액션) 간격: 놀이 → 상호작용 (settings.status.reactGap = [최소, 최대] 초, 기본 40~70)
+  const GAP_DEF = [40, 70];
+  const gapOf = () => { const g = cfg.reactGap; return Array.isArray(g) && g[0] >= 10 && g[1] >= g[0] && g[1] <= 600 ? g : GAP_DEF; };
+  let idleT = 0;
   function idleLoop() {
-    setTimeout(idleLoop, 50000 + Math.random() * 50000);
+    clearTimeout(idleT);
+    const [a, b] = gapOf();
+    idleT = setTimeout(idleLoop, (a + Math.random() * (b - a)) * 1000);
     if (!H || openSheet || !$('#stPop').hidden || document.hidden) return;
     const s = situation();
     if (s.mode === 'sleep') { if (s.inSi && Math.random() < 0.3) react(SI, '쿨쿨', 1, true); return; }
-    if (cfg.autoReact !== false && Math.random() < 0.4) {
+    if (cfg.autoReact !== false) {
       const both = s.inSi && s.inMj;
       const who = both ? (Math.random() < 0.6 ? SI : MJ) : s.inSi ? SI : s.inMj ? MJ : -1;
       if (who < 0) return;
@@ -606,7 +612,7 @@
   function openCard(who) {
     closeSheets(true);
     const st = ai(), s = situation(), me = st.me || {};
-    card = { who, tab: 'state', acts: new Set(s.my.auto ? s.my.acts : (me.acts || [])), etc: s.my.auto ? '' : (me.etc || ''), note: st.sion_note || '' };
+    card = { who, tab: 'state', acts: new Set(s.my.auto ? s.my.acts : (me.acts || [])), etc: s.my.auto ? '' : (me.etc || ''), memo: s.my.auto ? '' : (me.memo || ''), note: st.sion_note || '' };
     if (card.etc) card.acts.add('etc.');
     drawCard();
     $('#stPop').hidden = false;
@@ -681,6 +687,7 @@
         <div class="st-f col"><span>하는 일 (여러 개)</span><div class="st-chips">${actList().map(a => `<button type="button" data-act="${esc(a)}" aria-pressed="${card.acts.has(a)}">${esc(a)}</button>`).join('')}</div>
           <p class="st-hint">${s.my.auto ? (calNow.length ? `캘린더에서 지금: ${esc(calNow.join(', '))} → 자동으로 골라 뒀어요` : '캘린더에 지금 진행 중인 일이 없어요') : '직접 고른 게 3시간 동안 먼저 보여요'} · ATracker Sleep은 숙면</p></div>
         <label class="st-f col"${card.acts.has('etc.') ? '' : ' hidden'} id="stEtcBox"><span>etc. — 직접 쓰기 (시온이 읽고 알아서 판단해요)</span><textarea class="st-in" id="stEtc" rows="2" maxlength="200" placeholder="예: 과제 마감이라 예민함, 말 걸면 짧게 대답할 듯">${esc(card.etc)}</textarea></label>
+        <label class="st-f col"><span>메모</span><textarea class="st-in" id="stMemo" rows="2" maxlength="300">${esc(card.memo || '')}</textarea></label>
         <div class="st-btns"><button class="st-btn ghost" type="button" data-aedit>목록 고치기</button><button class="st-btn main" type="button" data-save-me>저장하고 시온한테 알리기</button></div>`;
     } else {
       const sio = st.sion || {}, m = mood();
@@ -788,12 +795,12 @@
       return;
     }
     if (e.target.closest('[data-save-me]')) {
-      const acts = [...card.acts], etc = acts.includes('etc.') ? ($('#stEtc').value || '').trim() : '';
+      const acts = [...card.acts], etc = acts.includes('etc.') ? ($('#stEtc').value || '').trim() : '', memo = (($('#stMemo') || {}).value || '').trim();
       closeCard();
       if (!P || !P.ai) return;
-      P.ai.local(st => { st.me = { acts, etc, at: new Date().toISOString() }; });
+      P.ai.local(st => { st.me = Object.assign({ acts, etc, at: new Date().toISOString() }, memo ? { memo } : {}); });
       apply();
-      const what = acts.filter(a => a !== 'etc.').concat(etc ? [etc] : []).join(' · ') || '쉬는 중';
+      const what = (acts.filter(a => a !== 'etc.').concat(etc ? [etc] : []).join(' · ') || '쉬는 중') + (memo ? ' — ' + memo : '');
       askSion('민정 하는 일', st => { st.talk = (st.talk || []).concat([{ id: 'a' + Date.now().toString(36), from: 'me', kind: 'act', text: what, at: new Date().toISOString() }]).slice(-200); });
       return;
     }
@@ -817,7 +824,7 @@
     if (!v || old === '집' || list.some((x, k) => k !== i && x === v)) { e.target.value = old; return; }
     list[i] = v; savePlaces(list); if (cfg.me === old) setCfg({ me: v }); apply();
   });
-  $('#stPop').addEventListener('input', e => { if (!card) return; if (e.target.id === 'stEtc') card.etc = e.target.value; if (e.target.id === 'stNote') card.note = e.target.value; });
+  $('#stPop').addEventListener('input', e => { if (!card) return; if (e.target.id === 'stEtc') card.etc = e.target.value; if (e.target.id === 'stMemo') card.memo = e.target.value; if (e.target.id === 'stNote') card.note = e.target.value; });
 
   /* ---------------- 꾸민 모습 저장 (bg·누가 보일지·잠깐 바뀐 눈은 빼고) ---------------- */
   const SKIP = new Set(['bg', 'duo', 'slot', 'who', 'reclen']);
@@ -881,7 +888,31 @@
     h.querySelector('.hm-x').addEventListener('click', () => closeSheets());
     el.prepend(h);
   }
-  if (SHEETS.play) header(SHEETS.play, '놀이');
+  if (SHEETS.play) {
+    header(SHEETS.play, '놀이');
+    const box = document.createElement('section');
+    box.className = 'st-inter';
+    SHEETS.play.querySelector('.hm-sheet-h').after(box);
+    const draw = () => {
+      const [a, b] = gapOf(), on = cfg.autoReact !== false;
+      box.innerHTML = `<p class="hm-h">상호작용</p>
+        <div class="hm-row"><span>자동</span><div>${chips('autoReact', [['on', '켜기'], ['off', '끄기']], on ? 'on' : 'off')}</div></div>
+        <div class="hm-row"><span>간격</span><div class="st-gap"><input type="number" inputmode="numeric" min="10" max="600" step="5" data-gap="0" value="${a}"><i>~</i><input type="number" inputmode="numeric" min="10" max="600" step="5" data-gap="1" value="${b}"><i>초</i></div></div>`;
+    };
+    draw();
+    box.addEventListener('click', e => {
+      const c = e.target.closest('.hm-chips button'); if (!c) return;
+      setCfg({ autoReact: c.dataset.v === 'off' ? false : undefined }, 'Status: 자동 리액션 ' + c.textContent); draw();
+    });
+    box.addEventListener('change', e => {
+      if (!e.target.dataset.gap) return;
+      const g = gapOf().slice(), i = +e.target.dataset.gap; let v = Math.round(+e.target.value);
+      if (!(v >= 10)) v = GAP_DEF[i]; v = Math.min(600, v); g[i] = v;
+      if (g[0] > g[1]) { if (i === 0) g[1] = g[0]; else g[0] = g[1]; }
+      setCfg({ reactGap: g[0] === GAP_DEF[0] && g[1] === GAP_DEF[1] ? undefined : g }, 'Status: 상호작용 간격 ' + g.join('~') + '초');
+      draw(); idleLoop();
+    });
+  }
   if (SHEETS.dress) {
     header(SHEETS.dress, '꾸미기');
     const bar = document.createElement('div');
@@ -981,8 +1012,6 @@
         <p class="hm-why">시간대: ${PH[s.ph]}${sun ? ` (해 뜸 ${hm(sun.rise)} · 해 짐 ${hm(sun.set)})` : ''}</p></div></div>
       <div class="hm-row"><span>방</span><div>${chips('byAct', [['on', '하는 일에 맞춰'], ['off', '상황별 배경대로']], cfg.byAct === false ? 'off' : 'on')}
         <p class="hm-why">숙면 → 침실, 공부·작업·독서 → 서재, etc.에 요리·밥 → 부엌 (집에 있을 때)</p></div></div>
-      <div class="hm-row"><span>리액션</span><div>${chips('autoReact', [['on', '자동으로'], ['off', '끄기']], cfg.autoReact === false ? 'off' : 'on')}
-        <p class="hm-why">50~100초마다 기분·하는 일에 맞춰 리액션하고, 둘이 있으면 서로 받아쳐요 (태그 없이).</p></div></div>
       <p class="hm-h">상황별 배경</p>
       <div class="hm-map">${SITS.map(([k, l]) => `<label class="${k === s.key ? 'now' : ''}" for="hm-map-${k}">${esc(l)}${k === s.key ? ' · 지금' : ''}</label>
         <select id="hm-map-${k}" data-map="${k}">${BG.map(([v, nm]) => `<option value="${v}"${v === map[k] ? ' selected' : ''}>${esc(nm)}</option>`).join('')}</select>`).join('')}</div>
@@ -1061,7 +1090,7 @@
       const s = situation(), sio = ai().sion || {};
       if (s.inSi && P && P.ai && P.ai.hasToken() && !(sio.at && Date.now() - Date.parse(sio.at) < 3600000)) askSion('시온 상태');
     });
-    setTimeout(idleLoop, 20000);
+    idleT = setTimeout(idleLoop, 20000);
     if (ABSENT) setTimeout(() => react(SI, '한숨'), 1900);
     setInterval(() => { const s2 = situation(), sio = ai().sion || {}; if (!document.hidden && s2.inSi && !thinking && !(sio.at && Date.now() - Date.parse(sio.at) < 3600000)) askSion('시온 상태'); }, 10 * 60000);
     setInterval(() => apply(), 60000);
