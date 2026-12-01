@@ -428,11 +428,19 @@
     H.chars.forEach(c => { if (!c.root.visible) return; c.root.getWorldPosition(v3); v3.y = 0; v3.project(H.camera); y = Math.max(y, r.top + (1 - v3.y) / 2 * r.height); });
     if (!y) { box.style.top = ''; box.style.bottom = ''; return; }
     const h = box.offsetHeight || 80;
-    const land = matchMedia('(orientation: landscape) and (max-height: 520px)').matches;   // 폰 가로: 아래 홈 바 피해서 조금 위로
-    box.style.top = Math.round(Math.min(y + (land ? 40 : 62), innerHeight - h - (land ? 30 : 14))) + 'px';
+    // 대사 3줄까지는 그 자리 그대로, 4·5줄이면 3줄일 때 자리를 가운데로 위아래 똑같이 늘어남
+    let extra = 0;
+    box.querySelectorAll('.hm-say').forEach(el => {
+      if (!el.offsetParent) return;
+      const lh = parseFloat(getComputedStyle(el).lineHeight) || 20, lines = Math.round(el.scrollHeight / lh);
+      extra = Math.max(extra, Math.max(0, Math.min(lines, 5) - 3) * lh);
+    });
+    const h3 = h - extra, top3 = Math.min(y + 62, innerHeight - h3 - 14);
+    box.style.top = Math.round(top3 - extra / 2) + 'px';
     box.style.bottom = 'auto';
   }
   addEventListener('resize', () => setTimeout(() => { placeDialog(); placeTalk(); reCam(); drawSize(); }, 50));
+  if (window.ResizeObserver) new ResizeObserver(() => placeDialog()).observe($('.hm-bottom'));   // 대사가 길어지면 다시 자리 잡기
   // 대화창은 위쪽 끝이 캐릭터 발밑까지 (폰)
   function placeTalk() {
     const box = SHEETS.talk; if (!box) return;
