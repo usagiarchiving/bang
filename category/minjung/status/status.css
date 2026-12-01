@@ -662,3 +662,12 @@ body.loading .st-bl, .home-mode.sheet-open .st-bl { visibility: hidden; }
 @media (max-width: 759px) { .st-think { max-width: 46vw; padding: 6px 10px; font-size: 10px; } }
 /* 생각 주머니: 단어 단위로 줄바꿈 */
 .st-think { word-break: keep-all; overflow-wrap: break-word; }
+
+/* 목록 고치기: ⋮⋮ 꾹 눌러서 옮기기 · 추가 버튼은 짧게 */
+.st-grip { flex: none; width: 22px; height: 34px; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); font-size: 12px; letter-spacing: -2px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.st-prow { transition: transform .12s; }
+.st-prow.drag { transition: none; position: relative; z-index: 2; background: #fff; box-shadow: 0 4px 14px rgba(120, 70, 90, .18); border-radius: 4px; }
+.st-prow.st-addrow { padding-left: 27px; }
+.st-prow .st-btn.st-padd, .home-mode .st-prow .st-btn.st-padd { flex: none !important; width: auto; min-width: 0; height: 34px; padding: 0 12px; }
+.st-fh { display: flex; align-items: center; gap: 8px; }
+.st-mini { margin-left: auto; padding: 2px 8px; border: 1px solid var(--line2); border-radius: 3px; background: #fff; color: var(--muted); font: inherit; font-size: 10px; cursor: pointer; }
