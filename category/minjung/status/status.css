@@ -764,3 +764,4 @@ body.st-clean .hm-top, body.st-clean .st-sumline, body.st-clean .st-bl, body.st-
 body.loading .st-view, .home-mode.sheet-open .st-view { visibility: hidden; }
 body.st-clean .st-view { opacity: 0; pointer-events: none; transition: opacity .35s; }
 @media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) { .home-mode .st-view { display: none !important; } }
+.st-view[hidden] { display: none; }
