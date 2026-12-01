@@ -274,7 +274,28 @@ export function init() {
 
     /* ---------------- 이미지 주소 ---------------- */
     const imgSrc = p => localImg[p] || (/^https?:/.test(p) ? p : repo.url(p));
-    const imgTag = (p, cls) => /^https?:/.test(p) ? `<img class="${cls || ''}" src="${esc(p)}" alt="" loading="lazy">` : `<img class="${cls || ''}" src="${esc(imgSrc(p))}" onerror="this.onerror=null;this.src='${esc(repo.rawUrl(p))}'" alt="" loading="lazy">`;
+    // 잠긴 사진을 이 화면에서 직접 풀기 (사진 푸는 일꾼(sw.js)이 안 붙어 있을 때 — 아이패드·강력 새로고침 등)
+    const swOn = () => !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+    const pageImg = {};
+    function pageOpenImg(p) {
+        if (localImg[p]) return Promise.resolve(localImg[p]);
+        if (!pageImg[p]) pageImg[p] = (async () => {
+            const r = await fetch(repo.url(p), { cache: 'no-store' });
+            if (!r.ok) throw new Error(r.status);
+            const bytes = new Uint8Array(await r.arrayBuffer());
+            if (window.vault && window.vault.isSealed(bytes) && !window.vault.unlocked()) throw new Error('locked');
+            const out = window.vault ? await window.vault.open(bytes) : bytes;
+            const ext = (p.split('.').pop() || '').toLowerCase();
+            const type = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', ttf: 'font/ttf', otf: 'font/otf', woff: 'font/woff', woff2: 'font/woff2' }[ext] || '';
+            return URL.createObjectURL(new Blob([out], type ? { type } : {}));
+        })().catch(e => { delete pageImg[p]; throw e; });
+        return pageImg[p];
+    }
+    window.__mjImgFix = (el, p) => {   // <img> 를 못 불러오면: 화면에서 풀어 보고, 안 되면 원본 주소
+        el.onerror = null;
+        pageOpenImg(p).then(u => { el.src = u; }).catch(() => { el.src = repo.rawUrl(p); });
+    };
+    const imgTag = (p, cls) => /^https?:/.test(p) ? `<img class="${cls || ''}" src="${esc(p)}" alt="" loading="lazy">` : `<img class="${cls || ''}" src="${esc(imgSrc(p))}" onerror="window.__mjImgFix(this,'${esc(p).replace(/'/g, '&#39;')}')" alt="" loading="lazy">`;
     const iconHtml = id => db.icons[id] ? imgTag(db.icons[id], 'mj-ico-img') : (ICON[id] || '');
 
     /* ---------------- 불러오기 / 저장 ---------------- */
@@ -3091,6 +3112,14 @@ export function init() {
     }
     // 테마 → CSS (말풍선은 이미지를 늘려 쓰는 border-image, 첫 말풍선은 01 · 이어지는 말풍선은 02)
     async function ktApply() {
+        // 사진 푸는 일꾼이 없으면 테마 그림·글꼴을 화면에서 직접 풀어 둠 (안 그러면 말풍선·프로필이 다 빠짐)
+        const tp = ktPaths(KT.data).filter(p => !KT.local[p]);
+        // 일꾼이 붙어 있어도 키를 못 읽으면(423) 그림이 안 나와서, 하나 먼저 불러 봄
+        const needPage = tp.length && (!swOn() || !(await fetch(repo.url(tp[0]), { cache: 'no-store' }).then(r => r.ok).catch(() => false)));
+        if (needPage) {
+            await Promise.resolve(window.vault && window.vault.ready).catch(() => {});
+            await Promise.all(tp.map(p => pageOpenImg(p).then(u => { KT.local[p] = u; }).catch(e => console.warn('theme img', p, e))));
+        }
         const url = p => ktSrc(p);
         const th = KT.theme, font = KT.data && KT.data.font;
         let css = '';
