@@ -316,7 +316,9 @@
     return ['', '지금은 둘 다 밖이에요. 불 꺼진 빈 집.', -1];
   }
   let typer = 0, sayWho = -1, sayLine = null;
+  let siMain = null;   // 시온 메인 대사 (들어왔을 때·AI가 정한 것) — 시온을 누르면 대사창이 이걸로 돌아옴
   function say(name, text, who, keep) {
+    if (who === SI) siMain = [name, text];
     sayWho = who; if (who !== MJ || !keep) sayLine = who === MJ && keep ? sayLine : null;
     $('#hmName').textContent = name || '';
     $('#hmDialog').classList.toggle('si', who === SI);
@@ -416,7 +418,8 @@
     let line = pick(pool); if (pool.length > 1 && line === lastTouch) line = pick(pool.filter(x => x !== lastTouch));
     lastTouch = line;
     const t = line.replace(/[(（][^)）]*[)）]/g, '').trim() || '…';
-    bubble(t);           // 위 말풍선만 (메인 대사창은 그대로)
+    bubble(t);           // 만졌을 때 대사는 위 말풍선에만
+    if (sayWho !== SI && siMain) { const m = siMain; say(m[0], m[1], SI); }   // 대사창은 시온 메인 대사로
     play('tilt', SI);
   }
   window.HOME_TAP = i => {
