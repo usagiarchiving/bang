@@ -1752,7 +1752,10 @@ export function init() {
             return;
         }
         st.form = (id === 'hp' || id === 'lines') ? {} : null;
+        const isNew = !db[list].some(x => x.id === item.id);
         upsert(list, item, msg);
+        if (item.type === 'meal' && isNew && item.date === todayKey() && window.ghdb.hasToken())
+            sionTellRecord('🍽️ ' + (label(MEAL_SLOTS, item.slot || '') || '식사') + (item.memo ? ' ' + String(item.memo).replace(/<[^>]+>/g, ' ').trim().slice(0, 80) : ''));
     }
     async function delItem(id, st) {
         const list = listOf(id, st), it = st.form;
@@ -3530,6 +3533,12 @@ export function init() {
     }
 
     // 내 글을 letters.json 에 커밋 (사이트에서 보낸 글끼리는 차례대로)
+    // 기록(식사 등)을 남기면 시온이 메시지처럼 1~3개 (Status 대화 · 웹앱 알림) — 마이홈 요리·집안일도 같은 길 (myhome.js)
+    function sionTellRecord(text) {
+        const at = new Date().toISOString(), row = { id: 'h' + Date.now().toString(36), from: 'me', kind: 'act', src: 'record', text, at };
+        sionCommit('Status 기록 ' + text, cur => { const st = cur.status = cur.status || {}; st.talk = (st.talk || []).concat([row]).slice(-200); })
+            .then(() => sionRun('status')).catch(e => console.warn('sion record', e));
+    }
     function sionCommit(message, fn, files) {
         sion.writeAt = Date.now();
         const job = sion.last.then(() => repo.commit('김민정: ' + message, files || {}, {

@@ -1108,7 +1108,7 @@ def make_status(store, cfg):
     log = '\n'.join(f"[{x.get('at', '')[11:16]}] 시온: {x.get('act', '')} ({STATUS_MOODS.get(x.get('mood'), '')}) — {x.get('line', '')}" for x in (st.get('log') or [])[-6:]) or '(없음)'
     ex = P(cfg, 'status')
     talk = st.get('talk') or []
-    says = [r for r in talk if r.get('kind') in (None, 'line') or r.get('src') == 'myhome']   # kind 'act' = 하는 일 기록 (말 아님, 마이홈에서 온 건 반응), 'line' = 민정 한 줄 바뀜
+    says = [r for r in talk if r.get('kind') in (None, 'line') or r.get('src') in ('myhome', 'record')]   # kind 'act' = 하는 일 기록 (말 아님, 마이홈에서 온 건 반응), 'line' = 민정 한 줄 바뀜
     said = says[-1] if says and says[-1].get('from') == 'me' else None
     short_ooc = [m.strip() for m in OOC_RE.findall(str((said or {}).get('text') or '')) if m.strip()]   # 대화창 *OOC: …* = 이번 답에만
     if said:
@@ -1128,7 +1128,7 @@ def make_status(store, cfg):
               f"# 최근 메시지\n{chat_history(store, 8, days=1) or '(없음)'}\n\n"
               f"# 최근 Status (같은 걸 반복하지 말 것)\n{log}\n\n"
               f"{('# Status 대사 예시 (말투 참고)' + chr(10) + clip(ex, 1200) + chr(10) + chr(10)) if ex else ''}"
-              f"{(('# 민정이 방금 자기 한 줄(상태 메시지)을 바꿨어 (이걸 보고 반응해)' if said.get('kind') == 'line' else '# 민정이 방금 집안일·요리·식사 기록을 남겼어 (마이홈 · 이걸 보고 옆에서 칭찬하거나 장난치거나 챙겨 줘)' if said.get('src') == 'myhome' else '# 민정이 방금 옆에서 한 말 (여기에 대답해)') + chr(10) + said['text'] + chr(10) + chr(10)) if said else ''}"
+              f"{(('# 민정이 방금 자기 한 줄(상태 메시지)을 바꿨어 (이걸 보고 반응해)' if said.get('kind') == 'line' else '# 민정이 방금 집안일·요리·식사 기록을 남겼어 (이걸 보고 메시지처럼 칭찬하거나 장난치거나 챙겨 줘 · line 은 줄바꿈으로 나눠 말풍선 1~3개)' if said.get('src') in ('myhome', 'record') else '# 민정이 방금 옆에서 한 말 (여기에 대답해)') + chr(10) + said['text'] + chr(10) + chr(10)) if said else ''}"
               "# 할 일\n시온이 지금 뭘 하고 있는지 자연스럽게 정하고, 민정에게 지금 건넬 말을 해. "
               "민정이 하는 일에 맞춰 옆에서 같이 하거나 챙겨 줘도 되고, 자기 일을 하고 있어도 돼. 행동은 자유롭게 정해. 지시사항이 있으면 따라.\n"
               f"그리고 지금 시온의 기분을 하나 골라 (시온은 차분한 편이라 대부분 calm, happy는 정말 행복할 때만): {', '.join(f'{k}={v}' for k, v in STATUS_MOODS.items())}\n"
@@ -1145,7 +1145,10 @@ def make_status(store, cfg):
     except Exception:
         j = {'act': '', 'line': text}
     act = clip(re.sub(r'\s+', ' ', str(j.get('act') or '')).strip(), 40)
-    line = re.sub(r'\s{2,}', ' ', re.sub(r'[(（][^)）]*[)）]', '', clean(str(j.get('line') or ''))).replace('\n', ' ')).strip()
+    rec = bool(said and said.get('src') in ('myhome', 'record'))
+    raw = re.sub(r'[(（][^)）]*[)）]', '', clean(str(j.get('line') or '')))
+    parts = bubbles(raw, 3) if rec else []   # 기록 반응: 메시지처럼 말풍선 1~3개
+    line = re.sub(r'\s{2,}', ' ', raw.replace('\n', ' ')).strip()
     if not act and not line:
         print('비어 있는 답이에요.')
         return None
@@ -1158,7 +1161,10 @@ def make_status(store, cfg):
     rows = []
     if out['act'] and out['act'] != (st.get('sion') or {}).get('act'):   # 하는 일이 바뀌면 대화 기록에도
         rows.append({'id': new_id('a'), 'from': 'ai', 'kind': 'act', 'text': out['act'], 'at': out['at']})
-    if out['line'] and out['line'] != '…':   # 시온이 한 말은 늘 대화 기록에 (대화창에서 말 걸었으면 그 답으로)
+    if rec and parts:   # 말풍선마다 한 줄 (알림도 하나씩)
+        rows += [dict({'id': new_id('t'), 'from': 'ai', 'text': b, 'at': out['at'], 'model': model, 're': said.get('id')}) for b in parts if b.strip()]
+        out['line'] = parts[-1]
+    elif out['line'] and out['line'] != '…':   # 시온이 한 말은 늘 대화 기록에 (대화창에서 말 걸었으면 그 답으로)
         rows.append(dict({'id': new_id('t'), 'from': 'ai', 'text': out['line'], 'at': out['at'], 'model': model}, **({'re': said.get('id')} if said else {})))
     return {'status': out, 'status_talk': rows} if rows else {'status': out}
 
