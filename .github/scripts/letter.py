@@ -1403,7 +1403,7 @@ def notices_of(patch, cfg):
         out += [{'title': title, 'body': '사진' if PHOTO.fullmatch(t) else clip(t, 180), 'tab': 'Notice', 'tag': f"sion-am-{b['date']}-{i}"} for i, t in enumerate(sion_lines(b))]
     out += [{'title': title, 'body': '사진' if PHOTO.fullmatch(r['text']) else clip(r['text'], 180), 'tab': 'Message', 'tag': 'sion-' + r['id']}
             for r in patch.get('chat') or [] if r['from'] == 'ai']
-    out += [{'title': title, 'body': '(옆에서) ' + clip(r['text'], 170), 'tab': 'Status', 'tag': 'sion-' + r['id']}
+    out += [{'title': title, 'body': clip(r['text'], 180), 'tab': 'Status', 'tag': 'sion-' + r['id']}
             for r in patch.get('status_talk') or [] if r['from'] == 'ai' and r.get('kind') != 'act']   # Status 대사는 늘 알림 (메시지처럼)
     if patch.get('letter'):
         out.append({'title': title, 'body': '편지가 도착했어요 ♡', 'tab': 'Letter', 'tag': 'sion-letter'})

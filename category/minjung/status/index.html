@@ -186,7 +186,7 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
 .resrow a.key{text-decoration:none}
 @media (prefers-reduced-motion:reduce){.boot i,#garlandLights,.lights i{animation:none}.boot{transition:none}}
 </style>
-<link rel="stylesheet" href="status.css?v=ab17cb7e">
+<link rel="stylesheet" href="status.css?v=d9778053">
 </head>
 <body class="home-mode loading">
 <div class="app">
@@ -732,11 +732,11 @@ function terrain(base){
 function planks(base){
   const tris=[], BW=0.62, X0=-24;
   for (let bi=0; bi<78; bi++){
-    const x0 = X0+bi*BW, x1 = x0+BW-0.02; let z = 8 - rand()*3;
+    const x0 = X0+bi*BW, x1 = x0+BW-0.02; let z = 16 - rand()*3;
     while (z > -8){ const len = 2.2+rand()*2.6, z1 = Math.max(-8, z-len), k = 0.9+rand()*0.16, c = shade(base,k);
       tris.push([[x0,0,z],[x1,0,z],[x1,0,z1],c],[[x0,0,z],[x1,0,z1],[x0,0,z1],c]); z = z1-0.03; }
   }
-  const gap = shade(base,0.55); tris.push([[-25,-0.01,8.5],[25,-0.01,8.5],[25,-0.01,-8.5],gap],[[-25,-0.01,8.5],[25,-0.01,-8.5],[-25,-0.01,-8.5],gap]);
+  const gap = shade(base,0.55); tris.push([[-25,-0.01,16.5],[25,-0.01,16.5],[25,-0.01,-8.5],gap],[[-25,-0.01,16.5],[25,-0.01,-8.5],[-25,-0.01,-8.5],gap]);
   return triMesh(tris);
 }
 // indoor wall: wainscot panels below, wide panels above, a baseboard
@@ -3001,5 +3001,5 @@ requestAnimationFrame(animate);
 window.HOME_BOOT_DONE = () => { $('#boot').classList.add('gone'); document.body.classList.remove('loading'); }; setTimeout(window.HOME_BOOT_DONE, 8000);
 })();
 </script>
-<script src="status.js?v=ab17cb7e"></script>
+<script src="status.js?v=d9778053"></script>
 </body></html>

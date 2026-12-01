@@ -230,7 +230,8 @@
     // 방: 시온 AI가 고른 방(부엌에서 저녁 준비 · 공부 → 서재 · 잘 자 → 침실, 3시간 동안 · 그 뒤 민정이 하는 일을 바꾸면 그게 먼저) → 하는 일에 맞춰
     const sio = ai().sion || {}, aiMe = ai().me || {};
     const aiRoom = ['living', 'kitchen', 'study', 'bedroom'].includes(sio.room) && fresh(sio.at, 3) && !(aiMe.at && sio.at && aiMe.at > sio.at) ? sio.room : '';
-    const room = mode === 'home' && inMj ? (aiRoom && !(aiRoom === 'living' && cfg.byAct !== false && actRoom(my)) ? aiRoom : cfg.byAct !== false ? actRoom(my) : '') : '';
+    const hmNow = new Date().getHours() * 60 + new Date().getMinutes(), lateBed = hmNow >= 23 * 60 + 30 || hmNow < 5 * 60;   // 밤 11시 30분 넘으면 침실 (새벽 5시까지)
+    const room = mode === 'home' && inMj && lateBed ? 'bedroom' : mode === 'home' && inMj ? (aiRoom && !(aiRoom === 'living' && cfg.byAct !== false && actRoom(my)) ? aiRoom : cfg.byAct !== false ? actRoom(my) : '') : '';
     const now = cfg.nowBg && BG.some(b => b[0] === cfg.nowBg) ? cfg.nowBg : '';   // 꾹 눌러 고른 지금 배경이 먼저
     return { me, si, ph, mode, key, inSi, inMj, bg: now || room || map[key], auto: room || map[key], my, ms };
   }
@@ -279,7 +280,7 @@
     const m = mood(), room = OUR_ROOMS.has(s.bg) ? ' · ' + (BG.find(b => b[0] === s.bg) || [0, ''])[1] : '';
     // 왼쪽 위: 카오모지 + 시온 상태만 (카드 없이)
     $('#stStatus').innerHTML = !s.inSi && s.si === 'out' ? `<button class="pp-ret" type="button" data-sireturn>${esc(short(n.si))} 외출 중 · 돌아오기</button>` : '';
-    setThink(SI, s.inSi ? (thinking ? '생각 중…' : esc(siAct)) : '');   // 기분(삐짐 등)은 꾹 눌러 카드에서
+    setThink(SI, s.inSi ? (thinking ? '<span class="st-dots"><i></i><i></i><i></i></span>' : esc(siAct)) : '');   // 기분(삐짐 등)은 꾹 눌러 카드에서
     setThink(MJ, !s.inMj ? '' : s.my.memo ? esc(s.my.memo) : mjAct ? esc(s.my.acts.concat(s.my.etc ? [s.my.etc] : []).join(' · ')) + ' 하는 중' : '');   // 메모가 있으면 메모 그대로
     refreshTags();
     // 날짜 밑 작은 줄: 둘 다 집 · 낮 · 서재
@@ -409,6 +410,7 @@
     $('#hmName').textContent = tagOf(who, name);
     $('#hmDialog').classList.toggle('kao', who === SI || who === MJ);
     $('#hmDialog').classList.toggle('si', who === SI);
+    if (who === SI && text === '…' && thinking) { clearInterval(typers.si); $('#hmSay').innerHTML = '<span class="st-dots"><i></i><i></i><i></i></span>'; return; }   // 생각 중: 메시지처럼 ••• 움직임
     typeInto($('#hmSay'), String(text || ''), 'si');
   }
   const clip = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
@@ -1221,17 +1223,17 @@
       const shown = noOoc(r.text);
       if (!shown) { prev = prev === who ? who : ''; return sep; }   // OOC 만 있는 말은 안 보임
       return `${sep}<div class="st-talk-row ${who}${first ? ' first' : ''}" data-tid="${esc(r.id)}"><p class="st-talk-b">${esc(shown)}</p>${heart}<span class="st-talk-t">${hm(d)}</span></div>`;
-    }).join('') + (thinking ? `<div class="st-talk-row si${prev !== 'si' ? ' first' : ''}"><p class="st-talk-b wait">…</p></div>` : '');
+    }).join('') + (thinking ? `<div class="st-talk-row si${prev !== 'si' ? ' first' : ''}"><p class="st-talk-b wait"><span class="st-dots"><i></i><i></i><i></i></span></p></div>` : '');
     box.classList.add('kt');   // 카톡 테마 (김민정 → 하시온 메시지처럼)
     if (!box.querySelector('.st-talk-list')) {
     box.innerHTML = `<div class="hm-sheet-h"><b>대화</b><span class="hm-sp"></span><button class="hm-x" type="button" aria-label="닫기">${X_ICON}</button></div>
       <div class="st-talk-list"></div>
-      <form class="st-talk-in"><textarea rows="1" maxlength="600">${esc(talkDraft)}</textarea><button type="button" class="st-act-btn" data-actsend aria-label="행동으로 보내기 (하는 중 메모)" title="행동 (하는 중 메모)">*</button><button type="submit" class="st-btn main st-send" aria-label="보내기"${thinking ? ' disabled' : ''}><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M2.6 9.1 16.5 2.9c.7-.3 1.4.4 1.1 1.1l-6.2 13.9c-.3.7-1.3.7-1.5-.1l-1.4-5.2a1 1 0 0 0-.7-.7L2.7 10.6c-.8-.2-.8-1.2-.1-1.5z"/></svg></button></form>`;
+      <form class="st-talk-in"><textarea rows="1" maxlength="600" enterkeyhint="send">${esc(talkDraft)}</textarea><button type="button" class="st-act-btn" data-actsend aria-label="행동으로 보내기 (하는 중 메모)" title="행동 (하는 중 메모)">*</button><button type="submit" class="st-btn main st-send" aria-label="보내기"${thinking ? ' disabled' : ''}><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M2.6 9.1 16.5 2.9c.7-.3 1.4.4 1.1 1.1l-6.2 13.9c-.3.7-1.3.7-1.5-.1l-1.4-5.2a1 1 0 0 0-.7-.7L2.7 10.6c-.8-.2-.8-1.2-.1-1.5z"/></svg></button></form>`;
     box.querySelector('.hm-x').addEventListener('click', () => closeSheets());
     const ta = box.querySelector('textarea'), nl = box.querySelector('.st-talk-list');
     ta.value = talkDraft;
     ta.addEventListener('input', () => { talkDraft = ta.value; });
-    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover: hover)').matches) { e.preventDefault(); sendTalk(); } });
+    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendTalk(); } });   // 엔터 = 바로 보내기 (폰도, 줄바꿈은 Shift+Enter)
     box.querySelector('form').addEventListener('submit', e => { e.preventDefault(); sendTalk(); });
     box.querySelector('[data-actsend]').addEventListener('click', () => sendTalk(true));
     // 김민정 메시지처럼: 두 번 누르기 → 수정 · 하트 · 삭제 (OOC 는 수정에서만 보임)
