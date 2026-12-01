@@ -1158,7 +1158,7 @@
       if (r.kind === 'act') { prev = ''; return `${sep}<p class="st-talk-act ${who}" data-tid="${esc(r.id)}"><b>${me ? '🐰' : '🐱'}</b>${esc(r.text || '')}<span>${hm(d)}</span></p>`; }
       const first = prev !== who; prev = who;
       const heart = r.fav ? '<i class="st-heart">♥</i>' : '';
-      if (r.kind === 'line') return `${sep}<div class="st-talk-row mj${first ? ' first' : ''}" data-tid="${esc(r.id)}"><p class="st-talk-b line"><b>🐰 한 줄</b>${esc(r.text || '')}</p>${heart}<span class="st-talk-t">${hm(d)}</span></div>`;
+      if (r.kind === 'line') return `${sep}<div class="st-talk-row mj${first ? ' first' : ''}" data-tid="${esc(r.id)}"><p class="st-talk-b line">${esc(r.text || '')}</p>${heart}<span class="st-talk-t">${hm(d)}</span></div>`;
       const shown = noOoc(r.text);
       if (!shown) { prev = prev === who ? who : ''; return sep; }   // OOC 만 있는 말은 안 보임
       return `${sep}<div class="st-talk-row ${who}${first ? ' first' : ''}" data-tid="${esc(r.id)}"><p class="st-talk-b">${esc(shown)}</p>${heart}<span class="st-talk-t">${hm(d)}</span></div>`;
