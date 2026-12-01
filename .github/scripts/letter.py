@@ -413,6 +413,8 @@ def chat_history(store, n=24, days=3):
 
     def line(r):
         if r.get('_talk'):   # 같은 집에서 옆에서 직접 한 말 (Status)
+            if r.get('kind') == 'line':
+                return f"[{r['at'][5:16].replace('T', ' ')}] (민정 한 줄 바꿈: {r.get('text') or ''})"
             if r.get('kind') == 'act':
                 return f"[{r['at'][5:16].replace('T', ' ')}] ({who(r)} 하는 일: {r.get('text') or ''})"
             return f"[{r['at'][5:16].replace('T', ' ')}] (옆에서) {who(r)}: {r.get('text') or ''}"
@@ -1104,7 +1106,7 @@ def make_status(store, cfg):
     log = '\n'.join(f"[{x.get('at', '')[11:16]}] 시온: {x.get('act', '')} ({STATUS_MOODS.get(x.get('mood'), '')}) — {x.get('line', '')}" for x in (st.get('log') or [])[-6:]) or '(없음)'
     ex = P(cfg, 'status')
     talk = st.get('talk') or []
-    says = [r for r in talk if not r.get('kind')]   # kind 'act' = 하는 일 기록 (말 아님)
+    says = [r for r in talk if r.get('kind') in (None, 'line')]   # kind 'act' = 하는 일 기록 (말 아님), 'line' = 민정 한 줄 바뀜 (대답함)
     said = says[-1] if says and says[-1].get('from') == 'me' else None   # 대화창에서 민정이 방금 한 말 (아직 대답 안 함)
     prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. 민정이 'Status'(둘이 사는 작은 3D 집) 화면을 보고 있어.\n\n"
               f"# 지금 상황\n- 장소: {STATUS_PLACE.get(ctx.get('mode'), '집')} · 방: {ctx.get('bg') or '-'} · 시간대: {({'day': '낮', 'eve': '저녁', 'night': '밤'}).get(ctx.get('ph'), '-')} · 날씨: {ctx.get('weather') or '-'}\n"
@@ -1118,7 +1120,7 @@ def make_status(store, cfg):
               f"# 최근 메시지\n{chat_history(store, 8, days=1) or '(없음)'}\n\n"
               f"# 최근 Status (같은 걸 반복하지 말 것)\n{log}\n\n"
               f"{('# Status 대사 예시 (말투 참고)' + chr(10) + clip(ex, 1200) + chr(10) + chr(10)) if ex else ''}"
-              f"{('# 민정이 방금 옆에서 한 말 (여기에 대답해)' + chr(10) + said['text'] + chr(10) + chr(10)) if said else ''}"
+              f"{(('# 민정이 방금 자기 한 줄(상태 메시지)을 바꿨어 (이걸 보고 반응해)' if said.get('kind') == 'line' else '# 민정이 방금 옆에서 한 말 (여기에 대답해)') + chr(10) + said['text'] + chr(10) + chr(10)) if said else ''}"
               "# 할 일\n시온이 지금 뭘 하고 있는지 자연스럽게 정하고, 민정에게 지금 건넬 말을 해. "
               "민정이 하는 일에 맞춰 옆에서 같이 하거나 챙겨 줘도 되고, 자기 일을 하고 있어도 돼. 행동은 자유롭게 정해. 지시사항이 있으면 따라.\n"
               f"그리고 지금 시온의 기분을 하나 골라 (시온은 차분한 편이라 대부분 calm, happy는 정말 행복할 때만): {', '.join(f'{k}={v}' for k, v in STATUS_MOODS.items())}\n"

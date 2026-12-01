@@ -40,7 +40,8 @@
     ['grass', '숲 잔디밭'], ['meadow', '초원'], ['night', '밤 캠핑'],
     ['snowday', '맑은 눈밭'], ['snow', '눈 오는 숲'], ['xmas', '크리스마스 마을'], ['pond', '얼음 호수'], ['cabin', '모닥불 오두막']
   ];
-  const OUR_ROOMS = new Set(['living', 'bedroom', 'kitchen', 'study']);
+  const OUR_ROOMS = new Set(['living', 'bedroom', 'kitchen', 'study', 'room']);
+  const frameRoom = () => H.GS.bg === 'room' ? 'living' : H.GS.bg;   // 밤 거실 액자 = 거실 액자
   const SITS = [
     ['home_day', '집 · 낮'], ['home_eve', '집 · 저녁'], ['home_night', '집 · 밤'], ['sleep', '잠'],
     ['out_day', '같이 외출 · 낮'], ['out_eve', '같이 외출 · 저녁'], ['out_night', '같이 외출 · 밤']
@@ -230,6 +231,7 @@
   }
   function apply(force) {
     const s = situation();
+    reCam();
     window.HOME_PHASE = s.ph;
     if (H) {
       if (H.GS.bg !== s.bg) H.set('bg', s.bg);
@@ -343,7 +345,7 @@
     box.style.top = Math.round(Math.min(y + 62, innerHeight - h - 14)) + 'px';
     box.style.bottom = 'auto';
   }
-  addEventListener('resize', () => setTimeout(() => { placeDialog(); placeTalk(); }, 50));
+  addEventListener('resize', () => setTimeout(() => { placeDialog(); placeTalk(); reCam(); drawSize(); }, 50));
   // 대화창은 위쪽 끝이 캐릭터 발밑까지 (폰)
   function placeTalk() {
     const box = SHEETS.talk; if (!box) return;
@@ -500,7 +502,7 @@
     const list = window.HOME_FRAMES || [];
     if (!force && list === framesRef) return;
     framesRef = list;
-    const paths = ((cfg.frames || {})[H.GS.bg]) || [];
+    const paths = ((cfg.frames || {})[frameRoom()]) || [];
     list.forEach((m, i) => {
       if (!m) return;
       if (!m.userData.plain) m.userData.plain = m.material;
@@ -641,7 +643,7 @@
       return;
     }
     if (card.kind === 'frame') {
-      const p = ((cfg.frames || {})[H.GS.bg] || [])[card.i];
+      const p = ((cfg.frames || {})[frameRoom()] || [])[card.i];
       el.innerHTML = head('액자 ' + (card.i + 1), (BG.find(b => b[0] === H.GS.bg) || [0, ''])[1]) + `
         ${card.err ? `<p class="st-hint" style="color:#d77f9c">${esc(card.err)}</p>` : ''}
         <div class="st-photo">${card.busy ? '<p class="st-wait">올리는 중…</p>' : p ? `<img src="${esc(P.img(p))}" alt="">` : '<p class="st-wait">아직 사진이 없어요</p>'}</div>
@@ -723,6 +725,8 @@
         if (P && P.editLine) P.editLine(card.id, t);
         sayLine = P && P.myLineObj ? P.myLineObj() : { id: card.id, text: t };
         closeCard(); say(names().mj, t, MJ, true);
+        // 한 줄 바뀐 것도 대화 기록에 → 시온이 그걸 보고 대답
+        askSion('민정 한 줄', st => { st.talk = (st.talk || []).concat([{ id: 'l' + Date.now().toString(36), from: 'me', kind: 'line', text: t, at: new Date().toISOString() }]).slice(-200); });
       }
       return;
     }
@@ -731,7 +735,7 @@
         const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
         inp.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
         document.body.appendChild(inp);   // 아이폰은 화면에 붙은 칸이어야 고른 사진이 들어옴
-        const room = H.GS.bg, i = card.i;
+        const room = frameRoom(), i = card.i;
         inp.onchange = async () => {
           const f = inp.files && inp.files[0]; inp.remove();
           if (!f || !P || !P.setFrame) return;
@@ -745,7 +749,7 @@
         inp.click();
       }
       if (e.target.closest('[data-fdel]')) {
-        const room = H.GS.bg, i = card.i;
+        const room = frameRoom(), i = card.i;
         if (P && P.setFrame) { await P.setFrame(room, i, null); setFrameLocal(room, i, null); }
         closeCard(); applyFrames(true);
       }
@@ -833,8 +837,22 @@
     b.querySelector('.st-dirty').textContent = dirty ? '저장 안 한 게 있어요' : '';
     b.querySelectorAll('button').forEach(x => { x.disabled = !dirty; });
   }
+  // 캐릭터 크기 (둘이 같이, PC·모바일 따로): settings.status.size = { pc, mo } (%), 꾸미기에서 '저장'해야 저장
+  const SIZE_DEF = { pc: 86, mo: 100 };
+  const dev = () => innerWidth >= 760 ? 'pc' : 'mo';
+  let sizeDraft = null;
+  const sizeOf = k => { const v = (sizeDraft || cfg.size || {})[k]; return v >= 50 && v <= 150 ? v : SIZE_DEF[k]; };
+  window.HOME_ZOOM = () => 100 / sizeOf(dev());
+  function reCam() { if (H && H.placeCamera) H.placeCamera(); }
+  function drawSize() {
+    const b = SHEETS.dress && SHEETS.dress.querySelector('.st-size'); if (!b) return;
+    const k = dev(), v = sizeOf(k);
+    b.querySelector('span').textContent = '크기 · ' + (k === 'pc' ? 'PC' : '모바일');
+    b.querySelector('input').value = v; b.querySelector('b').textContent = v + '%';
+  }
   function saveLook() {
     if (!H) return;
+    if (sizeDraft) { setCfg({ size: sizeDraft }, 'Status: 캐릭터 크기'); sizeDraft = null; }
     const lk = lookOf();
     if (P && P.look) P.look(lk);
     savedLook = JSON.parse(JSON.stringify(lk)); dirty = false; drawDressBar();
@@ -843,6 +861,7 @@
   function revertLook(quiet) {
     if (!H || !dirty || !savedLook) return;
     H.reset(savedLook);
+    if (sizeDraft) { sizeDraft = null; reCam(); drawSize(); }
     [SI, MJ].forEach(i => { if (savedLook.c[i]) base[i] = pickF(savedLook.c[i]); });
     dirty = false; drawDressBar();
     if (!quiet) say('', '저장 안 해서 원래 모습으로 되돌렸어요.', -1);
@@ -867,6 +886,14 @@
     bar.className = 'st-dress-bar';
     bar.innerHTML = '<span class="st-dirty"></span><button type="button" class="st-btn ghost" data-revert>되돌리기</button><button type="button" class="st-btn main" data-savelook>저장</button>';
     SHEETS.dress.querySelector('.hm-sheet-h').after(bar);
+    const sz = document.createElement('label');
+    sz.className = 'st-size';
+    sz.innerHTML = '<span></span><input type="range" min="60" max="130" step="2"><b></b>';
+    bar.after(sz);
+    sz.querySelector('input').addEventListener('input', e => {
+      sizeDraft = Object.assign({ pc: sizeOf('pc'), mo: sizeOf('mo') }, { [dev()]: +e.target.value });
+      reCam(); drawSize(); dirty = true; drawDressBar();
+    });
     bar.addEventListener('click', e => { if (e.target.closest('[data-savelook]')) saveLook(); if (e.target.closest('[data-revert]')) revertLook(true); });
   }
   function showSheet(id) {
@@ -875,6 +902,7 @@
     openSheet = id;
     if (id === 'talk') { drawTalk(true); setTimeout(placeTalk, 330); }
     if (id === 'sit') { staging = true; sitDirty = false; sitSnap = JSON.parse(JSON.stringify(cfg)); drawSit(); }
+    if (id === 'dress') drawSize();
     if (id === 'dress' && H) { [SI, MJ].forEach(i => { if (base[i] && H.face) H.face(i, base[i]); }); savedLook = lookOf(); dirty = false; drawDressBar(); dressing = true; H.presence(true, true); slotTint(); }
     SHEETS[id].classList.add('open');
     document.body.classList.add('sheet-open');
@@ -912,6 +940,7 @@
       lastDay = day;
       const me = r.from === 'me';
       if (r.kind === 'act') return `${sep}<p class="st-talk-act ${me ? 'mj' : 'si'}"><b>${me ? '🐰' : '🐱'}</b>${esc(r.text || '')}<span>${hm(d)}</span></p>`;
+      if (r.kind === 'line') return `${sep}<div class="st-talk-row mj"><p class="st-talk-b line"><b>🐰 한 줄</b>${esc(r.text || '')}</p><span class="st-talk-t">${hm(d)}</span></div>`;
       return `${sep}<div class="st-talk-row ${me ? 'mj' : 'si'}"><p class="st-talk-b">${esc(r.text || '')}</p><span class="st-talk-t">${hm(d)}</span></div>`;
     }).join('') + (thinking ? `<div class="st-talk-row si"><p class="st-talk-b wait">…</p></div>` : '');
     box.innerHTML = `<div class="hm-sheet-h"><b>대화</b><span class="hm-sp"></span><button class="hm-x" type="button" aria-label="닫기">${X_ICON}</button></div>
