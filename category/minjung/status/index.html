@@ -360,7 +360,7 @@ const SPECIES = {
 };
 
 
-const EAR_OPTS = [['auto','자동'],['none','없음'],['round','곰'],['long','토끼'],['cat','고양이'],['fox','여우'],['flop','강아지'],['deer','사슴'],['mini','햄찌'],['mouse','생쥐'],['squirrel','다람쥐'],['gp','기니피그']];
+const EAR_OPTS = [['auto','자동'],['none','없음'],['round','곰'],['long','토끼'],['bunA1','토끼 A1'],['bunA2','토끼 A2'],['bunA3','토끼 A3'],['bunA4','토끼 A4'],['bunA5','토끼 A5'],['bunB','토끼 B'],['cat','고양이'],['fox','여우'],['flop','강아지'],['deer','사슴'],['mini','햄찌'],['mouse','생쥐'],['squirrel','다람쥐'],['gp','기니피그']];
 const TAIL_OPTS = [['auto','자동'],['none','없음'],['pom','동글'],['cat','고양이'],['dog','강아지'],['fox','여우'],['ham','콩알'],['mouse','생쥐'],['squirrel','다람쥐']];
 const PAL = {
   body:['#4a4650','#f7f5f2','#efe2c2','#f9c8a8','#f7b9c9','#a9d4f2','#d9a066'],
@@ -403,7 +403,7 @@ let S = CS[0], B = {}, CH = null;
 const sp_ = () => SPECIES[S.species];
 const earOf = () => (sp_().slime || sp_().fixed) ? null : (S.earType==='auto' ? sp_().ears : (S.earType==='none' ? null : S.earType));
 const tailOf = () => (sp_().slime || sp_().fixed) ? null : (S.tailType==='auto' ? sp_().tail : (S.tailType==='none' ? null : S.tailType));
-const hasInner = () => { const e = earOf(); return e && !['flop','gp','long'].includes(e) && !(e==='round' && sp_().noInner); };
+const hasInner = () => { const e = earOf(); return e && !['flop','gp','long'].includes(e) && !/^bun/.test(e) && !(e==='round' && sp_().noInner); };
 
 const SECTIONS = [
   {id:'animal', name:'캐릭터', rows:[
@@ -1456,6 +1456,10 @@ function mainParts(){
   if (ear==='long' && B.mochi){ const ox = 0.4*HX, oy = yTop(ox)+0.42;
     P.push(part(mirror((x,y,z)=>{ const [a,b]=rz(x,y,ox,oy,-0.14); return sdEll(a,b,z,0.2,0.5,0.15); }), 0.06, 'ear', [ox,oy,0,0.55]));
     P.push(part(mirror((x,y,z)=>{ const [a,b]=rz(x,y,ox,oy+0.02,-0.14); return sdEll(a,b,z-0.07,0.11,0.38,0.1); }), 0.02, 'inner', [ox,oy,0.06,0.42]));
+  } else if ({bunA1:1,bunA2:1,bunA3:1,bunA4:1,bunA5:1,bunB:1}[ear]){   // 토끼 귀 시안: 통통 두 덩이(A) → 슬림 둥근 귀(B)
+    const t = {bunA1:0.15,bunA2:0.3,bunA3:0.5,bunA4:0.7,bunA5:0.85,bunB:1}[ear], L = (a,b) => a+(b-a)*t;
+    const ox = L(0.38,0.36)*HX/1.12, oy = yTop(ox)+L(0.36,0.5)*e;
+    P.push(part(mirror((x,y,z)=>{ const [a,b]=rz(x,y,ox,oy,-0.05); return sdSE(a,b,z+0.05,L(0.46,0.3)*e,L(0.56,0.62)*e,L(0.38,0.26)*e,L(2.4,2.2)); }), 0.05, 'ear', [ox,oy,0,L(0.62,0.66)*e]));
   } else if (ear==='long'){   // 말랑 프렌즈 토끼 귀 그대로: 통통한 두 덩이
     const ox = 0.38*HX/1.12, oy = yTop(ox)+0.36*e;
     P.push(part(mirror((x,y,z)=>{ const [a,b]=rz(x,y,ox,oy,-0.05); return sdSE(a,b,z+0.05,0.46*e,0.56*e,0.38*e,2.4); }), 0.05, 'ear', [ox,oy,0,0.62*e]));
