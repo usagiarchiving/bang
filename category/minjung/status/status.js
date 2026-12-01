@@ -662,11 +662,13 @@
     const s = situation(), n = names(), before = (ai().sion || {}).at || '';
     thinking = true; drawTop(s); say(n.si, '…', SI);
     try {
-      await P.ai.write('Status: ' + (why || '시온 상태'), st => {
+      const wp = P.ai.write('Status: ' + (why || '시온 상태'), st => {
         st.ctx = { gapH: Math.round(gapH), mode: s.mode, me: s.inMj ? 'home' : 'out', place: s.ms.place, si: s.inSi ? 'home' : 'out', ph: s.ph, bg: (BG.find(b => b[0] === s.bg) || [0, ''])[1], weather: wx ? `${wx.d} ${wx.t}°` : '', at: new Date().toISOString() };
         if (s.my.auto) st.me = { acts: s.my.acts, etc: '', at: new Date().toISOString(), auto: true };   // 캘린더에서 자동으로 고른 것도 시온이 알게
         if (pre) pre(st);
       });
+      if (openSheet === 'talk') drawTalk(true);   // 내 말·생각 중 … 은 바로
+      await wp;
       if (openSheet === 'talk') drawTalk();
       await P.ai.run();
     } catch (e) { console.error(e); }
@@ -1167,11 +1169,13 @@
       return `${sep}<div class="st-talk-row ${who}${first ? ' first' : ''}" data-tid="${esc(r.id)}"><p class="st-talk-b">${esc(shown)}</p>${heart}<span class="st-talk-t">${hm(d)}</span></div>`;
     }).join('') + (thinking ? `<div class="st-talk-row si${prev !== 'si' ? ' first' : ''}"><p class="st-talk-b wait">…</p></div>` : '');
     box.classList.add('kt');   // 카톡 테마 (김민정 → 하시온 메시지처럼)
+    if (!box.querySelector('.st-talk-list')) {
     box.innerHTML = `<div class="hm-sheet-h"><b>대화</b><span class="hm-sp"></span><button class="hm-x" type="button" aria-label="닫기">${X_ICON}</button></div>
-      <div class="st-talk-list">${items}</div>
+      <div class="st-talk-list"></div>
       <form class="st-talk-in"><textarea rows="1" maxlength="600">${esc(talkDraft)}</textarea><button type="button" class="st-act-btn" data-actsend aria-label="행동으로 보내기 (하는 중 메모)" title="행동 (하는 중 메모)">*</button><button type="submit" class="st-btn main st-send" aria-label="보내기"${thinking ? ' disabled' : ''}><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M2.6 9.1 16.5 2.9c.7-.3 1.4.4 1.1 1.1l-6.2 13.9c-.3.7-1.3.7-1.5-.1l-1.4-5.2a1 1 0 0 0-.7-.7L2.7 10.6c-.8-.2-.8-1.2-.1-1.5z"/></svg></button></form>`;
     box.querySelector('.hm-x').addEventListener('click', () => closeSheets());
     const ta = box.querySelector('textarea'), nl = box.querySelector('.st-talk-list');
+    ta.value = talkDraft;
     ta.addEventListener('input', () => { talkDraft = ta.value; });
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover: hover)').matches) { e.preventDefault(); sendTalk(); } });
     box.querySelector('form').addEventListener('submit', e => { e.preventDefault(); sendTalk(); });
@@ -1187,6 +1191,10 @@
       } else lastTap = { el, t: now, x: e.clientX, y: e.clientY };
     });
     nl.addEventListener('dblclick', e => e.preventDefault());
+    }
+    const nl = box.querySelector('.st-talk-list');
+    nl.innerHTML = items;
+    box.querySelector('.st-send').disabled = thinking;
     if (jump || keep) nl.scrollTop = nl.scrollHeight;
   }
   function logTalk(kind, text, msg) {
@@ -1229,6 +1237,7 @@
     if (!text || thinking) return;
     if (!P || !P.ai || !P.ai.hasToken()) { say('', 'GitHub 토큰이 있어야 시온이랑 대화할 수 있어요.', -1); return; }
     talkDraft = '';
+    const ta0 = SHEETS.talk && SHEETS.talk.querySelector('textarea'); if (ta0) ta0.value = '';
     const oocs = text.match(OOC_RE) || [];
     let act = '';
     if (asAct) { act = noOoc(text).replace(/^\*+|\*+$/g, '').trim(); text = oocs.join(' '); }
