@@ -621,7 +621,7 @@ body.loading .st-bl, .home-mode.sheet-open .st-bl { visibility: hidden; }
 .home-mode .hm-menu-btn { margin-top: 3px; letter-spacing: .1em; }
 .home-mode .hm-menu-btn.on, .home-mode.sheet-open .hm-side button.on { color: #c2577d; }
 /* 놀이 → 상호작용 */
-.st-inter { padding: 4px 14px 10px; border-bottom: 1px solid var(--line); }
+.st-inter { --c-tag: var(--tag); --c-shadow: rgba(214, 120, 150, .45); padding: 4px 14px 10px; border-bottom: 1px solid var(--line); }
 .st-inter .hm-h { margin: 8px 0 2px; }
 .st-gap { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 .st-gap input { width: 64px; height: 30px; padding: 0 8px; border-radius: 3px; border: 1px solid var(--line2); background: #fff; color: var(--ink); font: inherit; font-size: 12px; }
@@ -643,5 +643,20 @@ body.loading .st-bl, .home-mode.sheet-open .st-bl { visibility: hidden; }
 .st-note[hidden] { display: none; }
 
 /* 대사창 이름표 = 카오모지. 시온은 왼쪽 위 카오모지처럼 흰 알약 */
-.home-mode .hm-dialog.kao .hm-name, .home-mode .hm-dialog.mj2 .hm-name { font-family: 'Galmuri9', sans-serif; font-size: 10.5px; font-weight: 400; white-space: nowrap; letter-spacing: 0; }
-.home-mode .hm-dialog.si.kao .hm-name { background: #fff; border: 1px solid #b9d8c8; color: #3f6b57; border-radius: 12px; padding: 3px 10px; text-shadow: none; }
+.home-mode .hm-dialog.kao .hm-name, .home-mode .hm-dialog.mj2 .hm-name { font-family: 'Galmuri9', sans-serif; font-size: 11.5px; font-weight: 400; white-space: nowrap; letter-spacing: 0; }
+
+
+/* 생각 주머니 (캐릭터 양옆): 흰 구름 + 작은 동그라미 둘이 캐릭터 쪽으로 */
+.st-think { position: fixed; z-index: 9; max-width: min(190px, 40vw); margin: 0; padding: 8px 13px; border: 1.5px solid #9cc4b0; border-radius: 22px 26px 24px 20px / 20px 22px 24px 22px;
+  background: #fff; color: #3f6b57; font-family: inherit; font-size: 10.5px; line-height: 1.5; text-align: center; cursor: pointer; box-shadow: 0 3px 10px rgba(60, 40, 50, .1); overflow-wrap: anywhere; }
+.st-think.mj { border-color: #efb3c6; color: #8a4560; }
+.st-think[hidden] { display: none; }
+.st-think i { position: absolute; border-radius: 50%; background: #fff; border: 1.5px solid currentColor; border-color: inherit; }
+.st-think .d1 { width: 9px; height: 7px; bottom: -11px; }
+.st-think .d2 { width: 5px; height: 4px; bottom: -19px; }
+.st-think.si .d1 { right: 12px; } .st-think.si .d2 { right: 4px; }
+.st-think.mj .d1 { left: 12px; } .st-think.mj .d2 { left: 4px; }
+.st-think .st-mood { margin-left: 3px; vertical-align: 1px; }
+.st-try { flex: none; height: 30px; padding: 0 14px; margin: 0; white-space: nowrap; }
+.st-think .st-mood { white-space: nowrap; display: inline-block; }
+@media (max-width: 759px) { .st-think { max-width: 46vw; padding: 6px 10px; font-size: 10px; } }
