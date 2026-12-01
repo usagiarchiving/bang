@@ -630,9 +630,9 @@ body.loading .st-bl, .home-mode.sheet-open .st-bl { visibility: hidden; }
 /* PC·아이패드: 대사창 둘 (왼쪽 시온 민트 · 오른쪽 민정 분홍), 이름표는 위 모서리 */
 .hm-dialog.mj2 { display: none; }
 @media (min-width: 760px) {
-  .home-mode .hm-bottom { flex-direction: row; align-items: stretch; gap: 14px; width: min(900px, 82vw); }
+  .home-mode .hm-bottom { flex-direction: row; align-items: stretch; justify-content: center; gap: 12px; width: min(640px, 66vw); }
   .home-mode.sheet-open .hm-bottom { left: 20px; right: calc(var(--sheet-w) + 28px + 96px); width: auto; transform: none; }   /* 오른쪽 메뉴 자리 비움 */
-  .home-mode .hm-bottom .hm-dialog { flex: 1 1 0; min-width: 0; position: relative; padding-top: 22px; }
+  .home-mode .hm-bottom .hm-dialog { flex: 1 1 0; min-width: 0; max-width: 310px; position: relative; padding-top: 22px; }
   .home-mode .hm-dialog.mj2 { display: block; text-align: right; }
   .home-mode .hm-dialog .hm-name { position: absolute; top: -11px; left: 14px; margin: 0; }
   .home-mode .hm-dialog.mj2 .hm-name { left: auto; right: 14px; }
