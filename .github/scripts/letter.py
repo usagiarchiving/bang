@@ -206,9 +206,10 @@ NO_THINK = set()   # thinkingLevel 을 모르는 모델
 
 
 def api_keys(first=None):
-    """메인 키 + 서브 키 (넣은 것만, 순서대로). first: 그 키를 맨 앞에"""
+    """메인 키 + 서브 키 (넣은 것만, 순서대로). first: 그 키부터 차례로 (예: 3번 → 3, 4, 1, 2)"""
     out = []
-    for n in ([first] if first else []) + KEY_NAMES:
+    order = KEY_NAMES[KEY_NAMES.index(first):] + KEY_NAMES[:KEY_NAMES.index(first)] if first in KEY_NAMES else ([first] if first else []) + KEY_NAMES
+    for n in order:
         k = os.environ.get(n, '').strip()
         if k and k not in [x for _, x in out]:
             out.append((n, k))
@@ -299,7 +300,7 @@ def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=
 
 
 # BANG → AI 칸에서 고치는 설정 (minjung/sion.json 의 ai)
-THINK_DEFAULT = {'chat': 'high', 'proactive': 'high', 'letter': 'high', 'call': 'medium'}
+THINK_DEFAULT = {'chat': 'high', 'proactive': 'high', 'letter': 'high', 'call': 'medium', 'state': 'medium'}
 
 
 def AI(cfg, k, d=None):
@@ -1035,6 +1036,51 @@ def make_call(store, cfg, call_id):
     return {'call_line': {'id': call_id, 'item': {'id': new_id('l'), 'from': 'ai', 'text': text, 'at': stamp(t), 'model': model}}}
 
 
+# ---------------------------------------------------------------- State: 집에서 시온이 지금 뭘 하는지 정하고 민정에게 한마디
+STATE_PLACE = {'home': '집', 'together': '둘이 같이 외출 중', 'sleep': '집, 잘 시간'}
+
+
+def make_state(store, cfg):
+    st = store.get('state') or {}
+    ctx, me = st.get('ctx') or {}, st.get('me') or {}
+    t = now()
+    day = t.strftime('%Y-%m-%d')
+    where = lambda v: '집' if v == 'home' else '밖(외출 중)'
+    acts = [a for a in me.get('acts') or [] if a != 'etc.']
+    fresh_me = bool(me.get('at')) and me['at'] >= (t - timedelta(hours=6)).isoformat()
+    doing = (', '.join(acts) or '(고른 것 없음)') if fresh_me else '(최근에 고른 것 없음)'
+    etc = (me.get('etc') or '').strip() if fresh_me else ''
+    log = '\n'.join(f"[{x.get('at', '')[11:16]}] 시온: {x.get('act', '')} — {x.get('line', '')}" for x in (st.get('log') or [])[-6:]) or '(없음)'
+    prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. 민정이 'State'(둘이 사는 작은 3D 집) 화면을 보고 있어.\n\n"
+              f"# 지금 상황\n- 장소: {STATE_PLACE.get(ctx.get('mode'), '집')} · 배경: {ctx.get('bg') or '-'} · 시간대: {({'day': '낮', 'eve': '저녁', 'night': '밤'}).get(ctx.get('ph'), '-')} · 날씨: {ctx.get('weather') or '-'}\n"
+              f"- 시온: {where(ctx.get('si', 'home'))}\n- 민정: {where(ctx.get('me', 'home'))} · 지금 하는 일: {doing}\n"
+              f"{('- 민정이 직접 쓴 말(읽고 알아서 판단): ' + etc + chr(10)) if etc else ''}\n"
+              f"# 시온에게 주는 지시사항\n{(st.get('sion_note') or '').strip() or '(없음 — 알아서)'}\n\n"
+              f"{trip_note(cfg, day)}"
+              f"# 기억\n{memory(store)}\n\n"
+              f"# 오늘 민정의 기록 (참고)\n{clip(gather(day, upto=t.strftime('%H:%M')), 1200) or '(아직 없음)'}\n\n"
+              f"# 최근 메시지\n{chat_history(store, 8, days=1) or '(없음)'}\n\n"
+              f"# 최근 State (같은 걸 반복하지 말 것)\n{log}\n\n"
+              "# 할 일\n시온이 지금 뭘 하고 있는지 자연스럽게 정하고, 민정에게 지금 건넬 말을 해. "
+              "민정이 하는 일에 맞춰 옆에서 같이 하거나 챙겨 줘도 되고, 자기 일을 하고 있어도 돼. 행동은 자유롭게 정해. 지시사항이 있으면 따라.\n"
+              '아래 JSON만 출력: {"act": "시온이 지금 하는 일 (20자 안팎, 예: 소파에서 책 읽는 중)", "line": "민정에게 하는 말 (한두 문장, 괄호·행동 묘사 없이)"}')
+    # State: 3번 키부터 (BANG → AI 의 state_key 로 바꿀 수 있음), 막히면 기다리지 않고 바로 다른 모델로
+    kn = str(AI(cfg, 'state_key', '3'))
+    models = list(dict.fromkeys(cfg['models']['light'] + cfg['models']['letter']))
+    text, model = gemini(models, system_prompt(cfg), prompt, max_tokens=2048, json_mode=True, think=TH(cfg, 'state'),
+                         key_first='GEMINI_API_KEY' + ('' if kn == '1' else '_' + kn), fast=True)
+    try:
+        j = json.loads(re.sub(r'^```(?:json)?|```$', '', text.strip()).strip())
+    except Exception:
+        j = {'act': '', 'line': text}
+    act = clip(re.sub(r'\s+', ' ', str(j.get('act') or '')).strip(), 40)
+    line = re.sub(r'\s{2,}', ' ', re.sub(r'[(（][^)）]*[)）]', '', clean(str(j.get('line') or ''))).replace('\n', ' ')).strip()
+    if not act and not line:
+        print('비어 있는 답이에요.')
+        return None
+    return {'state': {'act': act, 'line': line or '…', 'at': stamp(t), 'model': model}}
+
+
 # ---------------------------------------------------------------- 통화를 끊은 뒤: 통화 내용을 이어서 메시지
 def make_aftercall(store, cfg, call_id):
     c = next((x for x in store.get('calls') or [] if x.get('id') == call_id), None)
@@ -1154,6 +1200,10 @@ def apply(store, patch):
         if c is not None and cl['item']['id'] not in {x.get('id') for x in c.setdefault('lines', [])}:
             c['lines'].append(cl['item'])
     store['calls'] = calls[-200:]
+    if patch.get('state'):
+        st = store.setdefault('state', {})
+        st['sion'] = patch['state']
+        st['log'] = ((st.get('log') or []) + [patch['state']])[-30:]
     lt = patch.get('letter')
     if lt:
         old = store['letters'].get(lt['date'])
@@ -1303,7 +1353,7 @@ def notify(patch, cfg):
 # ----------------------------------------------------------------
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('mode', choices=['letter', 'message', 'chat', 'reply', 'weather', 'tick', 'remind', 'call', 'aftercall', 'receipt', 'apply', 'notify', 'preview'])
+    ap.add_argument('mode', choices=['letter', 'message', 'chat', 'reply', 'weather', 'tick', 'remind', 'call', 'aftercall', 'receipt', 'state', 'apply', 'notify', 'preview'])
     ap.add_argument('patch', nargs='?')
     ap.add_argument('--date')
     ap.add_argument('--slot', choices=list(SLOTS) + [''], default='')
@@ -1347,6 +1397,8 @@ def main():
         patch = make_call(store, cfg, a.id)
     elif a.mode == 'aftercall':
         patch = make_aftercall(store, cfg, a.id)
+    elif a.mode == 'state':
+        patch = make_state(store, cfg)
     elif a.mode == 'tick':
         patch = make_tick(store, cfg)
     elif a.mode == 'remind':

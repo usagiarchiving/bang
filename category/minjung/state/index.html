@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<!-- 김민정 → 홈 (시온이랑 같이 있는 방). 3D 캐릭터·배경은 Fluffy Poly Pals 코드, 홈 기능은 home.js -->
+<!-- 김민정 → State (시온이랑 같이 있는 방). 3D 캐릭터·배경은 Fluffy Poly Pals 코드, State 기능은 state.js -->
 <html lang="ko"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f6eef0">
-<title>Home</title>
+<title>State</title>
 <link rel="stylesheet" href="fonts.css">
 <style>
 /* VOICE: 크리스마스 밤, 불 끈 거실 — 벽난로와 트리 불빛만 켜진 포근하고 차분한 방
@@ -185,7 +185,7 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
 .resrow a.key{text-decoration:none}
 @media (prefers-reduced-motion:reduce){.boot i,#garlandLights,.lights i{animation:none}.boot{transition:none}}
 </style>
-<link rel="stylesheet" href="home.css?v=1">
+<link rel="stylesheet" href="state.css?v=1">
 </head>
 <body class="home-mode">
 <div class="app">
@@ -209,8 +209,8 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
           <div class="hud"><span id="duckN" hidden=""></span><span hidden="" id="polyN">0002</span><span hidden="" id="resN"></span><span hidden="" id="scan"></span></div>
           <div class="rec" id="rec" hidden="">LOADING…</div>
           <div class="recguide" id="recGuide" hidden=""></div>
-          <div class="press" id="press" hidden="">끌어서 돌리고, 톡 치면 점프</div>
-          <div class="boot" id="boot"><div><i></i>Home<small>집에 들어가는 중</small></div></div>
+          <div class="press" id="press" hidden="">끌어서 돌리기 · 톡 점프 · 꾹 누르면 상태</div>
+          <div class="boot" id="boot"><div><i></i>State<small>집에 들어가는 중</small></div></div>
           <div class="err" id="err" hidden=""></div>
         </section>
       </div>
@@ -283,13 +283,13 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
 </div>
 
 
-<!-- 홈 화면 위 버튼·대사창 (home.js가 채움) -->
+<!-- 위 버튼·상태창·대사창·상태 카드 (state.js가 채움) -->
 <div class="hm-top">
   <button class="hm-btn hm-back" id="hmBack" type="button" aria-label="돌아가기"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg></button>
   <span class="hm-chip" id="hmChip"></span>
   <span class="hm-sp"></span>
-  <button class="hm-pill" id="hmState" type="button" aria-label="지금 상황"></button>
 </div>
+<section class="st-status" id="stStatus" aria-label="상태"></section>
 <nav class="hm-side" aria-label="홈 메뉴">
   <button type="button" data-open="sit"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 10 4l7 5.5V16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M8 17v-4h4v4"/></svg><span>상황</span></button>
   <button type="button" data-open="play"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M10 3l2 4.3 4.7.6-3.4 3.2.9 4.6L10 13.4l-4.2 2.3.9-4.6-3.4-3.2L8 7.3z"/></svg><span>놀이</span></button>
@@ -299,18 +299,19 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
   <button class="hm-dialog" id="hmDialog" type="button"><span class="hm-name" id="hmName"></span><span class="hm-say" id="hmSay"></span><span class="hm-next">▼</span></button>
 </div>
 <section class="card hm-sit" id="hmSit" aria-label="상황"></section>
+<div class="st-pop" id="stPop" hidden><div class="st-card" id="stCard" role="dialog" aria-modal="true"></div></div>
 
 <script>
-/* 꾸민 캐릭터·화면 설정: 김민정 기록(settings.home3d.look)을 먼저, 없으면 이 기기, 그것도 없으면 기본값 */
+/* 꾸민 캐릭터·화면 설정: 김민정 기록(settings.state.look)을 먼저, 없으면 이 기기, 그것도 없으면 기본값 */
 (function () {
-  var P = null; try { P = parent.__mjHome || null; } catch (e) {}
-  var DEF = {"g":{"look":"ps1","tone":"scene","who":"both","reclen":"motion","bg":"xmas","scenery":"on","spin":"off","duo":"on","slot":"0","res":"1080","lines":"360","shade":"smooth","screen":"soft","affine":"on","dither":"on","colors":"15","scan":"off","jitter":"1","bright":"mid","poly":"high"},"c":[{"species":"bunny","build":"chibi","earType":"auto","tailType":"auto","belly":"on","body":"#565352","earCol":"auto","innerCol":"auto","limbCol":"auto","tailCol":"auto","markCol":"auto","bellyCol":"auto","eye":"smile","brow":"none","browCol":"auto","eyeCol":"#272626","tilt":"none","hl":"soft","odd":"off","eyeRCol":"#3a78d8","mouth":"smile","mouthCol":"#272626","nose":"none","noseCol":"#2a2228","muzzle":"off","muzzleCol":"auto","scar":"none","scarCol":"#b5565e","band":"none","bandCol":"#f2c9a0","blush":"none","blushCol":"#e3abb9","beakCol":"auto","neck2Col":"auto","hat":"none","hatCol":"#4f9ad8","glasses":"none","glassCol":"#2b2730","lensCol":"#1c1a22","sunPos":"eyes","back":"none","backCol":"auto","neck":"none","neckCol":"#f2c14e"},{"species":"cat","build":"chibi","earType":"auto","tailType":"auto","belly":"off","body":"#789b8a","earCol":"auto","innerCol":"auto","limbCol":"auto","tailCol":"auto","markCol":"auto","bellyCol":"auto","eye":"half","brow":"none","browCol":"auto","eyeCol":"#405446","tilt":"none","hl":"off","odd":"off","eyeRCol":"#3a78d8","mouth":"cat","mouthCol":"auto","nose":"none","noseCol":"#2a2228","muzzle":"off","muzzleCol":"auto","scar":"none","scarCol":"#b5565e","band":"none","bandCol":"#f2c9a0","blush":"none","blushCol":"#ff8ca5","beakCol":"auto","neck2Col":"auto","hat":"none","hatCol":"auto","glasses":"none","glassCol":"#2b2730","lensCol":"#1c1a22","sunPos":"eyes","back":"none","backCol":"auto","neck":"none","neckCol":"#e8475a"}]};
+  var P = null; try { P = parent.__mjState || null; } catch (e) {}
+  var DEF = {"g":{"look":"ps1","tone":"scene","who":"both","reclen":"motion","bg":"xmas","scenery":"on","spin":"off","duo":"on","slot":"0","res":"1080","lines":"360","shade":"smooth","screen":"soft","affine":"on","dither":"on","colors":"15","scan":"off","jitter":"1","bright":"mid","poly":"high"},"c":[{"species":"cat","build":"chibi","earType":"auto","tailType":"auto","belly":"off","body":"#789b8a","earCol":"auto","innerCol":"auto","limbCol":"auto","tailCol":"auto","markCol":"auto","bellyCol":"auto","eye":"half","brow":"none","browCol":"auto","eyeCol":"#405446","tilt":"none","hl":"off","odd":"off","eyeRCol":"#3a78d8","mouth":"cat","mouthCol":"auto","nose":"none","noseCol":"#2a2228","muzzle":"off","muzzleCol":"auto","scar":"none","scarCol":"#b5565e","band":"none","bandCol":"#f2c9a0","blush":"none","blushCol":"#ff8ca5","beakCol":"auto","neck2Col":"auto","hat":"none","hatCol":"auto","glasses":"none","glassCol":"#2b2730","lensCol":"#1c1a22","sunPos":"eyes","back":"none","backCol":"auto","neck":"none","neckCol":"#e8475a"},{"species":"bunny","build":"chibi","earType":"auto","tailType":"auto","belly":"on","body":"#565352","earCol":"auto","innerCol":"auto","limbCol":"auto","tailCol":"auto","markCol":"auto","bellyCol":"auto","eye":"smile","brow":"none","browCol":"auto","eyeCol":"#272626","tilt":"none","hl":"soft","odd":"off","eyeRCol":"#3a78d8","mouth":"smile","mouthCol":"#272626","nose":"none","noseCol":"#2a2228","muzzle":"off","muzzleCol":"auto","scar":"none","scarCol":"#b5565e","band":"none","bandCol":"#f2c9a0","blush":"none","blushCol":"#e3abb9","beakCol":"auto","neck2Col":"auto","hat":"none","hatCol":"#4f9ad8","glasses":"none","glassCol":"#2b2730","lensCol":"#1c1a22","sunPos":"eyes","back":"none","backCol":"auto","neck":"none","neckCol":"#f2c14e"}]};
   var look = null;
   try { var c = P && P.cfg(); look = c && c.look; } catch (e) {}
-  if (!look || !look.c) { try { look = JSON.parse(localStorage.getItem('mj-home-3d') || 'null'); } catch (e) {} }
+  if (!look || !look.c) { try { look = JSON.parse(localStorage.getItem('mj-state-3d') || 'null'); } catch (e) {} }
   if (!look || !look.c) look = DEF;
   look.v4 = 1; look.v5 = 1;
-  try { localStorage.setItem('mj-home-3d', JSON.stringify(look)); } catch (e) {}
+  try { localStorage.setItem('mj-state-3d', JSON.stringify(look)); } catch (e) {}
 })();
 </script>
 <script src="three.min.js"></script>
@@ -374,16 +375,16 @@ const C2DEF = {...CDEF, species:'penguin', body:'#3d4660', limbCol:'auto', belly
 const GDEF = { look:'ps1', tone:'scene', who:'both', reclen:'motion', bg:'cozy', scenery:'on', spin:'off', duo:'on', slot:'0', res:'1080', lines:'240', shade:'band', screen:'soft', affine:'on', dither:'on', colors:'15', scan:'on', jitter:'1', bright:'mid', poly:'mid' };
 const GKEYS = new Set(Object.keys(GDEF));
 let GS = {...GDEF}, CS = [{...CDEF}, {...C2DEF}];
-try { const sv = JSON.parse(localStorage.getItem('mj-home-3d')||'null');
+try { const sv = JSON.parse(localStorage.getItem('mj-state-3d')||'null');
   if (sv){ for (const k in GDEF) if (sv.g && k in sv.g) GS[k]=sv.g[k];
     [CDEF,C2DEF].forEach((d,i) => { const c = sv.c && sv.c[i]; if (c) for (const k in d) if (k in c) CS[i][k]=c[k]; }); } } catch(e){}
 { const ok = {lines:['240','360','480'], shade:['band','smooth'], dither:['on','off'], screen:['soft','px'], affine:['on','off'], colors:['15','full'], scan:['off','on'], jitter:['0','1','2'], bright:['dim','mid','bright'], poly:['low','mid','high'], res:['480','720','1080']};
-  let fresh = true, v5 = false; try { const sv = JSON.parse(localStorage.getItem('mj-home-3d')||'{}'); fresh = !sv.v4; v5 = !!sv.v5; } catch(e){}
+  let fresh = true, v5 = false; try { const sv = JSON.parse(localStorage.getItem('mj-state-3d')||'{}'); fresh = !sv.v4; v5 = !!sv.v5; } catch(e){}
   if (!v5){ GS.look = 'ps1'; GS.lines = '240'; GS.jitter = '1'; GS.shade = 'band'; GS.scan = 'on'; GS.dither = 'on'; GS.screen = 'soft'; GS.affine = 'on'; }
   for (const k in ok) if (fresh || !ok[k].includes(GS[k])) GS[k] = GDEF[k]; }
 if (!['cozy','cabin','xmas','aurora','pond','snowday','meadow','room','berry','grass','sunset','snow','night'].includes(GS.bg)) GS.bg = 'cozy';
 CS.forEach(c => { if (c.neck==='medal' || c.neck==='elf') c.neck='none'; if (c.nose==='gloss') c.nose='dot'; if (c.eye==='toon') c.eye='bean'; if (c.mouth==='grin') c.mouth='cat'; if (!SPECIES[c.species]) c.species='polar'; if (!['chibi','chubby'].includes(c.build)) c.build='chibi'; if (c.sticker){ if (c.sticker==='scar') c.scar='stitch'; if (c.sticker==='band') c.band='cheekL'; if (c.sticker==='bandF') c.band='forehead'; delete c.sticker; } if (c.hl==='on') c.hl='soft'; if (['beret','witch'].includes(c.hat)) c.hat='none'; });
-const persist = () => { try { localStorage.setItem('mj-home-3d', JSON.stringify({g:GS, c:CS, v4:1, v5:1})); } catch(e){} try { window.HOME_PERSIST && window.HOME_PERSIST({g:GS, c:CS}); } catch(e){} };
+const persist = () => { try { localStorage.setItem('mj-state-3d', JSON.stringify({g:GS, c:CS, v4:1, v5:1})); } catch(e){} try { window.HOME_PERSIST && window.HOME_PERSIST({g:GS, c:CS}); } catch(e){} };
 
 // "current character" context used by the shape/face code
 let S = CS[0], B = {}, CH = null;
@@ -2718,5 +2719,5 @@ requestAnimationFrame(animate);
 setTimeout(() => $('#boot').classList.add('gone'), reduceMotion ? 0 : 1300);
 })();
 </script>
-<script src="home.js?v=1"></script>
+<script src="state.js?v=1"></script>
 </body></html>

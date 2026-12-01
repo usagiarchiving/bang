@@ -41,7 +41,7 @@ const DEFAULT_BGS = [
 ];
 const DEFAULT_CHAR = 'minjung/assets/character.webp';
 const DEFAULT_LAYOUT = { mobile: { x: 50, h: 72 }, pc: { x: 50, h: 90 } };   // 캐릭터 가운데 위치(%) · 높이(%)
-// 홈 스티커(누르면 홈으로): 기본은 오른쪽 아래, 대사창 바로 위. x, y = 가운데(%) · w = 너비(화면 너비의 %)
+// State 스티커(누르면 State): 기본은 오른쪽 아래, 대사창 바로 위. x, y = 가운데(%) · w = 너비(화면 너비의 %)
 const DEFAULT_HOME_IMG = 'minjung/assets/home.webp';
 const DEFAULT_HOME = { mobile: { x: 85, y: 72, w: 17 }, pc: { x: 92, y: 85, w: 6.5 } };
 const DEFAULT_STEPS = { morning: ['세안', '토너', '로션', '선크림'], night: ['클렌징', '토너', '세럼', '크림'], etc: ['팩', '각질 케어'], shower: ['샴푸', '트리트먼트', '바디워시', '바디로션'] };
@@ -388,7 +388,7 @@ export function init() {
                 ${edit ? '<button class="del" data-sdel="1" aria-label="지우기">✕</button><span class="rz" data-rz="1"></span>' : ''}
             </div>`).join('');
     }
-    // 홈 스티커: 누르면 홈(시온이랑 같이 있는 방)으로. 그림·위치·크기는 꾹 눌러서 바꿈
+    // State 스티커: 누르면 State(시온이랑 같이 있는 방). 그림·위치·크기는 꾹 눌러서 바꿈
     const homeImg = () => (S().home && S().home.img) || DEFAULT_HOME_IMG;
     function homeLayout() { return (edit && edit.home) || (S().home && S().home[lay()]) || DEFAULT_HOME[lay()]; }
     function drawHome() {
@@ -456,7 +456,7 @@ export function init() {
                     { label: 'Off', cls: 'main', run: () => save('방 off', d => { d.settings.bg_off = true; }) }, { label: 'Cancel', cls: 'ghost' }]) },
             { label: `Edit layout · ${k}`, run: startEdit },
             { label: 'Add sticker', run: () => { startEdit(); addSticker(); } },
-            { label: 'Home sticker', run: homeMenu },
+            { label: 'State sticker', run: homeMenu },
             { label: 'Change character', run: () => pickFile(changeChar) },
             { label: 'Backgrounds', run: () => openWin('room') },
             { label: 'Cancel', cls: 'ghost' }
@@ -510,25 +510,27 @@ export function init() {
             if (added.length) d.settings.sticker_lib = [...new Set((d.settings.sticker_lib || []).concat(added))];
         }, files);
     }
-    /* ---- 홈 스티커: 누르면 홈 / 꾹 → Room → Home sticker 에서 그림·위치·크기 ---- */
-    /* 홈(시온이랑 같이 있는 방): category/minjung/home/ 을 화면 가득 띄움 (같은 사이트라 아래 __mjHome 으로 기록을 주고받음)
-       저장: settings.home3d = { look: { g, c } 꾸민 모습·화면, me, si, mode, map, rules, names } — README '홈' 참고 */
+    /* ---- State 스티커: 누르면 State / 꾹 → Room → State sticker 에서 그림·위치·크기 ---- */
+    /* State(시온이랑 같이 있는 방): category/minjung/state/ 를 화면 가득 띄움 (같은 사이트라 아래 __mjState 로 기록을 주고받음)
+       저장: settings.state = { look: { g, c } 꾸민 모습·화면, me, meAt, si, mode, map, rules, names } — README 'State' 참고
+       시온 AI 상태는 minjung/letters.json 의 state (letter.yml state → letter.py make_state) */
     let lookT = 0, lookNext = null;
-    function homeSave(message, fn) {
+    function stateSave(message, fn) {
         if (!window.ghdb.hasToken()) { fn(db); rememberRoom(); return; }   // 토큰이 없으면 이 기기에만
         save(message, fn);
     }
     function flushLook() {
         clearTimeout(lookT);
         const lk = lookNext; lookNext = null;
-        if (!lk || JSON.stringify(lk) === JSON.stringify((S().home3d || {}).look || null)) return;
-        homeSave('홈 꾸미기', d => { d.settings.home3d = Object.assign({}, d.settings.home3d || {}, { look: lk }); });
+        if (!lk || JSON.stringify(lk) === JSON.stringify((S().state || {}).look || null)) return;
+        stateSave('State 꾸미기', d => { d.settings.state = Object.assign({}, d.settings.state || {}, { look: lk }); });
     }
-    window.__mjHome = {
-        cfg: () => clone(S().home3d || {}),
-        set: (keep, message) => homeSave(message || '홈 설정', d => {
-            const old = d.settings.home3d || {};
-            d.settings.home3d = Object.assign(clone(keep), old.look ? { look: old.look } : {});
+    const stLocal = fn => { if (!sion.data) sion.data = { letters: {}, chat: [] }; sion.data.state = sion.data.state || {}; fn(sion.data.state); };
+    window.__mjState = {
+        cfg: () => clone(S().state || {}),
+        set: (keep, message) => stateSave(message || 'State 설정', d => {
+            const old = d.settings.state || {};
+            d.settings.state = Object.assign(clone(keep), old.look ? { look: old.look } : {});
         }),
         look: lk => { lookNext = lk; clearTimeout(lookT); lookT = setTimeout(flushLook, 2500); },
         myLine: () => { const l = db.lines.slice().sort(byNewest)[0]; return l ? l.text : ''; },
@@ -536,23 +538,40 @@ export function init() {
         place: () => (sion.cfg && sion.cfg.place) || ((localPlace() || {}).p) || null,
         readJSON: (path, fb) => repo.readJSON(path, fb),
         names: () => [((db.profile || []).find(x => x.label === '이름') || {}).value || '김민정', '하시온'],
-        close: closeHome
+        close: closeState,
+        ai: {
+            get: () => clone((sion.data && sion.data.state) || {}),
+            local: stLocal,
+            // 내 하는 일·시온 지시사항·지금 상황을 letters.json 에 적고
+            write: (message, fn) => {
+                stLocal(fn);
+                const mine = clone(sion.data.state);
+                return sionCommit(message, cur => {
+                    const st = cur.state = cur.state || {};
+                    ['me', 'ctx'].forEach(k => { if (mine[k]) st[k] = mine[k]; });
+                    if (mine.sion_note) st.sion_note = mine.sion_note; else delete st.sion_note;
+                });
+            },
+            // 시온 AI 실행 (GitHub Actions letter.yml state) → 끝나면 새 letters.json 을 받아 둠
+            run: () => sionRun('state'),
+            hasToken: () => window.ghdb.hasToken()
+        }
     };
-    function openHome() {
-        if (document.getElementById('mj-home3d')) return;
+    function openState() {
+        if (document.getElementById('mj-state')) return;
         const box = document.createElement('div');
-        box.id = 'mj-home3d';
-        box.className = 'mj-home3d';
-        box.innerHTML = '<iframe src="category/minjung/home/index.html?v=1" title="Home"></iframe>';
+        box.id = 'mj-state';
+        box.className = 'mj-state';
+        box.innerHTML = '<iframe src="category/minjung/state/index.html?v=1" title="State"></iframe>';
         document.body.appendChild(box);
-        document.documentElement.classList.add('mj-home-open');
-        window.addEventListener('hashchange', closeHome, { once: true });     // 다른 메뉴로 가면 닫음
+        document.documentElement.classList.add('mj-state-open');
+        window.addEventListener('hashchange', closeState, { once: true });     // 다른 메뉴로 가면 닫음
     }
-    function closeHome() {
+    function closeState() {
         flushLook();
-        const box = document.getElementById('mj-home3d');
+        const box = document.getElementById('mj-state');
         if (box) box.remove();
-        document.documentElement.classList.remove('mj-home-open');
+        document.documentElement.classList.remove('mj-state-open');
     }
     function homeMenu() {
         const k = lay();
@@ -560,10 +579,10 @@ export function init() {
             { label: `Move / resize · ${k === 'pc' ? 'PC' : 'Mobile'}`, run: startEdit },
             { label: 'Change image', run: chooseHomeImg },
         ];
-        if (S().home.img) items.push({ label: 'Default image', run: () => save('홈 스티커 기본 그림', d => { delete d.settings.home.img; }) });
-        items.push({ label: 'Default position & size', run: () => save('홈 스티커 위치 기본 (' + k + ')', d => { d.settings.home[k] = Object.assign({}, DEFAULT_HOME[k]); }) });
+        if (S().home.img) items.push({ label: 'Default image', run: () => save('State 스티커 기본 그림', d => { delete d.settings.home.img; }) });
+        items.push({ label: 'Default position & size', run: () => save('State 스티커 위치 기본 (' + k + ')', d => { d.settings.home[k] = Object.assign({}, DEFAULT_HOME[k]); }) });
         items.push({ label: 'Cancel', cls: 'ghost' });
-        sheet('Home sticker', 'Tap it to go home.', items);
+        sheet('State sticker', 'Tap it to open State.', items);
     }
     // 그림 고르기: 내 스티커 모음에서 또는 새로 올리기 (새로 올린 그림은 모음에도 들어가서 나중에 다시 쓸 수 있음)
     function chooseHomeImg() {
@@ -574,7 +593,7 @@ export function init() {
                 toast('uploading…');
                 const { path, sha } = await uploadImage(f, 'stickers', 800, 'image/png');
                 const files = {}; files[path] = sha;
-                save('홈 스티커 그림', d => {
+                save('State 스티커 그림', d => {
                     d.settings.home.img = path;
                     d.settings.sticker_lib = [...new Set((d.settings.sticker_lib || []).concat(path))];
                 }, files);
@@ -584,7 +603,7 @@ export function init() {
         const old = game.querySelector('.mj-ask'); if (old) old.remove();
         const box = document.createElement('div');
         box.className = 'mj-ask';
-        box.innerHTML = `<div class="mj-ask-card"><div class="mj-ask-t">Home image</div><div class="mj-ask-s">My stickers (shared with Diary)</div>
+        box.innerHTML = `<div class="mj-ask-card"><div class="mj-ask-t">State image</div><div class="mj-ask-s">My stickers (shared with Diary)</div>
             <div class="mj-stk-lib">${lib.map(p => `<button data-p="${esc(p)}">${imgTag(p)}</button>`).join('')}</div>
             <div class="mj-ask-list"><button class="main" data-up="1">Upload new</button><button class="ghost">Cancel</button></div></div>`;
         game.appendChild(box);
@@ -592,7 +611,7 @@ export function init() {
             const b = e.target.closest('[data-p]'), up = e.target.closest('[data-up]');
             if (!b && !up && !e.target.closest('.ghost') && e.target.closest('.mj-ask-card')) return;
             box.remove();
-            if (b) { const p = b.dataset.p; save('홈 스티커 그림', d => { d.settings.home.img = p; }); }
+            if (b) { const p = b.dataset.p; save('State 스티커 그림', d => { d.settings.home.img = p; }); }
             if (up) upload();
         });
     }
@@ -751,7 +770,7 @@ export function init() {
     $('mj-hp').addEventListener('click', () => openWin('hp'));
     $('mj-quest').addEventListener('click', () => openWin('quest'));
     $('mj-sion').addEventListener('click', () => openSion('Message'));
-    $('mj-home').addEventListener('click', () => { if (!edit) openHome(); });
+    $('mj-home').addEventListener('click', () => { if (!edit) openState(); });
     $('mj-noti').addEventListener('click', e => { e.stopPropagation(); if (root.querySelector('.mj-noti-panel')) notiClose(); else notiOpen(); });
 
     /* ---------------- 퀘스트 ---------------- */
@@ -2270,7 +2289,7 @@ export function init() {
     const sionSig = () => {
         const d = sion.data || {}, c = d.chat || [];
         return [c.length, (c[c.length - 1] || {}).id, JSON.stringify((d.calls || []).map(x => [x.status, (x.lines || []).length])),
-            JSON.stringify(Object.keys(d.letters || {}).map(k => (d.letters[k].replies || []).length)), Object.keys(d.briefs || {}).length].join('|');
+            JSON.stringify(Object.keys(d.letters || {}).map(k => (d.letters[k].replies || []).length)), Object.keys(d.briefs || {}).length, (d.state && d.state.sion && d.state.sion.at) || ''].join('|');
     };
     async function sionFresh(tries) {
         const before = sionSig();

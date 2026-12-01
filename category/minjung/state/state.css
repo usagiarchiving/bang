@@ -1,5 +1,5 @@
 /* ==========================================================================
-   홈 — Fluffy Poly Pals 화면을 김민정 색(화이트 · 회색빛 핑크)과 갈무리 글꼴로,
+   State — Fluffy Poly Pals 화면을 김민정 색(화이트 · 회색빛 핑크)과 갈무리 글꼴로,
    무대는 화면 가득, 놀이·꾸미기·상황은 아래에서 올라오는 창(PC는 오른쪽)
    ========================================================================== */
 @font-face { font-family: 'Galmuri11'; src: url('../../../vendor/galmuri/Galmuri11.woff2') format('woff2'); font-weight: 400; font-display: swap; }
@@ -187,7 +187,7 @@ body.home-mode button, body.home-mode input, body.home-mode select { font-family
 .hm-field > span { font-size: 11px; color: var(--muted); }
 
 /* 꾸미기에서 시온(2P)을 고르면 민트 */
-.home-mode #slotSeg button[data-v="1"][aria-pressed="true"] { background: var(--si-tag); border-color: var(--si-tag); text-shadow: 0 1px 0 var(--si-shadow); }
+.home-mode #slotSeg button[data-v="0"][aria-pressed="true"] { background: var(--si-tag); border-color: var(--si-tag); text-shadow: 0 1px 0 var(--si-shadow); }
 .home-mode.slot-si .menu .chip[aria-pressed="true"], .home-mode.slot-si .menu .sw.auto[aria-pressed="true"], .home-mode.slot-si .menu .tab[aria-selected="true"] {
   background: var(--si-tag); border-color: var(--si-tag); text-shadow: 0 1px 0 var(--si-shadow);
 }
@@ -196,3 +196,67 @@ body.home-mode button, body.home-mode input, body.home-mode select { font-family
 .hm-row > span.who.mj { color: var(--deep); }
 .hm-row > span.who.si { color: var(--si-deep); }
 .hm-row.si .hm-chips button[aria-pressed="true"] { background: var(--si-tag); border-color: var(--si-tag); text-shadow: 0 1px 0 var(--si-shadow); }
+
+/* ---------------- 위: 상태창 (누가 어디서 뭐 하는지) ---------------- */
+.st-status {
+  position: fixed; z-index: 10; left: 10px; top: calc(48px + env(safe-area-inset-top)); width: min(320px, calc(100vw - 76px));
+  display: flex; flex-direction: column; padding: 4px; border-radius: 4px;
+  background: rgba(255, 253, 253, .86); border: 1px solid var(--line2); box-shadow: 0 0 0 2px rgba(255, 255, 255, .5), 0 4px 14px rgba(150, 100, 115, .12);
+}
+.st-status button { box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 7px; min-width: 0; width: 100%; margin: 0; border: 0; border-radius: 3px; background: none; color: inherit; font-family: inherit; text-align: left; }
+.st-status button:active { background: var(--card3); }
+.st-status .st-sum { padding: 3px 6px 5px; font-family: 'Galmuri9', sans-serif; font-size: 10px; color: var(--muted); border-bottom: 1px dashed var(--line2); border-radius: 0; margin-bottom: 2px; }
+.st-auto { margin-left: auto; color: var(--deep); }
+.st-row { padding: 5px 6px; font-size: 12px; color: var(--ink); }
+.st-row b {
+  flex: none; padding: 1px 7px; border-radius: 2px; color: #fff; font-size: 11px; font-weight: 700;
+  background: var(--tag); text-shadow: 0 1px 0 rgba(214, 120, 150, .45);
+}
+.st-row.si b { background: var(--si-tag); text-shadow: 0 1px 0 var(--si-shadow); }
+.st-where { flex: none; font-size: 11px; color: var(--deep); }
+.st-row.si .st-where { color: var(--si-deep); }
+.st-row.out .st-where { color: var(--muted); }
+.st-act { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-act.wait { color: var(--muted); animation: stBlink 1.2s steps(2) infinite; }
+@keyframes stBlink { 50% { opacity: .45; } }
+@media (min-width: 760px) { .st-status { left: 16px; top: calc(54px + env(safe-area-inset-top)); width: 340px; } }
+.home-mode.sheet-open .st-status { display: none; }
+@media (min-width: 760px) { .home-mode.sheet-open .st-status { display: flex; } }
+
+/* ---------------- 꾹 누르면 뜨는 상태 카드 (화면 가운데 작은 카드) ---------------- */
+.st-pop { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(60, 40, 48, .16); }
+.st-pop[hidden] { display: none; }
+.st-card {
+  --c-tag: var(--tag); --c-deep: var(--deep); --c-shadow: rgba(214, 120, 150, .45); --c-soft: #fde6ee;
+  width: min(360px, 100%); max-height: calc(100svh - 32px); overflow-y: auto; padding: 12px 14px 14px;
+  background: var(--card); border: 1px solid var(--line2); border-radius: 6px;
+  box-shadow: 0 0 0 3px #fff, 0 0 0 4px #f2e6e9, 0 12px 30px rgba(150, 100, 115, .22); animation: stPop .14s ease-out;
+}
+.st-card.si { --c-tag: var(--si-tag); --c-deep: var(--si-deep); --c-shadow: var(--si-shadow); --c-soft: var(--si-soft); }
+@keyframes stPop { from { transform: scale(.96); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .st-card { animation: none; } }
+.st-card-h { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.st-tag { padding: 2px 10px; border-radius: 2px; background: var(--c-tag); color: #fff; font-weight: 700; font-size: 13px; text-shadow: 0 1px 0 var(--c-shadow); }
+.st-sub { flex: 1; font-size: 12px; color: var(--muted); }
+.st-f { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.st-f > span { flex: none; font-size: 11px; color: var(--muted); }
+.st-f.col { flex-direction: column; align-items: stretch; gap: 6px; }
+.st-f[hidden] { display: none; }
+.st-seg { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.st-seg button, .st-chips button {
+  height: 32px; padding: 0 12px; border-radius: 3px; border: 1px solid var(--line2); background: #fff; color: var(--ink); cursor: pointer; font-size: 12px;
+}
+.st-seg button[aria-pressed="true"], .st-chips button[aria-pressed="true"] { background: var(--c-tag); border-color: var(--c-tag); color: #fff; text-shadow: 0 1px 0 var(--c-shadow); }
+.st-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.st-hint { margin: -2px 0 6px; font-family: 'Galmuri9', sans-serif; font-size: 10px; color: var(--muted); line-height: 1.6; }
+.st-in { width: 100%; box-sizing: border-box; border: 1px solid var(--line2); border-radius: 3px; background: #fff; color: var(--ink); padding: 8px 10px; font-size: 16px; line-height: 1.5; resize: vertical; font-family: var(--f-body); }
+.st-in:focus { outline: 2px solid var(--c-tag); outline-offset: 0; }
+.st-now { margin: 0 0 4px; padding: 10px 12px; border-radius: 4px; background: var(--c-soft); }
+.st-act-now { margin: 0; font-size: 13px; font-weight: 700; color: var(--ink); }
+.st-line { margin: 6px 0 0; font-size: 12px; line-height: 1.7; color: var(--ink); }
+.st-wait { margin: 0; font-size: 12px; color: var(--muted); }
+.st-btns { display: flex; gap: 6px; margin-top: 10px; }
+.st-btn { flex: 1; height: 38px; border-radius: 3px; border: 1px solid var(--line2); background: #fff; color: var(--ink); cursor: pointer; font-size: 12px; }
+.st-btn.main { flex: 2; background: var(--c-tag); border-color: var(--c-tag); color: #fff; font-weight: 700; text-shadow: 0 1px 0 var(--c-shadow); }
+.st-btn:disabled { opacity: .5; cursor: default; }
+.st-btn.ghost { color: var(--muted); }
