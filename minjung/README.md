@@ -227,3 +227,40 @@ To Do 탭은 이 파일이 아니라 기존 투두(`data/todos.json`)를 그대�
 - 채팅방 테마(시온 창 ☰ → 채팅방 설정): 카톡 .ktheme · 안드로이드 .apk 를 통째로 넣으면 배경 · 말풍선 · 기본 프사 · 색이 바뀜. 글꼴 파일도 넣을 수 있음.
   넣은 테마·글꼴은 `minjung/theme/` (그림 + theme.json)에 저장 → 폰·PC 어디서나 같은 테마. 기본 테마는 네코리락쿠마
 - 전화 프로필(📞 → 편집): 이모티콘(기본 🐱) 또는 사진, 걸려 올 때 배경 → sion.json `call_emoji` · `call_photo` · `ring_bg`
+
+## 홈 (시온이랑 같이 있는 방)
+
+김민정 첫 화면의 새집 스티커를 누르면 화면 가득 열려요. 코드는 `category/minjung/home/`.
+
+- `index.html` — 3D 무대·캐릭터·꾸미기·놀이 (Fluffy Poly Pals 코드를 홈용으로 손질: 무대 화면 가득, 김민정 색, 한 명만 보이기)
+- `home.js` — 홈 기능 (상황 판단, 위 표시, 대사창, 상황 창, 저장)
+- `home.css` — 김민정 색·갈무리 글꼴, 아래에서 올라오는 창(PC는 오른쪽)
+- `three.min.js`(r128) · `fonts.css`
+
+`settings.home3d`
+
+```json
+"home3d": {
+  "look":  { "g": { "look": "ps1", "lines": "360", ... }, "c": [ { "species": "cat", ... }, { "species": "bunny", ... } ] },
+  "me": "auto", "si": "home", "mode": "together",
+  "map":   { "home_day": "berry", "out_night": "aurora" },
+  "rules": { "out": ["이동"], "home": ["요리", "샤워"] },
+  "names": ["김민정", "하시온"]
+}
+```
+
+| 필드 | 뜻 |
+| --- | --- |
+| `look` | 꾸미기 창에서 바꾼 모습. `c[0]` 나, `c[1]` 시온, `g` 화면 효과(레트로·해상도·디더링 등). 배경(`bg`)·누가 보일지는 저장 안 함 |
+| `me` | 나: 없거나 `auto` = ATracker 기록으로 자동, `home` 집, `out` 외출 |
+| `si` | 시온: 없으면 집, `out` 외출 (출근 판단은 아직 없음) |
+| `mode` | 지금: 없으면 집에서, `together` 같이 외출, `sleep` 잠 |
+| `map` | 상황별 배경. 키 `home_day`·`home_eve`·`home_night`·`sleep`·`out_day`·`out_eve`·`out_night`, 값은 장소 이름(아래). 없는 칸은 계절 기본값 |
+| `rules` | 자동일 때 ATracker 활동 이름에 이 글자가 들어 있으면 `out` 외출 / `home` 집. 최근 18시간 기록 중 마지막으로 맞은 것을 따름 |
+| `names` | 이름표에 쓸 이름 |
+
+장소: `berry` 분홍 방 · `cozy` 벽난로 거실 · `room` 밤 거실 · `grass` 숲 잔디밭 · `meadow` 초원 · `sunset` 노을 들판 · `night` 밤 캠핑 · `snowday` 맑은 눈밭 · `snow` 눈 오는 숲 · `xmas` 크리스마스 마을 · `aurora` 오로라 언덕 · `pond` 얼음 호수 · `cabin` 모닥불 오두막
+
+기본 배경: 집 낮 분홍 방 · 저녁 벽난로 거실 · 밤/잠 밤 거실, 같이 외출은 겨울(12~2월) 맑은 눈밭 · 크리스마스 마을 · 오로라 언덕, 그 밖엔 숲 잔디밭 · 노을 들판 · 밤 캠핑.
+시간대는 날씨 위치의 해 뜨고 지는 시간(해 지기 70분 전부터 저녁, 해 진 뒤 45분부터 밤)으로 정해요.
+캐릭터를 톡 치면: 나는 가장 최근 대사(`lines`), 시온은 가장 최근 시온 메시지가 대사창에 나와요.

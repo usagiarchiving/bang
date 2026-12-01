@@ -511,8 +511,48 @@ export function init() {
         }, files);
     }
     /* ---- 홈 스티커: 누르면 홈 / 꾹 → Room → Home sticker 에서 그림·위치·크기 ---- */
+    /* 홈(시온이랑 같이 있는 방): category/minjung/home/ 을 화면 가득 띄움 (같은 사이트라 아래 __mjHome 으로 기록을 주고받음)
+       저장: settings.home3d = { look: { g, c } 꾸민 모습·화면, me, si, mode, map, rules, names } — README '홈' 참고 */
+    let lookT = 0, lookNext = null;
+    function homeSave(message, fn) {
+        if (!window.ghdb.hasToken()) { fn(db); rememberRoom(); return; }   // 토큰이 없으면 이 기기에만
+        save(message, fn);
+    }
+    function flushLook() {
+        clearTimeout(lookT);
+        const lk = lookNext; lookNext = null;
+        if (!lk || JSON.stringify(lk) === JSON.stringify((S().home3d || {}).look || null)) return;
+        homeSave('홈 꾸미기', d => { d.settings.home3d = Object.assign({}, d.settings.home3d || {}, { look: lk }); });
+    }
+    window.__mjHome = {
+        cfg: () => clone(S().home3d || {}),
+        set: (keep, message) => homeSave(message || '홈 설정', d => {
+            const old = d.settings.home3d || {};
+            d.settings.home3d = Object.assign(clone(keep), old.look ? { look: old.look } : {});
+        }),
+        look: lk => { lookNext = lk; clearTimeout(lookT); lookT = setTimeout(flushLook, 2500); },
+        myLine: () => { const l = db.lines.slice().sort(byNewest)[0]; return l ? l.text : ''; },
+        sionLine: () => { const a = lastAi(); return a && a.kind !== 'call' ? (a.text || '') : ''; },
+        place: () => (sion.cfg && sion.cfg.place) || ((localPlace() || {}).p) || null,
+        readJSON: (path, fb) => repo.readJSON(path, fb),
+        names: () => [((db.profile || []).find(x => x.label === '이름') || {}).value || '김민정', '하시온'],
+        close: closeHome
+    };
     function openHome() {
-        sheet('Home', '시온이랑 같이 있는 방 — 곧 열려요.', [{ label: 'OK', cls: 'main' }]);
+        if (document.getElementById('mj-home3d')) return;
+        const box = document.createElement('div');
+        box.id = 'mj-home3d';
+        box.className = 'mj-home3d';
+        box.innerHTML = '<iframe src="category/minjung/home/index.html?v=1" title="Home"></iframe>';
+        document.body.appendChild(box);
+        document.documentElement.classList.add('mj-home-open');
+        window.addEventListener('hashchange', closeHome, { once: true });     // 다른 메뉴로 가면 닫음
+    }
+    function closeHome() {
+        flushLook();
+        const box = document.getElementById('mj-home3d');
+        if (box) box.remove();
+        document.documentElement.classList.remove('mj-home-open');
     }
     function homeMenu() {
         const k = lay();

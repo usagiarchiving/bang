@@ -1095,3 +1095,8 @@ html.sn-lock, html.sn-lock body { height: 100%; overflow: hidden; overscroll-beh
 .sn-img { width: 180px; max-width: 62%; aspect-ratio: 3 / 4; border-radius: 14px; overflow: hidden; line-height: 0; background: rgba(255, 255, 255, .08); }
 .sn-img.land { width: 240px; aspect-ratio: 4 / 3; }
 .sn-imgi { display: block; width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; }
+
+/* 홈 (새집 스티커를 누르면 화면 가득) */
+.mj-home3d { position: fixed; inset: 0; z-index: 9000; background: #f6eef0; }
+.mj-home3d iframe { display: block; width: 100%; height: 100%; border: 0; }
+html.mj-home-open, html.mj-home-open body { overflow: hidden; }
