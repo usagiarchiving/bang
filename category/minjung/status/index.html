@@ -186,7 +186,7 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
 .resrow a.key{text-decoration:none}
 @media (prefers-reduced-motion:reduce){.boot i,#garlandLights,.lights i{animation:none}.boot{transition:none}}
 </style>
-<link rel="stylesheet" href="status.css?v=57a2ec37">
+<link rel="stylesheet" href="status.css?v=69852a64">
 </head>
 <body class="home-mode loading">
 <div class="app">
@@ -2728,7 +2728,7 @@ Object.assign(BGS, {
   bedroom: Object.assign({ top:'#8e888a', bot:'#8e888a', floor:'#5e524c', wall:'#8e888a', low:'#615b5d', fog:'#9a9496' }, HROOM_LIGHT, { amb:[0.5,0.47,0.5], key:[0.5,0.46,0.44] }),
   kitchen: Object.assign({ top:'#c2c7c4', bot:'#c2c7c4', floor:'#9e9992', wall:'#c2c7c4', low:'#8d9490', fog:'#d2d6d3' }, HROOM_LIGHT),
   room:    Object.assign({ top:'#c8c4be', bot:'#c8c4be', floor:'#8c7b6b', wall:'#c8c4be', low:'#9e9890', fog:'#d8d4ce' }, HROOM_LIGHT),   // 밤 거실 = 거실과 같은 방, 밤 색만
-  study:   Object.assign({ top:'#7d8487', bot:'#7d8487', floor:'#4f4c49', wall:'#7d8487', low:'#52585b', fog:'#8a9093' }, HROOM_LIGHT, { amb:[0.6,0.6,0.6], key:[0.62,0.6,0.56] })
+  study:   Object.assign({ top:'#f1eee9', bot:'#f1eee9', floor:'#4f4c49', wall:'#f1eee9', low:'#d6d0c7', fog:'#f3f0eb' }, HROOM_LIGHT, { amb:[0.6,0.6,0.6], key:[0.62,0.6,0.56] })
 });
 // 시간대: 저녁은 따뜻하게, 밤은 어둡고 푸르게 (방 불빛은 아래 램프가 켬)
 function homeTint(){
@@ -2793,13 +2793,14 @@ function homeBackdrop(W, o){
   if (o.px != null) homeAglaonema(W, [o.px, 0, -4.9], 1.0);
 }
 // 책장 (선반 4칸 + 책 + 위에 소품). top=false 면 맨 위 소품 없이
-function homeBookshelf(W, p, bw, bkc, ry, top){
+function homeBookshelf(W, p, bw, bkc, ry, top, sd){   // sd: 책 배치를 다르게 (책장마다)
+  sd = sd || 0;
   const bk = grp(W, p, 1, ry || 0);
     put(bk, rbox(1.75,2.75,0.05,0.01), mixHex(bw,'#000000',0.12), [0,1.38,-0.26]);
     [-0.85,0.85].forEach(x => put(bk, rbox(0.08,2.75,0.56,0.02), bw, [x,1.38,0]));
     [0.05,0.72,1.39,2.06,2.72].forEach(y => put(bk, rbox(1.75,0.07,0.56,0.02), bw, [0,y,0]));
-    [0.09,0.76,1.43].forEach((y,r) => { let x = -0.76; for (let i=0; x < 0.62 - (r===1 ? 0.5 : 0); i++){ const w = 0.08 + ((i*7+r*3)%4)*0.02, hh = 0.36 + ((i*5+r)%3)*0.07;
-      put(bk, rbox(w,hh,0.36,0.01), bkc[(i+r*2)%bkc.length], [x+w/2,y+hh/2,0.02], null, [0,0,(i===4&&r===2)?0.18:0]); x += w + 0.015; } });
+    [0.09,0.76,1.43].forEach((y,r) => { let x = -0.76; for (let i=0; x < 0.62 - (r===1 ? 0.5 : 0); i++){ const w = 0.08 + ((i*7+r*3+sd*5)%4)*0.02, hh = 0.36 + ((i*5+r+sd*2)%3)*0.07;
+      put(bk, rbox(w,hh,0.36,0.01), bkc[(i+r*2+sd*3)%bkc.length], [x+w/2,y+hh/2,0.02], null, [0,0,(i===(4+sd)%6&&r===(2+sd)%3)?0.18:0]); x += w + 0.015; } });
     put(bk, new THREE.CylinderGeometry(0.13,0.1,0.22,14), '#f3f0ea', [0.5,0.9,0.05]); put(bk, new THREE.SphereGeometry(0.16,10,8), '#6f9a62', [0.5,1.07,0.05], [1,0.8,1]);
     if (top !== false){ put(bk, new THREE.SphereGeometry(0.1,12,10), bkc[0], [-0.45,2.19,0.05]); put(bk, rbox(0.5,0.32,0.3,0.03), bkc[1], [0.35,2.25,0]); }
   return bk;
@@ -2808,7 +2809,7 @@ const HROOM = {
   // 거실: 강변 햇살이 드는 웜그레이 거실과 토끼의 작은 집
   living(W){
     homeRug(W, '#dbd5cd', [0,0,0.2], 3.5, 2.3);
-    homeBackdrop(W, { wx:2.3, fx:-2.0, sx:-0.4, px:2.9, frame:'#e9e4dc', curtain:'#d9d2c8', art1:'#d99b9b', art2:'#e9e1d6', shelf:'#b8a390', items:['#e3dcd4','#d99b9b','#b8a390','#6e655c'] });
+    homeBackdrop(W, { wx:2.3, fx:-2.0, sx:-0.4, px:2.9, frame:'#e9e4dc', curtain:'#d9d2c8', art1:'#d99b9b', art2:'#c9d8c4', shelf:'#b8a390', items:['#e3dcd4','#d99b9b','#b8a390','#6e655c'] });
     const s = grp(W, [-0.4,0,-5.75], 1.3), sc = '#b0a9a0';     // 낮은 패브릭 소파 (크게)
     put(s, rbox(3.3,0.5,1.35,0.14), sc, [0,0.3,0], null, null, {rough:0.95}); put(s, rbox(3.3,0.75,0.34,0.14), sc, [0,0.75,-0.55], null, null, {rough:0.95});
     [-1,1].forEach(q => put(s, rbox(0.32,0.62,1.35,0.12), sc, [q*1.62,0.5,0], null, null, {rough:0.95}));
@@ -2860,12 +2861,12 @@ const HROOM = {
     const bn = grp(W, [-4.7,0,-1.6], 1, 0.35), bc = '#9c928e';      // 낮은 리클라이닝 벤치
     put(bn, rbox(1.95,0.45,0.85,0.12), bc, [0,0.4,0], null, null, {rough:0.95}); put(bn, rbox(0.3,0.5,0.85,0.12), bc, [-0.9,0.75,0], null, [0,0,0.35], {rough:0.95});
     [[-0.8,-0.3],[0.8,-0.3],[-0.8,0.3],[0.8,0.3]].forEach(([x,z]) => put(bn, rbox(0.08,0.2,0.08,0.02), '#4a4244', [x,0.1,z]));
-    homeBackdrop(W, { wx:-2.2, fx:1.9, sx:0.6, px:-2.9, frame:'#e6dfd9', curtain:'#4a4244', art1:'#d69ca3', art2:'#e6dfd9', shelf:'#54443b', items:['#e6dfd9','#d69ca3','#c98f96','#4a4244'] });
+    homeBackdrop(W, { wx:-2.2, fx:1.9, sx:0.6, px:-2.9, frame:'#e6dfd9', curtain:'#4a4244', art1:'#d69ca3', art2:'#c6cfe0', shelf:'#54443b', items:['#e6dfd9','#d69ca3','#c98f96','#4a4244'] });
     if (HPH()==='day') homeLamp(W, [0,4.5,0.5], 0.5);
   },
   // 부엌: 따뜻한 차와 정성스러운 식사
   kitchen(W){
-    homeBackdrop(W, { wx:0.3, fx:-2.4, sx:2.9, px:null, frame:'#e0dcd5', curtain:null, art1:'#8ab8a8', art2:'#e0dcd5', shelf:'#947e69', items:['#e0dcd5','#8ab8a8','#b59c82','#636b67'] });
+    homeBackdrop(W, { wx:0.3, fx:-2.4, sx:2.9, px:null, frame:'#e0dcd5', curtain:null, art1:'#8ab8a8', art2:'#f0d9b5', shelf:'#947e69', items:['#e0dcd5','#8ab8a8','#b59c82','#636b67'] });
     const ov = grp(W, [-4.1,0,-6.65]), dk = '#636b67';               // 빌트인 오븐과 수납장
     put(ov, rbox(2.3,2.85,1.0,0.05), dk, [0,1.43,0]); put(ov, rbox(1.4,0.9,0.05,0.03), '#2f3432', [0,1.3,0.51]);
     put(ov, rbox(1.2,0.05,0.06,0.02), '#c9ccc9', [0,1.82,0.55]); [-0.55,0.55].forEach(x => put(ov, rbox(0.05,0.5,0.05,0.02), '#c9ccc9', [x,2.4,0.53]));
@@ -2891,7 +2892,7 @@ const HROOM = {
   // 서재: 장비를 관리하고 나란히 기대어 쉬는 서늘한 서재
   study(W){
     homeRug(W, '#b5bdc0', [0,0,0.2], 3.2, 2.0);
-    homeBackdrop(W, { wx:1.8, fx:-2.2, sx:-0.8, px:null, frame:'#3d4245', curtain:null, art1:'#82b3a3', art2:'#c7c3bc', shelf:'#3d4245', items:['#82b3a3','#c7c3bc','#575e61','#e0dcd5'] });
+    homeBackdrop(W, { wx:1.8, fx:-2.2, sx:-0.8, px:null, frame:'#3d4245', curtain:null, art1:'#82b3a3', art2:'#d9c2c9', shelf:'#3d4245', items:['#82b3a3','#c7c3bc','#575e61','#e0dcd5'] });
     const dk = grp(W, [-3.3,0,-5.9], 1.45), bl = '#c79f78', lg = '#262626';   // 큰 책상: 원목 상판 + 검정 다리 + 모니터
     put(dk, rbox(2.6,0.1,1.25,0.03), bl, [0,1.1,0]); [[-1.2,-0.52],[1.2,-0.52],[-1.2,0.52],[1.2,0.52]].forEach(([x,z]) => put(dk, rbox(0.07,1.06,0.07,0.02), lg, [x,0.53,z]));
     [-1.2,1.2].forEach(x => put(dk, rbox(0.07,0.06,1.1,0.02), lg, [x,0.12,0])); put(dk, rbox(2.4,0.06,0.06,0.02), lg, [0,0.98,-0.52]);
@@ -2912,8 +2913,7 @@ const HROOM = {
     [[-0.36,0.3,-0.25],[0.36,0.3,-0.25],[-0.36,-0.32,0.25],[0.36,-0.32,0.25]].forEach(([x,z,r]) => put(ch, new THREE.CylinderGeometry(0.03,0.03,0.66,8), cl, [x,0.3,z], null, [r,0,0]));
     [-0.36,0.36].forEach(x => put(ch, new THREE.CylinderGeometry(0.03,0.03,0.82,8), cl, [x,0.02,0], null, [Math.PI/2,0,0]));
     const sp = ['#82b3a3','#c7c3bc','#575e61','#e0dcd5','#b59c82','#3d4245','#a9c4cf'];       // 책장 셋: 오른쪽 벽에 둘 + 오른쪽 옆
-    homeBookshelf(W, [4.4,0,-6.5], '#d8cbb8', sp); homeBookshelf(W, [6.2,0,-6.5], '#d8cbb8', sp.slice(2).concat(sp.slice(0,2)), 0, false);
-    homeBookshelf(W, [6.6,0,-3.6], '#d8cbb8', sp.slice(4).concat(sp.slice(0,4)), -Math.PI/2);
+    homeBookshelf(W, [4.4,0,-6.5], '#d8cbb8', sp); homeBookshelf(W, [6.2,0,-6.5], '#d8cbb8', ['#c98f96','#e9d8b4','#6e655c','#b5c7d8','#d99b9b','#8a9a7a','#efe6d8'], 0, false, 2);   // 둘이 나란히, 책은 다르게
     if (HPH()==='day') homeLamp(W, [0,4.5,0.5], 0.5);
   }
 };
@@ -2949,5 +2949,5 @@ requestAnimationFrame(animate);
 window.HOME_BOOT_DONE = () => { $('#boot').classList.add('gone'); document.body.classList.remove('loading'); }; setTimeout(window.HOME_BOOT_DONE, 8000);
 })();
 </script>
-<script src="status.js?v=57a2ec37"></script>
+<script src="status.js?v=69852a64"></script>
 </body></html>

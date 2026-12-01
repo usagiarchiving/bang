@@ -696,6 +696,25 @@
     return best;        // 몸을 눌렀을 때만 (빈 곳은 -1)
   }
   window.HOME_PICK = pickChar;
+  /* ---------------- 전체화면: 모서리(뒤로·날짜·위치·MENU) 숨김 ----------------
+     NOW 카드(빈 배경 꾹)의 '전체화면' → 빈 배경을 다시 누르면 보임 · 아이패드·PC는 40초 동안 안 만지면 저절로 숨고, 누르면 보임 */
+  let clean = '', cleanT = 0;
+  function setClean(on, why) {
+    clean = on ? why : '';
+    document.body.classList.toggle('st-clean', !!on);
+  }
+  const IDLE_MS = 40000;
+  const idleArm = () => { clearTimeout(cleanT); if (wide()) cleanT = setTimeout(() => { if (!openSheet && $('#stPop').hidden && !clean) setClean(true, 'idle'); }, IDLE_MS); };
+  ['pointerdown', 'keydown', 'wheel'].forEach(ev => addEventListener(ev, e => {
+    if (clean === 'idle') { setClean(false); if (ev === 'pointerdown' && e.target === gl) { e.stopPropagation(); } }
+    idleArm();
+  }, true));
+  addEventListener('pointermove', () => { if (clean !== 'manual') idleArm(); }, { passive: true });
+  gl.addEventListener('click', e => {   // 전체화면에서 빈 배경을 누르면 다시 보임
+    if (clean !== 'manual') return;
+    if (pickChar(e.clientX, e.clientY) < 0 && pickFrame(e.clientX, e.clientY) < 0) setClean(false);
+  });
+  setTimeout(idleArm, 3000);
   // 침실 무드등: 꾹 누르면 켜고 끄기 (settings.status.lampOff)
   window.HOME_LAMP_OFF = () => !!cfg.lampOff;
   function pickLamp(x, y) {
@@ -750,7 +769,7 @@
       el.innerHTML = head('NOW', '지금 배경') + `
         <div class="st-f col"><div class="st-seg st-locs">${[['auto', '자동 (' + ((BG.find(b => b[0] === s.auto) || [0, ''])[1]) + ')']].concat(BG).map(([v, l]) => `<button type="button" data-now="${v}" aria-pressed="${v === cur}">${esc(l)}</button>`).join('')}</div>
           <p class="st-hint">자동은 시간·장소·하는 일에 따라 바뀌어요. 고르면 '자동'으로 돌릴 때까지 그 배경이에요.</p></div>
-        <div class="st-btns"><button class="st-btn main" type="button" data-x>닫기</button></div>`;
+        <div class="st-btns"><button class="st-btn ghost st-full-btn" type="button" data-full><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg> 전체화면</button><button class="st-btn main" type="button" data-x>닫기</button></div>`;
       return;
     }
     if (card.kind === 'tedit') {
@@ -826,6 +845,7 @@
     if (e.target.id === 'stPop' || e.target.closest('[data-x]')) return closeCard();
     if (!card) return;
     if (card.kind === 'now') {
+      if (e.target.closest('[data-full]')) { closeCard(); setClean(true, 'manual'); return; }
       const b = e.target.closest('[data-now]');
       if (b) { const v = b.dataset.now; setCfg({ nowBg: v === 'auto' ? undefined : v }, 'Status: NOW 배경 ' + b.textContent); closeCard(); apply(); }
       return;

@@ -742,3 +742,8 @@ body.loading .st-bl, .home-mode.sheet-open .st-bl { visibility: hidden; }
 .hm-talk.hm-sit { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
 .hm-talk .st-talk-in textarea { font-family: 'Pretendard Variable', Pretendard, -apple-system, sans-serif; font-size: 16px; line-height: 1.35; padding: 8px 10px; }
 .hm-talk .st-act-btn, .hm-talk.kt .st-act-btn { width: 26px; border: 0; background: none; box-shadow: none; color: #897164; font-size: 20px; }
+
+/* 전체화면 (NOW → 전체화면 · 아이패드·PC 오래 안 만지면): 폰 가로처럼 모서리 숨김 */
+body.st-clean .hm-top, body.st-clean .st-sumline, body.st-clean .st-bl, body.st-clean .hm-side, body.st-clean .st-status, body.st-clean .st-loc { opacity: 0; pointer-events: none; transition: opacity .35s; }
+.hm-top, .st-sumline, .st-bl, .hm-side, .st-status { transition: opacity .25s; }
+.st-full-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
