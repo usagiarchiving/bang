@@ -286,8 +286,8 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
 <!-- 위 버튼·상태창·대사창·상태 카드 (status.js가 채움) -->
 <div class="hm-top">
   <button class="hm-btn hm-back" id="hmBack" type="button" aria-label="돌아가기"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg></button>
-  <span class="hm-chip" id="hmChip"></span>
   <span class="hm-sp"></span>
+  <span class="hm-chip" id="hmChip"></span>
 </div>
 <section class="st-status" id="stStatus" aria-label="상태"></section>
 <nav class="hm-side" aria-label="홈 메뉴">
@@ -305,7 +305,7 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
 /* 꾸민 캐릭터·화면 설정: 김민정 기록(settings.status.look)을 먼저, 없으면 이 기기, 그것도 없으면 기본값 */
 (function () {
   var P = null; try { P = parent.__mjStatus || null; } catch (e) {}
-  var DEF = {"g":{"look":"ps1","tone":"scene","who":"both","reclen":"motion","bg":"xmas","scenery":"on","spin":"off","duo":"on","slot":"0","res":"1080","lines":"360","shade":"smooth","screen":"soft","affine":"on","dither":"on","colors":"15","scan":"off","jitter":"1","bright":"mid","poly":"high"},"c":[{"species":"cat","build":"chibi","earType":"auto","tailType":"auto","belly":"off","body":"#789b8a","earCol":"auto","innerCol":"auto","limbCol":"auto","tailCol":"auto","markCol":"auto","bellyCol":"auto","eye":"half","brow":"none","browCol":"auto","eyeCol":"#405446","tilt":"none","hl":"off","odd":"off","eyeRCol":"#3a78d8","mouth":"cat","mouthCol":"auto","nose":"none","noseCol":"#2a2228","muzzle":"off","muzzleCol":"auto","scar":"none","scarCol":"#b5565e","band":"none","bandCol":"#f2c9a0","blush":"none","blushCol":"#ff8ca5","beakCol":"auto","neck2Col":"auto","hat":"none","hatCol":"auto","glasses":"none","glassCol":"#2b2730","lensCol":"#1c1a22","sunPos":"eyes","back":"none","backCol":"auto","neck":"none","neckCol":"#e8475a"},{"species":"bunny","build":"chibi","earType":"auto","tailType":"auto","belly":"on","body":"#565352","earCol":"auto","innerCol":"auto","limbCol":"auto","tailCol":"auto","markCol":"auto","bellyCol":"auto","eye":"smile","brow":"none","browCol":"auto","eyeCol":"#272626","tilt":"none","hl":"soft","odd":"off","eyeRCol":"#3a78d8","mouth":"smile","mouthCol":"#272626","nose":"none","noseCol":"#2a2228","muzzle":"off","muzzleCol":"auto","scar":"none","scarCol":"#b5565e","band":"none","bandCol":"#f2c9a0","blush":"none","blushCol":"#e3abb9","beakCol":"auto","neck2Col":"auto","hat":"none","hatCol":"#4f9ad8","glasses":"none","glassCol":"#2b2730","lensCol":"#1c1a22","sunPos":"eyes","back":"none","backCol":"auto","neck":"none","neckCol":"#f2c14e"}]};
+  var DEF = {"g":{"look":"ps1","tone":"scene","who":"both","reclen":"motion","bg":"xmas","scenery":"on","spin":"off","duo":"on","slot":"0","res":"1080","lines":"360","shade":"smooth","screen":"soft","affine":"on","dither":"on","colors":"15","scan":"off","jitter":"1","bright":"mid","poly":"high"},"c":[{"species":"cat","build":"chibi","earType":"auto","tailType":"auto","belly":"off","body":"#789b8a","earCol":"auto","innerCol":"auto","limbCol":"auto","tailCol":"auto","markCol":"auto","bellyCol":"auto","eye":"half","brow":"none","browCol":"auto","eyeCol":"#405446","tilt":"none","hl":"off","odd":"off","eyeRCol":"#3a78d8","mouth":"cat","mouthCol":"auto","nose":"none","noseCol":"#2a2228","muzzle":"off","muzzleCol":"auto","scar":"none","scarCol":"#b5565e","band":"none","bandCol":"#f2c9a0","blush":"none","blushCol":"#ff8ca5","beakCol":"auto","neck2Col":"auto","hat":"none","hatCol":"auto","glasses":"none","glassCol":"#2b2730","lensCol":"#1c1a22","sunPos":"eyes","back":"none","backCol":"auto","neck":"none","neckCol":"#e8475a"},{"species":"bunny","build":"chibi","earType":"auto","tailType":"auto","belly":"on","body":"#565352","earCol":"auto","innerCol":"auto","limbCol":"auto","tailCol":"auto","markCol":"auto","bellyCol":"auto","eye":"smile","brow":"none","browCol":"auto","eyeCol":"#272626","tilt":"none","hl":"off","odd":"off","eyeRCol":"#3a78d8","mouth":"smile","mouthCol":"#272626","nose":"none","noseCol":"#2a2228","muzzle":"off","muzzleCol":"auto","scar":"none","scarCol":"#b5565e","band":"none","bandCol":"#f2c9a0","blush":"none","blushCol":"#e3abb9","beakCol":"auto","neck2Col":"auto","hat":"none","hatCol":"#4f9ad8","glasses":"none","glassCol":"#2b2730","lensCol":"#1c1a22","sunPos":"eyes","back":"none","backCol":"auto","neck":"none","neckCol":"#f2c14e"}]};
   var look = null;
   try { var c = P && P.cfg(); look = c && c.look; } catch (e) {}
   if (!look || !look.c) { try { look = JSON.parse(localStorage.getItem('mj-status-3d') || 'null'); } catch (e) {} }
@@ -2854,7 +2854,7 @@ const HROOM = {
   }
 };
 // 얼굴(눈)만 잠깐 바꾸기 — 꾸민 모습에는 저장 안 함 (status.js 가 원래 눈으로 되돌림)
-function homeFace(i, eye){ const ch = chars[i]; if (!ch || !ch.built || ch.s.eye === eye) return; ch.s.eye = eye; use(ch); drawFace(); }
+function homeFace(i, eye, mouth){ const ch = chars[i]; if (!ch || !ch.built) return; if (ch.s.eye === eye && (!mouth || ch.s.mouth === mouth)) return; ch.s.eye = eye; if (mouth) ch.s.mouth = mouth; use(ch); drawFace(); }
 
 /* ================= home: 상황에 따라 누가 보일지 ================= */
 function presence(a, b){

@@ -273,19 +273,29 @@
     H.chars.forEach(c => { if (!c.root.visible) return; c.root.getWorldPosition(v3); v3.y = 0; v3.project(H.camera); y = Math.max(y, r.top + (1 - v3.y) / 2 * r.height); });
     if (!y) { box.style.top = ''; box.style.bottom = ''; return; }
     const h = box.offsetHeight || 80;
-    box.style.top = Math.round(Math.min(y + 14, innerHeight - h - 14)) + 'px';
+    box.style.top = Math.round(Math.min(y + 40, innerHeight - h - 14)) + 'px';
     box.style.bottom = 'auto';
   }
   addEventListener('resize', () => setTimeout(placeDialog, 50));
 
-  /* ---------------- 표정: 시온은 기분대로, 민정(토끼)은 까만 콩 ↔ 웃는 눈 랜덤 ---------------- */
-  let baseEye = [null, null], faceTemp = null, faceT = 0, mjEye = 'bean', mjT = 0;
+  /* ---------------- 표정 ----------------
+     시온: 기분대로 · 민정(토끼): 까만 콩 ↔ 웃는 눈 랜덤 · 둘 다 침실이나 잠이면 졸린 눈
+     민정 카드에서 표정을 직접 고르면 1시간 유지 · 민정 입은 기본(웃음), ㅡ ㅡ·점 눈일 땐 ㅅ (ㅡㅅㅡ) */
+  const MJ_FACES = [['auto', '자동'], ['bean', '까만 콩'], ['smile', '웃는'], ['sleepy', '졸린'], ['flat', 'ㅡ ㅡ'], ['dot', '점']];
+  const FACE_HOLD = 3600000;
+  let baseEye = [null, null], baseMouth = [null, null], faceTemp = null, faceT = 0, mjEye = 'bean', mjT = 0;
+  const mjManual = () => cfg.mjFace && cfg.mjFaceAt && Date.now() - Date.parse(cfg.mjFaceAt) < FACE_HOLD ? cfg.mjFace : '';
+  const sleepyNow = s => s.mode === 'sleep' || s.bg === 'bedroom';
   function applyFaces() {
     if (!H || !H.face || dressing) return;
-    if (baseEye[SI] == null) baseEye = [(H.CS[SI] && H.CS[SI].eye) || 'half', (H.CS[MJ] && H.CS[MJ].eye) || 'bean'];
+    if (baseEye[SI] == null) {
+      baseEye = [(H.CS[SI] && H.CS[SI].eye) || 'half', (H.CS[MJ] && H.CS[MJ].eye) || 'bean'];
+      baseMouth = [(H.CS[SI] && H.CS[SI].mouth) || 'cat', (H.CS[MJ] && H.CS[MJ].mouth) || 'smile'];
+    }
     const s = situation();
-    H.face(SI, faceTemp || (s.mode === 'sleep' ? 'sleepy' : MOODS[mood()].eye));
-    H.face(MJ, s.mode === 'sleep' ? 'sleepy' : mjEye);
+    H.face(SI, faceTemp || (sleepyNow(s) ? 'sleepy' : MOODS[mood()].eye));
+    const e = mjManual() || (sleepyNow(s) ? 'sleepy' : mjEye);
+    H.face(MJ, e, e === 'flat' || e === 'dot' ? 'arch' : baseMouth[MJ]);
   }
   function mjBlinkLoop() {
     clearTimeout(mjT);
@@ -418,7 +428,9 @@
     const head = (title, sub) => `<div class="st-card-h"><span class="st-tag">${esc(title)}</span><span class="st-sub">${esc(sub)}</span><button class="hm-x" type="button" data-x aria-label="닫기">${X_ICON}</button></div>`;
     if (card.who === MJ) {
       const meCur = s.ms.manual ? cfg.me : 'auto';
+      const fCur = mjManual() || 'auto';
       el.innerHTML = head(short(n.mj), '지금 뭐 해?') + `
+        <div class="st-f col"><span>표정 (고르면 1시간 유지${fCur !== 'auto' ? ' · ' + hm(Date.parse(cfg.mjFaceAt) + FACE_HOLD) + '까지' : ''})</span>${seg('face', MJ_FACES, fCur)}</div>
         <div class="st-f"><span>어디</span>${seg('me', [['auto', '자동'], ['home', '집'], ['out', '외출']], meCur)}</div>
         <p class="st-hint">${s.ms.manual ? hm(s.ms.t0) + '에 직접 고른 뒤로' : '오늘 새벽 5시부터'} ATracker '이동' ${s.ms.n}번 → 지금 ${s.me === 'out' ? '외출' : '집'}</p>
         <div class="st-f col"><span>하는 일 (여러 개)</span><div class="st-chips">${ACTS.map(a => `<button type="button" data-act="${esc(a)}" aria-pressed="${card.acts.has(a)}">${esc(a)}</button>`).join('')}</div>
@@ -450,6 +462,7 @@
       const k = sb.closest('[data-k]').dataset.k, v = sb.dataset.v;
       if (k === 'me') setCfg(v === 'auto' ? { me: undefined, meAt: undefined } : { me: v, meAt: new Date().toISOString() }, 'Status: 민정 ' + sb.textContent);
       if (k === 'si') setCfg({ si: v === 'out' ? 'out' : undefined }, 'Status: 시온 ' + sb.textContent);
+      if (k === 'face') setCfg(v === 'auto' ? { mjFace: undefined, mjFaceAt: undefined } : { mjFace: v, mjFaceAt: new Date().toISOString() }, 'Status: 민정 표정 ' + sb.textContent);
       apply(); drawCard();
       return;
     }
@@ -475,7 +488,7 @@
   const SKIP = new Set(['bg', 'duo', 'slot', 'who', 'reclen']);
   window.HOME_PERSIST = look => {
     const c = JSON.parse(JSON.stringify(look.c));
-    [SI, MJ].forEach(i => { if (!c[i]) return; if (dressing) baseEye[i] = c[i].eye; else if (baseEye[i]) c[i].eye = baseEye[i]; });
+    [SI, MJ].forEach(i => { if (!c[i]) return; if (dressing) { baseEye[i] = c[i].eye; baseMouth[i] = c[i].mouth; } else { if (baseEye[i]) c[i].eye = baseEye[i]; if (baseMouth[i]) c[i].mouth = baseMouth[i]; } });
     if (!P || !P.look) return;
     const g = {}; Object.keys(look.g).forEach(k => { if (!SKIP.has(k)) g[k] = look.g[k]; });
     P.look({ g, c });
@@ -500,7 +513,7 @@
     closeSheets(true);
     openSheet = id;
     if (id === 'sit') drawSit();
-    if (id === 'dress' && H) { [SI, MJ].forEach(i => { if (baseEye[i] && H.face) H.face(i, baseEye[i]); }); dressing = true; H.presence(true, true); slotTint(); }
+    if (id === 'dress' && H) { [SI, MJ].forEach(i => { if (baseEye[i] && H.face) H.face(i, baseEye[i], baseMouth[i]); }); dressing = true; H.presence(true, true); slotTint(); }
     SHEETS[id].classList.add('open');
     document.body.classList.add('sheet-open');
     document.querySelectorAll('.hm-side button').forEach(b => b.classList.toggle('on', b.dataset.open === id));
