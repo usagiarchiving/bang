@@ -609,20 +609,27 @@ export function init() {
             },
             // 시온 AI 실행 (GitHub Actions letter.yml status) → 끝나면 새 letters.json 을 받아 둠
             run: () => sionRun('status'),
+            reload: () => loadSion(false, true),   // 다른 데서(마이홈·알림) 바뀐 letters.json 다시 받기
             hasToken: () => window.ghdb.hasToken()
         }
     };
+    const stLand = matchMedia('(orientation: landscape) and (max-height: 520px)');
+    function stFit(off) {
+        const vp = document.querySelector('meta[name="viewport"]'); if (!vp) return;
+        const base = vp.dataset.prev || vp.content, want = !off && stLand.matches && document.getElementById('mj-status');
+        if (want) { vp.dataset.prev = base; if (!/viewport-fit/.test(vp.content)) vp.content = base + ', viewport-fit=cover'; }
+        else if (vp.dataset.prev) { vp.content = vp.dataset.prev; delete vp.dataset.prev; }
+    }
     function openStatus() {
         if (document.getElementById('mj-status')) return;
         const box = document.createElement('div');
         box.id = 'mj-status';
         box.className = 'mj-status';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=af6cc406" title="Status"></iframe>';
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=ab17cb7e" title="Status"></iframe>';
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
-        // 폰 가로에서 양옆(노치 자리) 흰 여백 없이 화면 끝까지: Status 열려 있는 동안만 viewport-fit=cover
-        const vp = document.querySelector('meta[name="viewport"]');
-        if (vp && !/viewport-fit/.test(vp.content)) { vp.dataset.prev = vp.content; vp.content = vp.content + ', viewport-fit=cover'; }
+        // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)
+        stFit(); stLand.addEventListener('change', stFit);
         window.addEventListener('hashchange', closeStatus, { once: true });     // 다른 메뉴로 가면 닫음
     }
     function closeStatus() {
@@ -630,8 +637,7 @@ export function init() {
         const box = document.getElementById('mj-status');
         if (box) box.remove();
         document.documentElement.classList.remove('mj-status-open');
-        const vp = document.querySelector('meta[name="viewport"]');
-        if (vp && vp.dataset.prev) { vp.content = vp.dataset.prev; delete vp.dataset.prev; }
+        stLand.removeEventListener('change', stFit); stFit(true);
     }
     function homeMenu() {
         const k = lay();

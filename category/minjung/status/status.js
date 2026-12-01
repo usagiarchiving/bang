@@ -1414,6 +1414,21 @@
     });
     idleT = setTimeout(idleLoop, 20000);
     if (ABSENT) setTimeout(() => react(SI, '한숨'), 1900);
+    // 마이홈 등 다른 데서 바뀐 것(시온 새 대사 · 민정 하는 일 · 대화)은 돌아올 때·1분마다 다시 받아서 바로 반영
+    const sig = () => { const a = ai(); return [(a.sion || {}).at, (a.me || {}).at, (a.talk || []).length].join('|'); };
+    let lastSig = sig();
+    const pull = async () => {
+      if (!P || !P.ai || !P.ai.reload || thinking) return;
+      try { await P.ai.reload(); } catch (e) { return; }
+      const now = sig(); if (now === lastSig) return;
+      const before = lastSig.split('|')[0]; lastSig = now;
+      const sio = ai().sion || {};
+      apply(); onNewSion();
+      if (sio.at && sio.at !== before && sio.line) say(names().si, sio.line, SI);
+      if (openSheet === 'talk') drawTalk(true);
+    };
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
+    setInterval(() => { if (!document.hidden) pull(); }, 60000);
     setInterval(() => { const s2 = situation(), sio = ai().sion || {}; if (!document.hidden && s2.inSi && !thinking && !(sio.at && Date.now() - Date.parse(sio.at) < 3600000)) askSion('시온 상태'); }, 10 * 60000);
     setInterval(() => apply(), 60000);
     setInterval(() => loadCal().then(() => apply()), 3 * 60000);

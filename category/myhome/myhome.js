@@ -1043,8 +1043,11 @@ export function init() {
     const SION_TALK = 'minjung/letters.json';
     function statusExtra(text, extra) {
         if (!text) return extra;
-        const row = { id: 'h' + Date.now().toString(36), from: 'me', kind: 'act', src: 'myhome', text, at: new Date().toISOString() };
-        return Object.assign({}, extra || {}, { [SION_TALK]: { fallback: {}, mutate: cur => { cur = cur || {}; const st = cur.status = cur.status || {}; st.talk = (st.talk || []).concat([row]).slice(-200); return cur; } } });
+        const at = new Date().toISOString(), row = { id: 'h' + Date.now().toString(36), from: 'me', kind: 'act', src: 'myhome', text, at };
+        const memo = text.replace(/^\S+\s/, '');   // 이모지 뗀 글
+        const cook = /^🍳/.test(text);
+        const me = cook ? { acts: ['etc.'], etc: '요리', memo, at, src: 'myhome' } : { acts: ['집안일'], etc: '', memo, at, src: 'myhome' };   // Status 민정 하는 중 바로 바뀜 (요리 → 부엌)
+        return Object.assign({}, extra || {}, { [SION_TALK]: { fallback: {}, mutate: cur => { cur = cur || {}; const st = cur.status = cur.status || {}; st.talk = (st.talk || []).concat([row]).slice(-200); st.me = me; return cur; } } });
     }
     function runSion() {   // GitHub Actions letter.yml → status (시온이 반응 · 알림)
         repo.api('/actions/workflows/letter.yml/dispatches', { method: 'POST', body: { ref: 'main', inputs: { mode: 'status', date: '' } } }).catch(e => console.warn('sion', e));
