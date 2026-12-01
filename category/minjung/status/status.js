@@ -246,6 +246,7 @@
     lastPh = s.ph;
     applyFrames();
     applyFaces();
+    if (working(s) !== workOn) setTimeout(workTick, 300);
     drawTop(s);
     const k = s.key + s.inSi + s.inMj;
     if (force || k !== lastKey) { lastKey = k; if (!thinking && !force) say(...openLine(s)); }
@@ -468,10 +469,33 @@
     const si = Object.assign({}, base[SI], { eye: sleepyNow(s) ? 'sleepy' : MOODS[mood()].eye }, faceTemp[SI] || {});
     si.browCol = (H.CS[SI] && H.CS[SI].eyeCol) || '#405446'; si.blushCol = '#f2b6c2';   // 시온 볼터치: 민트 몸에 어울리는 분홍
     H.face(SI, si);
-    const e = mjManual() || (sleepyNow(s) ? 'sleepy' : mjEye);
-    const mj = Object.assign({}, base[MJ], { eye: e, mouth: e === 'flat' || e === 'dot' ? 'arch' : base[MJ].mouth }, faceTemp[MJ] || {});
+    const wk = working(s), e = mjManual() || (sleepyNow(s) ? 'sleepy' : wk ? (workSmile ? 'smile' : 'bean') : mjEye);
+    const mj = Object.assign({}, base[MJ], { eye: e, mouth: wk && !workSmile ? 'arch' : e === 'flat' || e === 'dot' ? 'arch' : base[MJ].mouth }, faceTemp[MJ] || {});
     mj.browCol = (H.CS[MJ] && H.CS[MJ].eyeCol) || '#272626'; mj.blushCol = '#f3b3c5';
     H.face(MJ, mj);
+  }
+  /* ---------------- 같이 하기: 민정이 집안일 중이면 앞치마 + 빗자루로 계속 쓸기 (중간 리액션), 시온은 섞어서 (구경 · 가끔 같이 쓸기 · 방해) ---------------- */
+  const working = s => !!(s && s.inMj && s.mode !== 'sleep' && s.my.acts.includes('집안일'));
+  let workOn = false, workT = 0, workSmile = false, siJoin = 0;
+  function workTick() {
+    clearTimeout(workT);
+    const s = situation(), on = !!H && working(s) && !dressing;
+    const W = window.HOME_WORK;
+    if (W) { W.broom[MJ] = on; W.apron[MJ] = on; W.broom[SI] = on && siJoin > 0; }
+    if (on !== workOn) { workOn = on; applyFaces(); }
+    if (!on) { siJoin = 0; return; }
+    workT = setTimeout(workTick, 2300);
+    if (document.hidden) return;
+    const c = H.chars, si = c[SI].root.visible, r = Math.random();
+    if (r < 0.1) { react(MJ, pick(['응?', '까딱', '끄덕끄덕']), 2, true); workSmile = true; applyFaces(); setTimeout(() => { workSmile = false; applyFaces(); }, 1800); }   // 중간 리액션 (가끔만 웃음)
+    else H.act('sweep', c[MJ]);
+    if (!si) return;
+    if (siJoin > 0) { siJoin--; H.act('sweep', c[SI]); return; }
+    const q = Math.random();
+    if (q < 0.06) siJoin = 3 + Math.floor(Math.random() * 3);              // 가끔 같이 쓸기 (몇 번)
+    else if (q < 0.1) {                                                     // 방해: 쓴 자리에 뛰어들기 → 민정 부르르
+      H.act('jump', c[SI]); setTimeout(() => { if (workOn) { H.act('shake', c[MJ]); faceTemp[MJ] = { eye: 'dot', mouth: 'o' }; applyFaces(); setTimeout(() => { faceTemp[MJ] = null; applyFaces(); }, 1600); } }, 700);
+    }
   }
   function mjBlinkLoop() {
     clearTimeout(mjT);
@@ -561,6 +585,7 @@
     if (!H || (openSheet && (!wide() || openSheet === 'dress')) || !$('#stPop').hidden || document.hidden) return;
     const s = situation();
     if (s.mode === 'sleep') { if (s.inSi && Math.random() < 0.3) react(SI, '쿨쿨', 1, true); return; }
+    if (workOn) return;
     if (cfg.autoReact !== false) {
       const both = s.inSi && s.inMj;
       const first = cfg.reactFirst;   // 누가 먼저: 없으면 랜덤

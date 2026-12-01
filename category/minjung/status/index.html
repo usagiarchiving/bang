@@ -186,7 +186,7 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
 .resrow a.key{text-decoration:none}
 @media (prefers-reduced-motion:reduce){.boot i,#garlandLights,.lights i{animation:none}.boot{transition:none}}
 </style>
-<link rel="stylesheet" href="status.css?v=78913cd3">
+<link rel="stylesheet" href="status.css?v=af6cc406">
 </head>
 <body class="home-mode loading">
 <div class="app">
@@ -2452,6 +2452,11 @@ function pose(ch, t, dt, calm){
       const lift = (2.3*w - 1.5*r)*back, fwd = (0.55*w - 1.5*r)*back;
       o.aL = R + Math.max(0, lift + 0.6*r*back); o.fx = 0; ch.throwFx = fwd; o.yaw = (0.35*w - 0.6*r)*back; o.sq = 0.06*r*back;
       ballStep(ch, p); break; }
+    case 'sweep': {   // 쓸기: 빗자루로 좌우로 쓱쓱, 조금씩 옆걸음, 끝날 때마다 먼지 퐁
+      const s = env(p, 0.06), w = Math.sin(p*Math.PI*4);
+      o.fx = -0.75*s; o.aL = o.aR = R - 0.25*s; if (ch.i === 1) o.aL = R + 0.55*s; else o.aR = R + 0.55*s;   /* 빗자루 쥔 바깥 팔은 들고 */ o.yaw = 0.38*w*s; o.rz = -0.07*w*s; o.y = 0.025*Math.abs(Math.cos(p*Math.PI*4))*s; o.dx = 0.18*Math.sin(p*Math.PI*2)*s;
+      [0.25,0.5,0.75,0.98].forEach((k,i) => { if (p > k && once('sw'+i)){ const yw = ch.yawG.rotation.y; puff(ch.root.position.x + Math.sin(yw)*0.95, 0.06, (ch.root.position.z||0) + Math.cos(yw)*0.95, 3, 0.3); } });
+      break; }
     case 'jump':
       if (p < 0.15) o.sq = 0.18*Math.sin(p/0.15*Math.PI);
       else if (p < 0.8){ const q = (p-0.15)/0.65; o.y = 4*q*(1-q); o.sq = -0.1*Math.sin(q*Math.PI); o.aR = o.aL = R + Math.sin(q*Math.PI); }
@@ -2510,6 +2515,7 @@ function animate(now){
     ch.root.scale.set(1+o.sq*0.6, 1-o.sq, 1+o.sq*0.6);
     const sw = 1-Math.min(o.y,1.2)*0.35; ch.shadow.scale.set((B.slime?1.45:1.25)*sw, (B.slime?1.05:0.85)*sw, 1); ch.shadow.position.x = ch.root.position.x;
     ch.A.arms.forEach(g => { const s = g.userData.s; g.rotation.z = s * (s>0 ? o.aL : o.aR); g.rotation.x = o.fx + (s>0 && (ch.action==='throw' || ch.action==='snowfight') ? (ch.throwFx||0) : 0); });
+    propsStep(ch, o);
     if (ch.action==='duck') tongsStep(ch, Math.min(ch.actT/DUR.duck,1)); else if (ch.tongs) ch.tongs.visible = false;
     if (ch.action==='snowman') rollStep(ch, Math.min(ch.actT/DUR.snowman,1)); else if (ch.roll) ch.roll.visible = false;
     ch.A.wings.forEach(g => g.rotation.y = g.scale.x*Math.sin(t*3+ch.i)*0.14*calm*(o.y>0.05?2.2:1));
@@ -2930,6 +2936,52 @@ function homeReset(lk){
   resize(); applyFilters(); syncPanel();
 }
 
+/* ================= Status: 같이 하기 소품 — 손에 쥔 빗자루(바닥 안 뚫음) · 크림색 프릴 앞치마(몸에만) ================= */
+// status.js 가 window.HOME_WORK.broom[i] / apron[i] 를 켜고 끔
+DUR.sweep = 2.2;
+const PROTO = window.HOME_WORK = { broom: [false, false], apron: [false, false] };
+const BROOM_L = 0.58;   // 손 → 솔 끝 길이
+function protoBroom(){
+  const g = new THREE.Group();   // 원점 = 손, 아래(-y)로 뻗음
+  const wood = mat('#9a6a43'), straw = mat('#d6a24a'), band = mat('#c4566e');
+  const h = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.3, 8), wood); h.position.y = -0.11; g.add(h);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), wood); knob.position.y = 0.05; g.add(knob);
+  const tie = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.07, 10), band); tie.position.y = -0.27; tie.scale.z = 0.6; g.add(tie);
+  const fan = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.27, 0.3, 12), straw); fan.position.y = -0.43; fan.scale.z = 0.4; g.add(fan);
+  g.traverse(m => { if (m.isMesh) m.castShadow = true; });
+  return g;
+}
+function protoApron(){   // 사진 같은 크림색 앞치마: 허리 띠 + 주름 치마(앞쪽) + 양쪽 주머니 + 어깨 프릴 (머리엔 아무것도 없음)
+  const g = new THREE.Group(), cream = mat('#f6efe2'), shade = mat('#ece2d0');
+  const top = 0.43, bot = 0.07, r0 = 0.41, r1 = 0.52;
+  const sk = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, top - bot, 32, 1, true, -1.25, 2.5), cream); sk.material.side = THREE.DoubleSide; sk.position.y = (top + bot)/2; g.add(sk);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(r0 + 0.01, r0 + 0.01, 0.06, 32, 1, true, -1.3, 2.6), shade); band.material.side = THREE.DoubleSide; band.position.y = top; g.add(band);
+  [-1, 1].forEach(sd => { const pk = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.13, 0.02), shade); const a = sd*0.75, rr = 0.49;
+    pk.position.set(Math.sin(a)*rr, 0.2, Math.cos(a)*rr); pk.rotation.y = a; pk.rotation.x = -0.12; g.add(pk); });
+  [-1, 1].forEach(sd => { for (let k = 0; k < 4; k++){ const ru = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), cream);   // 어깨(팔 위) 프릴
+    ru.position.set(sd*(0.36 + k*0.03), 0.47 - k*0.035, 0.1 - k*0.05); ru.scale.set(0.7, 0.55, 1); g.add(ru); } });
+  return g;
+}
+const _hp = new THREE.Vector3();
+function propsStep(ch, o){
+  const want = PROTO.broom[ch.i] && ch.A.arms.length === 2;
+  if (want && !ch.pBroom){ ch.pBroom = protoBroom(); ch.yawG.add(ch.pBroom); }
+  if (ch.pBroom){ ch.pBroom.visible = !!want;
+    if (want){   // 바깥 손(토끼 오른쪽 · 고양이 왼쪽)에 쥐고, 솔 끝은 늘 바닥 바로 위 (뚫지 않게 기울기 계산)
+      const out = ch.i === 0 ? -1 : 1, arm = ch.A.arms.find(a => a.userData.s === out) || ch.A.arms[0];
+      arm.updateMatrix(); const hy = B.mochi ? -0.3 : B.snow ? -0.66 : -0.42;
+      _hp.set(0, hy, 0.08).applyMatrix4(arm.matrix);
+      ch.pBroom.position.copy(_hp);
+      const floor = 0.035 - ch.root.position.y, drop = Math.max(0.05, _hp.y - floor);
+      const th = drop >= BROOM_L ? 0 : Math.acos(drop / BROOM_L);   // 세로에서 앞으로 기울인 각
+      const sw = ch.action === 'sweep' ? 0.35*Math.sin((ch.actT / DUR.sweep)*Math.PI*4) : 0;
+      ch.pBroom.rotation.set(th, 0, out*0.12 + sw, 'YXZ');
+    } }
+  const wantA = PROTO.apron[ch.i];
+  if (wantA && !ch.pApron){ ch.pApron = protoApron(); ch.yawG.add(ch.pApron); }
+  if (ch.pApron) ch.pApron.visible = !!wantA;
+}
+
 /* ================= home: 상황에 따라 누가 보일지 ================= */
 function presence(a, b){
   chars[0].root.visible = chars[0].shadow.visible = !!a;
@@ -2949,5 +3001,5 @@ requestAnimationFrame(animate);
 window.HOME_BOOT_DONE = () => { $('#boot').classList.add('gone'); document.body.classList.remove('loading'); }; setTimeout(window.HOME_BOOT_DONE, 8000);
 })();
 </script>
-<script src="status.js?v=78913cd3"></script>
+<script src="status.js?v=af6cc406"></script>
 </body></html>

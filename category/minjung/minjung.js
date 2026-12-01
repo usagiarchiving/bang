@@ -617,7 +617,7 @@ export function init() {
         const box = document.createElement('div');
         box.id = 'mj-status';
         box.className = 'mj-status';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=78913cd3" title="Status"></iframe>';
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=af6cc406" title="Status"></iframe>';
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이 화면 끝까지: Status 열려 있는 동안만 viewport-fit=cover
