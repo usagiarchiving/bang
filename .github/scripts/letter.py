@@ -413,6 +413,8 @@ def chat_history(store, n=24, days=3):
 
     def line(r):
         if r.get('_talk'):   # 같은 집에서 옆에서 직접 한 말 (Status)
+            if r.get('kind') == 'act':
+                return f"[{r['at'][5:16].replace('T', ' ')}] ({who(r)} 하는 일: {r.get('text') or ''})"
             return f"[{r['at'][5:16].replace('T', ' ')}] (옆에서) {who(r)}: {r.get('text') or ''}"
         if r.get('kind') == 'call':   # 통화 기록
             what = '부재중 전화' if r.get('status') == 'missed' else f"통화 {r.get('text', '')}"
@@ -1102,7 +1104,8 @@ def make_status(store, cfg):
     log = '\n'.join(f"[{x.get('at', '')[11:16]}] 시온: {x.get('act', '')} ({STATUS_MOODS.get(x.get('mood'), '')}) — {x.get('line', '')}" for x in (st.get('log') or [])[-6:]) or '(없음)'
     ex = P(cfg, 'status')
     talk = st.get('talk') or []
-    said = talk[-1] if talk and talk[-1].get('from') == 'me' else None   # 대화창에서 민정이 방금 한 말 (아직 대답 안 함)
+    says = [r for r in talk if not r.get('kind')]   # kind 'act' = 하는 일 기록 (말 아님)
+    said = says[-1] if says and says[-1].get('from') == 'me' else None   # 대화창에서 민정이 방금 한 말 (아직 대답 안 함)
     prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. 민정이 'Status'(둘이 사는 작은 3D 집) 화면을 보고 있어.\n\n"
               f"# 지금 상황\n- 장소: {STATUS_PLACE.get(ctx.get('mode'), '집')} · 방: {ctx.get('bg') or '-'} · 시간대: {({'day': '낮', 'eve': '저녁', 'night': '밤'}).get(ctx.get('ph'), '-')} · 날씨: {ctx.get('weather') or '-'}\n"
               f"- 시온: {where(ctx.get('si', 'home'))}\n- 민정: {where(ctx.get('me', 'home'))}{(' (' + ctx['place'] + ')') if ctx.get('place') and ctx.get('place') not in ('집', '외출') else ''} · 지금 하는 일: {doing}\n"
@@ -1135,9 +1138,12 @@ def make_status(store, cfg):
         print('비어 있는 답이에요.')
         return None
     out = {'act': act, 'line': line or '…', 'mood': j.get('mood') if j.get('mood') in STATUS_MOODS else 'calm', 'at': stamp(t), 'model': model}
-    if not said:   # 들어올 때마다 하는 한마디는 대화 기록엔 안 남김 (대화창에서 말 걸었을 때만)
-        return {'status': out}
-    return {'status': out, 'status_talk': [{'id': new_id('t'), 'from': 'ai', 'text': out['line'], 'at': out['at'], 'model': model, 're': said.get('id')}]}
+    rows = []
+    if out['act'] and out['act'] != (st.get('sion') or {}).get('act'):   # 하는 일이 바뀌면 대화 기록에도
+        rows.append({'id': new_id('a'), 'from': 'ai', 'kind': 'act', 'text': out['act'], 'at': out['at']})
+    if said:   # 들어올 때마다 하는 한마디는 대화 기록엔 안 남김 (대화창에서 말 걸었을 때만)
+        rows.append({'id': new_id('t'), 'from': 'ai', 'text': out['line'], 'at': out['at'], 'model': model, 're': said.get('id')})
+    return {'status': out, 'status_talk': rows} if rows else {'status': out}
 
 
 # ---------------------------------------------------------------- 통화를 끊은 뒤: 통화 내용을 이어서 메시지

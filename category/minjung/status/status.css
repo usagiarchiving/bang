@@ -573,14 +573,11 @@ body.loading .st-bl, .home-mode.sheet-open .st-bl { visibility: hidden; }
 /* ---------------- 대화 창 (같이 있을 때 옆에서 말하기) ---------------- */
 .hm-talk.hm-sit { display: flex; flex-direction: column; overflow: hidden; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
 .hm-talk .hm-sheet-h { flex: none; margin-bottom: 0; }
-.hm-talk .hm-sub { font-size: 10.5px; color: var(--muted); }
 .st-talk-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 2px; display: flex; flex-direction: column; gap: 7px; }
 .st-talk-day { align-self: center; margin: 6px 0 2px; font-size: 10px; color: var(--muted); }
-.st-talk-empty { margin: auto; text-align: center; font-size: 11.5px; line-height: 1.7; color: var(--muted); }
 .st-talk-row { display: flex; align-items: flex-end; gap: 5px; max-width: 86%; }
-.st-talk-row.si { align-self: flex-start; flex-wrap: wrap; }
+.st-talk-row.si { align-self: flex-start; }
 .st-talk-row.mj { align-self: flex-end; flex-direction: row-reverse; }
-.st-talk-who { flex-basis: 100%; font-size: 10px; color: #6f9583; }
 .st-talk-b { margin: 0; padding: 7px 10px; border-radius: 4px; font-size: 12.5px; line-height: 1.6; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
 .st-talk-row.si .st-talk-b { background: #eef6f2; border: 1px solid #b9d8c8; color: #3f6b57; }
 .st-talk-row.mj .st-talk-b { background: #fdeef2; border: 1px solid #efd5df; color: var(--ink); }
@@ -590,3 +587,8 @@ body.loading .st-bl, .home-mode.sheet-open .st-bl { visibility: hidden; }
 .st-talk-in textarea { flex: 1; min-height: 38px; max-height: 96px; resize: none; padding: 9px 10px; border-radius: 3px; border: 1px solid var(--line2); background: #fff; color: var(--ink); font: inherit; font-size: 13px; line-height: 1.4; }
 .st-talk-in .st-btn { flex: none; padding: 0 14px; }
 .st-talk-in .st-btn[disabled] { opacity: .5; }
+.st-talk-act { align-self: center; margin: 2px 0; padding: 3px 10px; border-radius: 3px; font-size: 10.5px; line-height: 1.5; text-align: center; max-width: 92%; }
+.st-talk-act b { font-weight: 700; margin-right: 6px; }
+.st-talk-act span { margin-left: 6px; font-size: 9.5px; opacity: .7; }
+.st-talk-act.mj { background: #fdf3f6; color: #b06f86; }
+.st-talk-act.si { background: #f1f7f4; color: #5f8a75; }
