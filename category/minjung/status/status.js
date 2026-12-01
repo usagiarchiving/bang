@@ -705,7 +705,7 @@
     $('#stPop').hidden = false;
   }
   function closeCard() { $('#stPop').hidden = true; card = null; }
-  function openExtra(kind, extra) { closeSheets(true); card = Object.assign({ kind, edit: false }, extra || {}); drawExtra(); $('#stPop').hidden = false; }
+  function openExtra(kind, extra) { if (kind !== 'tedit') closeSheets(true);   /* 보낸 말 고치기는 대화창 위에 */ card = Object.assign({ kind, edit: false }, extra || {}); drawExtra(); $('#stPop').hidden = false; }
   function drawExtra() {
     const el = $('#stCard'), n = names(), s = situation();
     const head = (title, sub, cls) => `<div class="st-card-h"><span class="st-tag">${esc(title)}</span><span class="st-sub">${esc(sub)}</span><button class="hm-x" type="button" data-x aria-label="닫기">${X_ICON}</button></div>`;
@@ -729,6 +729,12 @@
         <div class="st-f col"><div class="st-seg st-locs">${[['auto', '자동 (' + ((BG.find(b => b[0] === s.auto) || [0, ''])[1]) + ')']].concat(BG).map(([v, l]) => `<button type="button" data-now="${v}" aria-pressed="${v === cur}">${esc(l)}</button>`).join('')}</div>
           <p class="st-hint">자동은 시간·장소·하는 일에 따라 바뀌어요. 고르면 '자동'으로 돌릴 때까지 그 배경이에요.</p></div>
         <div class="st-btns"><button class="st-btn main" type="button" data-x>닫기</button></div>`;
+      return;
+    }
+    if (card.kind === 'tedit') {
+      el.innerHTML = head(short(n.mj), '보낸 말 고치기') + `
+        <label class="st-f col"><span>*OOC: …* 는 여기서만 보여요</span><textarea class="st-in" id="stTedit" rows="4" maxlength="600">${esc(card.text || '')}</textarea></label>
+        <div class="st-btns"><button class="st-btn ghost" type="button" data-x>닫기</button><button class="st-btn main" type="button" data-tedit-save>저장</button></div>`;
       return;
     }
     if (card.kind === 'line') {
@@ -819,6 +825,16 @@
         if (ren) setCfg({ me: ren.v });
         else if (cfg.me && !vals.includes(placeOf(cfg.me))) setCfg({ me: undefined, meAt: undefined });
         card.edit = false; apply(); return drawExtra();
+      }
+      return;
+    }
+    if (card.kind === 'tedit') {
+      if (e.target.closest('[data-tedit-save]')) {
+        const t = ($('#stTedit').value || '').trim(), id = card.id; if (!t) return;
+        closeCard();
+        const fix = st => { (st.talk || []).forEach(r => { if (r.id === id) { r.text = t; r.edited = new Date().toISOString(); } }); };
+        if (P.ai.hasToken()) P.ai.write('Status: 대화 고침', fix).then(() => { if (openSheet === 'talk') drawTalk(); }).catch(er => console.warn(er)); else P.ai.local(fix);
+        if (openSheet === 'talk') drawTalk();
       }
       return;
     }
@@ -1128,17 +1144,24 @@
       if (r.kind === 'act') { prev = ''; return `${sep}<p class="st-talk-act ${who}"><b>${me ? '🐰' : '🐱'}</b>${esc(r.text || '')}<span>${hm(d)}</span></p>`; }
       const first = prev !== who; prev = who;
       if (r.kind === 'line') return `${sep}<div class="st-talk-row mj${first ? ' first' : ''}"><p class="st-talk-b line"><b>🐰 한 줄</b>${esc(r.text || '')}</p><span class="st-talk-t">${hm(d)}</span></div>`;
-      return `${sep}<div class="st-talk-row ${who}${first ? ' first' : ''}"><p class="st-talk-b">${esc(r.text || '')}</p><span class="st-talk-t">${hm(d)}</span></div>`;
+      const shown = noOoc(r.text);
+      if (!shown) { prev = prev === who ? who : ''; return sep; }   // OOC 만 있는 말은 안 보임
+      return `${sep}<div class="st-talk-row ${who}${first ? ' first' : ''}"${me ? ` data-tedit="${esc(r.id)}"` : ''}><p class="st-talk-b">${esc(shown)}</p><span class="st-talk-t">${hm(d)}</span></div>`;
     }).join('') + (thinking ? `<div class="st-talk-row si${prev !== 'si' ? ' first' : ''}"><p class="st-talk-b wait">…</p></div>` : '');
     box.classList.add('kt');   // 카톡 테마 (김민정 → 하시온 메시지처럼)
     box.innerHTML = `<div class="hm-sheet-h"><b>대화</b><span class="hm-sp"></span><button class="hm-x" type="button" aria-label="닫기">${X_ICON}</button></div>
       <div class="st-talk-list">${items}</div>
-      <form class="st-talk-in"><textarea rows="1" maxlength="600">${esc(talkDraft)}</textarea><button type="submit" class="st-btn main st-send" aria-label="보내기"${thinking ? ' disabled' : ''}><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M2.6 9.1 16.5 2.9c.7-.3 1.4.4 1.1 1.1l-6.2 13.9c-.3.7-1.3.7-1.5-.1l-1.4-5.2a1 1 0 0 0-.7-.7L2.7 10.6c-.8-.2-.8-1.2-.1-1.5z"/></svg></button></form>`;
+      <form class="st-talk-in"><textarea rows="1" maxlength="600">${esc(talkDraft)}</textarea><button type="button" class="st-act-btn" data-actsend aria-label="행동으로 보내기 (하는 중 메모)" title="행동 (하는 중 메모)">*</button><button type="submit" class="st-btn main st-send" aria-label="보내기"${thinking ? ' disabled' : ''}><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M2.6 9.1 16.5 2.9c.7-.3 1.4.4 1.1 1.1l-6.2 13.9c-.3.7-1.3.7-1.5-.1l-1.4-5.2a1 1 0 0 0-.7-.7L2.7 10.6c-.8-.2-.8-1.2-.1-1.5z"/></svg></button></form>`;
     box.querySelector('.hm-x').addEventListener('click', () => closeSheets());
     const ta = box.querySelector('textarea'), nl = box.querySelector('.st-talk-list');
     ta.addEventListener('input', () => { talkDraft = ta.value; });
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover: hover)').matches) { e.preventDefault(); sendTalk(); } });
     box.querySelector('form').addEventListener('submit', e => { e.preventDefault(); sendTalk(); });
+    box.querySelector('[data-actsend]').addEventListener('click', () => sendTalk(true));
+    nl.addEventListener('click', e => {   // 내 말 누르면 고치기 (OOC 도 여기서 보임)
+      const r = e.target.closest('[data-tedit]'); if (!r) return;
+      const row = (ai().talk || []).find(x => x.id === r.dataset.tedit); if (row) openExtra('tedit', { id: row.id, text: row.text || '' });
+    });
     if (jump || keep) nl.scrollTop = nl.scrollHeight;
   }
   function logTalk(kind, text, msg) {
@@ -1148,12 +1171,35 @@
     if (P.ai.hasToken()) P.ai.write(msg || 'Status: 기록', add).catch(er => console.warn(er)); else P.ai.local(add);
     if (openSheet === 'talk') drawTalk(true);
   }
-  function sendTalk() {
-    const text = talkDraft.trim();
+  // *행동지문* (또는 * 버튼으로 통째로) → 민정 '하는 중' 메모 (etc. 태그, 보이는 건 메모만) · *OOC: …* 는 이번 답에만 따르는 지시 (안 보임)
+  const OOC_RE = /\*\s*OOC\s*[:：][\s\S]*?\*/gi;
+  const noOoc = t => String(t || '').replace(OOC_RE, ' ').replace(/[ \t]{2,}/g, ' ').trim();
+  function sendTalk(asAct) {
+    let text = talkDraft.trim();
     if (!text || thinking) return;
     if (!P || !P.ai || !P.ai.hasToken()) { say('', 'GitHub 토큰이 있어야 시온이랑 대화할 수 있어요.', -1); return; }
     talkDraft = '';
-    askSion('대화', st => { st.talk = (st.talk || []).concat([{ id: 'm' + Date.now().toString(36), from: 'me', text, at: new Date().toISOString() }]).slice(-200); });
+    const oocs = text.match(OOC_RE) || [];
+    let act = '';
+    if (asAct) { act = noOoc(text).replace(/^\*+|\*+$/g, '').trim(); text = oocs.join(' '); }
+    else {
+      const acts = [];
+      text = text.replace(OOC_RE, m => '\u0000' + oocs.indexOf(m) + '\u0000').replace(/\*([^*\n]+)\*/g, (m, a) => { acts.push(a.trim()); return ' '; })
+        .replace(/\u0000(\d+)\u0000/g, (m, i) => oocs[+i]).replace(/[ \t]{2,}/g, ' ').trim();
+      act = acts.filter(Boolean).join(' ');
+    }
+    const t0 = Date.now();
+    askSion('대화', st => {
+      const add = [];
+      if (act) {
+        const cur = st.me || {}, acts = ((cur.acts || []).filter(a => a !== 'etc.')).concat('etc.');
+        st.me = { acts, etc: '', memo: act, at: new Date().toISOString() };
+        add.push({ id: 'a' + t0.toString(36), from: 'me', kind: 'act', text: act, at: new Date(t0).toISOString() });
+      }
+      if (text) add.push({ id: 'm' + t0.toString(36), from: 'me', text, at: new Date(t0 + 1).toISOString() });
+      st.talk = (st.talk || []).concat(add).slice(-200);
+    });
+    if (act) setTimeout(apply, 50);
   }
 
   /* ---------------- 상황 창 ---------------- */
