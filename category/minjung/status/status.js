@@ -697,14 +697,14 @@
   }
   window.HOME_PICK = pickChar;
   /* ---------------- 전체화면: 모서리(뒤로·날짜·위치·MENU) 숨김 ----------------
-     NOW 카드(빈 배경 꾹)의 '전체화면' → 빈 배경을 다시 누르면 보임 · 아이패드·PC는 40초 동안 안 만지면 저절로 숨고, 누르면 보임 */
+     NOW 카드(빈 배경 꾹)의 '전체화면' → 빈 배경을 다시 누르면 보임 · 폰·아이패드·PC 다 40초 동안 안 만지면 저절로 숨고, 누르면 보임 */
   let clean = '', cleanT = 0;
   function setClean(on, why) {
     clean = on ? why : '';
     document.body.classList.toggle('st-clean', !!on);
   }
   const IDLE_MS = 40000;
-  const idleArm = () => { clearTimeout(cleanT); if (wide()) cleanT = setTimeout(() => { if (!openSheet && $('#stPop').hidden && !clean) setClean(true, 'idle'); }, IDLE_MS); };
+  const idleArm = () => { clearTimeout(cleanT); cleanT = setTimeout(() => { if (!openSheet && $('#stPop').hidden && !clean) setClean(true, 'idle'); }, IDLE_MS); };
   ['pointerdown', 'keydown', 'wheel'].forEach(ev => addEventListener(ev, e => {
     if (clean === 'idle') { setClean(false); if (ev === 'pointerdown' && e.target === gl) { e.stopPropagation(); } }
     idleArm();
