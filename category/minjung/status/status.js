@@ -568,8 +568,12 @@
   let bubT = 0, bubRaf = 0;
   function bubble(text) {
     bub.firstChild.textContent = text;
-    bub.hidden = false; bub.classList.remove('off');
-    clearTimeout(bubT); bubT = setTimeout(() => { bub.classList.add('off'); bubT = setTimeout(() => { bub.hidden = true; }, 250); }, 3600);
+    think[SI].classList.add('away');            // 하는 중 주머니는 잠깐 숨김
+    bub.hidden = true; clearTimeout(bubT);
+    bubT = setTimeout(() => {                    // 주머니가 사라진 뒤에 터치 대사
+      bub.hidden = false; bub.classList.remove('off'); track();
+      bubT = setTimeout(() => { bub.classList.add('off'); bubT = setTimeout(() => { bub.hidden = true; think[SI].classList.remove('away'); }, 250); }, 3600);
+    }, 220);
     cancelAnimationFrame(bubRaf);
     const track = () => {
       if (bub.hidden || !H || !v3) return;
@@ -579,7 +583,6 @@
       bub.style.top = (r.top + (1 - v3.y) / 2 * r.height) + 'px';
       bubRaf = requestAnimationFrame(track);
     };
-    track();
   }
 
   /* ---------------- 방 뒷벽 액자 사진 (꾹 누르면 바꾸기) — settings.status.frames.<방>[0|1] ---------------- */
@@ -801,8 +804,9 @@
     }
     if (card.kind === 'loc') {
       const b = e.target.closest('[data-loc]');
+      if (b && b.getAttribute('aria-pressed') !== 'true') logTalk('place', '📍 ' + (b.dataset.loc === 'auto' ? '집' : b.dataset.loc), 'Status: 민정 위치');
       if (b) { const v = b.dataset.loc, home = v === 'auto' || v === '집'; setCfg(Object.assign(v === 'auto' ? { me: undefined, meAt: undefined } : { me: v, meAt: new Date().toISOString() }, home && cfg.mode === 'together' ? { mode: undefined } : {}), 'Status: 민정 ' + v); apply(); return drawExtra(); }
-      if (e.target.closest('[data-with]')) { toggleWith(); return drawExtra(); }
+      if (e.target.closest('[data-with]')) { const on = withOn(); toggleWith(); logTalk('with', on ? '시온이랑 함께 끝' : '시온이랑 함께', 'Status: 함께'); return drawExtra(); }
       // 목록 고치기는 초안에서 → '저장'을 눌러야 반영 (닫으면 그대로)
       if (e.target.closest('[data-pedit]')) { card.edit = true; card.pdraft = places().map(v => ({ o: v, v })); return drawExtra(); }
       if (e.target.closest('[data-pdefault]')) { card.pdraft = PLACES_DEF.map(v => ({ o: places().includes(v) ? v : null, v })); return drawExtra(); }
@@ -896,13 +900,16 @@
       const acts = [...card.acts], etc = acts.includes('etc.') ? ($('#stEtc').value || '').trim() : '', memo = (($('#stMemo') || {}).value || '').trim();
       closeCard();
       if (!P || !P.ai) return;
+      const was = ((ai().me || {}).acts || []).filter(a => a !== 'etc.');
       const me = Object.assign({ acts, etc, at: new Date().toISOString() }, memo ? { memo } : {});
       P.ai.local(st => { st.me = me; });
       apply();
-      // '저장': 조용히 (시온 AI 안 부르고 대화 기록도 안 남김) · '저장♡': 시온한테 알림
-      if (sm.hasAttribute('data-quiet')) { if (P.ai.hasToken()) P.ai.write('Status: 민정 하는 일 (조용히)', st => { st.me = me; }).catch(er => console.warn(er)); return; }
-      const what = (acts.filter(a => a !== 'etc.').concat(etc ? [etc] : []).join(' · ') || '쉬는 중') + (memo ? ' — ' + memo : '');
-      askSion('민정 하는 일', st => { st.talk = (st.talk || []).concat([{ id: 'a' + Date.now().toString(36), from: 'me', kind: 'act', text: what, at: new Date().toISOString() }]).slice(-200); });
+      const now = acts.filter(a => a !== 'etc.'), done = was.filter(a => !now.includes(a));
+      const what = (memo || ((now.concat(etc ? [etc] : []).join(' · ') || '쉬는 중') + (now.length || etc ? ' 하는 중' : ''))) + (done.length ? ` (${done.join(' · ')} 끝)` : '');
+      const row = st => { st.me = me; st.talk = (st.talk || []).concat([{ id: 'a' + Date.now().toString(36), from: 'me', kind: 'act', text: what, at: new Date().toISOString() }]).slice(-200); };
+      // '저장': 시온한테 안 알림 (대화 기록엔 남김) · '저장♡': 시온한테 알림
+      if (sm.hasAttribute('data-quiet')) { if (P.ai.hasToken()) P.ai.write('Status: 민정 하는 일', row).catch(er => console.warn(er)); else P.ai.local(row); if (openSheet === 'talk') drawTalk(true); return; }
+      askSion('민정 하는 일', row);
       return;
     }
     if (e.target.closest('[data-ask]')) {
@@ -1111,16 +1118,19 @@
     if (!box) return;
     const n = names(), rows = (ai().talk || []).slice(-80);
     const list = box.querySelector('.st-talk-list'), keep = list && list.scrollHeight - list.scrollTop - list.clientHeight < 40;
-    let lastDay = '';
+    let lastDay = '', prev = '';   // prev: 바로 앞 말풍선 보낸 사람 (같은 사람이 이어 말하면 02 말풍선)
     const items = rows.map(r => {
       const d = new Date(r.at), day = `${d.getMonth() + 1}월 ${d.getDate()}일`;
       const sep = day !== lastDay ? `<p class="st-talk-day">${day}</p>` : '';
+      if (sep) prev = '';
       lastDay = day;
-      const me = r.from === 'me';
-      if (r.kind === 'act') return `${sep}<p class="st-talk-act ${me ? 'mj' : 'si'}"><b>${me ? '🐰' : '🐱'}</b>${esc(r.text || '')}<span>${hm(d)}</span></p>`;
-      if (r.kind === 'line') return `${sep}<div class="st-talk-row mj"><p class="st-talk-b line"><b>🐰 한 줄</b>${esc(r.text || '')}</p><span class="st-talk-t">${hm(d)}</span></div>`;
-      return `${sep}<div class="st-talk-row ${me ? 'mj' : 'si'}"><p class="st-talk-b">${esc(r.text || '')}</p><span class="st-talk-t">${hm(d)}</span></div>`;
-    }).join('') + (thinking ? `<div class="st-talk-row si"><p class="st-talk-b wait">…</p></div>` : '');
+      const me = r.from === 'me', who = me ? 'mj' : 'si';
+      if (r.kind === 'act') { prev = ''; return `${sep}<p class="st-talk-act ${who}"><b>${me ? '🐰' : '🐱'}</b>${esc(r.text || '')}<span>${hm(d)}</span></p>`; }
+      const first = prev !== who; prev = who;
+      if (r.kind === 'line') return `${sep}<div class="st-talk-row mj${first ? ' first' : ''}"><p class="st-talk-b line"><b>🐰 한 줄</b>${esc(r.text || '')}</p><span class="st-talk-t">${hm(d)}</span></div>`;
+      return `${sep}<div class="st-talk-row ${who}${first ? ' first' : ''}"><p class="st-talk-b">${esc(r.text || '')}</p><span class="st-talk-t">${hm(d)}</span></div>`;
+    }).join('') + (thinking ? `<div class="st-talk-row si${prev !== 'si' ? ' first' : ''}"><p class="st-talk-b wait">…</p></div>` : '');
+    box.classList.add('kt');   // 카톡 테마 (김민정 → 하시온 메시지처럼)
     box.innerHTML = `<div class="hm-sheet-h"><b>대화</b><span class="hm-sp"></span><button class="hm-x" type="button" aria-label="닫기">${X_ICON}</button></div>
       <div class="st-talk-list">${items}</div>
       <form class="st-talk-in"><textarea rows="1" maxlength="600">${esc(talkDraft)}</textarea><button type="submit" class="st-btn main st-send" aria-label="보내기"${thinking ? ' disabled' : ''}><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M2.6 9.1 16.5 2.9c.7-.3 1.4.4 1.1 1.1l-6.2 13.9c-.3.7-1.3.7-1.5-.1l-1.4-5.2a1 1 0 0 0-.7-.7L2.7 10.6c-.8-.2-.8-1.2-.1-1.5z"/></svg></button></form>`;
@@ -1130,6 +1140,13 @@
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover: hover)').matches) { e.preventDefault(); sendTalk(); } });
     box.querySelector('form').addEventListener('submit', e => { e.preventDefault(); sendTalk(); });
     if (jump || keep) nl.scrollTop = nl.scrollHeight;
+  }
+  function logTalk(kind, text, msg) {
+    if (!P || !P.ai || !text) return;
+    const row = { id: (kind === 'act' ? 'a' : 'p') + Date.now().toString(36), from: 'me', kind: 'act', text, at: new Date().toISOString() };
+    const add = st => { st.talk = (st.talk || []).concat([row]).slice(-200); };
+    if (P.ai.hasToken()) P.ai.write(msg || 'Status: 기록', add).catch(er => console.warn(er)); else P.ai.local(add);
+    if (openSheet === 'talk') drawTalk(true);
   }
   function sendTalk() {
     const text = talkDraft.trim();
