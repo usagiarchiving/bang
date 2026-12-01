@@ -27,6 +27,17 @@
   const gl = $('#gl');
   const sumEl = document.createElement('p');   // 오른쪽 위 날짜 밑 작은 줄
   sumEl.className = 'st-sumline'; sumEl.addEventListener('click', () => openExtra('loc'));   // 날짜 밑 줄을 누르면 바로 민정 위치 바꾸기
+  // 시점 바꾸기 (날짜 · 장소 밑): 둘 → 시온 쪽 → 민정 쪽
+  let focus = 0;
+  const viewBtn = document.createElement('button');
+  viewBtn.type = 'button'; viewBtn.className = 'st-view'; viewBtn.setAttribute('aria-label', '시점 바꾸기');
+  const VIEW_ICON = ['<svg viewBox="0 0 20 12" width="20" height="12" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="6" cy="6" r="4"/><circle cx="14" cy="6" r="4"/></svg>',
+    '<svg viewBox="0 0 20 12" width="20" height="12" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="6" cy="6" r="4" fill="currentColor"/><circle cx="14" cy="6" r="4"/></svg>',
+    '<svg viewBox="0 0 20 12" width="20" height="12" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="6" cy="6" r="4"/><circle cx="14" cy="6" r="4" fill="currentColor"/></svg>'];
+  viewBtn.innerHTML = VIEW_ICON[0];
+  viewBtn.addEventListener('click', () => { focus = (focus + 1) % 3; viewBtn.innerHTML = VIEW_ICON[focus]; if (H && H.placeCamera) H.placeCamera(); placeDialog(); });
+  document.body.appendChild(viewBtn);
+  window.HOME_FOCUS = () => { if (!focus || !H) return null; const c = H.chars[focus === 1 ? 0 : 1]; if (!c || !c.root.visible) return null; return { x: c.baseX * 0.9, k: 0.68, a: focus === 1 ? -0.2 : 0.2 }; };
   document.body.appendChild(sumEl);
   const locBtn = document.createElement('button');   // 왼쪽 아래: 민정 위치
   locBtn.type = 'button'; locBtn.id = 'stLoc'; locBtn.className = 'st-loc'; locBtn.setAttribute('aria-label', '민정 위치 바꾸기');
@@ -35,26 +46,27 @@
 
   /* ---------------- 설정 ---------------- */
   const BG = [
-    ['living', '거실'], ['bedroom', '침실'], ['kitchen', '부엌'], ['study', '서재'],
+    ['living', '거실'], ['bedroom', '침실'], ['kitchen', '부엌'], ['study', '서재'], ['street', '동네 길'], ['town', '외출 거리'],
     ['berry', '분홍 방'], ['cozy', '벽난로 거실'], ['room', '밤 거실'],
     ['grass', '숲 잔디밭'], ['meadow', '초원'], ['night', '밤 캠핑'],
     ['snowday', '맑은 눈밭'], ['snow', '눈 오는 숲'], ['xmas', '크리스마스 마을'], ['pond', '얼음 호수'], ['cabin', '모닥불 오두막']
   ];
-  const OUR_ROOMS = new Set(['living', 'bedroom', 'kitchen', 'study', 'room']);
+  const OUR_ROOMS = new Set(['living', 'bedroom', 'kitchen', 'study', 'room', 'street', 'town']);
   const frameRoom = () => H.GS.bg === 'room' ? 'living' : H.GS.bg;   // 밤 거실 액자 = 거실 액자
   const SITS = [
     ['home_day', '집 · 낮'], ['home_eve', '집 · 저녁'], ['home_night', '집 · 밤'], ['sleep', '잠'],
     ['out_day', '같이 외출 · 낮'], ['out_eve', '같이 외출 · 저녁'], ['out_night', '같이 외출 · 밤']
   ];
   // 민정이 하는 일 (아이폰 캘린더 이름과 같게) — 캘린더에서 자동으로 고르고, 꾹 눌러 직접 고를 수도
-  const ACTS_DEF = ['숙면', '공부', '독서', '마음', '운동', '작업', '취미', '집안일'];
+  const ACTS_DEF = ['숙면', '공부', '독서', '마음', '운동', '작업', '취미', '집안일', '장보기'];
   // 하는 일 목록 (민정 카드 '목록 고치기'로 추가·이름 바꾸기·지우기 → settings.status.acts). 숙면·etc.는 고정
-  const actList = () => { const l = (Array.isArray(cfg.acts) && cfg.acts.length ? cfg.acts : ACTS_DEF).filter(a => a && a !== 'etc.'); return (l.includes('숙면') ? l : ['숙면'].concat(l)).concat('etc.'); };
+  const actList = () => { let l = (Array.isArray(cfg.acts) && cfg.acts.length ? cfg.acts : ACTS_DEF).filter(a => a && a !== 'etc.');
+    if (Array.isArray(cfg.acts) && !cfg.actsV && !l.includes('장보기')) l = l.concat('장보기');   /* 새로 생긴 '장보기'는 고친 목록에도 (목록을 다시 저장하면 그대로) */ return (l.includes('숙면') ? l : ['숙면'].concat(l)).concat('etc.'); };
   const winter = () => { const m = new Date().getMonth(); return m === 11 || m <= 1; };
   const defMap = () => {
     const w = winter();
     return { home_day: 'living', home_eve: 'living', home_night: 'living', sleep: 'bedroom',
-      out_day: w ? 'snowday' : 'grass', out_eve: w ? 'xmas' : 'meadow', out_night: w ? 'snow' : 'night' };
+      out_day: 'town', out_eve: 'town', out_night: 'town' };   // 외출: 동네 상가 거리
   };
   // 시온 기분 (게임 상태이상처럼): 눈 · 처음 몸짓 · 혼자 하는 몸짓 · 만졌을 때 눈/몸짓 — 대사는 BANG → Status
   // 시온은 차분한 성격: 웃는 눈은 아주 행복할 때(happy)만, 만졌을 때는 몸짓 없이 말풍선 + 기분 눈
@@ -233,7 +245,8 @@
     const hmNow = new Date().getHours() * 60 + new Date().getMinutes(), lateBed = hmNow >= 23 * 60 + 30 || hmNow < 5 * 60;   // 밤 11시 30분 넘으면 침실 (새벽 5시까지)
     const room = mode === 'home' && inMj && lateBed ? 'bedroom' : mode === 'home' && inMj ? (aiRoom && !(aiRoom === 'living' && cfg.byAct !== false && actRoom(my)) ? aiRoom : cfg.byAct !== false ? actRoom(my) : '') : '';
     const now = cfg.nowBg && BG.some(b => b[0] === cfg.nowBg) ? cfg.nowBg : '';   // 꾹 눌러 고른 지금 배경이 먼저
-    return { me, si, ph, mode, key, inSi, inMj, bg: now || room || map[key], auto: room || map[key], my, ms };
+    const shop = my.acts.includes('장보기') && mode !== 'sleep' ? 'street' : '';   // 장보기 → 동네 길
+    return { me, si, ph, mode, key, inSi, inMj, bg: now || shop || room || map[key], auto: shop || room || map[key], my, ms };
   }
   function apply(force) {
     const s = situation();
@@ -961,7 +974,7 @@
         const vals = card.adraft.map(x => x.v), was = new Set(card.acts);
         card.acts = new Set([...was].filter(a => a === 'etc.'));
         card.adraft.forEach(x => { if (x.o && was.has(x.o)) card.acts.add(x.v); });   // 이름 바꾼 건 고른 채로
-        setCfg({ acts: vals.join('|') === ACTS_DEF.join('|') ? undefined : vals }, 'Status: 하는 일 목록');
+        setCfg({ acts: vals.join('|') === ACTS_DEF.join('|') ? undefined : vals, actsV: 2 }, 'Status: 하는 일 목록');
         card.aedit = false; return drawCard();
       }
     }
