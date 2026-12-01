@@ -186,7 +186,7 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
 .resrow a.key{text-decoration:none}
 @media (prefers-reduced-motion:reduce){.boot i,#garlandLights,.lights i{animation:none}.boot{transition:none}}
 </style>
-<link rel="stylesheet" href="status.css?v=c53402cc">
+<link rel="stylesheet" href="status.css?v=9b0a3eea">
 </head>
 <body class="home-mode loading">
 <div class="app">
@@ -2267,8 +2267,10 @@ function placeCamera(){
   if (Math.abs(camera.fov - fov) > 0.01){ camera.fov = fov; camera.updateProjectionMatrix(); }
   const t = Math.tan(fov/2*Math.PI/180);
   const dist = (Math.max(2.75/t, (duo?2.7:2.0)/(t*aspect)) + 1.0) * (window.HOME_ZOOM ? window.HOME_ZOOM() : 1);   // 캐릭터 크기 (status.js: 꾸미기 → 크기)
-  camera.position.set(0, CAM_T.y + Math.sin(0.17)*dist, Math.cos(0.17)*dist);
-  _homeLook.copy(CAM_T); _homeLook.y -= aspect < 0.85 ? Math.min(0.5, 0.3 + (0.85 - aspect) * 0.45) : 0.3;
+  const F = window.HOME_FOCUS ? window.HOME_FOCUS() : null;   // 시점: null=둘 · {x, k, a}=한 명 쪽으로 (status.js)
+  const fd = dist * (F ? F.k : 1), fx = F ? F.x : 0, fa = F ? F.a : 0;
+  camera.position.set(fx + Math.sin(fa)*Math.cos(0.17)*fd, CAM_T.y + Math.sin(0.17)*fd, Math.cos(fa)*Math.cos(0.17)*fd);
+  _homeLook.copy(CAM_T); _homeLook.x += fx; _homeLook.y -= aspect < 0.85 ? Math.min(0.5, 0.3 + (0.85 - aspect) * 0.45) : 0.3;
   camera.lookAt(_homeLook);
 }
 function resize(){
@@ -2986,6 +2988,7 @@ function propsStep(ch, o){
 /* ================= Status: 동네 길 (장보기 · 서울 외곽 주택가 골목) ================= */
 // 하늘·빛은 시간대(HPH)에 따라 — 낮 맑은 하늘, 저녁 노을, 밤 가로등
 const STREET_SKY = () => ({ dawn:['#f6c9d5','#fde8d8','#e9d6d0'], day:['#8ec5ec','#d9eef8','#dde9ef'], dusk:['#d9a6c9','#f8c7b5','#efcdc0'], night:['#1f2a4a','#3b4a72','#2c3550'] })[HPH()] || ['#8ec5ec','#d9eef8','#dde9ef'];
+['town'].forEach(k => Object.defineProperty(BGS, k, { enumerable: true, configurable: true, get(){ return BGS.street; } }));
 Object.defineProperty(BGS, 'street', { enumerable: true, configurable: true, get(){ const s = STREET_SKY(), n = HPH() === 'night';
   return { top:s[0], bot:s[1], floor:'#b9b4ab', fog:s[2], amb: n ? [0.36,0.38,0.5] : [0.5,0.5,0.54], key: n ? [0.3,0.3,0.42] : [0.66,0.6,0.5], rim:[0.12,0.12,0.14], wrap:0.18, near:16, far:46, sh:0.26 }; } });
 function streetGround(base){   // 판판한 바닥 (울퉁불퉁 없음)
@@ -3044,6 +3047,42 @@ const HOUT = {
     // 멀리 산 (서울 외곽)
     [[-18, -34, 12, '#8fa6a0'], [2, -38, 16, '#9fb2ac'], [20, -34, 11, '#8fa6a0']].forEach(([x, z, s, c]) => piece(W, new THREE.SphereGeometry(1, 10, 5, 0, Math.PI*2, 0, Math.PI/2), night ? shade(c, 0.45) : c, [x, 0, z], [s, s*0.45, s*0.5]));
   }
+,
+  // 외출: 동네 상가 거리 (카페·빵집·편의점·꽃집 1층 가게, 위층 사무실, 횡단보도, 버스 정류장)
+  town(W){
+    const night = HPH() === 'night', eve = HPH() === 'dusk', on = night || eve;
+    for (let x = -22; x < 22; x += 0.9) for (let z = 8.6; z > -2.2; z -= 0.9) {
+      const k = 0.94 + ((Math.round(x*3 + z*7) % 5 + 5) % 5) * 0.025;
+      put(W, new THREE.BoxGeometry(0.86, 0.06, 0.86), shade('#b9bcc0', k), [x + ((Math.round(z/0.9)) % 2 ? 0.45 : 0), 0.0, z]);
+    }
+    put(W, new THREE.BoxGeometry(44, 0.16, 0.22), '#d8d4cc', [0, 0.05, -2.75]);
+    put(W, new THREE.BoxGeometry(44, 0.04, 5.6), '#55575e', [0, -0.01, -5.7]);
+    for (let i = 0; i < 8; i++) put(W, new THREE.BoxGeometry(0.5, 0.045, 5.2), '#f4f1ea', [2.6 + i*0.95, 0.015, -5.7]);   // 횡단보도
+    put(W, new THREE.BoxGeometry(44, 0.16, 0.22), '#d8d4cc', [0, 0.05, -8.6]);
+    put(W, new THREE.BoxGeometry(44, 0.06, 2.4), '#bfc1c4', [0, 0.0, -9.9]);
+    const SHOPS = [[-14, 5.4, '#e9e2d6', '#c9785c', '#f7e9d0'], [-8.4, 5.2, '#f0ece6', '#4f9a6e', '#e6f4ec'], [-3, 5.4, '#ded6cb', '#d27d8f', '#fbe8ee'],
+      [2.6, 5.4, '#e4dfd6', '#5a7fae', '#e4ecf7'], [8.2, 5.4, '#efe9df', '#c9a04a', '#fbf1d6'], [13.8, 5.2, '#e6dccd', '#8a6a9a', '#efe6f4']];
+    SHOPS.forEach(([x, w, wall, aw, glass], i) => {
+      const g = grp(W, [x, 0, -13.2]), h = 6.2 + (i % 3) * 1.4;
+      put(g, new THREE.BoxGeometry(w, h, 4.2), wall, [0, h/2, 0]);
+      put(g, new THREE.BoxGeometry(w + 0.2, 0.2, 4.4), shade(wall, 0.8), [0, h + 0.1, 0]);
+      put(g, new THREE.PlaneGeometry(w - 0.8, 1.9), on ? '#fff0c8' : glass, [0, 1.15, 2.11], null, null, on ? {unlit:true} : undefined);   // 1층 유리창
+      put(g, new THREE.BoxGeometry(w - 0.2, 0.14, 1.1), aw, [0, 2.45, 2.6], null, [0.32, 0, 0]);   // 차양
+      put(g, new THREE.BoxGeometry(w * 0.55, 0.5, 0.1), aw, [0, 3.05, 2.16]); put(g, new THREE.BoxGeometry(w * 0.4, 0.14, 0.04), '#ffffff', [0, 3.05, 2.22], null, null, on ? {unlit:true} : undefined);   // 간판
+      for (let f = 0; f < Math.floor((h - 3.4) / 1.5); f++) for (let c = 0; c < 2; c++) {
+        const wx = -w/4 + c * w/2, wy = 4.0 + f * 1.5, lit = night && (i + f + c) % 3 !== 0;
+        put(g, new THREE.PlaneGeometry(w/2 - 0.6, 0.9), lit ? '#ffe3a0' : '#a9bccb', [wx, wy, 2.11], null, null, lit ? {unlit:true} : undefined);
+      }
+    });
+    // 버스 정류장
+    { const g = grp(W, [-6, 0, -9.6]); put(g, new THREE.BoxGeometry(3, 0.1, 1.2), '#5a7fae', [0, 2.3, 0]); [-1.4, 1.4].forEach(x => put(g, new THREE.CylinderGeometry(0.05, 0.05, 2.3, 8), '#6c6e74', [x, 1.15, -0.4]));
+      put(g, new THREE.PlaneGeometry(2.8, 1.6), '#cfe0ea', [0, 1.3, -0.5], null, null, { unlit: true, alpha: 0.35 }); put(g, new THREE.BoxGeometry(2, 0.1, 0.4), '#9a7a5a', [0, 0.55, -0.2]); }
+    [[-8.5, -1.6], [8.5, -1.6], [-17, -1.6], [17, -1.6]].forEach(([x, z], i) => K.tree(grp(W, [x, 0, z], 1.2, i), i % 2 ? '#6aa060' : '#5d9656', '#7a5a44'));
+    [[-4, -2.4], [6.5, -2.4]].forEach(([x, z]) => { const g = grp(W, [x, 0, z]);
+      put(g, new THREE.CylinderGeometry(0.06, 0.08, 4.2, 8), '#55575c', [0, 2.1, 0]); put(g, new THREE.BoxGeometry(0.9, 0.08, 0.12), '#55575c', [0.4, 4.15, 0]);
+      put(g, new THREE.BoxGeometry(0.42, 0.14, 0.3), on ? '#ffe6a8' : '#d8d8d2', [0.8, 4.05, 0], null, null, on ? {unlit:true} : undefined);
+      if (on) { const L = new THREE.PointLight(0xffd89a, night ? 2.2 : 1.0, 10, 1.6); L.position.set(x + 0.8, 3.8, z); W.add(L); glow(W, '#ffd9a0', [x + 0.8, 0.04, z + 0.6], 1.8, 1.4, night ? 0.16 : 0.08); } });
+  }
 };
 
 /* ================= home: 상황에 따라 누가 보일지 ================= */
@@ -3065,5 +3104,5 @@ requestAnimationFrame(animate);
 window.HOME_BOOT_DONE = () => { $('#boot').classList.add('gone'); document.body.classList.remove('loading'); }; setTimeout(window.HOME_BOOT_DONE, 8000);
 })();
 </script>
-<script src="status.js?v=c53402cc"></script>
+<script src="status.js?v=9b0a3eea"></script>
 </body></html>

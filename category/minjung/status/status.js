@@ -27,6 +27,17 @@
   const gl = $('#gl');
   const sumEl = document.createElement('p');   // 오른쪽 위 날짜 밑 작은 줄
   sumEl.className = 'st-sumline'; sumEl.addEventListener('click', () => openExtra('loc'));   // 날짜 밑 줄을 누르면 바로 민정 위치 바꾸기
+  // 시점 바꾸기 (날짜 · 장소 밑): 둘 → 시온 쪽 → 민정 쪽
+  let focus = 0;
+  const viewBtn = document.createElement('button');
+  viewBtn.type = 'button'; viewBtn.className = 'st-view'; viewBtn.setAttribute('aria-label', '시점 바꾸기');
+  const VIEW_ICON = ['<svg viewBox="0 0 20 12" width="20" height="12" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="6" cy="6" r="4"/><circle cx="14" cy="6" r="4"/></svg>',
+    '<svg viewBox="0 0 20 12" width="20" height="12" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="6" cy="6" r="4" fill="currentColor"/><circle cx="14" cy="6" r="4"/></svg>',
+    '<svg viewBox="0 0 20 12" width="20" height="12" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="6" cy="6" r="4"/><circle cx="14" cy="6" r="4" fill="currentColor"/></svg>'];
+  viewBtn.innerHTML = VIEW_ICON[0];
+  viewBtn.addEventListener('click', () => { focus = (focus + 1) % 3; viewBtn.innerHTML = VIEW_ICON[focus]; if (H && H.placeCamera) H.placeCamera(); placeDialog(); });
+  document.body.appendChild(viewBtn);
+  window.HOME_FOCUS = () => { if (!focus || !H) return null; const c = H.chars[focus === 1 ? 0 : 1]; if (!c || !c.root.visible) return null; return { x: c.baseX * 0.9, k: 0.68, a: focus === 1 ? -0.2 : 0.2 }; };
   document.body.appendChild(sumEl);
   const locBtn = document.createElement('button');   // 왼쪽 아래: 민정 위치
   locBtn.type = 'button'; locBtn.id = 'stLoc'; locBtn.className = 'st-loc'; locBtn.setAttribute('aria-label', '민정 위치 바꾸기');
@@ -35,12 +46,12 @@
 
   /* ---------------- 설정 ---------------- */
   const BG = [
-    ['living', '거실'], ['bedroom', '침실'], ['kitchen', '부엌'], ['study', '서재'], ['street', '동네 길'],
+    ['living', '거실'], ['bedroom', '침실'], ['kitchen', '부엌'], ['study', '서재'], ['street', '동네 길'], ['town', '외출 거리'],
     ['berry', '분홍 방'], ['cozy', '벽난로 거실'], ['room', '밤 거실'],
     ['grass', '숲 잔디밭'], ['meadow', '초원'], ['night', '밤 캠핑'],
     ['snowday', '맑은 눈밭'], ['snow', '눈 오는 숲'], ['xmas', '크리스마스 마을'], ['pond', '얼음 호수'], ['cabin', '모닥불 오두막']
   ];
-  const OUR_ROOMS = new Set(['living', 'bedroom', 'kitchen', 'study', 'room']);
+  const OUR_ROOMS = new Set(['living', 'bedroom', 'kitchen', 'study', 'room', 'street', 'town']);
   const frameRoom = () => H.GS.bg === 'room' ? 'living' : H.GS.bg;   // 밤 거실 액자 = 거실 액자
   const SITS = [
     ['home_day', '집 · 낮'], ['home_eve', '집 · 저녁'], ['home_night', '집 · 밤'], ['sleep', '잠'],
@@ -55,7 +66,7 @@
   const defMap = () => {
     const w = winter();
     return { home_day: 'living', home_eve: 'living', home_night: 'living', sleep: 'bedroom',
-      out_day: w ? 'snowday' : 'grass', out_eve: w ? 'xmas' : 'meadow', out_night: w ? 'snow' : 'night' };
+      out_day: 'town', out_eve: 'town', out_night: 'town' };   // 외출: 동네 상가 거리
   };
   // 시온 기분 (게임 상태이상처럼): 눈 · 처음 몸짓 · 혼자 하는 몸짓 · 만졌을 때 눈/몸짓 — 대사는 BANG → Status
   // 시온은 차분한 성격: 웃는 눈은 아주 행복할 때(happy)만, 만졌을 때는 몸짓 없이 말풍선 + 기분 눈

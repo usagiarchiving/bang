@@ -756,3 +756,11 @@ body.st-clean .hm-top, body.st-clean .st-sumline, body.st-clean .st-bl, body.st-
 .st-dots i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .35; animation: stDot 1.2s infinite; }
 .st-dots i:nth-child(2) { animation-delay: .2s; } .st-dots i:nth-child(3) { animation-delay: .4s; }
 @keyframes stDot { 0%, 60%, 100% { opacity: .35; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-2px); } }
+
+/* 시점 바꾸기: 날짜 · 장소 밑 작은 아이콘 (티 안 나게) */
+.st-view { position: fixed; z-index: 10; right: 10px; top: calc(66px + env(safe-area-inset-top)); width: 30px; height: 22px; padding: 0; border: 0; border-radius: 11px; background: rgba(255, 253, 253, .55); color: #6f6266; display: grid; place-items: center; cursor: pointer; opacity: .75; }
+.st-view:active { opacity: 1; }
+@media (min-width: 760px) { .st-view { right: 16px; top: calc(70px + env(safe-area-inset-top)); } }
+body.loading .st-view, .home-mode.sheet-open .st-view { visibility: hidden; }
+body.st-clean .st-view { opacity: 0; pointer-events: none; transition: opacity .35s; }
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) { .home-mode .st-view { display: none !important; } }
