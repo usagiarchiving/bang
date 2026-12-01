@@ -710,3 +710,21 @@ body.loading .st-bl, .home-mode.sheet-open .st-bl { visibility: hidden; }
 .st-think i { background: inherit; }
 .st-think.si i { background: #e3f8ee; } .st-think.mj i { background: #fdeef2; }
 .st-think.away { visibility: hidden !important; }
+
+/* 대화: 서로 채팅은 프리텐다드, 행동(하는 중) 줄은 갈무리 · 행동 줄 글자와 시간 사이 조금 더 */
+.hm-talk .st-talk-b { font-family: 'Pretendard Variable', Pretendard, -apple-system, sans-serif; font-size: 13px; }
+.hm-talk .st-talk-b.line b { font-family: 'Galmuri9', sans-serif; }
+.hm-talk .st-talk-act span { margin-left: 12px; }
+.hm-talk .st-talk-row[data-tedit] { cursor: pointer; }
+.st-act-btn { flex: none; width: 30px; height: 38px; padding: 0; border: 1px solid #bf9784; border-radius: 3px; background: #fff; color: #897164; font: 700 16px/1 'Galmuri11', sans-serif; cursor: pointer; }
+
+/* 대화: 기록 줄(상태) 위쪽만 조금 더 띄움 (아래는 다음 말풍선 캐릭터 그림이라 괜찮음) */
+.hm-talk .st-talk-act { margin-top: 12px; }
+.hm-talk .st-talk-day + .st-talk-act { margin-top: 4px; }
+.hm-talk [data-tid] { -webkit-user-select: text; user-select: text; cursor: default; }
+.st-heart { flex: none; align-self: center; color: #e48aa3; font-style: normal; font-size: 12px; }
+/* 두 번 누르기 메뉴 */
+.st-pick-bg { position: fixed; inset: 0; z-index: 60; }
+.st-pick { position: fixed; display: flex; gap: 2px; padding: 4px; border-radius: 10px; background: #5d4a42; box-shadow: 0 6px 18px rgba(60, 30, 30, .25); }
+.st-pick button { padding: 7px 12px; border: 0; border-radius: 7px; background: none; color: #fff; font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.st-pick button:active, .st-pick button:hover { background: rgba(255, 255, 255, .14); }

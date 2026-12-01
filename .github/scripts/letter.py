@@ -417,7 +417,8 @@ def chat_history(store, n=24, days=3):
                 return f"[{r['at'][5:16].replace('T', ' ')}] (민정 한 줄 바꿈: {r.get('text') or ''})"
             if r.get('kind') == 'act':
                 return f"[{r['at'][5:16].replace('T', ' ')}] ({who(r)} 하는 일: {r.get('text') or ''})"
-            return f"[{r['at'][5:16].replace('T', ' ')}] (옆에서) {who(r)}: {r.get('text') or ''}"
+            t = re.sub(r'[ \t]{2,}', ' ', OOC_RE.sub(' ', str(r.get('text') or ''))).strip()
+            return f"[{r['at'][5:16].replace('T', ' ')}] (옆에서) {who(r)}: {t}" if t else ''
         if r.get('kind') == 'call':   # 통화 기록
             what = '부재중 전화' if r.get('status') == 'missed' else f"통화 {r.get('text', '')}"
             return f"[{r['at'][5:16].replace('T', ' ')}] ({who(r)}이(가) 건 {what})"
@@ -1108,12 +1109,18 @@ def make_status(store, cfg):
     ex = P(cfg, 'status')
     talk = st.get('talk') or []
     says = [r for r in talk if r.get('kind') in (None, 'line')]   # kind 'act' = 하는 일 기록 (말 아님), 'line' = 민정 한 줄 바뀜 (대답함)
-    said = says[-1] if says and says[-1].get('from') == 'me' else None   # 대화창에서 민정이 방금 한 말 (아직 대답 안 함)
+    said = says[-1] if says and says[-1].get('from') == 'me' else None
+    short_ooc = [m.strip() for m in OOC_RE.findall(str((said or {}).get('text') or '')) if m.strip()]   # 대화창 *OOC: …* = 이번 답에만
+    if said:
+        said = dict(said, text=re.sub(r'[ \t]{2,}', ' ', OOC_RE.sub(' ', str(said.get('text') or ''))).strip())
+        if not said['text'] and said.get('kind') is None:
+            said = None   # 대화창에서 민정이 방금 한 말 (아직 대답 안 함)
     prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. 민정이 'Status'(둘이 사는 작은 3D 집) 화면을 보고 있어.\n\n"
               f"# 지금 상황\n- 장소: {STATUS_PLACE.get(ctx.get('mode'), '집')} · 방: {ctx.get('bg') or '-'} · 시간대: {({'dawn': '해 뜰 무렵(새벽)', 'day': '낮', 'eve': '저녁', 'dusk': '해 질 무렵(저녁)', 'night': '밤'}).get(ctx.get('ph'), '-')} · 날씨: {ctx.get('weather') or '-'}\n"
               f"- 시온: {where(ctx.get('si', 'home'))}\n- 민정: {where(ctx.get('me', 'home'))}{(' (' + ctx['place'] + ')') if ctx.get('place') and ctx.get('place') not in ('집', '외출') else ''} · 지금 하는 일: {doing}\n"
               f"{('- 민정이 직접 쓴 말(읽고 알아서 판단): ' + etc + chr(10)) if etc else ''}{('- 민정 메모(하는 일에 붙인 것, 참고): ' + memo + chr(10)) if memo else ''}\n"
               f"{('- 민정이 Status를 ' + str(ctx.get('gapH')) + '시간 만에 열었어 (오래 안 왔으면 한숨 쉬거나 삐져도 돼 → sulky)' + chr(10)) if (ctx.get('gapH') or 0) >= 18 else ''}\n"
+              f"{('# 민정의 지시 (OOC · 이번 답에만, 대답하거나 언급하지 말고 따를 것)' + chr(10) + chr(10).join('- ' + x for x in short_ooc) + chr(10) + chr(10)) if short_ooc else ''}"
               f"# 시온에게 주는 지시사항\n{(st.get('sion_note') or '').strip() or '(없음 — 알아서)'}\n\n"
               f"{trip_note(cfg, day)}"
               f"# 기억\n{memory(store)}\n\n"

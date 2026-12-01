@@ -186,7 +186,7 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
 .resrow a.key{text-decoration:none}
 @media (prefers-reduced-motion:reduce){.boot i,#garlandLights,.lights i{animation:none}.boot{transition:none}}
 </style>
-<link rel="stylesheet" href="status.css?v=9b386be6">
+<link rel="stylesheet" href="status.css?v=2de2f210">
 </head>
 <body class="home-mode loading">
 <div class="app">
@@ -1062,7 +1062,7 @@ const XK = {
 };
 function scenery(bg){
   const W = world;
-  window.HOME_FRAMES = [];
+  window.HOME_FRAMES = []; window.HOME_LAMPS = [];
   if (HROOM[bg]){ HROOM[bg](W); return; }
   if (bg==='xmas'){
     halo(W, [-12,15,-46], '#fff2c8', 9, 0.6); put(W, new THREE.SphereGeometry(2.2,24,16), '#fff4d6', [-12,15,-46], null, null, {unlit:true, nofog:true});
@@ -2730,10 +2730,13 @@ Object.assign(BGS, {
 function homeTint(){
   if (!HROOM[GS.bg]) return;
   if (GS.bg === 'study'){ if (HPH() !== 'day'){ G.uAmb.value.multiply(new THREE.Color(1.0,0.95,0.88)); G.uKey.value.multiply(new THREE.Color(0.85,0.8,0.7)); } return; }   // 서재는 불 켜 둬서 늘 밝음
-  const k = { dawn:[[0.94,0.88,0.92],[1.0,0.8,0.82],0.85], day:[[1,1,1],[1,1,1],1], dusk:[[1.0,0.85,0.82],[1.08,0.76,0.62],0.8], night:[[0.6,0.6,0.78],[0.32,0.32,0.46],0.55] }[HPH()] || [[1,1,1],[1,1,1],1];
+  const ph = HPH(), lit = (GS.bg === 'living' || GS.bg === 'room') && (ph === 'dusk' || ph === 'night');
+  if (lit){ G.uAmb.value.multiply(new THREE.Color(1.0,0.95,0.9)); G.uKey.value.multiply(new THREE.Color(0.95,0.88,0.8)); return; }   // 거실: 위에 큰 불 켬
+  if (GS.bg === 'bedroom' && ph === 'night' && window.HOME_LAMP_OFF && window.HOME_LAMP_OFF()){ G.uAmb.value.multiply(new THREE.Color(0.46,0.46,0.6)); G.uKey.value.multiply(new THREE.Color(0.22,0.22,0.34)); G.uRimC.value.multiplyScalar(0.5); return; }   // 무드등 끔
+  const k = { dawn:[[0.94,0.88,0.92],[1.0,0.8,0.82],0.85], day:[[1,1,1],[1,1,1],1], dusk:[[1.0,0.85,0.82],[1.08,0.76,0.62],0.8], night:[[0.86,0.8,0.8],[0.62,0.54,0.5],0.6] }[HPH()]   /* 밤: 방 불 켜서 따뜻하고 밝게 (창밖만 밤) */ || [[1,1,1],[1,1,1],1];
   G.uAmb.value.multiply(new THREE.Color(...k[0])); G.uKey.value.multiply(new THREE.Color(...k[1])); G.uRimC.value.multiplyScalar(k[2]);
 }
-const LAMP_K = () => ({ dawn:0.35, day:0.15, dusk:0.85, night:1.5 })[HPH()] || 0.15;
+const LAMP_K = () => ({ dawn:0.35, day:0.15, dusk:0.95, night:1.9 })[HPH()] || 0.15;
 const LAMP_ON = () => HPH() === 'dusk' || HPH() === 'night';   // 마이홈처럼 저녁·밤엔 불 켬
 function homeLamp(W, p, k){ const L = new THREE.PointLight(0xffc27a, LAMP_K()*(k||1), 9, 1.6); L.position.set(...p); W.add(L); if (LAMP_ON()) glow(W, '#ffd9a0', [p[0],0.012,p[2]+0.3], 1.6, 1.2, 0.12); return L; }
 function homeRug(W, col, p, sx, sz){ put(W, new THREE.CylinderGeometry(1, 1, 0.03, 48), col, [p[0],0.02,p[2]], [sx,1,sz]); }
@@ -2828,7 +2831,7 @@ const HROOM = {
     const l = grp(W, [-5.9,0,-6.3]);                               // 플로어 스탠드
     put(l, new THREE.CylinderGeometry(0.26,0.3,0.06,16), '#6e655c', [0,0.03,0]); put(l, new THREE.CylinderGeometry(0.03,0.03,2.1,8), '#6e655c', [0,1.1,0]);
     put(l, new THREE.CylinderGeometry(0.26,0.42,0.48,16,1,true), LAMP_ON() ? '#ffe2b0' : '#d4cfc7', [0,2.3,0], null, null, {unlit:LAMP_ON(), side:THREE.DoubleSide});
-    homeLamp(W, [-5.9,2.2,-5.9]); homeLamp(W, [0,4.5,0.5], 0.6);
+    homeLamp(W, [-5.9,2.2,-5.9]); homeLamp(W, [0,4.5,0.5], LAMP_ON() ? 1.4 : 0.6);   // 저녁·밤엔 천장 불
   },
   // 밤 거실: 거실이랑 똑같고 밤 색·불빛만
   room(W){ HROOM.living(W); },
@@ -2844,9 +2847,12 @@ const HROOM = {
     const n1 = grp(W, [-3.6,0,-6.2]), wal = '#54443b';             // 월넛 협탁 + 벨벳 주얼리 트레이
     put(n1, rbox(0.8,0.82,0.7,0.05), wal, [0,0.41,0]); put(n1, rbox(0.4,0.08,0.3,0.03), '#c98f96', [0.1,0.86,0]);
     const n2 = grp(W, [3.6,0,-6.2]);                                // 단 스탠드 무드등
-    put(n2, rbox(0.8,0.82,0.7,0.05), wal, [0,0.41,0]); put(n2, new THREE.CylinderGeometry(0.06,0.1,0.3,12), '#dfd7d0', [0,0.97,0]);
-    put(n2, new THREE.CylinderGeometry(0.16,0.26,0.3,14,1,true), LAMP_ON() ? '#ffdca8' : '#dfd7d0', [0,1.26,0], null, null, {unlit:LAMP_ON(), side:THREE.DoubleSide});
-    homeLamp(W, [3.6,1.3,-5.8], 1.1);
+    const on = LAMP_ON() && !(window.HOME_LAMP_OFF && window.HOME_LAMP_OFF());
+    put(n2, rbox(0.8,0.82,0.7,0.05), wal, [0,0.41,0]);
+    const st = put(n2, new THREE.CylinderGeometry(0.06,0.1,0.3,12), '#dfd7d0', [0,0.97,0]);
+    const sh = put(n2, new THREE.CylinderGeometry(0.16,0.26,0.3,14,1,true), on ? '#ffdca8' : '#dfd7d0', [0,1.26,0], null, null, {unlit:on, side:THREE.DoubleSide});
+    [st, sh].forEach(m => { m.userData.lamp = 'bedroom'; (window.HOME_LAMPS = window.HOME_LAMPS || []).push(m); });   // 꾹 누르면 켜고 끄기
+    if (on || !LAMP_ON()) homeLamp(W, [3.6,1.3,-5.8], 1.1);
     const bn = grp(W, [-4.7,0,-1.6], 1, 0.35), bc = '#9c928e';      // 낮은 리클라이닝 벤치
     put(bn, rbox(1.95,0.45,0.85,0.12), bc, [0,0.4,0], null, null, {rough:0.95}); put(bn, rbox(0.3,0.5,0.85,0.12), bc, [-0.9,0.75,0], null, [0,0,0.35], {rough:0.95});
     [[-0.8,-0.3],[0.8,-0.3],[-0.8,0.3],[0.8,0.3]].forEach(([x,z]) => put(bn, rbox(0.08,0.2,0.08,0.02), '#4a4244', [x,0.1,z]));
@@ -2939,5 +2945,5 @@ requestAnimationFrame(animate);
 window.HOME_BOOT_DONE = () => { $('#boot').classList.add('gone'); document.body.classList.remove('loading'); }; setTimeout(window.HOME_BOOT_DONE, 8000);
 })();
 </script>
-<script src="status.js?v=9b386be6"></script>
+<script src="status.js?v=2de2f210"></script>
 </body></html>

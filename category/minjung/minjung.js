@@ -598,7 +598,12 @@ export function init() {
                     const st = cur.status = cur.status || {};
                     ['me', 'ctx'].forEach(k => { if (mine[k]) st[k] = mine[k]; });
                     // Status 대화창: 내가 한 말을 id 기준으로 합침 (그새 시온이 한 말은 그대로)
-                    if (mine.talk) { const ids = new Set((st.talk || []).map(r => r.id)); st.talk = (st.talk || []).concat(mine.talk.filter(r => !ids.has(r.id))).slice(-200); }
+                    if (mine.talk || mine.talkDel) {
+                        const del = new Set(mine.talkDel || []), ids = new Set((st.talk || []).map(r => r.id));
+                        const my = new Map((mine.talk || []).filter(r => r.edited).map(r => [r.id, r]));
+                        st.talk = (st.talk || []).map(r => { const m = my.get(r.id); return m && m.edited !== r.edited ? Object.assign({}, r, { text: m.text, fav: m.fav, edited: m.edited }) : r; })   // 고친 말·하트
+                            .concat((mine.talk || []).filter(r => !ids.has(r.id))).filter(r => !del.has(r.id)).slice(-200);   // 지운 말은 빼고
+                    }
                     ['sion_note', 'examples'].forEach(k => { if (mine[k]) st[k] = mine[k]; else delete st[k]; });
                 });
             },
@@ -612,7 +617,7 @@ export function init() {
         const box = document.createElement('div');
         box.id = 'mj-status';
         box.className = 'mj-status';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=9b386be6" title="Status"></iframe>';
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=2de2f210" title="Status"></iframe>';
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         window.addEventListener('hashchange', closeStatus, { once: true });     // 다른 메뉴로 가면 닫음
