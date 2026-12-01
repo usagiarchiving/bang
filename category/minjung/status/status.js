@@ -230,7 +230,8 @@
     // 방: 시온 AI가 고른 방(부엌에서 저녁 준비 · 공부 → 서재 · 잘 자 → 침실, 3시간 동안 · 그 뒤 민정이 하는 일을 바꾸면 그게 먼저) → 하는 일에 맞춰
     const sio = ai().sion || {}, aiMe = ai().me || {};
     const aiRoom = ['living', 'kitchen', 'study', 'bedroom'].includes(sio.room) && fresh(sio.at, 3) && !(aiMe.at && sio.at && aiMe.at > sio.at) ? sio.room : '';
-    const room = mode === 'home' && inMj ? (aiRoom && !(aiRoom === 'living' && cfg.byAct !== false && actRoom(my)) ? aiRoom : cfg.byAct !== false ? actRoom(my) : '') : '';
+    const hmNow = new Date().getHours() * 60 + new Date().getMinutes(), lateBed = hmNow >= 23 * 60 + 30 || hmNow < 5 * 60;   // 밤 11시 30분 넘으면 침실 (새벽 5시까지)
+    const room = mode === 'home' && inMj && lateBed ? 'bedroom' : mode === 'home' && inMj ? (aiRoom && !(aiRoom === 'living' && cfg.byAct !== false && actRoom(my)) ? aiRoom : cfg.byAct !== false ? actRoom(my) : '') : '';
     const now = cfg.nowBg && BG.some(b => b[0] === cfg.nowBg) ? cfg.nowBg : '';   // 꾹 눌러 고른 지금 배경이 먼저
     return { me, si, ph, mode, key, inSi, inMj, bg: now || room || map[key], auto: room || map[key], my, ms };
   }
