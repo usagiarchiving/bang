@@ -477,21 +477,41 @@ export function init() {
         document.querySelectorAll('#dy-apps .dy-app').forEach(b => b.classList.toggle('on', isOpen(b.dataset.open)));
     }
 
+    // 창 자리·크기 (기억한 값이 이상하면 기본값으로: 아이패드에서 창이 납작하게 굳는 일 막기)
+    const okNum = (v, min) => typeof v === 'number' && isFinite(v) && v >= min;
+    function placeWin(id, el) {
+        const d = APPS[id];
+        const dw = desk.clientWidth, dh = desk.clientHeight;
+        // 바탕이 아직 자리를 못 잡았으면(크기 0) 잡힌 뒤에 다시
+        if (dw < 200 || dh < 200) {
+            if (!el.dataset.waitPlace && window.ResizeObserver) {
+                el.dataset.waitPlace = '1';
+                const ro = new ResizeObserver(() => {
+                    if (desk.clientWidth < 200 || desk.clientHeight < 200) return;
+                    ro.disconnect(); delete el.dataset.waitPlace; placeWin(id, el);
+                });
+                ro.observe(desk); offs.push(() => ro.disconnect());
+            } else if (!el.dataset.waitPlace) setTimeout(() => placeWin(id, el), 200);
+            return;
+        }
+        let mem = posMem[id] || {};
+        if (!okNum(mem.w, 300) || !okNum(mem.h, 240)) { mem = {}; delete posMem[id]; rememberPos(); }
+        const w = Math.max(280, Math.min(mem.w || d.w, dw - 16)), h = Math.max(200, Math.min(mem.h || d.h, dh - 12));
+        el.style.width = w + 'px'; el.style.height = h + 'px';
+        el.style.left = clamp(okNum(mem.x, -1e5) ? mem.x : d.center ? Math.round((dw - w) / 2) : Math.round(dw * d.x), 0, Math.max(0, dw - 80)) + 'px';
+        el.style.top = clamp(okNum(mem.y, -1e5) ? mem.y : Math.round(dh * d.y), 0, Math.max(0, dh - 40)) + 'px';
+    }
+
     function makeWin(id) {
         const d = APPS[id];
         const el = document.createElement('div');
         el.className = 'dy-win'; el.dataset.win = id;
-        const dw = desk.clientWidth, dh = desk.clientHeight;
-        const mem = posMem[id] || {};
-        const w = Math.min(mem.w || d.w, dw - 16), h = Math.min(mem.h || d.h, dh - 12);
-        el.style.width = w + 'px'; el.style.height = h + 'px';
-        el.style.left = clamp(mem.x != null ? mem.x : d.center ? Math.round((dw - w) / 2) : Math.round(dw * d.x), 0, Math.max(0, dw - 80)) + 'px';
-        el.style.top = clamp(mem.y != null ? mem.y : Math.round(dh * d.y), 0, Math.max(0, dh - 40)) + 'px';
         el.innerHTML =
             '<div class="dy-tb"><img src="' + esc(appIconSrc(id)) + '" alt=""><span class="t">' + esc(appName(id)) + '</span><span class="sp"></span>' +
             '<span class="ttools"></span><button class="dy-rb round" data-close title="닫기">' + ic('x') + '</button></div>' +
             '<div class="dy-body"></div><div class="dy-rs" title="크기 바꾸기"></div>';
         desk.appendChild(el);
+        placeWin(id, el);
         on(el, 'pointerdown', () => bringFront(el), true);
         el.querySelector('[data-close]').addEventListener('click', e => { e.stopPropagation(); el.style.display = 'none'; syncBar(); });
 
@@ -522,8 +542,10 @@ export function init() {
         on(window, 'pointerup', () => {
             if (!drag) return;
             drag = null; shield.style.display = 'none';
-            posMem[id] = { x: parseFloat(el.style.left), y: parseFloat(el.style.top), w: el.offsetWidth, h: el.offsetHeight };
-            rememberPos();
+            if (el.offsetWidth >= 300 && el.offsetHeight >= 240) {
+                posMem[id] = { x: parseFloat(el.style.left), y: parseFloat(el.style.top), w: el.offsetWidth, h: el.offsetHeight };
+                rememberPos();
+            }
         });
 
         wins[id] = el;

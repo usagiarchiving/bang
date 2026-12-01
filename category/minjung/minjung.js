@@ -3151,7 +3151,9 @@ export function init() {
         // 사진 푸는 일꾼이 없으면 테마 그림·글꼴을 화면에서 직접 풀어 둠 (안 그러면 말풍선·프로필이 다 빠짐)
         const tp = ktPaths(KT.data).filter(p => !KT.local[p]);
         // 일꾼이 붙어 있어도 키를 못 읽으면(423) 그림이 안 나와서, 하나 먼저 불러 봄
-        const needPage = tp.length && (!swOn() || !(await fetch(repo.url(tp[0]), { cache: 'no-store' }).then(r => r.ok).catch(() => false)));
+        // (응답은 왔는데 아직 잠긴 그대로면 — 아이패드 사파리 — 일꾼이 못 푼 것)
+        const swOk = () => fetch(repo.url(tp[0]), { cache: 'no-store' }).then(async r => r.ok && !(window.vault && window.vault.isSealed(new Uint8Array(await r.arrayBuffer())))).catch(() => false);
+        const needPage = tp.length && (!swOn() || !(await swOk()));
         if (needPage) {
             await Promise.resolve(window.vault && window.vault.ready).catch(() => {});
             await Promise.all(tp.map(p => pageOpenImg(p).then(u => { KT.local[p] = u; }).catch(e => console.warn('theme img', p, e))));

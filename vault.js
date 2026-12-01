@@ -443,6 +443,52 @@
         };
     }
 
+    /* ---------------- 잠긴 사진을 화면에서 직접 풀기 ----------------
+       사진은 보통 일꾼(sw.js)이 풀어 주는데, 아이패드 사파리는 일꾼이 기억한 키를 못 읽거나
+       일꾼이 안 붙어 있을 때가 있음 → <img>가 못 뜨면 여기서 받아서 풀고 blob 주소로 바꿔 끼움 */
+    var PRIV = ['data/', 'minjung/', 'diary/', 'myhome/', 'capture/'];
+    var IMG_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', heic: 'image/heic', avif: 'image/avif', ttf: 'font/ttf', otf: 'font/otf', woff: 'font/woff', woff2: 'font/woff2' };
+    var pageUrls = {};
+    function repoPathOf(src) {
+        var u; try { u = new URL(src, location.href); } catch (e) { return null; }
+        var p = null;
+        if (u.origin === location.origin && u.pathname.indexOf(SCOPE) === 0) p = u.pathname.slice(SCOPE.length);
+        else if (u.hostname === 'raw.githubusercontent.com') p = u.pathname.split('/').slice(4).join('/');
+        if (p == null) return null;
+        try { p = decodeURIComponent(p); } catch (e) {}
+        return PRIV.some(function (x) { return p.indexOf(x) === 0; }) && V.isPrivatePath(p) ? p : null;
+    }
+    async function fetchOpen(url) {
+        var r = await fetch(url, { cache: 'no-store' });
+        if (!r.ok) throw new Error(r.status);
+        var b = new Uint8Array(await r.arrayBuffer());
+        return V.isSealed(b) ? V.open(key, b) : b;
+    }
+    // 경로 → 풀어 낸 blob 주소 (한 번 푼 건 기억)
+    function pageUrl(p) {
+        if (!pageUrls[p]) pageUrls[p] = (async function () {
+            if (!key) throw new Error('locked');
+            var out;
+            try { out = await fetchOpen(SCOPE + p.split('/').map(encodeURIComponent).join('/')); }
+            catch (e) {   // 사이트에 아직 반영 전이면 저장소 원본에서
+                var raw = window.ghdb && window.ghdb.repo && window.ghdb.repo().rawUrl(p);
+                if (!raw) throw e;
+                out = await fetchOpen(raw + '?t=' + Date.now());
+            }
+            var ext = (p.split('.').pop() || '').toLowerCase();
+            return URL.createObjectURL(new Blob([out], IMG_TYPES[ext] ? { type: IMG_TYPES[ext] } : {}));
+        })().catch(function (e) { delete pageUrls[p]; throw e; });
+        return pageUrls[p];
+    }
+    document.addEventListener('error', function (e) {
+        var el = e.target;
+        if (!el || el.tagName !== 'IMG' || !key) return;
+        var p = repoPathOf(el.getAttribute('src') || '');
+        if (!p || el.dataset.vfix === p) return;
+        el.dataset.vfix = p;
+        pageUrl(p).then(function (u) { el.src = u; }).catch(function (x) { console.warn('[vault] img', p, x); });
+    }, true);
+
     /* ---------------- 다른 코드가 쓰는 것 (ghdb.js) ---------------- */
     function needKey() { if (!key) throw new Error('잠겨 있어요. 비밀번호를 넣은 뒤 다시 해 주세요.'); return key; }
     window.vault = {
@@ -467,6 +513,7 @@
             return V.open(needKey(), bytes);
         },
         openText: async function (bytes) { return new TextDecoder().decode(await window.vault.open(bytes)); },
+        pageUrl: pageUrl,           // 잠긴 파일 경로 → 화면에서 푼 blob 주소 (Promise)
         lock: lockNow,
         open_panel: openPanel
     };
