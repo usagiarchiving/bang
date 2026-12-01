@@ -737,3 +737,8 @@ body.loading .st-bl, .home-mode.sheet-open .st-bl { visibility: hidden; }
 @media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .home-mode .hm-top, .home-mode .st-sumline, .home-mode .st-bl, .home-mode .hm-side, .home-mode .st-status, .home-mode .st-loc { display: none !important; }
 }
+
+/* 대화 입력: 아이폰 둥근 모서리 피해 조금 위로 · 글씨 프리텐다드 16px (작으면 아이폰이 확대됨) · * 는 테두리 없이 */
+.hm-talk.hm-sit { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+.hm-talk .st-talk-in textarea { font-family: 'Pretendard Variable', Pretendard, -apple-system, sans-serif; font-size: 16px; line-height: 1.35; padding: 8px 10px; }
+.hm-talk .st-act-btn, .hm-talk.kt .st-act-btn { width: 26px; border: 0; background: none; box-shadow: none; color: #897164; font-size: 20px; }
