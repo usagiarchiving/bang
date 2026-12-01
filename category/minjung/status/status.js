@@ -307,13 +307,12 @@
       const c = H.chars[i];
       if (hideAll || !c.root.visible || document.body.classList.contains('loading')) { d.style.visibility = 'hidden'; return; }
       d.style.visibility = '';
-      // 꼬리(동그라미 둘)는 늘 그 캐릭터 가운데 위. 주머니는 시온은 왼쪽으로, 민정은 오른쪽으로 늘어남
-      c.root.getWorldPosition(tv); tv.y += 2.5; tv.project(H.camera);
-      const x = r.left + (tv.x + 1) / 2 * r.width, y = r.top + (1 - tv.y) / 2 * r.height, w = d.offsetWidth, h = d.offsetHeight;
-      const left = Math.max(8, Math.min(innerWidth - w - 8, i === SI ? x + 34 - w : x - 34));
-      d.style.left = left + 'px';
-      d.style.top = Math.max(56, y - h - 18) + 'px';
-      d.style.setProperty('--tx', Math.max(10, Math.min(w - 10, x - left)) + 'px');
+      // 주머니는 캐릭터 옆(시온 왼쪽 위 · 민정 오른쪽 위)에서 시작, 꼬리(동그라미 둘)는 주머니 아래 가운데
+      const nar = !wide(), w = d.offsetWidth, h = d.offsetHeight;
+      c.root.getWorldPosition(tv); tv.y += nar ? 2.75 : 2.3; tv.x += i === SI ? (nar ? -0.5 : -0.9) : (nar ? 0.5 : 0.9); tv.project(H.camera);
+      const ax = r.left + (tv.x + 1) / 2 * r.width, ay = r.top + (1 - tv.y) / 2 * r.height;
+      d.style.left = Math.max(8, Math.min(innerWidth - w - 8, i === SI ? ax - w : ax)) + 'px';
+      d.style.top = Math.max(56, ay - h) + 'px';
     });
   })();
   $('#stStatus').addEventListener('click', e => {
