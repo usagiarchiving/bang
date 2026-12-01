@@ -274,7 +274,10 @@
     const mjAct = myActs;
     const m = mood(), room = OUR_ROOMS.has(s.bg) ? ' · ' + (BG.find(b => b[0] === s.bg) || [0, ''])[1] : '';
     // 왼쪽 위: 카오모지 + 시온 상태만 (카드 없이)
-    $('#stStatus').innerHTML = !s.inSi && s.si === 'out' ? `<button class="pp-ret" type="button" data-sireturn>${esc(short(n.si))} 외출 중 · 돌아오기</button>` : s.inSi ? `<button class="pp-th" type="button" data-card="${SI}"><span class="pp-kao">${esc(thinking ? '( ･ω･ )…' : KAO[m])}</span><span class="pp-bub">${esc(siAct)}${thinking ? '' : ` <em class="st-mood m-${m}">${MOODS[m].ko}</em>`}</span></button>` : '';
+    $('#stStatus').innerHTML = !s.inSi && s.si === 'out' ? `<button class="pp-ret" type="button" data-sireturn>${esc(short(n.si))} 외출 중 · 돌아오기</button>` : '';
+    setThink(SI, s.inSi ? (thinking ? '생각 중…' : esc(siAct)) : '');   // 기분(삐짐 등)은 꾹 눌러 카드에서
+    setThink(MJ, s.inMj && mjAct ? esc(s.my.acts.concat(s.my.etc ? [s.my.etc] : []).join(' · ')) + ' 하는 중' : '');
+    refreshTags();
     // 날짜 밑 작은 줄: 둘 다 집 · 낮 · 서재
     sumEl.textContent = `${sumText(s)} · ${PH[s.ph]}${room}${s.ms.manual ? '' : ' · 자동'}`;
     // 왼쪽 아래: 민정 위치 · 하는 일 (누르면 바로 바꾸기)
@@ -284,6 +287,35 @@
     if (sl[SI]) sl[SI].textContent = short(n.si);
     if (sl[MJ]) sl[MJ].textContent = short(n.mj);
   }
+  /* ---------------- 생각 주머니: 캐릭터 양옆 (시온 왼쪽 · 민정 오른쪽) 지금 하는 일, 누르면 그 카드 ---------------- */
+  const think = [0, 1].map(i => {
+    const d = document.createElement('button');
+    d.type = 'button'; d.className = 'st-think ' + (i === SI ? 'si' : 'mj'); d.hidden = true;
+    d.innerHTML = '<span class="t"></span><i class="d1"></i><i class="d2"></i>';
+    d.addEventListener('click', () => openCard(i));
+    document.body.appendChild(d);
+    return d;
+  });
+  function setThink(i, html) { const d = think[i]; d.hidden = !html; if (html) d.querySelector('.t').innerHTML = html; }
+  const tv = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
+  (function trackThink() {
+    requestAnimationFrame(trackThink);
+    if (!H || !tv) return;
+    const r = gl.getBoundingClientRect(), hideAll = document.body.classList.contains('sheet-open') && !wide();
+    [SI, MJ].forEach(i => {
+      const d = think[i]; if (d.hidden) return;
+      const c = H.chars[i];
+      if (hideAll || !c.root.visible || document.body.classList.contains('loading')) { d.style.visibility = 'hidden'; return; }
+      d.style.visibility = '';
+      // 꼬리(동그라미 둘)는 늘 그 캐릭터 가운데 위. 주머니는 시온은 왼쪽으로, 민정은 오른쪽으로 늘어남
+      c.root.getWorldPosition(tv); tv.y += 2.5; tv.project(H.camera);
+      const x = r.left + (tv.x + 1) / 2 * r.width, y = r.top + (1 - tv.y) / 2 * r.height, w = d.offsetWidth, h = d.offsetHeight;
+      const left = Math.max(8, Math.min(innerWidth - w - 8, i === SI ? x + 34 - w : x - 34));
+      d.style.left = left + 'px';
+      d.style.top = Math.max(56, y - h - 18) + 'px';
+      d.style.setProperty('--tx', Math.max(10, Math.min(w - 10, x - left)) + 'px');
+    });
+  })();
   $('#stStatus').addEventListener('click', e => {
     if (e.target.closest('[data-sireturn]')) { setCfg({ si: undefined }, 'Status: 시온 돌아옴'); apply(); setTimeout(() => react(SI, '안녕!'), 600); return; }
     const r = e.target.closest('[data-card]'); if (r) openCard(+r.dataset.card);
@@ -333,11 +365,20 @@
   note.className = 'st-note'; note.hidden = true; document.body.appendChild(note);
   let noteT = 0;
   function showNote(t) { note.textContent = t; note.hidden = false; clearTimeout(noteT); noteT = setTimeout(() => { note.hidden = true; }, 3200); }
+  // 대사창 이름표 = 카오모지: 시온은 왼쪽 위와 같은 기분 카오모지(흰 알약), 민정은 AI가 고른 것 (없으면 기본)
+  const MJ_KAO_DEF = '( •ᴗ• )';
+  const mjKao = () => { const sio = ai().sion || {}; return sio.mj_kao && fresh(sio.at, 6) ? sio.mj_kao : MJ_KAO_DEF; };
+  const tagOf = (who, name) => who === SI ? KAO[mood()] : who === MJ ? mjKao() : (name || '');
+  function refreshTags() {
+    if (sayWho === SI || sayWho === MJ) $('#hmName').textContent = tagOf(sayWho);
+    $('#hmName2').textContent = tagOf(MJ);
+    $('#hmDialog').classList.toggle('kao', sayWho === SI || sayWho === MJ);
+  }
   function mjFill() {
     if (mjCard) return;
     const o = P && P.myLineObj ? P.myLineObj() : null;
     mjCardLine = o; mjCard = [names().mj, o ? o.text : '…'];
-    $('#hmName2').textContent = mjCard[0]; $('#hmSay2').textContent = mjCard[1];
+    $('#hmName2').textContent = tagOf(MJ); $('#hmSay2').textContent = mjCard[1];
   }
   function applyWide() {
     document.body.classList.toggle('st-wide', wide());
@@ -346,7 +387,7 @@
       $('#hmDialog').classList.add('si');
       if (sayWho !== SI || !$('#hmSay').textContent) {
         const sio = ai().sion || {}, m = siMain || [names().si, sio.line || '…'];
-        siMain = m; $('#hmName').textContent = m[0]; if (!typers.si || !$('#hmSay').textContent) $('#hmSay').textContent = m[1]; sayWho = SI;
+        siMain = m; $('#hmName').textContent = tagOf(SI); if (!typers.si || !$('#hmSay').textContent) $('#hmSay').textContent = m[1]; sayWho = SI;
       }
     }
   }
@@ -355,14 +396,15 @@
     if (wide()) {
       if (who === MJ) {
         mjCardLine = keep ? sayLine : null; mjCard = [name, String(text || '')];
-        $('#hmName2').textContent = name || ''; typeInto($('#hmSay2'), mjCard[1], 'mj');
+        $('#hmName2').textContent = tagOf(MJ); typeInto($('#hmSay2'), mjCard[1], 'mj');
         return;
       }
       if (who !== SI) { showNote(String(text || '')); return; }
     }
     if (who === SI) siMain = [name, text];
     sayWho = who; if (who !== MJ || !keep) sayLine = who === MJ && keep ? sayLine : null;
-    $('#hmName').textContent = name || '';
+    $('#hmName').textContent = tagOf(who, name);
+    $('#hmDialog').classList.toggle('kao', who === SI || who === MJ);
     $('#hmDialog').classList.toggle('si', who === SI);
     typeInto($('#hmSay'), String(text || ''), 'si');
   }
@@ -413,7 +455,7 @@
     const s = situation();
     // 원래 모습 위에 (리액션 표정이 있으면 그걸) 얹음
     const si = Object.assign({}, base[SI], { eye: sleepyNow(s) ? 'sleepy' : MOODS[mood()].eye }, faceTemp[SI] || {});
-    si.browCol = (H.CS[SI] && H.CS[SI].eyeCol) || '#405446'; si.blushCol = '#a8d3bf';
+    si.browCol = (H.CS[SI] && H.CS[SI].eyeCol) || '#405446'; si.blushCol = '#f2b6c2';   // 시온 볼터치: 민트 몸에 어울리는 분홍
     H.face(SI, si);
     const e = mjManual() || (sleepyNow(s) ? 'sleepy' : mjEye);
     const mj = Object.assign({}, base[MJ], { eye: e, mouth: e === 'flat' || e === 'dot' ? 'arch' : base[MJ].mouth }, faceTemp[MJ] || {});
@@ -447,7 +489,7 @@
     faceTemp[who] = face; applyFaces();
     clearTimeout(faceT[who]); faceT[who] = setTimeout(() => { faceTemp[who] = null; applyFaces(); }, 3200);
     if (motion) play(motion, who);
-    if (!auto) emote(who, icon, name);   // 자동 리액션은 태그 없이
+    if (!auto || cfg.reactTag) emote(who, icon, name);   // 자동 리액션은 태그 없이 (놀이 → 상호작용 '태그 보이기'면 보임)
     // 상대가 받아침 (둘 다 보일 때, 받아치기로 시작된 건 다시 안 받아침)
     const other = who === SI ? MJ : SI, resp = RESPOND[name] && RESPOND[name][other === SI ? 'si' : 'mj'];
     const allowed = (w, nm) => REACT_BY[nm] && !(REACT_BY[nm][4] && REACT_BY[nm][4].only && REACT_BY[nm][4].only !== (w === SI ? 'si' : 'mj'));
@@ -456,9 +498,10 @@
       // 받아치기 표에 없으면 성격대로 기본 받아침 (시온은 끄덕·까딱, 민정은 싱글벙글·응?)
       const r2 = resp || (other === SI ? pick(['까딱', '끄덕끄덕', '씨익']) : pick(['싱글벙글', '응?', '해피']));
       if (allowed(other, r2)) setTimeout(() => react(other, r2, 1, auto), 900);
-    } else if (depth === 1 && who === SI) {
-      // 민정이 먼저 했고 시온이 받아쳤으면, 민정은 보통 웃는 얼굴로 한 번 더
-      setTimeout(() => react(MJ, pick(['싱글벙글', '해피', '웃기']), 2, auto), 1100);
+    } else if (depth === 1 && cfg.reactChain !== false) {
+      // 받아친 뒤 처음 한 쪽이 한 번 더: 민정은 웃는 얼굴, 시온은 끄덕·씨익 (시온→민정→시온 · 민정→시온→민정)
+      const back = who === SI ? pick(['싱글벙글', '해피', '웃기']) : pick(['씨익', '끄덕끄덕', '까딱']);
+      if (allowed(other, back)) setTimeout(() => react(other, back, 2, auto), 1100);
     }
   }
   let lastTouch = '';
@@ -481,6 +524,7 @@
   let lastMoodAt = '';
   function onNewSion() {
     const sio = ai().sion || {};
+    refreshTags();
     applyFaces();
     if (sio.at && sio.at !== lastMoodAt) { lastMoodAt = sio.at; setTimeout(() => play(MOODS[mood()].enter), 600); }
   }
@@ -503,12 +547,13 @@
     clearTimeout(idleT);
     const [a, b] = gapOf();
     idleT = setTimeout(idleLoop, (a + Math.random() * (b - a)) * 1000);
-    if (!H || openSheet || !$('#stPop').hidden || document.hidden) return;
+    if (!H || (openSheet && (!wide() || openSheet === 'dress')) || !$('#stPop').hidden || document.hidden) return;
     const s = situation();
     if (s.mode === 'sleep') { if (s.inSi && Math.random() < 0.3) react(SI, '쿨쿨', 1, true); return; }
     if (cfg.autoReact !== false) {
       const both = s.inSi && s.inMj;
-      const who = both ? (Math.random() < 0.6 ? SI : MJ) : s.inSi ? SI : s.inMj ? MJ : -1;
+      const first = cfg.reactFirst;   // 누가 먼저: 없으면 랜덤
+      const who = both ? (first === 'si' ? SI : first === 'mj' ? MJ : (Math.random() < 0.5 ? SI : MJ)) : s.inSi ? SI : s.inMj ? MJ : -1;
       if (who < 0) return;
       const name = pick(who === SI ? SI_AUTO[mood()] : mjAuto(s));
       return react(who, name, both ? 0 : 1, true);      // 혼자면 받아칠 사람 없음
@@ -937,12 +982,22 @@
       const [a, b] = gapOf(), on = cfg.autoReact !== false;
       box.innerHTML = `<p class="hm-h">상호작용</p>
         <div class="hm-row"><span>자동</span><div>${chips('autoReact', [['on', '켜기'], ['off', '끄기']], on ? 'on' : 'off')}</div></div>
-        <div class="hm-row"><span>간격</span><div class="st-gap"><input type="number" inputmode="numeric" min="10" max="600" step="5" data-gap="0" value="${a}"><i>~</i><input type="number" inputmode="numeric" min="10" max="600" step="5" data-gap="1" value="${b}"><i>초</i></div></div>`;
+        <div class="hm-row"><span>먼저</span><div>${chips('reactFirst', [['rand', '랜덤'], ['si', '시온'], ['mj', '민정']], cfg.reactFirst || 'rand')}</div></div>
+        <div class="hm-row"><span>받아치기</span><div>${chips('reactChain', [['on', '세 번 (시온→민정→시온)'], ['off', '두 번']], cfg.reactChain === false ? 'off' : 'on')}</div></div>
+        <div class="hm-row"><span>태그</span><div>${chips('reactTag', [['off', '숨기기'], ['on', '보이기']], cfg.reactTag ? 'on' : 'off')}</div></div>
+        <div class="hm-row"><span>간격</span><div class="st-gap"><input type="number" inputmode="numeric" min="10" max="600" step="5" data-gap="0" value="${a}"><i>~</i><input type="number" inputmode="numeric" min="10" max="600" step="5" data-gap="1" value="${b}"><i>초</i></div></div>
+        <div class="hm-row"><span></span><div><button type="button" class="st-btn main st-try" data-try>지금 해 보기</button></div></div>`;
     };
     draw();
     box.addEventListener('click', e => {
+      if (e.target.closest('[data-try]')) { const keep = cfg.autoReact; cfg.autoReact = true; const o = openSheet; openSheet = null; idleLoop(); openSheet = o; cfg.autoReact = keep; return; }
       const c = e.target.closest('.hm-chips button'); if (!c) return;
-      setCfg({ autoReact: c.dataset.v === 'off' ? false : undefined }, 'Status: 자동 리액션 ' + c.textContent); draw();
+      const k = c.closest('[data-k]').dataset.k, v = c.dataset.v;
+      if (k === 'autoReact') setCfg({ autoReact: v === 'off' ? false : undefined }, 'Status: 자동 리액션 ' + c.textContent);
+      if (k === 'reactFirst') setCfg({ reactFirst: v === 'rand' ? undefined : v }, 'Status: 리액션 먼저 ' + c.textContent);
+      if (k === 'reactChain') setCfg({ reactChain: v === 'off' ? false : undefined }, 'Status: 받아치기 ' + c.textContent);
+      if (k === 'reactTag') setCfg({ reactTag: v === 'on' ? true : undefined }, 'Status: 리액션 태그 ' + c.textContent);
+      draw();
     });
     box.addEventListener('change', e => {
       if (!e.target.dataset.gap) return;
