@@ -608,7 +608,10 @@
         const t = new THREE.Texture(img); t.encoding = THREE.sRGBEncoding; t.needsUpdate = true;
         const ia = img.width / img.height, pa = m.userData.aspect || 1;   // 액자에 꽉 차게 가운데 자르기
         if (ia > pa) { t.repeat.set(pa / ia, 1); t.offset.set((1 - pa / ia) / 2, 0); } else { t.repeat.set(1, ia / pa); t.offset.set(0, (1 - ia / pa) / 2); }
-        m.material = new THREE.MeshBasicMaterial({ map: t, fog: false });
+        // 사진도 벽처럼 방 밝기를 따라감 (밤에 혼자 빛나지 않게) · 서재 모니터 화면만 그대로
+        const mon = H.GS.bg === 'study' && i === 2, ph = window.HOME_PHASE, room = H.GS.bg;
+        const k = mon ? 1 : room === 'room' ? 0.85 : room === 'bedroom' ? ({ dawn: 0.9, day: 1, dusk: 0.75, night: cfg.lampOff ? 0.35 : 0.6 })[ph] || 1 : ({ dawn: 0.92, day: 1, dusk: 0.88, night: 0.85 })[ph] || 1;
+        m.material = new THREE.MeshBasicMaterial({ map: t, fog: false, color: new THREE.Color(k, k, k) });
       };
       if (texCache[p]) return done(texCache[p]);
       const img = new Image();
