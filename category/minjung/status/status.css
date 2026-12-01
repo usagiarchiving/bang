@@ -475,14 +475,6 @@ body.loading .hm-top, body.loading .st-status, body.loading .hm-bottom, body.loa
 :root { --f-body: 'Galmuri11', 'Gowun Dodum', sans-serif; --pp-mono: 'Galmuri9', sans-serif; }
 body.home-mode { -webkit-font-smoothing: none; }
 
-/* 버튼 뒤: 아주 옅은 흰색 + 흐림 (날짜 · 돌아가기 · 상황/놀이/꾸미기 · 민정 위치) */
-.home-mode .hm-btn, .home-mode .hm-chip, .home-mode .hm-side button, .home-mode .st-loc span {
-  background: rgba(255, 255, 255, .32); border: 1px solid rgba(255, 255, 255, .55); box-shadow: 0 2px 10px rgba(110, 75, 88, .08);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-}
-.home-mode .hm-side button.on { background: rgba(255, 255, 255, .7); color: #b0708a; border-color: #fff; }
-.home-mode .hm-side button.on span { color: #8a4560; }
-.home-mode .hm-chip { height: 22px; padding: 0 9px; font-size: 9px; font-weight: 400; color: #5a4249; }
 .st-sumline {
   position: fixed; z-index: 10; right: 12px; top: calc(38px + env(safe-area-inset-top)); margin: 0; max-width: 60vw; cursor: pointer;
   font-family: 'Galmuri9', sans-serif; font-size: 9px; color: #5a4249; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -497,11 +489,6 @@ body.loading .st-sumline, .home-mode.sheet-open .st-sumline { visibility: hidden
 .home-mode .pp-kao { font-family: 'Galmuri9', sans-serif; font-size: 10px; }
 .home-mode .pp-bub { font-size: 10px; padding: 12px 11px 7px; }
 
-/* 왼쪽 아래: 민정 위치 + 하는 일 (이름표 없이, 하는 일이 없으면 위치만) */
-.home-mode .st-loc { height: auto; padding: 0; gap: 5px; border: 0; background: none; box-shadow: none; overflow: visible; }
-.home-mode .st-loc span { display: inline-flex; align-items: center; height: 28px; padding: 0 11px; border-radius: 13px; font-size: 11px; color: #5a4249; white-space: nowrap; }
-.home-mode .st-loc .st-pl { font-weight: 700; color: #b0708a; }
-.home-mode .st-loc .st-pa { min-width: 0; overflow: hidden; text-overflow: ellipsis; display: inline-block; line-height: 28px; max-width: 50vw; }
 
 /* 대사창: 시온일 땐 테두리도 민트 */
 .home-mode .hm-dialog.si { border-color: #b9d8c8; background: linear-gradient(120deg, #ffffffed, #eef6f2d9); box-shadow: 0 5px 20px #4f7d681a, inset 0 0 0 3px #ffffff80; }
@@ -511,4 +498,18 @@ body.loading .st-sumline, .home-mode.sheet-open .st-sumline { visibility: hidden
 /* 카드 입력칸 예시 글씨는 작게 */
 .home-mode .st-in::placeholder { font-size: 10px; color: #c9b0ba; }
 .home-mode .st-card { font-size: 11px; }
-.st-sumline { padding: 3px 8px; border-radius: 10px; background: rgba(255, 255, 255, .32); border: 1px solid rgba(255, 255, 255, .55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); text-shadow: none; top: calc(40px + env(safe-area-inset-top)); }
+.st-sumline { padding: 3px 9px; border-radius: 10px; border: 1px solid var(--pp-line); background: linear-gradient(120deg, #fff, var(--pp-soft)); box-shadow: 0 4px 14px #c98aa310; text-shadow: none; top: calc(42px + env(safe-area-inset-top)); }
+
+/* 왼쪽 아래: 원래 알약 하나 (이름표만 없음) — 위치 · 하는 일 */
+.home-mode .st-loc { padding: 0 11px; gap: 6px; }
+.home-mode .st-loc .st-pl { font-weight: 700; color: var(--pp-tag); flex: none; }
+.home-mode .st-loc .st-pa { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-mode .st-loc .st-pa::before { content: '·'; margin-right: 6px; color: var(--pp-dot); }
+/* 리액션 칩: 몸통 옆 (얼굴 안 가리게) */
+.st-emote { transform: translate(-50%, -50%); }
+
+/* 폰(아이폰 둥근 모서리): 아래 민정 알약 · 상황/놀이/꾸미기를 조금 위로 */
+@media (max-width: 759px) {
+  .home-mode .st-loc { bottom: calc(28px + env(safe-area-inset-bottom)); left: 16px; }
+  .home-mode .hm-side { bottom: calc(28px + env(safe-area-inset-bottom)); right: 16px; }
+}

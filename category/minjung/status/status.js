@@ -340,9 +340,11 @@
     const s = situation();
     // 원래 모습 위에 (리액션 표정이 있으면 그걸) 얹음
     const si = Object.assign({}, base[SI], { eye: sleepyNow(s) ? 'sleepy' : MOODS[mood()].eye }, faceTemp[SI] || {});
+    si.browCol = (H.CS[SI] && H.CS[SI].eyeCol) || '#405446';
     H.face(SI, si);
     const e = mjManual() || (sleepyNow(s) ? 'sleepy' : mjEye);
     const mj = Object.assign({}, base[MJ], { eye: e, mouth: e === 'flat' || e === 'dot' ? 'arch' : base[MJ].mouth }, faceTemp[MJ] || {});
+    mj.browCol = (H.CS[MJ] && H.CS[MJ].eyeCol) || '#272626';
     H.face(MJ, mj);
   }
   function mjBlinkLoop() {
@@ -375,7 +377,10 @@
     const pool = list.length ? list : TOUCH_FALLBACK;
     let line = pick(pool); if (pool.length > 1 && line === lastTouch) line = pick(pool.filter(x => x !== lastTouch));
     lastTouch = line;
-    bubble(line.replace(/[(（][^)）]*[)）]/g, '').trim() || '…');
+    const t = line.replace(/[(（][^)）]*[)）]/g, '').trim() || '…';
+    bubble(t);
+    say(names().si, t, SI);
+    play('tilt', SI);
   }
   window.HOME_TAP = i => {
     if (i === SI) { touchSion(); return true; }       // 시온: 점프 대신 말풍선 반응
@@ -474,7 +479,7 @@
     const track = () => {
       if (d.hidden || !H || !v3) return;
       const r = gl.getBoundingClientRect();
-      H.chars[who].root.getWorldPosition(v3); v3.y += 0.55; v3.x += who === SI ? -0.95 : 0.95; v3.project(H.camera);
+      H.chars[who].root.getWorldPosition(v3); v3.y += 0.3; v3.x += who === SI ? -1.3 : 1.3; v3.project(H.camera);
       d.style.left = (r.left + (v3.x + 1) / 2 * r.width) + 'px';
       d.style.top = (r.top + (1 - v3.y) / 2 * r.height) + 'px';
       emoRaf[who] = requestAnimationFrame(track);
