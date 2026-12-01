@@ -671,3 +671,42 @@ body.loading .st-bl, .home-mode.sheet-open .st-bl { visibility: hidden; }
 .st-prow .st-btn.st-padd, .home-mode .st-prow .st-btn.st-padd { flex: none !important; width: auto; min-width: 0; height: 34px; padding: 0 12px; }
 .st-fh { display: flex; align-items: center; gap: 8px; }
 .st-mini { margin-left: auto; padding: 2px 8px; border: 1px solid var(--line2); border-radius: 3px; background: #fff; color: var(--muted); font: inherit; font-size: 10px; cursor: pointer; }
+
+/* ---------------- 대화창 카톡 테마: 민트초코 슈가바니즈 (김민정 → 하시온 메시지 테마처럼) ---------------- */
+.hm-talk.kt {
+  --kt-send1: url(kt/send1.png) 183 172 56 66 fill / 61px 57.33px 18.67px 22px stretch; --kt-send1-pad: 51px 49px 9px 12px;
+  --kt-send2: url(kt/send2.png) 57 172 63 75 fill / 19px 57.33px 21px 25px stretch; --kt-send2-pad: 9px 49px 12px 14px;
+  --kt-recv1: url(kt/recv1.png) 189 55 55 183 fill / 63px 18.33px 18.33px 61px stretch; --kt-recv1-pad: 53px 11px 9px 49px;
+  --kt-recv2: url(kt/recv2.png) 57 71 61 177 fill / 19px 23.67px 20.33px 59px stretch; --kt-recv2-pad: 9px 15px 11px 49px;
+  background: #cff6e6 url(kt/bg.png) top center / 100% auto repeat-y; border-color: #bf9784; color: #897164;
+}
+.hm-talk.kt .hm-sheet-h { background: #c09584; border-bottom: 0; padding-bottom: 14px; }
+.hm-talk.kt .hm-sheet-h b { color: #fff; }
+.hm-talk.kt .hm-sheet-h .hm-x { background: #fff; border-color: #fff; color: #897164; }
+.hm-talk.kt .st-talk-list { gap: 2px; padding-top: 14px; }
+.hm-talk.kt .st-talk-row { max-width: 88%; gap: 4px; }
+.hm-talk.kt .st-talk-row.first { margin-top: 6px; }
+.hm-talk.kt .st-talk-b { border-radius: 0; background: none; border-style: solid; border-color: transparent; border-width: 0; box-sizing: border-box; font-size: 12.5px; line-height: 1.55; }
+.hm-talk.kt .st-talk-row.si .st-talk-b { border-image: var(--kt-recv2); padding: var(--kt-recv2-pad); min-width: 84px; min-height: 40px; color: #fff; }
+.hm-talk.kt .st-talk-row.si.first .st-talk-b { border-image: var(--kt-recv1); padding: var(--kt-recv1-pad); min-width: 80px; min-height: 82px; }
+.hm-talk.kt .st-talk-row.mj .st-talk-b { border-image: var(--kt-send2); padding: var(--kt-send2-pad); min-width: 83px; min-height: 41px; color: #897164; }
+.hm-talk.kt .st-talk-row.mj.first .st-talk-b { border-image: var(--kt-send1); padding: var(--kt-send1-pad); min-width: 80px; min-height: 81px; }
+.hm-talk.kt .st-talk-b.line { border-style: solid; }
+.hm-talk.kt .st-talk-b.line b { color: #b4707f; }
+.hm-talk.kt .st-talk-b.wait { color: #fff; }
+.hm-talk.kt .st-talk-t { color: #a58a7c; }
+.hm-talk.kt .st-talk-day { color: #897164; background: rgba(255, 255, 255, .7); padding: 1px 10px; border-radius: 10px; }
+/* 하는 중 · 위치 기록 줄: 테마 색 (흰 바탕 + 초코 테두리) */
+.hm-talk.kt .st-talk-act { background: #fff; border: 1.5px solid #bf9784; border-radius: 12px; color: #897164; }
+.hm-talk.kt .st-talk-act.si { background: #e7fbf2; }
+.hm-talk.kt .st-talk-act.mj { background: #fdeef2; }
+.hm-talk.kt .st-talk-in { border-top: 0; background: #cff6e6; margin: 0 -14px; padding: 8px 14px 0; }
+.hm-talk.kt .st-talk-in textarea { border-color: #bf9784; color: #897164; }
+.hm-talk.kt .st-talk-in .st-send { background: #897164; border-color: #897164; color: #fff; text-shadow: none; }
+/* 생각 주머니도 테마 색: 초코 테두리 · 시온 민트 · 민정 분홍 */
+.st-think { border-color: #a07e6e; color: #7b6154; }
+.st-think.si { background: #e3f8ee; }
+.st-think.mj { background: #fdeef2; border-color: #a07e6e; color: #7b6154; }
+.st-think i { background: inherit; }
+.st-think.si i { background: #e3f8ee; } .st-think.mj i { background: #fdeef2; }
+.st-think.away { visibility: hidden !important; }

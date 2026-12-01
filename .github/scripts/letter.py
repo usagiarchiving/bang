@@ -1148,8 +1148,8 @@ def make_status(store, cfg):
     rows = []
     if out['act'] and out['act'] != (st.get('sion') or {}).get('act'):   # 하는 일이 바뀌면 대화 기록에도
         rows.append({'id': new_id('a'), 'from': 'ai', 'kind': 'act', 'text': out['act'], 'at': out['at']})
-    if said:   # 들어올 때마다 하는 한마디는 대화 기록엔 안 남김 (대화창에서 말 걸었을 때만)
-        rows.append({'id': new_id('t'), 'from': 'ai', 'text': out['line'], 'at': out['at'], 'model': model, 're': said.get('id')})
+    if out['line'] and out['line'] != '…':   # 시온이 한 말은 늘 대화 기록에 (대화창에서 말 걸었으면 그 답으로)
+        rows.append(dict({'id': new_id('t'), 'from': 'ai', 'text': out['line'], 'at': out['at'], 'model': model}, **({'re': said.get('id')} if said else {})))
     return {'status': out, 'status_talk': rows} if rows else {'status': out}
 
 
