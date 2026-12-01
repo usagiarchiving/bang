@@ -428,7 +428,8 @@
     H.chars.forEach(c => { if (!c.root.visible) return; c.root.getWorldPosition(v3); v3.y = 0; v3.project(H.camera); y = Math.max(y, r.top + (1 - v3.y) / 2 * r.height); });
     if (!y) { box.style.top = ''; box.style.bottom = ''; return; }
     const h = box.offsetHeight || 80;
-    box.style.top = Math.round(Math.min(y + 62, innerHeight - h - 14)) + 'px';
+    const land = matchMedia('(orientation: landscape) and (max-height: 520px)').matches;   // 폰 가로: 아래 홈 바 피해서 조금 위로
+    box.style.top = Math.round(Math.min(y + (land ? 40 : 62), innerHeight - h - (land ? 30 : 14))) + 'px';
     box.style.bottom = 'auto';
   }
   addEventListener('resize', () => setTimeout(() => { placeDialog(); placeTalk(); reCam(); drawSize(); }, 50));
