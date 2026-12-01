@@ -319,19 +319,59 @@
   }
   let typer = 0, sayWho = -1, sayLine = null;
   let siMain = null;   // 시온 메인 대사 (들어왔을 때·AI가 정한 것) — 시온을 누르면 대사창이 이걸로 돌아옴
+  // PC·아이패드(넓은 화면): 대사창 두 개 — 왼쪽 시온(민트) · 오른쪽 민정(분홍). 안내 글은 위에 잠깐
+  const wide = () => innerWidth >= 760;
+  const typers = {};
+  function typeInto(el, t, k) {
+    clearInterval(typers[k]);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = t; return; }
+    let i = 0; el.textContent = '';
+    typers[k] = setInterval(() => { i += 1; el.textContent = t.slice(0, i); if (i >= t.length) clearInterval(typers[k]); }, 28);
+  }
+  let mjCard = null, mjCardLine = null;   // 오른쪽 민정 대사창에 지금 있는 것 [이름, 글], 그 대사(고치기용)
+  const note = document.createElement('p');
+  note.className = 'st-note'; note.hidden = true; document.body.appendChild(note);
+  let noteT = 0;
+  function showNote(t) { note.textContent = t; note.hidden = false; clearTimeout(noteT); noteT = setTimeout(() => { note.hidden = true; }, 3200); }
+  function mjFill() {
+    if (mjCard) return;
+    const o = P && P.myLineObj ? P.myLineObj() : null;
+    mjCardLine = o; mjCard = [names().mj, o ? o.text : '…'];
+    $('#hmName2').textContent = mjCard[0]; $('#hmSay2').textContent = mjCard[1];
+  }
+  function applyWide() {
+    document.body.classList.toggle('st-wide', wide());
+    if (wide()) {
+      mjFill();
+      $('#hmDialog').classList.add('si');
+      if (sayWho !== SI || !$('#hmSay').textContent) {
+        const sio = ai().sion || {}, m = siMain || [names().si, sio.line || '…'];
+        siMain = m; $('#hmName').textContent = m[0]; if (!typers.si || !$('#hmSay').textContent) $('#hmSay').textContent = m[1]; sayWho = SI;
+      }
+    }
+  }
+  addEventListener('resize', applyWide);
   function say(name, text, who, keep) {
+    if (wide()) {
+      if (who === MJ) {
+        mjCardLine = keep ? sayLine : null; mjCard = [name, String(text || '')];
+        $('#hmName2').textContent = name || ''; typeInto($('#hmSay2'), mjCard[1], 'mj');
+        return;
+      }
+      if (who !== SI) { showNote(String(text || '')); return; }
+    }
     if (who === SI) siMain = [name, text];
     sayWho = who; if (who !== MJ || !keep) sayLine = who === MJ && keep ? sayLine : null;
     $('#hmName').textContent = name || '';
     $('#hmDialog').classList.toggle('si', who === SI);
-    const el = $('#hmSay'), t = String(text || '');
-    clearInterval(typer);
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = t; return; }
-    let i = 0; el.textContent = '';
-    typer = setInterval(() => { i += 1; el.textContent = t.slice(0, i); if (i >= t.length) clearInterval(typer); }, 28);
+    typeInto($('#hmSay'), String(text || ''), 'si');
   }
   const clip = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+  $('#hmDialog2').addEventListener('click', () => {   // 넓은 화면 오른쪽 민정 대사창 → 대사 고치기
+    openExtra('line', mjCardLine ? { id: mjCardLine.id, text: mjCardLine.text } : { id: null, text: mjCard && mjCard[1] !== '…' ? mjCard[1] : '' });
+  });
   $('#hmDialog').addEventListener('click', () => {
+    if (wide()) { if (siMain) say(siMain[0], siMain[1], SI); return; }
     if (sayWho === MJ) return openExtra('line', sayLine ? { id: sayLine.id, text: sayLine.text } : { id: null, text: $('#hmSay').textContent === '…' ? '' : $('#hmSay').textContent });
     say(...openLine(situation()));
   });
@@ -1082,6 +1122,7 @@
     if (!cfg.seen || Date.now() - Date.parse(cfg.seen) > 30 * 60000) setCfg({ seen: new Date().toISOString() }, 'Status: 들어옴');
     apply(true);
     say(...openLine(situation(), true));      // 들어오자마자: 시간대 대사 → 최근 시온 대사 → 기본
+    applyWide();
     mjBlinkLoop();
     if (window.__lookMigrated && P && P.look) { setCfg({ lookV: 6 }, 'Status: 화질 480p · 시온 모습 되돌림'); P.look(lookOf()); }
     lastMoodAt = (ai().sion || {}).at || '';
