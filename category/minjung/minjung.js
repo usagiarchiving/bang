@@ -617,9 +617,12 @@ export function init() {
         const box = document.createElement('div');
         box.id = 'mj-status';
         box.className = 'mj-status';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=df45eee5" title="Status"></iframe>';
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=57a2ec37" title="Status"></iframe>';
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
+        // 폰 가로에서 양옆(노치 자리) 흰 여백 없이 화면 끝까지: Status 열려 있는 동안만 viewport-fit=cover
+        const vp = document.querySelector('meta[name="viewport"]');
+        if (vp && !/viewport-fit/.test(vp.content)) { vp.dataset.prev = vp.content; vp.content = vp.content + ', viewport-fit=cover'; }
         window.addEventListener('hashchange', closeStatus, { once: true });     // 다른 메뉴로 가면 닫음
     }
     function closeStatus() {
@@ -627,6 +630,8 @@ export function init() {
         const box = document.getElementById('mj-status');
         if (box) box.remove();
         document.documentElement.classList.remove('mj-status-open');
+        const vp = document.querySelector('meta[name="viewport"]');
+        if (vp && vp.dataset.prev) { vp.content = vp.dataset.prev; delete vp.dataset.prev; }
     }
     function homeMenu() {
         const k = lay();
