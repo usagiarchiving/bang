@@ -300,7 +300,7 @@ def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=
 
 
 # BANG → AI 칸에서 고치는 설정 (minjung/sion.json 의 ai)
-THINK_DEFAULT = {'chat': 'high', 'proactive': 'high', 'letter': 'high', 'call': 'medium', 'state': 'medium'}
+THINK_DEFAULT = {'chat': 'high', 'proactive': 'high', 'letter': 'high', 'call': 'medium', 'status': 'medium'}
 
 
 def AI(cfg, k, d=None):
@@ -325,7 +325,13 @@ def slot_on(cfg, slot):
 
 
 PROMPT_TITLES = [('profile', ''), ('personality', '성격'), ('relationship', '관계'), ('speech', '말투'),
-                 ('examples', '말투 예시'), ('rules', '절대 규칙'), ('writing', '지금 하는 일 (메시지·편지 쓰는 규칙)')]
+                 ('examples', '말투 예시'), ('msgex', '시간대·상황별 대사 예시 (메시지·알림)'), ('rules', '절대 규칙'), ('writing', '지금 하는 일 (메시지·편지 쓰는 규칙)')]
+# BANG 칸이 비어 있을 때 쓰는 기본값 (사이트 BANG 에도 같은 기본값이 보임)
+PROMPT_DEFAULTS = {'msgex': '[기상 시간 / 08:00] 일어났어요, 여보? ……나는 더 잘 건데. 이리 와서 같이 자요.\n'
+                            '[식사 시간 / 12:00] 배고프다……. 뭐 맛있는 거 없어요? 당신이 직접 먹여주는 걸로.\n'
+                            '[임무 복귀 시간 / 18:00] 이제 왔네요. 늦었잖아. ……오늘 하루 종일, 당신 생각만 했는데.\n'
+                            '[취침 시간 / 23:00] 졸리다. ……이리 와요.\n'
+                            '[연락을 안 볼 때] 보고 싶은데. / 그만하고 나랑 놀아줘요.'}
 
 
 def P(cfg, key, default=''):
@@ -339,7 +345,7 @@ def system_prompt(cfg):
         return persona
     parts = []
     for k, title in PROMPT_TITLES:
-        v = P(cfg, k)
+        v = P(cfg, k, PROMPT_DEFAULTS.get(k, ''))
         if v:
             parts.append((title + '\n' if title else '') + v)
     parts.append('일정 규칙\n' + SCHED_RULE)
@@ -1036,16 +1042,15 @@ def make_call(store, cfg, call_id):
     return {'call_line': {'id': call_id, 'item': {'id': new_id('l'), 'from': 'ai', 'text': text, 'at': stamp(t), 'model': model}}}
 
 
-# ---------------------------------------------------------------- State: 집에서 시온이 지금 뭘 하는지 정하고 민정에게 한마디
-STATE_PLACE = {'home': '집', 'together': '둘이 같이 외출 중', 'sleep': '집, 잘 시간'}
-STATE_EYES = {'half': '반쯤 감은 눈(기본)', 'dot': '동그란 점 눈(놀람)', 'smile': '웃는 눈(기분 좋음)', 'sleepy': '졸린 눈(졸림·잠)'}
-STATE_MOTIONS = {'wave': '손 흔들기', 'hop': '콩콩', 'spin': '빙그르', 'clap': '박수', 'bow': '꾸벅', 'sway': '흔들흔들', 'stretch': '기지개',
-                 'tilt': '갸웃', 'shake': '도리도리', 'shiver': '덜덜', 'jump': '점프', 'slip': '꽈당',
-                 'hug': '민정 꼭 안기(둘 다 있을 때)', 'highfive': '하이파이브(둘 다 있을 때)', 'facebow': '마주 보고 인사(둘 다 있을 때)'}
+# ---------------------------------------------------------------- Status: 집에서 시온이 지금 뭘 하는지 정하고 민정에게 한마디
+STATUS_PLACE = {'home': '집', 'together': '둘이 같이 외출 중', 'sleep': '집, 잘 시간'}
+# 게임처럼 미리 정해 둔 기분(상태이상). 사이트가 기분마다 눈·몸짓·만졌을 때 대사를 정해 둠 → AI는 이름 하나만 고름
+STATUS_MOODS = {'calm': '평온', 'happy': '기분 좋음', 'love': '애정(안기고 싶음)', 'surprised': '놀람', 'sleepy': '졸림',
+                'bored': '지루함', 'sulky': '삐짐', 'tired': '피곤'}
 
 
-def make_state(store, cfg):
-    st = store.get('state') or {}
+def make_status(store, cfg):
+    st = store.get('status') or {}
     ctx, me = st.get('ctx') or {}, st.get('me') or {}
     t = now()
     day = t.strftime('%Y-%m-%d')
@@ -1054,9 +1059,10 @@ def make_state(store, cfg):
     fresh_me = bool(me.get('at')) and me['at'] >= (t - timedelta(hours=6)).isoformat()
     doing = (', '.join(acts) or '(고른 것 없음)') if fresh_me else '(최근에 고른 것 없음)'
     etc = (me.get('etc') or '').strip() if fresh_me else ''
-    log = '\n'.join(f"[{x.get('at', '')[11:16]}] 시온: {x.get('act', '')} — {x.get('line', '')}" for x in (st.get('log') or [])[-6:]) or '(없음)'
-    prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. 민정이 'State'(둘이 사는 작은 3D 집) 화면을 보고 있어.\n\n"
-              f"# 지금 상황\n- 장소: {STATE_PLACE.get(ctx.get('mode'), '집')} · 배경: {ctx.get('bg') or '-'} · 시간대: {({'day': '낮', 'eve': '저녁', 'night': '밤'}).get(ctx.get('ph'), '-')} · 날씨: {ctx.get('weather') or '-'}\n"
+    log = '\n'.join(f"[{x.get('at', '')[11:16]}] 시온: {x.get('act', '')} ({STATUS_MOODS.get(x.get('mood'), '')}) — {x.get('line', '')}" for x in (st.get('log') or [])[-6:]) or '(없음)'
+    ex = P(cfg, 'status')
+    prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. 민정이 'Status'(둘이 사는 작은 3D 집) 화면을 보고 있어.\n\n"
+              f"# 지금 상황\n- 장소: {STATUS_PLACE.get(ctx.get('mode'), '집')} · 방: {ctx.get('bg') or '-'} · 시간대: {({'day': '낮', 'eve': '저녁', 'night': '밤'}).get(ctx.get('ph'), '-')} · 날씨: {ctx.get('weather') or '-'}\n"
               f"- 시온: {where(ctx.get('si', 'home'))}\n- 민정: {where(ctx.get('me', 'home'))} · 지금 하는 일: {doing}\n"
               f"{('- 민정이 직접 쓴 말(읽고 알아서 판단): ' + etc + chr(10)) if etc else ''}\n"
               f"# 시온에게 주는 지시사항\n{(st.get('sion_note') or '').strip() or '(없음 — 알아서)'}\n\n"
@@ -1064,20 +1070,16 @@ def make_state(store, cfg):
               f"# 기억\n{memory(store)}\n\n"
               f"# 오늘 민정의 기록 (참고)\n{clip(gather(day, upto=t.strftime('%H:%M')), 1200) or '(아직 없음)'}\n\n"
               f"# 최근 메시지\n{chat_history(store, 8, days=1) or '(없음)'}\n\n"
-              f"# 최근 State (같은 걸 반복하지 말 것)\n{log}\n\n"
-              f"{('# State 대사 예시 (말투 참고)' + chr(10) + clip(st.get('examples'), 800) + chr(10) + chr(10)) if (st.get('examples') or '').strip() else ''}"
+              f"# 최근 Status (같은 걸 반복하지 말 것)\n{log}\n\n"
+              f"{('# Status 대사 예시 (말투 참고)' + chr(10) + clip(ex, 1200) + chr(10) + chr(10)) if ex else ''}"
               "# 할 일\n시온이 지금 뭘 하고 있는지 자연스럽게 정하고, 민정에게 지금 건넬 말을 해. "
               "민정이 하는 일에 맞춰 옆에서 같이 하거나 챙겨 줘도 되고, 자기 일을 하고 있어도 돼. 행동은 자유롭게 정해. 지시사항이 있으면 따라.\n"
-              "3D 화면 속 시온(고양이)의 표정과 몸짓도 정해. 기분·상황에 맞게, 민정이 있으면 먼저 다가가 안기거나 하이파이브 같은 상호작용도 해도 돼.\n"
-              f"- face(눈): {', '.join(f'{k}={v}' for k, v in STATE_EYES.items())}\n"
-              f"- motion·idle·touch.motion(몸짓): {', '.join(f'{k}={v}' for k, v in STATE_MOTIONS.items())}\n"
-              '아래 JSON만 출력: {"act": "시온이 지금 하는 일 (20자 안팎, 예: 소파에서 책 읽는 중)", "line": "민정에게 하는 말 (한두 문장, 괄호·행동 묘사 없이)", '
-              '"face": "지금 눈", "motion": "지금 한 번 하는 몸짓", "idle": ["혼자 가끔 하는 몸짓 2~3개"], '
-              '"touch": [{"say": "민정이 시온을 톡 건드렸을 때 말풍선 한 줄 (15자 안팎)", "face": "눈", "motion": "몸짓"}, 3개]}')
-    # State: 3번 키부터 (BANG → AI 의 state_key 로 바꿀 수 있음), 막히면 기다리지 않고 바로 다른 모델로
-    kn = str(AI(cfg, 'state_key', '3'))
+              f"그리고 지금 시온의 기분을 하나 골라: {', '.join(f'{k}={v}' for k, v in STATUS_MOODS.items())}\n"
+              '아래 JSON만 출력: {"act": "시온이 지금 하는 일 (20자 안팎, 예: 소파에서 책 읽는 중)", "line": "민정에게 하는 말 (한두 문장, 괄호·행동 묘사 없이)", "mood": "기분 이름 하나"}')
+    # Status: 3번 키부터 (BANG → AI 의 status_key 로 바꿀 수 있음), 막히면 기다리지 않고 바로 다른 모델로
+    kn = str(AI(cfg, 'status_key', '3'))
     models = list(dict.fromkeys(cfg['models']['light'] + cfg['models']['letter']))
-    text, model = gemini(models, system_prompt(cfg), prompt, max_tokens=2048, json_mode=True, think=TH(cfg, 'state'),
+    text, model = gemini(models, system_prompt(cfg), prompt, max_tokens=2048, json_mode=True, think=TH(cfg, 'status'),
                          key_first='GEMINI_API_KEY' + ('' if kn == '1' else '_' + kn), fast=True)
     try:
         j = json.loads(re.sub(r'^```(?:json)?|```$', '', text.strip()).strip())
@@ -1088,22 +1090,8 @@ def make_state(store, cfg):
     if not act and not line:
         print('비어 있는 답이에요.')
         return None
-    eye = lambda v: v if v in STATE_EYES else None
-    mo = lambda v: v if v in STATE_MOTIONS else None
-    touch = []
-    for x in (j.get('touch') or [])[:4] if isinstance(j.get('touch'), list) else []:
-        if isinstance(x, dict) and str(x.get('say') or '').strip():
-            r = {'say': clip(re.sub(r'\s+', ' ', re.sub(r'[(（][^)）]*[)）]', '', str(x['say']))).strip(), 40)}
-            if eye(x.get('face')): r['face'] = x['face']
-            if mo(x.get('motion')): r['motion'] = x['motion']
-            touch.append(r)
-    out = {'act': act, 'line': line or '…', 'at': stamp(t), 'model': model}
-    if eye(j.get('face')): out['face'] = j['face']
-    if mo(j.get('motion')): out['motion'] = j['motion']
-    idle = [m for m in (j.get('idle') or []) if isinstance(j.get('idle'), list) and mo(m)][:4]
-    if idle: out['idle'] = idle
-    if touch: out['touch'] = touch
-    return {'state': out}
+    out = {'act': act, 'line': line or '…', 'mood': j.get('mood') if j.get('mood') in STATUS_MOODS else 'calm', 'at': stamp(t), 'model': model}
+    return {'status': out}
 
 
 # ---------------------------------------------------------------- 통화를 끊은 뒤: 통화 내용을 이어서 메시지
@@ -1225,10 +1213,10 @@ def apply(store, patch):
         if c is not None and cl['item']['id'] not in {x.get('id') for x in c.setdefault('lines', [])}:
             c['lines'].append(cl['item'])
     store['calls'] = calls[-200:]
-    if patch.get('state'):
-        st = store.setdefault('state', {})
-        st['sion'] = patch['state']
-        st['log'] = ((st.get('log') or []) + [patch['state']])[-30:]
+    if patch.get('status'):
+        st = store.setdefault('status', {})
+        st['sion'] = patch['status']
+        st['log'] = ((st.get('log') or []) + [patch['status']])[-30:]
     lt = patch.get('letter')
     if lt:
         old = store['letters'].get(lt['date'])
@@ -1378,7 +1366,7 @@ def notify(patch, cfg):
 # ----------------------------------------------------------------
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('mode', choices=['letter', 'message', 'chat', 'reply', 'weather', 'tick', 'remind', 'call', 'aftercall', 'receipt', 'state', 'apply', 'notify', 'preview'])
+    ap.add_argument('mode', choices=['letter', 'message', 'chat', 'reply', 'weather', 'tick', 'remind', 'call', 'aftercall', 'receipt', 'status', 'apply', 'notify', 'preview'])
     ap.add_argument('patch', nargs='?')
     ap.add_argument('--date')
     ap.add_argument('--slot', choices=list(SLOTS) + [''], default='')
@@ -1422,8 +1410,8 @@ def main():
         patch = make_call(store, cfg, a.id)
     elif a.mode == 'aftercall':
         patch = make_aftercall(store, cfg, a.id)
-    elif a.mode == 'state':
-        patch = make_state(store, cfg)
+    elif a.mode == 'status':
+        patch = make_status(store, cfg)
     elif a.mode == 'tick':
         patch = make_tick(store, cfg)
     elif a.mode == 'remind':

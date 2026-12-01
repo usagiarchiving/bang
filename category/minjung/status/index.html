@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<!-- 김민정 → State (시온이랑 같이 있는 방). 3D 캐릭터·배경은 Fluffy Poly Pals 코드, State 기능은 state.js -->
+<!-- 김민정 → Status (시온이랑 같이 있는 방). 3D 캐릭터·배경은 Fluffy Poly Pals 코드, Status 기능은 status.js -->
 <html lang="ko"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f6eef0">
-<title>State</title>
+<title>Status</title>
 <link rel="stylesheet" href="fonts.css">
 <style>
 /* VOICE: 크리스마스 밤, 불 끈 거실 — 벽난로와 트리 불빛만 켜진 포근하고 차분한 방
@@ -185,7 +185,7 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
 .resrow a.key{text-decoration:none}
 @media (prefers-reduced-motion:reduce){.boot i,#garlandLights,.lights i{animation:none}.boot{transition:none}}
 </style>
-<link rel="stylesheet" href="state.css?v=1">
+<link rel="stylesheet" href="status.css?v=1">
 </head>
 <body class="home-mode">
 <div class="app">
@@ -210,7 +210,7 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
           <div class="rec" id="rec" hidden="">LOADING…</div>
           <div class="recguide" id="recGuide" hidden=""></div>
           <div class="press" id="press" hidden="">끌어서 돌리기 · 톡 점프 · 꾹 누르면 상태</div>
-          <div class="boot" id="boot"><div><i></i>State<small>집에 들어가는 중</small></div></div>
+          <div class="boot" id="boot"><div><i></i>Status<small>집에 들어가는 중</small></div></div>
           <div class="err" id="err" hidden=""></div>
         </section>
       </div>
@@ -283,7 +283,7 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
 </div>
 
 
-<!-- 위 버튼·상태창·대사창·상태 카드 (state.js가 채움) -->
+<!-- 위 버튼·상태창·대사창·상태 카드 (status.js가 채움) -->
 <div class="hm-top">
   <button class="hm-btn hm-back" id="hmBack" type="button" aria-label="돌아가기"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg></button>
   <span class="hm-chip" id="hmChip"></span>
@@ -302,16 +302,16 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
 <div class="st-pop" id="stPop" hidden><div class="st-card" id="stCard" role="dialog" aria-modal="true"></div></div>
 
 <script>
-/* 꾸민 캐릭터·화면 설정: 김민정 기록(settings.state.look)을 먼저, 없으면 이 기기, 그것도 없으면 기본값 */
+/* 꾸민 캐릭터·화면 설정: 김민정 기록(settings.status.look)을 먼저, 없으면 이 기기, 그것도 없으면 기본값 */
 (function () {
-  var P = null; try { P = parent.__mjState || null; } catch (e) {}
+  var P = null; try { P = parent.__mjStatus || null; } catch (e) {}
   var DEF = {"g":{"look":"ps1","tone":"scene","who":"both","reclen":"motion","bg":"xmas","scenery":"on","spin":"off","duo":"on","slot":"0","res":"1080","lines":"360","shade":"smooth","screen":"soft","affine":"on","dither":"on","colors":"15","scan":"off","jitter":"1","bright":"mid","poly":"high"},"c":[{"species":"cat","build":"chibi","earType":"auto","tailType":"auto","belly":"off","body":"#789b8a","earCol":"auto","innerCol":"auto","limbCol":"auto","tailCol":"auto","markCol":"auto","bellyCol":"auto","eye":"half","brow":"none","browCol":"auto","eyeCol":"#405446","tilt":"none","hl":"off","odd":"off","eyeRCol":"#3a78d8","mouth":"cat","mouthCol":"auto","nose":"none","noseCol":"#2a2228","muzzle":"off","muzzleCol":"auto","scar":"none","scarCol":"#b5565e","band":"none","bandCol":"#f2c9a0","blush":"none","blushCol":"#ff8ca5","beakCol":"auto","neck2Col":"auto","hat":"none","hatCol":"auto","glasses":"none","glassCol":"#2b2730","lensCol":"#1c1a22","sunPos":"eyes","back":"none","backCol":"auto","neck":"none","neckCol":"#e8475a"},{"species":"bunny","build":"chibi","earType":"auto","tailType":"auto","belly":"on","body":"#565352","earCol":"auto","innerCol":"auto","limbCol":"auto","tailCol":"auto","markCol":"auto","bellyCol":"auto","eye":"smile","brow":"none","browCol":"auto","eyeCol":"#272626","tilt":"none","hl":"soft","odd":"off","eyeRCol":"#3a78d8","mouth":"smile","mouthCol":"#272626","nose":"none","noseCol":"#2a2228","muzzle":"off","muzzleCol":"auto","scar":"none","scarCol":"#b5565e","band":"none","bandCol":"#f2c9a0","blush":"none","blushCol":"#e3abb9","beakCol":"auto","neck2Col":"auto","hat":"none","hatCol":"#4f9ad8","glasses":"none","glassCol":"#2b2730","lensCol":"#1c1a22","sunPos":"eyes","back":"none","backCol":"auto","neck":"none","neckCol":"#f2c14e"}]};
   var look = null;
   try { var c = P && P.cfg(); look = c && c.look; } catch (e) {}
-  if (!look || !look.c) { try { look = JSON.parse(localStorage.getItem('mj-state-3d') || 'null'); } catch (e) {} }
+  if (!look || !look.c) { try { look = JSON.parse(localStorage.getItem('mj-status-3d') || 'null'); } catch (e) {} }
   if (!look || !look.c) look = DEF;
   look.v4 = 1; look.v5 = 1;
-  try { localStorage.setItem('mj-state-3d', JSON.stringify(look)); } catch (e) {}
+  try { localStorage.setItem('mj-status-3d', JSON.stringify(look)); } catch (e) {}
 })();
 </script>
 <script src="three.min.js"></script>
@@ -375,16 +375,16 @@ const C2DEF = {...CDEF, species:'penguin', body:'#3d4660', limbCol:'auto', belly
 const GDEF = { look:'ps1', tone:'scene', who:'both', reclen:'motion', bg:'cozy', scenery:'on', spin:'off', duo:'on', slot:'0', res:'1080', lines:'240', shade:'band', screen:'soft', affine:'on', dither:'on', colors:'15', scan:'on', jitter:'1', bright:'mid', poly:'mid' };
 const GKEYS = new Set(Object.keys(GDEF));
 let GS = {...GDEF}, CS = [{...CDEF}, {...C2DEF}];
-try { const sv = JSON.parse(localStorage.getItem('mj-state-3d')||'null');
+try { const sv = JSON.parse(localStorage.getItem('mj-status-3d')||'null');
   if (sv){ for (const k in GDEF) if (sv.g && k in sv.g) GS[k]=sv.g[k];
     [CDEF,C2DEF].forEach((d,i) => { const c = sv.c && sv.c[i]; if (c) for (const k in d) if (k in c) CS[i][k]=c[k]; }); } } catch(e){}
 { const ok = {lines:['240','360','480'], shade:['band','smooth'], dither:['on','off'], screen:['soft','px'], affine:['on','off'], colors:['15','full'], scan:['off','on'], jitter:['0','1','2'], bright:['dim','mid','bright'], poly:['low','mid','high'], res:['480','720','1080']};
-  let fresh = true, v5 = false; try { const sv = JSON.parse(localStorage.getItem('mj-state-3d')||'{}'); fresh = !sv.v4; v5 = !!sv.v5; } catch(e){}
+  let fresh = true, v5 = false; try { const sv = JSON.parse(localStorage.getItem('mj-status-3d')||'{}'); fresh = !sv.v4; v5 = !!sv.v5; } catch(e){}
   if (!v5){ GS.look = 'ps1'; GS.lines = '240'; GS.jitter = '1'; GS.shade = 'band'; GS.scan = 'on'; GS.dither = 'on'; GS.screen = 'soft'; GS.affine = 'on'; }
   for (const k in ok) if (fresh || !ok[k].includes(GS[k])) GS[k] = GDEF[k]; }
 if (!['cozy','cabin','xmas','aurora','pond','snowday','meadow','room','berry','grass','sunset','snow','night','living','bedroom','kitchen','study'].includes(GS.bg)) GS.bg = 'living';
 CS.forEach(c => { if (c.neck==='medal' || c.neck==='elf') c.neck='none'; if (c.nose==='gloss') c.nose='dot'; if (c.eye==='toon') c.eye='bean'; if (c.mouth==='grin') c.mouth='cat'; if (!SPECIES[c.species]) c.species='polar'; if (!['chibi','chubby'].includes(c.build)) c.build='chibi'; if (c.sticker){ if (c.sticker==='scar') c.scar='stitch'; if (c.sticker==='band') c.band='cheekL'; if (c.sticker==='bandF') c.band='forehead'; delete c.sticker; } if (c.hl==='on') c.hl='soft'; if (['beret','witch'].includes(c.hat)) c.hat='none'; });
-const persist = () => { try { localStorage.setItem('mj-state-3d', JSON.stringify({g:GS, c:CS, v4:1, v5:1})); } catch(e){} try { window.HOME_PERSIST && window.HOME_PERSIST({g:GS, c:CS}); } catch(e){} };
+const persist = () => { try { localStorage.setItem('mj-status-3d', JSON.stringify({g:GS, c:CS, v4:1, v5:1})); } catch(e){} try { window.HOME_PERSIST && window.HOME_PERSIST({g:GS, c:CS}); } catch(e){} };
 
 // "current character" context used by the shape/face code
 let S = CS[0], B = {}, CH = null;
@@ -410,11 +410,11 @@ const SECTIONS = [
     {k:'markCol', l:'무늬', sw:'part', auto:true, show:()=>!!sp_().deco || tailOf()==='fox', note:'얼굴 무늬, 판다 눈 무늬, 여우 꼬리 끝에 들어가요.'},
     {k:'bellyCol', l:'배 무늬', sw:'part', auto:true, show:()=>S.belly==='on' && !sp_().slime}]},
   {id:'face', name:'얼굴', rows:[
-    {k:'eye', l:'눈', o:[['bean','까만 콩'],['half','반쯤 감은'],['round','동글'],['sparkle','초롱초롱'],['dot','점'],['smile','웃는'],['sleepy','졸린'],['heart','하트']]},
+    {k:'eye', l:'눈', o:[['bean','까만 콩'],['half','반쯤 감은'],['round','동글'],['sparkle','초롱초롱'],['dot','점'],['smile','웃는'],['sleepy','졸린'],['flat','ㅡ ㅡ'],['heart','하트']]},
     {k:'brow', l:'눈썹', o:[['none','없음'],['dot','콩 눈썹'],['flat','일자'],['arch','둥근'],['thick','굵은'],['worry','처진'],['angry','화난']]},
     {k:'browCol', l:'눈썹 색', sw:'brow', auto:true, show:()=>S.brow!=='none'},
     {k:'tilt', l:'눈꼬리', o:[['none','기본'],['up','올라간'],['down','내려간']]},
-    {k:'hl', l:'안광', o:[['off','없음'],['soft','은은하게'],['bright','또렷하게']], note:'눈 색이 살짝 섞인 빛이라 얼굴에 자연스럽게 묻어나요.', show:()=>!['smile','sleepy'].includes(S.eye)},
+    {k:'hl', l:'안광', o:[['off','없음'],['soft','은은하게'],['bright','또렷하게']], note:'눈 색이 살짝 섞인 빛이라 얼굴에 자연스럽게 묻어나요.', show:()=>!['smile','sleepy','flat'].includes(S.eye)},
     {k:'eyeCol', l:'눈 색', sw:'eye'},
     {k:'odd', l:'오드아이', o:[['off','끄기'],['on','켜기']]},
     {k:'eyeRCol', l:'오른쪽 눈', sw:'eye', show:()=>S.odd==='on'},
@@ -1790,7 +1790,7 @@ function drawFace(){
 function drawFaceRaw(){
   const fx = CH.fx, Lo = L(), sp = sp_(), {ex, er, eyeY, mY, sc} = Lo, y0 = FY0(), hx = B.HX;
   const bc = C('browCol'), mark = C('markCol'), white = mixHex(S.body,'#ffffff',0.85), mouthCol = C('mouthCol'), blush = S.blushCol, HL = S.hl!=='off';
-  const eyeKind = CH.blinking && !['smile','sleepy'].includes(S.eye) ? 'blink' : S.eye;
+  const eyeKind = CH.blinking && !['smile','sleepy','flat'].includes(S.eye) ? 'blink' : S.eye;
   const inE = (wx,wy,cx,cy,rx,ry) => ((wx-cx)/rx)**2 + ((wy-cy)/ry)**2 < 1;
   fx.clearRect(0,0,FCW,FCH);
   for (let j=1;j<FCH-1;j++) for (let i=1;i<FCW-1;i++){
@@ -1866,6 +1866,7 @@ function drawFaceRaw(){
             if (inr < 1) c = v > 0.35 ? mixHex(col,'#000000',0.4) : (v < -0.4 ? light : col);
             if ((u/0.36)**2+((v-0.05)/0.5)**2 < 1) c = deep;
             if (hl(-0.28,0.45,0.3,0.3) || hl(0.32,-0.5,0.15,0.15)) c = HC; } break; }
+        case 'flat': if (Math.abs(v-0.05) < 0.14 && Math.abs(u) < 1.0) c = ink; break;
         case 'dot': if (r2 < 0.3) c = hl(-0.12,0.15,0.17,0.17) ? HC : ink; break;
         case 'smile': { const rr = Math.hypot(u, v+0.45); if (v > -0.25 && Math.abs(rr-0.8) < 0.16) c = ink; break; }
         case 'sleepy': { const rr = Math.hypot(u, v-0.35); if (v < 0.1 && Math.abs(rr-0.8) < 0.16) c = ink; break; }
@@ -2700,8 +2701,8 @@ $('#resultClose').addEventListener('click', () => { $('#result').hidden = true; 
 $('#result').addEventListener('click', e => { if (e.target.id==='result'){ $('#result').hidden = true; $('#resultMedia').innerHTML = ''; } });
 document.addEventListener('keydown', e => { if (e.key==='Escape'){ $('#result').hidden = true; showSave(false); } });
 
-/* ================= State: 우리 집 방 4개 (AI 채팅에서 받은 색·가구) + 시간대 조명 ================= */
-// window.HOME_PHASE = 'day' | 'eve' | 'night' 를 보고 창밖·조명을 정함 (바뀌면 state.js가 다시 지음)
+/* ================= Status: 우리 집 방 4개 (AI 채팅에서 받은 색·가구) + 시간대 조명 ================= */
+// window.HOME_PHASE = 'day' | 'eve' | 'night' 를 보고 창밖·조명을 정함 (바뀌면 status.js가 다시 지음)
 const HPH = () => window.HOME_PHASE || 'day';
 const HROOM_LIGHT = { amb:[0.52,0.5,0.5], key:[0.58,0.54,0.48], rim:[0.12,0.11,0.13], wrap:0.24, near:17, far:42, sh:0.24 };
 Object.assign(BGS, {
@@ -2734,12 +2735,33 @@ function homeWindow(W, p, w, h, frame, curtain){
   return g;
 }
 function homeFrame(W, p, w, h, frame, art){ const g = grp(W, p); put(g, rbox(w,h,0.08,0.02), frame, [0,0,0]); put(g, new THREE.PlaneGeometry(w*0.78,h*0.74), art, [0,0,0.05], null, null, {unlit:true}); return g; }
+// 아글라오네마 (마이홈과 같은 모양: 흰 화분, 넓고 끝이 뾰족한 잎 — 진초록 가장자리 + 연두빛 안쪽 + 흰 잎맥)
+function homeAglaonema(W, p, k){
+  const g = grp(W, p, k || 1);
+  put(g, new THREE.CylinderGeometry(0.42,0.32,0.62,24), '#f3f0ea', [0,0.31,0]); put(g, new THREE.CylinderGeometry(0.39,0.39,0.04,20), '#8b7262', [0,0.6,0]);
+  const leaf = new THREE.SphereGeometry(1, 14, 8);
+  for (let i=0;i<11;i++){
+    const a = i/11*Math.PI*2 + (i%2)*0.3, tilt = 0.55 + (i%3)*0.18, len = 0.62 + (i%4)*0.08, wid = 0.24;
+    const l = new THREE.Group(); l.rotation.order = 'YXZ'; l.rotation.y = a; l.rotation.x = -(Math.PI/2 - tilt)*0.55; l.position.set(0,0.66,0); g.add(l);
+    put(l, new THREE.CylinderGeometry(0.018,0.024,0.5,6), '#4f7a4a', [0,0.25,0]);
+    put(l, leaf, '#2f5b34', [0,0.52,len*0.85], [wid,0.035,len]);
+    put(l, leaf, '#dbe6c0', [0,0.53,len*0.85], [wid*0.62,0.04,len*0.78]);
+    put(l, leaf, '#f3f6e2', [0,0.54,len*0.85], [0.02,0.045,len*0.8]);
+  }
+  return g;
+}
+// 캐릭터 뒤 화면에 보이는 자리(뒷벽 가운데 위쪽·양옆)를 채우는 공통 꾸밈: 창문 · 액자 · 벽선반 · 아글라오네마
+function homeBackdrop(W, o){
+  homeWindow(W, [o.wx, 3.3, -7.05], 2.0, 1.7, o.frame, o.curtain);
+  homeFrame(W, [o.fx, 3.9, -7.1], 1.05, 0.8, o.frame, o.art1); homeFrame(W, [o.fx + (o.fx < 0 ? 1.0 : -1.0), 3.55, -7.1], 0.6, 0.78, o.frame, o.art2);
+  K.wallShelf(grp(W, [o.sx, 2.6, -6.95]), o.shelf, o.items);
+  homeAglaonema(W, [o.px, 0, -4.9], 1.0);
+}
 const HROOM = {
   // 거실: 강변 햇살이 드는 웜그레이 거실과 토끼의 작은 집
   living(W){
     homeRug(W, '#dbd5cd', [0,0,0.2], 3.5, 2.3);
-    homeWindow(W, [3.4,3.4,-7.05], 2.6, 2.1, '#e9e4dc', '#d9d2c8');
-    homeFrame(W, [-0.4,3.6,-7.1], 1.3, 0.95, '#b8a390', '#d99b9b'); homeFrame(W, [-1.75,3.3,-7.1], 0.7, 0.9, '#b8a390', '#e9e1d6');
+    homeBackdrop(W, { wx:2.3, fx:-2.0, sx:0.2, px:2.9, frame:'#e9e4dc', curtain:'#d9d2c8', art1:'#d99b9b', art2:'#e9e1d6', shelf:'#b8a390', items:['#e3dcd4','#d99b9b','#b8a390','#6e655c'] });
     const s = grp(W, [-0.3,0,-5.7]), sc = '#b0a9a0';          // 낮은 패브릭 소파 + 더스티 핑크 담요
     put(s, rbox(3.3,0.5,1.35,0.14), sc, [0,0.3,0], null, null, {rough:0.95}); put(s, rbox(3.3,0.75,0.34,0.14), sc, [0,0.75,-0.55], null, null, {rough:0.95});
     [-1,1].forEach(q => put(s, rbox(0.32,0.62,1.35,0.12), sc, [q*1.62,0.5,0], null, null, {rough:0.95}));
@@ -2760,7 +2782,6 @@ const HROOM = {
     put(l, new THREE.CylinderGeometry(0.26,0.3,0.06,16), '#6e655c', [0,0.03,0]); put(l, new THREE.CylinderGeometry(0.03,0.03,2.1,8), '#6e655c', [0,1.1,0]);
     put(l, new THREE.CylinderGeometry(0.26,0.42,0.48,16,1,true), LAMP_ON() ? '#ffe2b0' : '#d4cfc7', [0,2.3,0], null, null, {unlit:LAMP_ON(), side:THREE.DoubleSide});
     homeLamp(W, [-4.3,2.2,-5.8]); homeLamp(W, [0,4.5,0.5], 0.6);
-    K.plant(grp(W,[6.2,0,-5.4],0.9), '#e3dcd4', '#7f9c80');
   },
   // 침실: 묵직한 암막 커튼과 포근한 침구
   bedroom(W){
@@ -2781,13 +2802,13 @@ const HROOM = {
     const bn = grp(W, [-4.7,0,-1.6], 1, 0.35), bc = '#9c928e';      // 낮은 리클라이닝 벤치
     put(bn, rbox(1.95,0.45,0.85,0.12), bc, [0,0.4,0], null, null, {rough:0.95}); put(bn, rbox(0.3,0.5,0.85,0.12), bc, [-0.9,0.75,0], null, [0,0,0.35], {rough:0.95});
     [[-0.8,-0.3],[0.8,-0.3],[-0.8,0.3],[0.8,0.3]].forEach(([x,z]) => put(bn, rbox(0.08,0.2,0.08,0.02), '#4a4244', [x,0.1,z]));
-    homeFrame(W, [0,3.8,-7.1], 1.6, 0.7, '#4a4244', '#d69ca3');
+    homeBackdrop(W, { wx:-2.2, fx:1.9, sx:0, px:-2.9, frame:'#e6dfd9', curtain:'#4a4244', art1:'#d69ca3', art2:'#e6dfd9', shelf:'#54443b', items:['#e6dfd9','#d69ca3','#c98f96','#4a4244'] });
     if (HPH()==='day') homeLamp(W, [0,4.5,0.5], 0.5);
   },
   // 부엌: 따뜻한 차와 정성스러운 식사
   kitchen(W){
     homeRug(W, '#d9dedb', [0,0,0.2], 3.2, 2.0);
-    homeWindow(W, [0.2,3.5,-7.05], 2.0, 1.5, '#e0dcd5', null);
+    homeBackdrop(W, { wx:0.3, fx:-2.4, sx:2.5, px:-2.9, frame:'#e0dcd5', curtain:null, art1:'#8ab8a8', art2:'#e0dcd5', shelf:'#947e69', items:['#e0dcd5','#8ab8a8','#b59c82','#636b67'] });
     const ov = grp(W, [-4.1,0,-6.65]), dk = '#636b67';               // 빌트인 오븐과 수납장
     put(ov, rbox(2.3,2.85,1.0,0.05), dk, [0,1.43,0]); put(ov, rbox(1.4,0.9,0.05,0.03), '#2f3432', [0,1.3,0.51]);
     put(ov, rbox(1.2,0.05,0.06,0.02), '#c9ccc9', [0,1.82,0.55]); [-0.55,0.55].forEach(x => put(ov, rbox(0.05,0.5,0.05,0.02), '#c9ccc9', [x,2.4,0.53]));
@@ -2813,7 +2834,7 @@ const HROOM = {
   // 서재: 장비를 관리하고 나란히 기대어 쉬는 서늘한 서재
   study(W){
     homeRug(W, '#b5bdc0', [0,0,0.2], 3.2, 2.0);
-    homeWindow(W, [3.8,3.8,-7.05], 1.6, 1.3, '#3d4245', null);
+    homeBackdrop(W, { wx:2.4, fx:-2.2, sx:0.1, px:2.9, frame:'#3d4245', curtain:null, art1:'#82b3a3', art2:'#c7c3bc', shelf:'#3d4245', items:['#82b3a3','#c7c3bc','#575e61','#e0dcd5'] });
     const dk = grp(W, [-3.4,0,-6.1]), bl = '#3d4245';                // 블랙 우드 데스크 + 통신용 모니터
     put(dk, rbox(2.4,0.1,1.2,0.03), bl, [0,1.1,0]); [-1.1,1.1].forEach(x => put(dk, rbox(0.12,1.08,1.1,0.03), bl, [x,0.54,0]));
     put(dk, rbox(0.85,0.6,0.08,0.03), '#2a2e30', [0,1.62,-0.25]); put(dk, new THREE.PlaneGeometry(0.75,0.5), '#82b3a3', [0,1.62,-0.2], null, null, {unlit:true});
@@ -2829,11 +2850,10 @@ const HROOM = {
     const db = grp(W, [6.0,0,-3.4], 1, -Math.PI/2), dc = '#c7c3bc';   // 미니 라운지 데이베드
     put(db, rbox(2.55,0.55,1.0,0.12), dc, [0,0.35,0], null, null, {rough:0.95}); put(db, rbox(2.55,0.7,0.25,0.12), dc, [0,0.8,-0.4], null, null, {rough:0.95});
     put(db, new THREE.CylinderGeometry(0.2,0.2,0.85,16), '#82b3a3', [-1.05,0.75,0], null, [Math.PI/2,0,0]); put(db, rbox(0.6,0.5,0.18,0.1), '#3d4245', [0.6,0.85,-0.2], null, [0.15,-0.2,0]);
-    K.wallShelf(grp(W,[1.2,3.0,-6.95]), '#3d4245', ['#82b3a3','#c7c3bc','#575e61','#e0dcd5']);
     if (HPH()==='day') homeLamp(W, [0,4.5,0.5], 0.5);
   }
 };
-// 얼굴(눈)만 잠깐 바꾸기 — 꾸민 모습에는 저장 안 함 (state.js 가 원래 눈으로 되돌림)
+// 얼굴(눈)만 잠깐 바꾸기 — 꾸민 모습에는 저장 안 함 (status.js 가 원래 눈으로 되돌림)
 function homeFace(i, eye){ const ch = chars[i]; if (!ch || !ch.built || ch.s.eye === eye) return; ch.s.eye = eye; use(ch); drawFace(); }
 
 /* ================= home: 상황에 따라 누가 보일지 ================= */
@@ -2855,5 +2875,5 @@ requestAnimationFrame(animate);
 setTimeout(() => $('#boot').classList.add('gone'), reduceMotion ? 0 : 1300);
 })();
 </script>
-<script src="state.js?v=1"></script>
+<script src="status.js?v=1"></script>
 </body></html>

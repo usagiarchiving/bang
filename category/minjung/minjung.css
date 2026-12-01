@@ -84,7 +84,7 @@
 .mj-stk { position: absolute; transform: translate(-50%, -50%); }
 .mj-stk img { width: 100%; height: auto; display: block; pointer-events: none; -webkit-user-drag: none; }
 
-/* State 스티커 (누르면 State로) — 위치·크기는 JS가 저장된 배치로 */
+/* Status 스티커 (누르면 Status로) — 위치·크기는 JS가 저장된 배치로 */
 .mj-home {
     position: absolute; z-index: 3; transform: translate(-50%, -50%); padding: 0; border: 0; background: none;
     cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
@@ -1096,7 +1096,7 @@ html.sn-lock, html.sn-lock body { height: 100%; overflow: hidden; overscroll-beh
 .sn-img.land { width: 240px; aspect-ratio: 4 / 3; }
 .sn-imgi { display: block; width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; }
 
-/* State (새집 스티커를 누르면 화면 가득) */
-.mj-state { position: fixed; inset: 0; z-index: 9000; background: #f6eef0; }
-.mj-state iframe { display: block; width: 100%; height: 100%; border: 0; }
-html.mj-state-open, html.mj-state-open body { overflow: hidden; }
+/* Status (새집 스티커를 누르면 화면 가득) */
+.mj-status { position: fixed; inset: 0; z-index: 9000; background: #f6eef0; }
+.mj-status iframe { display: block; width: 100%; height: 100%; border: 0; }
+html.mj-status-open, html.mj-status-open body { overflow: hidden; }

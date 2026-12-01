@@ -1,5 +1,5 @@
 /* ==========================================================================
-   State — Fluffy Poly Pals 화면을 김민정 색(화이트 · 회색빛 핑크)과 갈무리 글꼴로,
+   Status — Fluffy Poly Pals 화면을 김민정 색(화이트 · 회색빛 핑크)과 갈무리 글꼴로,
    무대는 화면 가득, 놀이·꾸미기·상황은 아래에서 올라오는 창(PC는 오른쪽)
    ========================================================================== */
 @font-face { font-family: 'Galmuri11'; src: url('../../../vendor/galmuri/Galmuri11.woff2') format('woff2'); font-weight: 400; font-display: swap; }
@@ -85,7 +85,7 @@ body.home-mode button, body.home-mode input, body.home-mode select { font-family
 .hm-dialog.si .hm-name { background: var(--si-tag); text-shadow: 0 1px 0 var(--si-shadow); }
 .hm-dialog.si .hm-next { color: var(--si-deep); }
 .hm-side {
-  position: fixed; z-index: 10; right: 10px; bottom: calc(104px + env(safe-area-inset-bottom));
+  position: fixed; z-index: 10; right: 10px; bottom: calc(14px + env(safe-area-inset-bottom));
   display: flex; flex-direction: column; gap: 6px;
 }
 .hm-side button {
@@ -197,32 +197,38 @@ body.home-mode button, body.home-mode input, body.home-mode select { font-family
 .hm-row > span.who.si { color: var(--si-deep); }
 .hm-row.si .hm-chips button[aria-pressed="true"] { background: var(--si-tag); border-color: var(--si-tag); text-shadow: 0 1px 0 var(--si-shadow); }
 
-/* ---------------- 위: 상태창 (누가 어디서 뭐 하는지) ---------------- */
+/* ---------------- 위: 상태창 — 날짜 칩과 같은 모양의 칩 한 줄씩 (이름표 | 어디 · 뭐 하는지 · 기분) ---------------- */
 .st-status {
-  position: fixed; z-index: 10; left: 8px; top: calc(46px + env(safe-area-inset-top)); width: min(320px, calc(100vw - 76px));
-  display: flex; flex-direction: column; gap: 1px;
+  position: fixed; z-index: 10; left: 10px; top: calc(46px + env(safe-area-inset-top)); max-width: calc(100vw - 76px);
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
 }
-/* 뒤 칸 없이 글자만: 흰 테두리로 어느 배경에서도 읽히게 */
-.st-status .st-row, .st-status .st-sum {
-  color: #4a4245; text-shadow: 1px 0 0 #fff, -1px 0 0 #fff, 0 1px 0 #fff, 0 -1px 0 #fff, 1px 1px 0 #fff, -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 0 0 6px rgba(255, 255, 255, .9);
+.st-status button {
+  box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; height: 28px; margin: 0;
+  padding: 0 9px 0 0; border-radius: 3px; background: rgba(255, 253, 253, .84); border: 1px solid var(--line2); box-shadow: 0 0 0 2px rgba(255, 255, 255, .45);
+  color: var(--ink); font-family: inherit; text-align: left;
 }
-.st-status button { box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 7px; min-width: 0; width: 100%; margin: 0; border: 0; border-radius: 3px; background: none; color: inherit; font-family: inherit; text-align: left; }
-.st-status button:active { opacity: .7; }
-.st-status .st-sum { padding: 2px 6px; font-size: 11px; }
-.st-auto { margin-left: auto; color: var(--deep); }
-.st-row { padding: 4px 6px; font-size: 13px; }
+.st-status button:active { transform: translateY(1px); }
+.st-status .st-sum { padding: 0 9px; height: 24px; font-family: 'Galmuri9', sans-serif; font-size: 10px; letter-spacing: .3px; }
+.st-auto { font-family: 'Galmuri9', sans-serif; font-size: 9px; color: var(--deep); }
+.st-row { font-size: 12px; }
 .st-row b {
-  text-shadow: none; flex: none; padding: 1px 7px; border-radius: 2px; color: #fff; font-size: 11px; font-weight: 700;
+  flex: none; align-self: stretch; display: inline-flex; align-items: center; padding: 0 8px; border-radius: 2px 0 0 2px; color: #fff; font-size: 11px; font-weight: 700;
   background: var(--tag); text-shadow: 0 1px 0 rgba(214, 120, 150, .45);
 }
 .st-row.si b { background: var(--si-tag); text-shadow: 0 1px 0 var(--si-shadow); }
-.st-where { flex: none; font-size: 12px; font-weight: 700; color: #d77f9c; }
-.st-row.si .st-where { color: #6f9884; }
-.st-row.out .st-where { color: #8f8287; }
+.st-where { flex: none; font-size: 11px; color: var(--deep); }
+.st-row.si .st-where { color: var(--si-deep); }
+.st-row.out { opacity: .78; }
+.st-row.out .st-where { color: var(--muted); }
 .st-act { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st-act.wait { color: var(--muted); animation: stBlink 1.2s steps(2) infinite; }
 @keyframes stBlink { 50% { opacity: .45; } }
-@media (min-width: 760px) { .st-status { left: 16px; top: calc(54px + env(safe-area-inset-top)); width: 340px; } }
+/* 기분 = 상태이상 뱃지 */
+.st-mood { flex: none; font-style: normal; font-family: 'Galmuri9', sans-serif; font-size: 9px; line-height: 1; padding: 3px 5px; border-radius: 2px; border: 1px solid currentColor; }
+.st-mood.m-calm { color: #86ab98; } .st-mood.m-happy { color: #e58aa6; } .st-mood.m-love { color: #e0708f; background: #fdeef3; }
+.st-mood.m-surprised { color: #d49a3a; } .st-mood.m-sleepy { color: #9a8fc0; } .st-mood.m-bored { color: #9a9296; }
+.st-mood.m-sulky { color: #a47ab8; background: #f6effa; } .st-mood.m-tired { color: #8a9aaa; } .st-mood.m-auto { color: var(--muted); }
+@media (min-width: 760px) { .st-status { left: 16px; top: calc(54px + env(safe-area-inset-top)); max-width: 420px; } }
 .home-mode.sheet-open .st-status { display: none; }
 @media (min-width: 760px) { .home-mode.sheet-open .st-status { display: flex; } }
 
@@ -266,18 +272,18 @@ body.home-mode button, body.home-mode input, body.home-mode select { font-family
 
 .hm-ta { height: auto; padding: 8px 10px; line-height: 1.5; resize: vertical; font-family: var(--f-body); }
 
-/* ---------------- 시온 말풍선 (만졌을 때) ---------------- */
+/* ---------------- 시온 말풍선 (만졌을 때) — 꼬리는 가운데 아래 ---------------- */
 .st-bubble {
-  position: fixed; z-index: 12; transform: translate(-50%, -100%); max-width: min(240px, 70vw); padding: 7px 11px; pointer-events: none;
+  position: fixed; z-index: 12; transform: translate(-50%, calc(-100% - 8px)); max-width: min(260px, 74vw); padding: 7px 12px; pointer-events: none;
   background: #fff; border: 1.5px solid var(--si-tag); border-radius: 10px; color: var(--ink); font-size: 12px; line-height: 1.5;
-  box-shadow: 0 3px 10px rgba(90, 135, 112, .18); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  animation: stBub .16s ease-out; transition: opacity .25s;
+  box-shadow: 0 3px 10px rgba(90, 135, 112, .18); animation: stBub .16s ease-out; transition: opacity .25s;
 }
+.st-bubble span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st-bubble::after {
-  content: ''; position: absolute; left: 50%; bottom: -6px; width: 9px; height: 9px; transform: translateX(-50%) rotate(45deg);
+  content: ''; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; transform: translateX(-50%) rotate(45deg);
   background: #fff; border-right: 1.5px solid var(--si-tag); border-bottom: 1.5px solid var(--si-tag);
 }
 .st-bubble.off { opacity: 0; }
 .st-bubble[hidden] { display: none; }
-@keyframes stBub { from { transform: translate(-50%, -90%) scale(.9); opacity: 0; } }
+@keyframes stBub { from { transform: translate(-50%, calc(-100% - 2px)) scale(.9); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .st-bubble { animation: none; } }

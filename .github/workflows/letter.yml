@@ -1,7 +1,7 @@
 # 하시온(내 여보♡) 메시지·편지 (김민정 첫 화면 → 퀘스트 아래 버튼)
 #   - 오늘의 알림(아침) · 점심·저녁·밤·가끔 새벽 선톡: 30분마다 확인해서 랜덤 시각에
 #   - 내가 미리 넣은 일정 5분 전 메시지 (ATracker·하루 종일 제외)
-#   - 내가 보낸 메시지에 답장 / 밤 편지(하루 한 통) / 편지 답글 / State 시온 상태(3번 키부터): 사이트에서 실행
+#   - 내가 보낸 메시지에 답장 / 밤 편지(하루 한 통) / 편지 답글 / Status 시온 상태(3번 키부터): 사이트에서 실행
 # → minjung/letters.json 에 저장
 # 설정: 저장소 Settings → Secrets and variables → Actions → New repository secret
 #   이름: GEMINI_API_KEY      값: AI Studio에서 받은 키 (AQ. 로 시작)
@@ -17,11 +17,11 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'chat = 메시지 답장 · letter = 오늘 편지 · reply = 편지 답글 · message = 시간대 메시지 · receipt = 영수증 한 줄 · state = State 시온 상태'
+        description: 'chat = 메시지 답장 · letter = 오늘 편지 · reply = 편지 답글 · message = 시간대 메시지 · receipt = 영수증 한 줄 · status = Status 시온 상태'
         required: true
         default: chat
         type: choice
-        options: [chat, letter, reply, message, weather, tick, call, aftercall, remind, receipt, state]
+        options: [chat, letter, reply, message, weather, tick, call, aftercall, remind, receipt, status]
       date:
         description: '날짜 (YYYY-MM-DD, 비우면 오늘)'
         required: false
@@ -46,9 +46,9 @@ permissions:
 jobs:
   write:
     runs-on: ubuntu-latest
-    # 통화·State는 따로 줄 서기: 메시지·편지 만드는 동안에도 기다리지 않고 바로
+    # 통화·Status는 따로 줄 서기: 메시지·편지 만드는 동안에도 기다리지 않고 바로
     concurrency:
-      group: letter-${{ (inputs.mode == 'call' || inputs.mode == 'state') && inputs.mode || 'main' }}
+      group: letter-${{ (inputs.mode == 'call' || inputs.mode == 'status') && inputs.mode || 'main' }}
       cancel-in-progress: false
     outputs:
       remind: ${{ steps.make.outputs.remind }}

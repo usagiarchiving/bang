@@ -41,7 +41,7 @@ const DEFAULT_BGS = [
 ];
 const DEFAULT_CHAR = 'minjung/assets/character.webp';
 const DEFAULT_LAYOUT = { mobile: { x: 50, h: 72 }, pc: { x: 50, h: 90 } };   // 캐릭터 가운데 위치(%) · 높이(%)
-// State 스티커(누르면 State): 기본은 오른쪽 아래, 대사창 바로 위. x, y = 가운데(%) · w = 너비(화면 너비의 %)
+// Status 스티커(누르면 Status): 기본은 오른쪽 아래, 대사창 바로 위. x, y = 가운데(%) · w = 너비(화면 너비의 %)
 const DEFAULT_HOME_IMG = 'minjung/assets/home.webp';
 const DEFAULT_HOME = { mobile: { x: 85, y: 72, w: 17 }, pc: { x: 92, y: 85, w: 6.5 } };
 const DEFAULT_STEPS = { morning: ['세안', '토너', '로션', '선크림'], night: ['클렌징', '토너', '세럼', '크림'], etc: ['팩', '각질 케어'], shower: ['샴푸', '트리트먼트', '바디워시', '바디로션'] };
@@ -101,7 +101,7 @@ const WIN = {
     room:      { title: 'Backgrounds', w: 420 },
     lines:     { title: 'Lines',     w: 360 },
     sion:      { title: '내 여보♡',  tabs: ['Message'], w: 390 },
-    bang:      { title: 'BANG',      tabs: ['Profile', 'Prompt', 'AI', 'Memory', 'Log'], w: 430 }
+    bang:      { title: 'BANG',      tabs: ['Profile', 'Prompt', 'Status', 'AI', 'Memory', 'Log'], w: 430 }
 };
 /* 아래 메뉴 / 바탕화면 아이콘 5개 — pick이 있으면 누를 때 작은 고르기 팝업이 먼저 뜸 */
 const NAV = [
@@ -388,7 +388,7 @@ export function init() {
                 ${edit ? '<button class="del" data-sdel="1" aria-label="지우기">✕</button><span class="rz" data-rz="1"></span>' : ''}
             </div>`).join('');
     }
-    // State 스티커: 누르면 State(시온이랑 같이 있는 방). 그림·위치·크기는 꾹 눌러서 바꿈
+    // Status 스티커: 누르면 Status(시온이랑 같이 있는 방). 그림·위치·크기는 꾹 눌러서 바꿈
     const homeImg = () => (S().home && S().home.img) || DEFAULT_HOME_IMG;
     function homeLayout() { return (edit && edit.home) || (S().home && S().home[lay()]) || DEFAULT_HOME[lay()]; }
     function drawHome() {
@@ -456,7 +456,7 @@ export function init() {
                     { label: 'Off', cls: 'main', run: () => save('방 off', d => { d.settings.bg_off = true; }) }, { label: 'Cancel', cls: 'ghost' }]) },
             { label: `Edit layout · ${k}`, run: startEdit },
             { label: 'Add sticker', run: () => { startEdit(); addSticker(); } },
-            { label: 'State sticker', run: homeMenu },
+            { label: 'Status sticker', run: homeMenu },
             { label: 'Change character', run: () => pickFile(changeChar) },
             { label: 'Backgrounds', run: () => openWin('room') },
             { label: 'Cancel', cls: 'ghost' }
@@ -510,27 +510,27 @@ export function init() {
             if (added.length) d.settings.sticker_lib = [...new Set((d.settings.sticker_lib || []).concat(added))];
         }, files);
     }
-    /* ---- State 스티커: 누르면 State / 꾹 → Room → State sticker 에서 그림·위치·크기 ---- */
-    /* State(시온이랑 같이 있는 방): category/minjung/state/ 를 화면 가득 띄움 (같은 사이트라 아래 __mjState 로 기록을 주고받음)
-       저장: settings.state = { look: { g, c } 꾸민 모습·화면, me, meAt, si, mode, map, rules, names } — README 'State' 참고
-       시온 AI 상태는 minjung/letters.json 의 state (letter.yml state → letter.py make_state) */
+    /* ---- Status 스티커: 누르면 Status / 꾹 → Room → Status sticker 에서 그림·위치·크기 ---- */
+    /* Status(시온이랑 같이 있는 방): category/minjung/status/ 를 화면 가득 띄움 (같은 사이트라 아래 __mjStatus 로 기록을 주고받음)
+       저장: settings.status = { look: { g, c } 꾸민 모습·화면, me, meAt, si, mode, map, rules, names } — README 'Status' 참고
+       시온 AI 상태는 minjung/letters.json 의 status (letter.yml status → letter.py make_status) */
     let lookT = 0, lookNext = null;
-    function stateSave(message, fn) {
+    function statusSave(message, fn) {
         if (!window.ghdb.hasToken()) { fn(db); rememberRoom(); return; }   // 토큰이 없으면 이 기기에만
         save(message, fn);
     }
     function flushLook() {
         clearTimeout(lookT);
         const lk = lookNext; lookNext = null;
-        if (!lk || JSON.stringify(lk) === JSON.stringify((S().state || {}).look || null)) return;
-        stateSave('State 꾸미기', d => { d.settings.state = Object.assign({}, d.settings.state || {}, { look: lk }); });
+        if (!lk || JSON.stringify(lk) === JSON.stringify((S().status || {}).look || null)) return;
+        statusSave('Status 꾸미기', d => { d.settings.status = Object.assign({}, d.settings.status || {}, { look: lk }); });
     }
-    const stLocal = fn => { if (!sion.data) sion.data = { letters: {}, chat: [] }; sion.data.state = sion.data.state || {}; fn(sion.data.state); };
-    window.__mjState = {
-        cfg: () => clone(S().state || {}),
-        set: (keep, message) => stateSave(message || 'State 설정', d => {
-            const old = d.settings.state || {};
-            d.settings.state = Object.assign(clone(keep), old.look ? { look: old.look } : {});
+    const stLocal = fn => { if (!sion.data) sion.data = { letters: {}, chat: [] }; sion.data.status = sion.data.status || {}; fn(sion.data.status); };
+    window.__mjStatus = {
+        cfg: () => clone(S().status || {}),
+        set: (keep, message) => statusSave(message || 'Status 설정', d => {
+            const old = d.settings.status || {};
+            d.settings.status = Object.assign(clone(keep), old.look ? { look: old.look } : {});
         }),
         look: lk => { lookNext = lk; clearTimeout(lookT); lookT = setTimeout(flushLook, 2500); },
         myLine: () => { const l = db.lines.slice().sort(byNewest)[0]; return l ? l.text : ''; },
@@ -538,40 +538,41 @@ export function init() {
         place: () => (sion.cfg && sion.cfg.place) || ((localPlace() || {}).p) || null,
         readJSON: (path, fb) => repo.readJSON(path, fb),
         names: () => [((db.profile || []).find(x => x.label === '이름') || {}).value || '김민정', '하시온'],
-        close: closeState,
+        close: closeStatus,
+        moods: () => clone(statusCfg()),
         ai: {
-            get: () => clone((sion.data && sion.data.state) || {}),
+            get: () => clone((sion.data && sion.data.status) || {}),
             local: stLocal,
             // 내 하는 일·시온 지시사항·지금 상황을 letters.json 에 적고
             write: (message, fn) => {
                 stLocal(fn);
-                const mine = clone(sion.data.state);
+                const mine = clone(sion.data.status);
                 return sionCommit(message, cur => {
-                    const st = cur.state = cur.state || {};
+                    const st = cur.status = cur.status || {};
                     ['me', 'ctx'].forEach(k => { if (mine[k]) st[k] = mine[k]; });
                     ['sion_note', 'examples'].forEach(k => { if (mine[k]) st[k] = mine[k]; else delete st[k]; });
                 });
             },
-            // 시온 AI 실행 (GitHub Actions letter.yml state) → 끝나면 새 letters.json 을 받아 둠
-            run: () => sionRun('state'),
+            // 시온 AI 실행 (GitHub Actions letter.yml status) → 끝나면 새 letters.json 을 받아 둠
+            run: () => sionRun('status'),
             hasToken: () => window.ghdb.hasToken()
         }
     };
-    function openState() {
-        if (document.getElementById('mj-state')) return;
+    function openStatus() {
+        if (document.getElementById('mj-status')) return;
         const box = document.createElement('div');
-        box.id = 'mj-state';
-        box.className = 'mj-state';
-        box.innerHTML = '<iframe src="category/minjung/state/index.html?v=1" title="State"></iframe>';
+        box.id = 'mj-status';
+        box.className = 'mj-status';
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=1" title="Status"></iframe>';
         document.body.appendChild(box);
-        document.documentElement.classList.add('mj-state-open');
-        window.addEventListener('hashchange', closeState, { once: true });     // 다른 메뉴로 가면 닫음
+        document.documentElement.classList.add('mj-status-open');
+        window.addEventListener('hashchange', closeStatus, { once: true });     // 다른 메뉴로 가면 닫음
     }
-    function closeState() {
+    function closeStatus() {
         flushLook();
-        const box = document.getElementById('mj-state');
+        const box = document.getElementById('mj-status');
         if (box) box.remove();
-        document.documentElement.classList.remove('mj-state-open');
+        document.documentElement.classList.remove('mj-status-open');
     }
     function homeMenu() {
         const k = lay();
@@ -579,10 +580,10 @@ export function init() {
             { label: `Move / resize · ${k === 'pc' ? 'PC' : 'Mobile'}`, run: startEdit },
             { label: 'Change image', run: chooseHomeImg },
         ];
-        if (S().home.img) items.push({ label: 'Default image', run: () => save('State 스티커 기본 그림', d => { delete d.settings.home.img; }) });
-        items.push({ label: 'Default position & size', run: () => save('State 스티커 위치 기본 (' + k + ')', d => { d.settings.home[k] = Object.assign({}, DEFAULT_HOME[k]); }) });
+        if (S().home.img) items.push({ label: 'Default image', run: () => save('Status 스티커 기본 그림', d => { delete d.settings.home.img; }) });
+        items.push({ label: 'Default position & size', run: () => save('Status 스티커 위치 기본 (' + k + ')', d => { d.settings.home[k] = Object.assign({}, DEFAULT_HOME[k]); }) });
         items.push({ label: 'Cancel', cls: 'ghost' });
-        sheet('State sticker', 'Tap it to open State.', items);
+        sheet('Status sticker', 'Tap it to open Status.', items);
     }
     // 그림 고르기: 내 스티커 모음에서 또는 새로 올리기 (새로 올린 그림은 모음에도 들어가서 나중에 다시 쓸 수 있음)
     function chooseHomeImg() {
@@ -593,7 +594,7 @@ export function init() {
                 toast('uploading…');
                 const { path, sha } = await uploadImage(f, 'stickers', 800, 'image/png');
                 const files = {}; files[path] = sha;
-                save('State 스티커 그림', d => {
+                save('Status 스티커 그림', d => {
                     d.settings.home.img = path;
                     d.settings.sticker_lib = [...new Set((d.settings.sticker_lib || []).concat(path))];
                 }, files);
@@ -603,7 +604,7 @@ export function init() {
         const old = game.querySelector('.mj-ask'); if (old) old.remove();
         const box = document.createElement('div');
         box.className = 'mj-ask';
-        box.innerHTML = `<div class="mj-ask-card"><div class="mj-ask-t">State image</div><div class="mj-ask-s">My stickers (shared with Diary)</div>
+        box.innerHTML = `<div class="mj-ask-card"><div class="mj-ask-t">Status image</div><div class="mj-ask-s">My stickers (shared with Diary)</div>
             <div class="mj-stk-lib">${lib.map(p => `<button data-p="${esc(p)}">${imgTag(p)}</button>`).join('')}</div>
             <div class="mj-ask-list"><button class="main" data-up="1">Upload new</button><button class="ghost">Cancel</button></div></div>`;
         game.appendChild(box);
@@ -611,7 +612,7 @@ export function init() {
             const b = e.target.closest('[data-p]'), up = e.target.closest('[data-up]');
             if (!b && !up && !e.target.closest('.ghost') && e.target.closest('.mj-ask-card')) return;
             box.remove();
-            if (b) { const p = b.dataset.p; save('State 스티커 그림', d => { d.settings.home.img = p; }); }
+            if (b) { const p = b.dataset.p; save('Status 스티커 그림', d => { d.settings.home.img = p; }); }
             if (up) upload();
         });
     }
@@ -770,7 +771,7 @@ export function init() {
     $('mj-hp').addEventListener('click', () => openWin('hp'));
     $('mj-quest').addEventListener('click', () => openWin('quest'));
     $('mj-sion').addEventListener('click', () => openSion('Message'));
-    $('mj-home').addEventListener('click', () => { if (!edit) openState(); });
+    $('mj-home').addEventListener('click', () => { if (!edit) openStatus(); });
     $('mj-noti').addEventListener('click', e => { e.stopPropagation(); if (root.querySelector('.mj-noti-panel')) notiClose(); else notiOpen(); });
 
     /* ---------------- 퀘스트 ---------------- */
@@ -2289,7 +2290,7 @@ export function init() {
     const sionSig = () => {
         const d = sion.data || {}, c = d.chat || [];
         return [c.length, (c[c.length - 1] || {}).id, JSON.stringify((d.calls || []).map(x => [x.status, (x.lines || []).length])),
-            JSON.stringify(Object.keys(d.letters || {}).map(k => (d.letters[k].replies || []).length)), Object.keys(d.briefs || {}).length, (d.state && d.state.sion && d.state.sion.at) || ''].join('|');
+            JSON.stringify(Object.keys(d.letters || {}).map(k => (d.letters[k].replies || []).length)), Object.keys(d.briefs || {}).length, (d.status && d.status.sion && d.status.sion.at) || ''].join('|');
     };
     async function sionFresh(tries) {
         const before = sionSig();
@@ -2706,11 +2707,53 @@ export function init() {
 
     /* ---------------- BANG: 시온의 기억 ---------------- */
     const PROMPT_GROUPS = [
-        ['캐릭터', [['personality', '성격'], ['relationship', '관계'], ['speech', '말투'], ['examples', '말투 예시'], ['rules', '절대 규칙']]],
+        ['캐릭터', [['personality', '성격'], ['relationship', '관계'], ['speech', '말투'], ['examples', '말투 예시'], ['msgex', '시간대·상황별 대사 예시 (메시지·알림)'], ['rules', '절대 규칙']]],
         ['쓰는 법', [['writing', '메시지·편지 공통 규칙'], ['photo', '사진 보내기']]],
         ['상황별', [['morning', '아침 (오늘의 알림)'], ['proactive', '선톡 공통'], ['lunch', '점심 선톡'], ['evening', '저녁 선톡'], ['night', '밤 선톡'], ['dawn', '새벽 선톡 (가끔)'], ['trip', '여행·캠핑 중 (같이 안 있음)'], ['tripam', '여행·캠핑 날 아침 선톡'], ['chat', '내 메시지에 답장'], ['callmsg', '시온이 전화 걸기 (언제)'], ['call', '전화 통화 말투'], ['letter', '밤 편지'], ['reply', '편지 답글']]]
     ];
-    const pval = (st, k) => st.pd && st.pd[k] != null ? st.pd[k] : ((sion.cfg && sion.cfg.prompt) || {})[k] || '';
+    // 비어 있으면 쓰는 기본값 (letter.py PROMPT_DEFAULTS 와 같게)
+    const PROMPT_DEF = { msgex: '[기상 시간 / 08:00] 일어났어요, 여보? ……나는 더 잘 건데. 이리 와서 같이 자요.\n[식사 시간 / 12:00] 배고프다……. 뭐 맛있는 거 없어요? 당신이 직접 먹여주는 걸로.\n[임무 복귀 시간 / 18:00] 이제 왔네요. 늦었잖아. ……오늘 하루 종일, 당신 생각만 했는데.\n[취침 시간 / 23:00] 졸리다. ……이리 와요.\n[연락을 안 볼 때] 보고 싶은데. / 그만하고 나랑 놀아줘요.' };
+    const pval = (st, k) => st.pd && st.pd[k] != null ? st.pd[k] : ((sion.cfg && sion.cfg.prompt) || {})[k] || PROMPT_DEF[k] || '';
+    /* Status(시온이랑 같이 있는 방) — 게임처럼 정해 둔 기분(상태이상)마다 눈·몸짓·만졌을 때 대사. AI는 기분 이름만 고름 (minjung/sion.json 의 status) */
+    const STATUS_MOODS = [['calm', '평온'], ['happy', '기분 좋음'], ['love', '애정'], ['surprised', '놀람'], ['sleepy', '졸림'], ['bored', '지루함'], ['sulky', '삐짐'], ['tired', '피곤']];
+    const STATUS_DEF = {
+        touch: {
+            calm: ['…….', '조금만 더 그렇게 해줘요. 얌전히 있을 테니까.', '……왜요.', '그렇게 계속 쓰다듬으면, 잠들어버릴지도 몰라요.'],
+            happy: ['간지러운데……. 더 해봐요, 어디까지 할 건지 궁금하니까.', '……간지러워요. 계속하면, 나도 당신 똑같이 해줄 건데.', '당신 손, 작고 따뜻해서 좋네요.', '내가 그렇게 좋아요?'],
+            love: ['……손 차갑네요, 여보.', '그냥 이대로 계속 안고 있어요.', '이리 와서 안겨요.', '사랑해요. ……됐죠?', '내 얼굴, 그렇게 뚫어지게 보면…… 키스하고 싶어지는데.', '……유혹하는 거예요?', '거긴 왜 만져요. ……자꾸 그러면, 나쁜 짓 하고 싶어지는데.'],
+            surprised: ['……손 차갑네요, 여보.', '……왜요.', '내가 그렇게 좋아요?'],
+            sleepy: ['그렇게 계속 쓰다듬으면, 잠들어버릴지도 몰라요.', '…….', '조금만 더 그렇게 해줘요. 얌전히 있을 테니까.'],
+            bored: ['……왜요.', '…….', '그만하고 나랑 놀아줘요.'],
+            sulky: ['자꾸 만지면…… 머리 망가져요.', '간지러우니까 그만.', '……왜요.'],
+            tired: ['그냥 이대로 계속 안고 있어요.', '…….', '조금만 더 그렇게 해줘요. 얌전히 있을 테니까.']
+        },
+        time: '08:00 일어났어요, 여보? ……나는 더 잘 건데. 이리 와서 같이 자요.\n12:00 배고프다……. 뭐 맛있는 거 없어요? 당신이 직접 먹여주는 걸로.\n18:00 이제 왔네요. 늦었잖아. ……오늘 하루 종일, 당신 생각만 했는데.\n23:00 졸리다. ……이리 와요.'
+    };
+    const statusCfg = () => {
+        const c = (sion.cfg && sion.cfg.status) || {}, touch = {};
+        STATUS_MOODS.forEach(([k]) => { const v = c.touch && c.touch[k]; touch[k] = Array.isArray(v) && v.length ? v : STATUS_DEF.touch[k]; });
+        return { touch, time: c.time != null && String(c.time).trim() ? String(c.time) : STATUS_DEF.time };
+    };
+    const sval = (st, k) => {
+        if (st.pd && st.pd['~' + k] != null) return st.pd['~' + k];
+        const c = statusCfg();
+        return k === 'time' ? c.time : (c.touch[k.slice(6)] || []).join('\n');
+    };
+    function bangStatusView(st) {
+        const sel = (k, opts) => `<select data-bf="%${k}">${opts.map(([v, l]) => `<option value="${v}"${aval(st, k) === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+        return `<p class="bg-info">김민정 → 새집 스티커 → Status. 시온이 지금 뭘 하는지·한마디·기분은 AI가 정하고, 기분마다 눈·몸짓·만졌을 때 대사는 여기 적은 대로 바로 나와요(AI를 부르지 않아 빨라요).</p>
+            <div class="bg-group">AI</div>
+            <div class="bg-pf bg-ai">
+                <label><span>생각 단계</span>${sel('think_status', [['low', '낮음 · 빠름'], ['medium', '보통'], ['high', '높음 · 느림']])}</label>
+                <label><span>키</span>${sel('status_key', [['1', '1번'], ['2', '2번'], ['3', '3번'], ['4', '4번']])}<em>부터</em></label>
+            </div>
+            <div class="mj-sec">Status 대사 예시 (말투 참고)</div>
+            <div class="mj-form"><textarea data-bf="status" rows="6" placeholder="비우면 Prompt 탭의 말투 예시만 써요">${esc(pval(st, 'status'))}</textarea></div>
+            <div class="mj-sec">들어올 때 시간대 대사 (한 줄에 하나: 시각 대사)</div>
+            <div class="mj-form"><textarea data-bf="~time" rows="5">${esc(sval(st, 'time'))}</textarea></div>
+            <div class="bg-group">만졌을 때 대사 (기분별 · 한 줄에 하나 · 랜덤)</div>
+            ${STATUS_MOODS.map(([k, l]) => `<div class="mj-sec">${l}</div><div class="mj-form"><textarea data-bf="~touch.${k}" rows="4">${esc(sval(st, 'touch.' + k))}</textarea></div>`).join('')}`;
+    }
     const fval = (st, k) => st.pd && st.pd['@' + k] != null ? st.pd['@' + k] : (sion.cfg || {})[k] || '';
     function bangView(st) {
         if (!sion.data || !sion.cfg) return empty('불러오는 중…');
@@ -2737,6 +2780,7 @@ export function init() {
                     <div class="mj-form"><textarea data-bf="${k}" rows="${k === 'examples' ? 18 : ['profile', 'personality', 'relationship', 'writing', 'rules'].includes(k) ? 12 : 6}">${esc(pval(st, k))}</textarea></div>`).join('')).join('') + saveBar;
         }
         if (st.tab === 'AI') return bangAiView(st) + saveBar;
+        if (st.tab === 'Status') return bangStatusView(st) + saveBar;
         const m = sion.data.memory || {}, every = sion.cfg.memory_every || 3;
         if (st.tab === 'Log') {
             const log = (sion.data.memory_log || []).slice().reverse();
@@ -2751,7 +2795,7 @@ export function init() {
                 ${st.mdraft != null ? '<button class="mj-btn ghost" data-act="bg-reset">Cancel</button>' : ''}<button class="mj-btn" data-act="bg-save">Save</button></div>`;
     }
     // AI 칸: 생각 단계 · 모델 · 한도 · 선톡 켜기/끄기 (minjung/sion.json 의 ai · models · max_*)
-    const AI_DEF = { think_chat: 'high', think_proactive: 'high', think_letter: 'high', think_call: 'medium', call_key: '4',
+    const AI_DEF = { think_chat: 'high', think_proactive: 'high', think_letter: 'high', think_call: 'medium', call_key: '4', think_status: 'medium', status_key: '3',
         slot_lunch: 'on', slot_evening: 'on', slot_night: 'on', slot_dawn: 'on', slot_trip: 'on', slot_remind: 'on', dawn_chance: '25', remind_min: '5' };
     const aval = (st, k) => st.pd && st.pd['%' + k] != null ? st.pd['%' + k] : String(((sion.cfg || {}).ai || {})[k] ?? AI_DEF[k]);
     const mval = (st, k) => st.pd && st.pd['#' + k] != null ? st.pd['#' + k] : (((sion.cfg || {}).models || {})[k] || []).join('\n');
@@ -2796,6 +2840,11 @@ export function init() {
                 if (k[0] === '%') (c.ai = c.ai || {})[k.slice(1)] = v;
                 else if (k[0] === '#') { const list = v.split(/\s*\n\s*/).filter(Boolean); if (list.length) (c.models = c.models || {})[k.slice(1)] = list; }
                 else if (k[0] === '@') c[k.slice(1)] = /^\d+$/.test(v) ? Number(v) : v;
+                else if (k[0] === '~') {   // Status: 시간대 대사 · 기분별 만졌을 때 대사
+                    c.status = c.status || {};
+                    if (k === '~time') c.status.time = v;
+                    else (c.status.touch = c.status.touch || {})[k.slice(7)] = v.split(/\s*\n\s*/).map(x => x.trim()).filter(Boolean);
+                }
                 else c.prompt[k] = v;
             });
             if (extra) extra(c);
