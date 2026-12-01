@@ -732,7 +732,7 @@
       return;
     }
     if (card.kind === 'tedit') {
-      el.innerHTML = head(short(n.mj), '보낸 말 고치기') + `
+      el.innerHTML = head('대화', '고치기') + `
         <label class="st-f col"><span>*OOC: …* 는 여기서만 보여요</span><textarea class="st-in" id="stTedit" rows="4" maxlength="600">${esc(card.text || '')}</textarea></label>
         <div class="st-btns"><button class="st-btn ghost" type="button" data-x>닫기</button><button class="st-btn main" type="button" data-tedit-save>저장</button></div>`;
       return;
@@ -832,9 +832,7 @@
       if (e.target.closest('[data-tedit-save]')) {
         const t = ($('#stTedit').value || '').trim(), id = card.id; if (!t) return;
         closeCard();
-        const fix = st => { (st.talk || []).forEach(r => { if (r.id === id) { r.text = t; r.edited = new Date().toISOString(); } }); };
-        if (P.ai.hasToken()) P.ai.write('Status: 대화 고침', fix).then(() => { if (openSheet === 'talk') drawTalk(); }).catch(er => console.warn(er)); else P.ai.local(fix);
-        if (openSheet === 'talk') drawTalk();
+        talkFix(st => { (st.talk || []).forEach(r => { if (r.id === id) { r.text = t; r.edited = new Date().toISOString(); } }); }, 'Status: 대화 고침');
       }
       return;
     }
@@ -1141,12 +1139,13 @@
       if (sep) prev = '';
       lastDay = day;
       const me = r.from === 'me', who = me ? 'mj' : 'si';
-      if (r.kind === 'act') { prev = ''; return `${sep}<p class="st-talk-act ${who}"><b>${me ? '🐰' : '🐱'}</b>${esc(r.text || '')}<span>${hm(d)}</span></p>`; }
+      if (r.kind === 'act') { prev = ''; return `${sep}<p class="st-talk-act ${who}" data-tid="${esc(r.id)}"><b>${me ? '🐰' : '🐱'}</b>${esc(r.text || '')}<span>${hm(d)}</span></p>`; }
       const first = prev !== who; prev = who;
-      if (r.kind === 'line') return `${sep}<div class="st-talk-row mj${first ? ' first' : ''}"><p class="st-talk-b line"><b>🐰 한 줄</b>${esc(r.text || '')}</p><span class="st-talk-t">${hm(d)}</span></div>`;
+      const heart = r.fav ? '<i class="st-heart">♥</i>' : '';
+      if (r.kind === 'line') return `${sep}<div class="st-talk-row mj${first ? ' first' : ''}" data-tid="${esc(r.id)}"><p class="st-talk-b line"><b>🐰 한 줄</b>${esc(r.text || '')}</p>${heart}<span class="st-talk-t">${hm(d)}</span></div>`;
       const shown = noOoc(r.text);
       if (!shown) { prev = prev === who ? who : ''; return sep; }   // OOC 만 있는 말은 안 보임
-      return `${sep}<div class="st-talk-row ${who}${first ? ' first' : ''}"${me ? ` data-tedit="${esc(r.id)}"` : ''}><p class="st-talk-b">${esc(shown)}</p><span class="st-talk-t">${hm(d)}</span></div>`;
+      return `${sep}<div class="st-talk-row ${who}${first ? ' first' : ''}" data-tid="${esc(r.id)}"><p class="st-talk-b">${esc(shown)}</p>${heart}<span class="st-talk-t">${hm(d)}</span></div>`;
     }).join('') + (thinking ? `<div class="st-talk-row si${prev !== 'si' ? ' first' : ''}"><p class="st-talk-b wait">…</p></div>` : '');
     box.classList.add('kt');   // 카톡 테마 (김민정 → 하시온 메시지처럼)
     box.innerHTML = `<div class="hm-sheet-h"><b>대화</b><span class="hm-sp"></span><button class="hm-x" type="button" aria-label="닫기">${X_ICON}</button></div>
@@ -1158,10 +1157,17 @@
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover: hover)').matches) { e.preventDefault(); sendTalk(); } });
     box.querySelector('form').addEventListener('submit', e => { e.preventDefault(); sendTalk(); });
     box.querySelector('[data-actsend]').addEventListener('click', () => sendTalk(true));
-    nl.addEventListener('click', e => {   // 내 말 누르면 고치기 (OOC 도 여기서 보임)
-      const r = e.target.closest('[data-tedit]'); if (!r) return;
-      const row = (ai().talk || []).find(x => x.id === r.dataset.tedit); if (row) openExtra('tedit', { id: row.id, text: row.text || '' });
+    // 김민정 메시지처럼: 두 번 누르기 → 수정 · 하트 · 삭제 (OOC 는 수정에서만 보임)
+    let lastTap = null;
+    nl.addEventListener('pointerup', e => {
+      const el = e.target.closest('[data-tid]'); if (!el) { lastTap = null; return; }
+      const now = Date.now();
+      if (lastTap && lastTap.el === el && now - lastTap.t < 380 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 24) {
+        lastTap = null; try { const sl = getSelection(); if (sl) sl.removeAllRanges(); } catch (er) {}
+        talkMenu(el);
+      } else lastTap = { el, t: now, x: e.clientX, y: e.clientY };
     });
+    nl.addEventListener('dblclick', e => e.preventDefault());
     if (jump || keep) nl.scrollTop = nl.scrollHeight;
   }
   function logTalk(kind, text, msg) {
@@ -1174,6 +1180,31 @@
   // *행동지문* (또는 * 버튼으로 통째로) → 민정 '하는 중' 메모 (etc. 태그, 보이는 건 메모만) · *OOC: …* 는 이번 답에만 따르는 지시 (안 보임)
   const OOC_RE = /\*\s*OOC\s*[:：][\s\S]*?\*/gi;
   const noOoc = t => String(t || '').replace(OOC_RE, ' ').replace(/[ \t]{2,}/g, ' ').trim();
+  function talkFix(fn, msg) {
+    if (!P || !P.ai) return;
+    const go = st => { fn(st); };
+    if (P.ai.hasToken()) P.ai.write(msg, go).then(() => { if (openSheet === 'talk') drawTalk(); }).catch(er => console.warn(er)); else P.ai.local(go);
+    if (openSheet === 'talk') drawTalk();
+  }
+  let pickEl = null;
+  function closePick() { if (pickEl) { pickEl.remove(); pickEl = null; } }
+  function talkMenu(el) {
+    const id = el.dataset.tid, row = (ai().talk || []).find(x => x.id === id); if (!row) return;
+    if (navigator.vibrate) try { navigator.vibrate(10); } catch (er) {}
+    const items = [];
+    if (row.kind !== 'act') items.push(['수정', () => openExtra('tedit', { id, text: row.text || '' })]);
+    if (row.kind !== 'act') items.push([row.fav ? '하트 빼기' : '하트', () => talkFix(st => { (st.talk || []).forEach(r => { if (r.id === id) { r.fav = !r.fav || undefined; r.edited = new Date().toISOString(); } }); }, 'Status: 대화 하트')]);
+    items.push(['삭제', () => { if (!confirm('이 기록을 지울까요?')) return; talkFix(st => { st.talk = (st.talk || []).filter(r => r.id !== id); st.talkDel = (st.talkDel || []).concat(id); }, 'Status: 대화 삭제'); }]);
+    closePick();
+    pickEl = document.createElement('div');
+    pickEl.className = 'st-pick-bg';
+    pickEl.innerHTML = `<div class="st-pick">${items.map(([l], i) => `<button type="button" data-i="${i}">${l}</button>`).join('')}</div>`;
+    document.body.appendChild(pickEl);
+    const box = pickEl.querySelector('.st-pick'), a = el.getBoundingClientRect(), bw = box.offsetWidth, bh = box.offsetHeight;
+    box.style.left = Math.max(8, Math.min(innerWidth - bw - 8, (el.classList.contains('mj') ? a.right - bw : a.left))) + 'px';
+    box.style.top = (a.top - bh - 6 > 8 ? a.top - bh - 6 : Math.min(innerHeight - bh - 8, a.bottom + 6)) + 'px';
+    pickEl.addEventListener('click', e => { const b = e.target.closest('[data-i]'); closePick(); if (b) items[+b.dataset.i][1](); });
+  }
   function sendTalk(asAct) {
     let text = talkDraft.trim();
     if (!text || thinking) return;
