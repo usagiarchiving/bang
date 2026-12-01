@@ -291,10 +291,13 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
   <span class="hm-chip" id="hmChip"></span>
 </div>
 <section class="st-status" id="stStatus" aria-label="상태"></section>
-<nav class="hm-side" aria-label="홈 메뉴">
-  <button type="button" data-open="sit"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 10 4l7 5.5V16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M8 17v-4h4v4"/></svg><span>상황</span></button>
-  <button type="button" data-open="play"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M10 3l2 4.3 4.7.6-3.4 3.2.9 4.6L10 13.4l-4.2 2.3.9-4.6-3.4-3.2L8 7.3z"/></svg><span>놀이</span></button>
-  <button type="button" data-open="dress"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M7 3 3 5.5l1.8 3L6 8v9h8V8l1.2.5L17 5.5 13 3a3 3 0 0 1-6 0z"/></svg><span>꾸미기</span></button>
+<nav class="hm-side" aria-label="메뉴">
+  <div class="hm-menu-list" id="hmMenuList" hidden>
+    <button type="button" data-open="sit">상황</button>
+    <button type="button" data-open="play">놀이</button>
+    <button type="button" data-open="dress">꾸미기</button>
+  </div>
+  <button type="button" class="hm-menu-btn" id="hmMenuBtn" aria-expanded="false">MENU</button>
 </nav>
 <div class="hm-bottom">
   <button class="hm-dialog" id="hmDialog" type="button"><span class="hm-name" id="hmName"></span><span class="hm-say" id="hmSay"></span><span class="hm-next">▼</span></button>
@@ -2766,7 +2769,7 @@ function homeAglaonema(W, p, k){
 function homeWall(base, low){
   const tris = [], Z = -7.2;
   const quad = (x0,y0,x1,y1,z,c) => tris.push([[x0,y0,z],[x1,y0,z],[x1,y1,z],c],[[x0,y0,z],[x1,y1,z],[x0,y1,z],c]);
-  for (let x=-24; x<24; x+=2.4) quad(x, 0.16, x+2.4, 12, Z, shade(base, 0.97+rand()*0.05));
+  quad(-24, 0.16, 24, 12, Z, shade(base, 1));   // 한 장으로 (판 사이 줄 없음)
   quad(-24, 0, 24, 0.16, Z+0.08, shade(low, 0.85));
   return triMesh(tris);
 }

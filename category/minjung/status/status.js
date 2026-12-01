@@ -376,7 +376,7 @@
   }
   // 리액션: 표정 3초 + 몸짓 + 머리 위 기호
   // depth 0 = 먼저 한 쪽, 1 = 받아침, 2 = (민정이 먼저 했을 때) 민정이 웃으며 한 번 더
-  function react(who, name, depth) {
+  function react(who, name, depth, auto) {
     depth = depth || 0;
     const r = REACT_BY[name]; if (!r || !H) return;
     const [, face0, motion, icon, opt] = r;
@@ -386,7 +386,7 @@
     faceTemp[who] = face; applyFaces();
     clearTimeout(faceT[who]); faceT[who] = setTimeout(() => { faceTemp[who] = null; applyFaces(); }, 3200);
     if (motion) play(motion, who);
-    emote(who, icon, name);
+    if (!auto) emote(who, icon, name);   // 자동 리액션은 태그 없이
     // 상대가 받아침 (둘 다 보일 때, 받아치기로 시작된 건 다시 안 받아침)
     const other = who === SI ? MJ : SI, resp = RESPOND[name] && RESPOND[name][other === SI ? 'si' : 'mj'];
     const allowed = (w, nm) => REACT_BY[nm] && !(REACT_BY[nm][4] && REACT_BY[nm][4].only && REACT_BY[nm][4].only !== (w === SI ? 'si' : 'mj'));
@@ -394,10 +394,10 @@
     if (depth === 0) {
       // 받아치기 표에 없으면 성격대로 기본 받아침 (시온은 끄덕·까딱, 민정은 싱글벙글·응?)
       const r2 = resp || (other === SI ? pick(['까딱', '끄덕끄덕', '씨익']) : pick(['싱글벙글', '응?', '해피']));
-      if (allowed(other, r2)) setTimeout(() => react(other, r2, 1), 900);
+      if (allowed(other, r2)) setTimeout(() => react(other, r2, 1, auto), 900);
     } else if (depth === 1 && who === SI) {
       // 민정이 먼저 했고 시온이 받아쳤으면, 민정은 보통 웃는 얼굴로 한 번 더
-      setTimeout(() => react(MJ, pick(['싱글벙글', '해피', '웃기']), 2), 1100);
+      setTimeout(() => react(MJ, pick(['싱글벙글', '해피', '웃기']), 2, auto), 1100);
     }
   }
   let lastTouch = '';
@@ -407,8 +407,7 @@
     let line = pick(pool); if (pool.length > 1 && line === lastTouch) line = pick(pool.filter(x => x !== lastTouch));
     lastTouch = line;
     const t = line.replace(/[(（][^)）]*[)）]/g, '').trim() || '…';
-    bubble(t);
-    say(names().si, t, SI);
+    bubble(t);           // 위 말풍선만 (메인 대사창은 그대로)
     play('tilt', SI);
   }
   window.HOME_TAP = i => {
@@ -423,7 +422,7 @@
     applyFaces();
     if (sio.at && sio.at !== lastMoodAt) { lastMoodAt = sio.at; setTimeout(() => play(MOODS[mood()].enter), 600); }
   }
-  // 자동 리액션 (상황 창에서 끄기): 30~60초마다, 둘이 있으면 40% 확률로 한 명이 먼저 하고 상대가 받아침
+  // 자동 리액션 (상황 창에서 끄기): 50~100초마다, 둘이 있으면 40% 확률로 한 명이 먼저 하고 상대가 받아침
   const SI_AUTO = { calm: ['까딱', '끄덕끄덕', '응?', '씨익'], happy: ['해피', '박수', '안녕!'], love: ['러브', '씨익'], surprised: ['깜짝', '응?'],
     sleepy: ['하품', '쿨쿨'], bored: ['고민', '한숨', '왁!', '겁주기'], sulky: ['한숨', '머뭇'], tired: ['하품', '한숨'] };
   function mjAuto(s) {
@@ -435,16 +434,16 @@
     return ['안녕!', '해피', '응?', '싱글벙글', '왁!'].concat(s.ph === 'night' ? ['하품'] : []);
   }
   function idleLoop() {
-    setTimeout(idleLoop, 30000 + Math.random() * 30000);
+    setTimeout(idleLoop, 50000 + Math.random() * 50000);
     if (!H || openSheet || !$('#stPop').hidden || document.hidden) return;
     const s = situation();
-    if (s.mode === 'sleep') { if (s.inSi && Math.random() < 0.3) react(SI, '쿨쿨', 1); return; }
+    if (s.mode === 'sleep') { if (s.inSi && Math.random() < 0.3) react(SI, '쿨쿨', 1, true); return; }
     if (cfg.autoReact !== false && Math.random() < 0.4) {
       const both = s.inSi && s.inMj;
       const who = both ? (Math.random() < 0.6 ? SI : MJ) : s.inSi ? SI : s.inMj ? MJ : -1;
       if (who < 0) return;
       const name = pick(who === SI ? SI_AUTO[mood()] : mjAuto(s));
-      return react(who, name, both ? 0 : 1);      // 혼자면 받아칠 사람 없음
+      return react(who, name, both ? 0 : 1, true);      // 혼자면 받아칠 사람 없음
     }
     if (s.inSi) play(pick(MOODS[mood()].idle));
   }
@@ -823,7 +822,10 @@
     if (wasDress) { dressing = false; if (!quiet) apply(); else if (H) { const s = situation(); H.presence(s.inSi, s.inMj); applyFaces(); } }
     setTimeout(placeDialog, 30);
   }
-  document.querySelector('.hm-side').addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b && SHEETS[b.dataset.open]) showSheet(b.dataset.open); });
+  const menuList = $('#hmMenuList'), menuBtn = $('#hmMenuBtn');
+  const setMenu = open => { menuList.hidden = !open; menuBtn.setAttribute('aria-expanded', String(open)); menuBtn.classList.toggle('on', open); };
+  menuBtn.addEventListener('click', () => setMenu(menuList.hidden));
+  menuList.addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b && SHEETS[b.dataset.open]) { setMenu(false); showSheet(b.dataset.open); } });
 
   /* ---------------- 상황 창 ---------------- */
   function chips(name, opts, cur) {
@@ -844,7 +846,7 @@
       <div class="hm-row"><span>방</span><div>${chips('byAct', [['on', '하는 일에 맞춰'], ['off', '상황별 배경대로']], cfg.byAct === false ? 'off' : 'on')}
         <p class="hm-why">숙면 → 침실, 공부·작업·독서 → 서재, etc.에 요리·밥 → 부엌 (집에 있을 때)</p></div></div>
       <div class="hm-row"><span>리액션</span><div>${chips('autoReact', [['on', '자동으로'], ['off', '끄기']], cfg.autoReact === false ? 'off' : 'on')}
-        <p class="hm-why">30~60초마다 기분·하는 일에 맞춰 리액션하고, 둘이 있으면 서로 받아쳐요.</p></div></div>
+        <p class="hm-why">50~100초마다 기분·하는 일에 맞춰 리액션하고, 둘이 있으면 서로 받아쳐요 (태그 없이).</p></div></div>
       <p class="hm-h">상황별 배경</p>
       <div class="hm-map">${SITS.map(([k, l]) => `<label class="${k === s.key ? 'now' : ''}" for="hm-map-${k}">${esc(l)}${k === s.key ? ' · 지금' : ''}</label>
         <select id="hm-map-${k}" data-map="${k}">${BG.map(([v, nm]) => `<option value="${v}"${v === map[k] ? ' selected' : ''}>${esc(nm)}</option>`).join('')}</select>`).join('')}</div>

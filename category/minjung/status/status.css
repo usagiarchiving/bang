@@ -527,3 +527,20 @@ body.loading .st-sumline, .home-mode.sheet-open .st-sumline { visibility: hidden
   .home-mode .st-loc { bottom: calc(38px + env(safe-area-inset-bottom)); left: 18px; }
   .home-mode .hm-side { bottom: calc(38px + env(safe-area-inset-bottom)); right: 18px; }
 }
+
+/* 날짜 밑 작은 줄: 알약 없이 검은 글씨만 */
+.st-sumline { padding: 0; border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: #2e2629; text-shadow: none; }
+/* 메인 대사 이름표 1px 크게 */
+.home-mode .hm-name { font-size: 11px; }
+/* MENU: 글자만, 누르면 위로 상황·놀이·꾸미기 */
+.home-mode .hm-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; top: auto; transform: none; }
+.home-mode .hm-side button, .home-mode .hm-side button.on {
+  width: auto; height: auto; padding: 4px 2px; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none; cursor: pointer;
+  font-family: 'Galmuri11', sans-serif; font-size: 12px; color: #2e2629; text-shadow: 0 0 3px rgba(255, 255, 255, .9), 0 0 6px rgba(255, 255, 255, .7);
+}
+.home-mode .hm-menu-btn { font-weight: 700; letter-spacing: .12em; }
+.home-mode .hm-menu-btn.on { color: #b0708a; }
+.hm-menu-list { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.hm-menu-list[hidden] { display: none; }
+@media (min-width: 760px) { .home-mode .hm-side { top: auto; bottom: calc(22px + env(safe-area-inset-bottom)); transform: none; } }
