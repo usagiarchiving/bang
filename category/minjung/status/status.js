@@ -710,10 +710,10 @@
     if (card.kind === 'loc') {
       const cur = s.ms.manual ? placeOf(cfg.me) : 'auto', list = places();
       el.innerHTML = head(short(n.mj), '지금 어디?') + (card.edit ? `
-        <div class="st-f col"><span>위치 목록 (집은 지울 수 없어요)</span>
-          <div class="st-places">${list.map((p, i) => `<div class="st-prow"><input class="st-in" data-pi="${i}" value="${esc(p)}"${p === '집' ? ' readonly' : ''} maxlength="12">${p === '집' ? '<span class="st-pfix">고정</span>' : `<button type="button" class="st-pdel" data-pdel="${i}" aria-label="지우기">${X_ICON}</button>`}</div>`).join('')}</div>
-          <div class="st-prow"><input class="st-in" id="stPnew" placeholder="새 위치 (예: 카페)" maxlength="12"><button type="button" class="st-btn main st-padd" data-padd>추가</button></div></div>
-        <div class="st-btns"><button class="st-btn ghost" type="button" data-pdefault>기본으로</button><button class="st-btn main" type="button" data-pdone>다 했어요</button></div>` : `
+        <div class="st-f col"><span>위치 목록 (집은 지울 수 없어요 · ⋮⋮ 꾹 눌러서 옮기기)</span>
+          <div class="st-places" data-list="p">${card.pdraft.map((p, i) => `<div class="st-prow"><span class="st-grip" data-grip aria-label="꾹 눌러서 옮기기">⋮⋮</span><input class="st-in" data-pi="${i}" value="${esc(p.v)}"${p.v === '집' ? ' readonly' : ''} maxlength="12">${p.v === '집' ? '<span class="st-pfix">고정</span>' : `<button type="button" class="st-pdel" data-pdel="${i}" aria-label="지우기">${X_ICON}</button>`}</div>`).join('')}</div>
+          <div class="st-prow st-addrow"><input class="st-in" id="stPnew" placeholder="새 위치 (예: 카페)" maxlength="12"><button type="button" class="st-btn main st-padd" data-padd>추가</button></div></div>
+        <div class="st-btns"><button class="st-btn ghost" type="button" data-pdefault>기본으로</button><button class="st-btn main" type="button" data-pdone>저장</button></div>` : `
         <div class="st-f col"><div class="st-seg st-locs">${[['auto', '자동']].concat(list.map(p => [p, p])).map(([v, l]) => `<button type="button" data-loc="${esc(v)}" aria-pressed="${v === cur}">${esc(l)}</button>`).join('')}</div>
           <div class="st-seg st-with-seg"><button type="button" data-with aria-pressed="${withOn()}">시온이랑 함께</button></div>
           <p class="st-hint">${s.ms.manual ? hm(s.ms.t0) + '에 고름' : '자동은 집'}</p></div>
@@ -757,22 +757,21 @@
       return;
     }
     if (card.who === MJ && card.aedit) {
-      const list = actList().filter(a => a !== 'etc.');
       el.innerHTML = head(short(n.mj), '하는 일 목록') + `
-        <div class="st-f col"><div class="st-places">${list.map((a, i) => `<div class="st-prow"><input class="st-in" data-ai="${i}" value="${esc(a)}"${a === '숙면' ? ' readonly' : ''} maxlength="12">${a === '숙면' ? '<span class="st-pfix">고정</span>' : `<button type="button" class="st-pdel" data-adel="${i}" aria-label="지우기">${X_ICON}</button>`}</div>`).join('')}</div>
-          <div class="st-prow"><input class="st-in" id="stAnew" maxlength="12"><button type="button" class="st-btn main st-padd" data-aadd>추가</button></div></div>
-        <div class="st-btns"><button class="st-btn ghost" type="button" data-adefault>기본으로</button><button class="st-btn main" type="button" data-adone>다 했어요</button></div>`;
+        <div class="st-f col"><span>⋮⋮ 꾹 눌러서 옮기기</span><div class="st-places" data-list="a">${card.adraft.map((a, i) => `<div class="st-prow"><span class="st-grip" data-grip aria-label="꾹 눌러서 옮기기">⋮⋮</span><input class="st-in" data-ai="${i}" value="${esc(a.v)}"${a.v === '숙면' ? ' readonly' : ''} maxlength="12">${a.v === '숙면' ? '<span class="st-pfix">고정</span>' : `<button type="button" class="st-pdel" data-adel="${i}" aria-label="지우기">${X_ICON}</button>`}</div>`).join('')}</div>
+          <div class="st-prow st-addrow"><input class="st-in" id="stAnew" maxlength="12"><button type="button" class="st-btn main st-padd" data-aadd>추가</button></div></div>
+        <div class="st-btns"><button class="st-btn ghost" type="button" data-adefault>기본으로</button><button class="st-btn main" type="button" data-adone>저장</button></div>`;
       return;
     }
     if (card.who === MJ) {
       const fCur = mjManual() || 'auto';
       el.innerHTML = head(short(n.mj), '지금 뭐 해?') + `
         <div class="st-f col"><span>표정 (고르면 1시간 유지${fCur !== 'auto' ? ' · ' + hm(Date.parse(cfg.mjFaceAt) + FACE_HOLD) + '까지' : ''})</span>${seg('face', MJ_FACES, fCur)}</div>
-        <div class="st-f col"><span>하는 일 (여러 개)</span><div class="st-chips">${actList().map(a => `<button type="button" data-act="${esc(a)}" aria-pressed="${card.acts.has(a)}">${esc(a)}</button>`).join('')}</div>
+        <div class="st-f col"><span class="st-fh">하는 일 (여러 개)<button type="button" class="st-mini" data-aedit>목록 고치기</button></span><div class="st-chips">${actList().map(a => `<button type="button" data-act="${esc(a)}" aria-pressed="${card.acts.has(a)}">${esc(a)}</button>`).join('')}</div>
           <p class="st-hint">${s.my.auto ? (calNow.length ? `캘린더에서 지금: ${esc(calNow.join(', '))} → 자동으로 골라 뒀어요` : '캘린더에 지금 진행 중인 일이 없어요') : '직접 고른 게 3시간 동안 먼저 보여요'} · ATracker Sleep은 숙면</p></div>
         <label class="st-f col"${card.acts.has('etc.') ? '' : ' hidden'} id="stEtcBox"><span>etc. — 직접 쓰기 (시온이 읽고 알아서 판단해요)</span><textarea class="st-in" id="stEtc" rows="2" maxlength="200" placeholder="예: 과제 마감이라 예민함, 말 걸면 짧게 대답할 듯">${esc(card.etc)}</textarea></label>
         <label class="st-f col"><span>메모</span><textarea class="st-in" id="stMemo" rows="2" maxlength="300">${esc(card.memo || '')}</textarea></label>
-        <div class="st-btns"><button class="st-btn ghost" type="button" data-aedit>목록 고치기</button><button class="st-btn main" type="button" data-save-me>저장하고 시온한테 알리기</button></div>`;
+        <div class="st-btns"><button class="st-btn ghost" type="button" data-save-me data-quiet>저장</button><button class="st-btn main" type="button" data-save-me>저장♡</button></div>`;
     } else {
       const sio = st.sion || {}, m = mood();
       el.innerHTML = head(short(n.si), sio.at ? hm(sio.at) + ' 기준' : 'AI가 정해요') + `
@@ -804,12 +803,19 @@
       const b = e.target.closest('[data-loc]');
       if (b) { const v = b.dataset.loc, home = v === 'auto' || v === '집'; setCfg(Object.assign(v === 'auto' ? { me: undefined, meAt: undefined } : { me: v, meAt: new Date().toISOString() }, home && cfg.mode === 'together' ? { mode: undefined } : {}), 'Status: 민정 ' + v); apply(); return drawExtra(); }
       if (e.target.closest('[data-with]')) { toggleWith(); return drawExtra(); }
-      if (e.target.closest('[data-pedit]')) { card.edit = true; return drawExtra(); }
-      if (e.target.closest('[data-pdone]')) { card.edit = false; return drawExtra(); }
-      if (e.target.closest('[data-pdefault]')) { setCfg({ places: undefined }, 'Status: 위치 목록 기본'); return drawExtra(); }
+      // 목록 고치기는 초안에서 → '저장'을 눌러야 반영 (닫으면 그대로)
+      if (e.target.closest('[data-pedit]')) { card.edit = true; card.pdraft = places().map(v => ({ o: v, v })); return drawExtra(); }
+      if (e.target.closest('[data-pdefault]')) { card.pdraft = PLACES_DEF.map(v => ({ o: places().includes(v) ? v : null, v })); return drawExtra(); }
       const d = e.target.closest('[data-pdel]');
-      if (d) { const list = places(), gone = list[+d.dataset.pdel]; list.splice(+d.dataset.pdel, 1); savePlaces(list); if (cfg.me === gone) setCfg({ me: undefined, meAt: undefined }); apply(); return drawExtra(); }
-      if (e.target.closest('[data-padd]')) { const v = ($('#stPnew').value || '').trim(); if (v && !places().includes(v)) { savePlaces(places().concat(v)); drawExtra(); } return; }
+      if (d) { card.pdraft.splice(+d.dataset.pdel, 1); return drawExtra(); }
+      if (e.target.closest('[data-padd]')) { const v = ($('#stPnew').value || '').trim(); if (v && !card.pdraft.some(x => x.v === v)) { card.pdraft.push({ o: null, v }); drawExtra(); } return; }
+      if (e.target.closest('[data-pdone]')) {
+        const vals = card.pdraft.map(x => x.v), ren = card.pdraft.find(x => x.o && x.o === cfg.me && x.v !== x.o);
+        setCfg({ places: vals.join('|') === PLACES_DEF.join('|') ? undefined : vals }, 'Status: 위치 목록');
+        if (ren) setCfg({ me: ren.v });
+        else if (cfg.me && !vals.includes(placeOf(cfg.me))) setCfg({ me: undefined, meAt: undefined });
+        card.edit = false; apply(); return drawExtra();
+      }
       return;
     }
     if (card.kind === 'line') {
@@ -849,13 +855,20 @@
       return;
     }
     if (card.who === MJ) {
-      const list = actList().filter(a => a !== 'etc.'), saveActs = l => setCfg({ acts: l }, 'Status: 하는 일 목록');
-      if (e.target.closest('[data-aedit]')) { card.aedit = true; return drawCard(); }
-      if (e.target.closest('[data-adone]')) { card.aedit = false; return drawCard(); }
-      if (e.target.closest('[data-adefault]')) { setCfg({ acts: undefined }, 'Status: 하는 일 목록 기본'); return drawCard(); }
+      // 목록 고치기는 초안에서 → '저장'을 눌러야 반영 (닫으면 그대로)
+      const cur = () => actList().filter(a => a !== 'etc.');
+      if (e.target.closest('[data-aedit]')) { card.aedit = true; card.adraft = cur().map(v => ({ o: v, v })); return drawCard(); }
+      if (e.target.closest('[data-adefault]')) { card.adraft = ACTS_DEF.map(v => ({ o: cur().includes(v) ? v : null, v })); return drawCard(); }
       const ad = e.target.closest('[data-adel]');
-      if (ad) { const gone = list.splice(+ad.dataset.adel, 1)[0]; card.acts.delete(gone); saveActs(list); return drawCard(); }
-      if (e.target.closest('[data-aadd]')) { const v = ($('#stAnew').value || '').trim(); if (v && v !== 'etc.' && !list.includes(v)) { saveActs(list.concat(v)); drawCard(); } return; }
+      if (ad) { card.adraft.splice(+ad.dataset.adel, 1); return drawCard(); }
+      if (e.target.closest('[data-aadd]')) { const v = ($('#stAnew').value || '').trim(); if (v && v !== 'etc.' && !card.adraft.some(x => x.v === v)) { card.adraft.push({ o: null, v }); drawCard(); } return; }
+      if (e.target.closest('[data-adone]')) {
+        const vals = card.adraft.map(x => x.v), was = new Set(card.acts);
+        card.acts = new Set([...was].filter(a => a === 'etc.'));
+        card.adraft.forEach(x => { if (x.o && was.has(x.o)) card.acts.add(x.v); });   // 이름 바꾼 건 고른 채로
+        setCfg({ acts: vals.join('|') === ACTS_DEF.join('|') ? undefined : vals }, 'Status: 하는 일 목록');
+        card.aedit = false; return drawCard();
+      }
     }
     const tb = e.target.closest('[data-tab]');
     if (tb) { card.tab = tb.dataset.tab; return drawCard(); }
@@ -878,12 +891,16 @@
       apply(); drawCard();
       return;
     }
-    if (e.target.closest('[data-save-me]')) {
+    const sm = e.target.closest('[data-save-me]');
+    if (sm) {
       const acts = [...card.acts], etc = acts.includes('etc.') ? ($('#stEtc').value || '').trim() : '', memo = (($('#stMemo') || {}).value || '').trim();
       closeCard();
       if (!P || !P.ai) return;
-      P.ai.local(st => { st.me = Object.assign({ acts, etc, at: new Date().toISOString() }, memo ? { memo } : {}); });
+      const me = Object.assign({ acts, etc, at: new Date().toISOString() }, memo ? { memo } : {});
+      P.ai.local(st => { st.me = me; });
       apply();
+      // '저장': 조용히 (시온 AI 안 부르고 대화 기록도 안 남김) · '저장♡': 시온한테 알림
+      if (sm.hasAttribute('data-quiet')) { if (P.ai.hasToken()) P.ai.write('Status: 민정 하는 일 (조용히)', st => { st.me = me; }).catch(er => console.warn(er)); return; }
       const what = (acts.filter(a => a !== 'etc.').concat(etc ? [etc] : []).join(' · ') || '쉬는 중') + (memo ? ' — ' + memo : '');
       askSion('민정 하는 일', st => { st.talk = (st.talk || []).concat([{ id: 'a' + Date.now().toString(36), from: 'me', kind: 'act', text: what, at: new Date().toISOString() }]).slice(-200); });
       return;
@@ -897,17 +914,51 @@
   });
   $('#stPop').addEventListener('change', e => {
     if (card && card.who === MJ && card.aedit && e.target.dataset.ai != null) {
-      const list = actList().filter(a => a !== 'etc.'), i = +e.target.dataset.ai, v = e.target.value.trim(), old = list[i];
-      if (!v || v === 'etc.' || old === '숙면' || list.some((x, k) => k !== i && x === v)) { e.target.value = old; return; }
-      list[i] = v; setCfg({ acts: list }, 'Status: 하는 일 목록');
-      if (card.acts.delete(old)) card.acts.add(v);
+      const list = card.adraft, i = +e.target.dataset.ai, v = e.target.value.trim(), old = list[i].v;
+      if (!v || v === 'etc.' || old === '숙면' || v === '숙면' || list.some((x, k) => k !== i && x.v === v)) { e.target.value = old; return; }
+      list[i].v = v;
       return;
     }
-    if (!card || card.kind !== 'loc' || e.target.dataset.pi == null) return;
-    const list = places(), i = +e.target.dataset.pi, v = e.target.value.trim(), old = list[i];
-    if (!v || old === '집' || list.some((x, k) => k !== i && x === v)) { e.target.value = old; return; }
-    list[i] = v; savePlaces(list); if (cfg.me === old) setCfg({ me: v }); apply();
+    if (!card || card.kind !== 'loc' || !card.pdraft || e.target.dataset.pi == null) return;
+    const list = card.pdraft, i = +e.target.dataset.pi, v = e.target.value.trim(), old = list[i].v;
+    if (!v || old === '집' || v === '집' || list.some((x, k) => k !== i && x.v === v)) { e.target.value = old; return; }
+    list[i].v = v;
   });
+  // 목록 순서 바꾸기: ⋮⋮ 를 꾹(0.25초) 눌러서 위아래로 끌기 → 초안 순서만 바뀜 ('저장'을 눌러야 반영)
+  let drag = null;
+  const pop = $('#stPop');
+  pop.addEventListener('pointerdown', e => {
+    const g = e.target.closest('[data-grip]'); if (!g || !card) return;
+    e.preventDefault();
+    const row = g.closest('.st-prow'), box = row.parentElement, rows = [...box.children];
+    drag = { row, box, rows, from: rows.indexOf(row), to: rows.indexOf(row), y0: e.clientY, on: false };
+    drag.t = setTimeout(() => { if (!drag) return; drag.on = true; row.classList.add('drag'); if (navigator.vibrate) try { navigator.vibrate(10); } catch (er) {} }, 250);
+    try { g.setPointerCapture(e.pointerId); } catch (er) {}
+  });
+  pop.addEventListener('pointermove', e => {
+    if (!drag) return;
+    if (!drag.on) { if (Math.abs(e.clientY - drag.y0) > 8) { clearTimeout(drag.t); drag = null; } return; }
+    e.preventDefault();
+    const dy = e.clientY - drag.y0, h = drag.row.offsetHeight + 5, n = drag.rows.length;
+    drag.to = Math.max(0, Math.min(n - 1, drag.from + Math.round(dy / h)));
+    drag.row.style.transform = `translateY(${dy}px)`;
+    drag.rows.forEach((r, k) => {
+      if (r === drag.row) return;
+      const sh = drag.from < drag.to && k > drag.from && k <= drag.to ? -h : drag.from > drag.to && k < drag.from && k >= drag.to ? h : 0;
+      r.style.transform = sh ? `translateY(${sh}px)` : '';
+    });
+  });
+  const dragEnd = () => {
+    if (!drag) return;
+    const d = drag; drag = null; clearTimeout(d.t);
+    d.rows.forEach(r => { r.style.transform = ''; r.classList.remove('drag'); });
+    if (!d.on || d.to === d.from || !card) return;
+    const list = d.box.dataset.list === 'a' ? card.adraft : card.pdraft; if (!list) return;
+    list.splice(d.to, 0, list.splice(d.from, 1)[0]);
+    if (d.box.dataset.list === 'a') drawCard(); else drawExtra();
+  };
+  pop.addEventListener('pointerup', dragEnd);
+  pop.addEventListener('pointercancel', dragEnd);
   $('#stPop').addEventListener('input', e => { if (!card) return; if (e.target.id === 'stEtc') card.etc = e.target.value; if (e.target.id === 'stMemo') card.memo = e.target.value; if (e.target.id === 'stNote') card.note = e.target.value; });
 
   /* ---------------- 꾸민 모습 저장 (bg·누가 보일지·잠깐 바뀐 눈은 빼고) ---------------- */
