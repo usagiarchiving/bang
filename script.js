@@ -181,7 +181,7 @@ function toggleTheme() {
         else if (e.data && e.data.sionPush && window.__sionPush) window.__sionPush();   // 알림이 왔을 때 열려 있는 화면도 새로 불러옴
     });
     // 앱이 닫혀 있다가 알림으로 열렸을 때: 주소의 ?sion=Message
-    var m = /[?&]sion=(Message|Letter|Notice|Call)/.exec(location.search);
+    var m = /[?&]sion=(Message|Letter|Notice|Call|Status)/.exec(location.search);
     if (m) {
         try { sessionStorage.setItem('sion_open', m[1]); } catch (e) {}
         history.replaceState(null, '', location.pathname + '#minjung');

@@ -26,14 +26,12 @@
   const X_ICON = '<svg viewBox="0 0 24 24" width="14" height="14"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.6"><path d="M19 5L5 19"/><path d="M19 19L5 5"/></g></svg>';
   const gl = $('#gl');
   const sumEl = document.createElement('p');   // 오른쪽 위 날짜 밑 작은 줄
-  sumEl.className = 'st-sumline'; sumEl.addEventListener('click', () => showSheet('sit'));
+  sumEl.className = 'st-sumline'; sumEl.addEventListener('click', () => openExtra('loc'));   // 날짜 밑 줄을 누르면 바로 민정 위치 바꾸기
   document.body.appendChild(sumEl);
   const locBtn = document.createElement('button');   // 왼쪽 아래: 민정 위치
   locBtn.type = 'button'; locBtn.id = 'stLoc'; locBtn.className = 'st-loc'; locBtn.setAttribute('aria-label', '민정 위치 바꾸기');
-  const withBtn = document.createElement('button');   // 시온이랑 함께 (같이 외출)
-  withBtn.type = 'button'; withBtn.className = 'st-with';
   const blBox = document.createElement('div'); blBox.className = 'st-bl';
-  blBox.append(locBtn, withBtn); document.body.appendChild(blBox);
+  blBox.append(locBtn); document.body.appendChild(blBox);
 
   /* ---------------- 설정 ---------------- */
   const BG = [
@@ -48,7 +46,9 @@
     ['out_day', '같이 외출 · 낮'], ['out_eve', '같이 외출 · 저녁'], ['out_night', '같이 외출 · 밤']
   ];
   // 민정이 하는 일 (아이폰 캘린더 이름과 같게) — 캘린더에서 자동으로 고르고, 꾹 눌러 직접 고를 수도
-  const ACTS = ['숙면', '공부', '독서', '마음', '운동', '작업', '취미', 'etc.'];
+  const ACTS_DEF = ['숙면', '공부', '독서', '마음', '운동', '작업', '취미', '집안일'];
+  // 하는 일 목록 (민정 카드 '목록 고치기'로 추가·이름 바꾸기·지우기 → settings.status.acts). 숙면·etc.는 고정
+  const actList = () => { const l = (Array.isArray(cfg.acts) && cfg.acts.length ? cfg.acts : ACTS_DEF).filter(a => a && a !== 'etc.'); return (l.includes('숙면') ? l : ['숙면'].concat(l)).concat('etc.'); };
   const winter = () => { const m = new Date().getMonth(); return m === 11 || m <= 1; };
   const defMap = () => {
     const w = winter();
@@ -188,7 +188,7 @@
       const s = at(e.date, e.start), en = at(e.endDate || e.date, e.end || e.start);
       if (!(s <= now && en >= now - 10 * 60000)) return;
       if (isSleep(e)) { acts.add('숙면'); return; }
-      ACTS.forEach(a => { if (a !== 'etc.' && a !== '숙면' && (e.cal === a || String(e.title || '').includes(a))) acts.add(a); });
+      actList().forEach(a => { if (a !== 'etc.' && a !== '숙면' && (e.cal === a || String(e.title || '').includes(a))) acts.add(a); });
     });
     calNow = [...acts];
   }
@@ -254,7 +254,7 @@
   };
   function sumText(s) {
     const n = names();
-    if (s.mode === 'together') return '같이 외출';
+    if (s.mode === 'together') return '같이 ' + (s.ms.place === '외출' ? '외출' : s.ms.place);
     if (s.mode === 'sleep') return '자는 중';
     if (s.inSi && s.inMj) return '둘 다 집';
     if (!s.inSi && !s.inMj) return '둘 다 외출';
@@ -274,10 +274,8 @@
     // 날짜 밑 작은 줄: 둘 다 집 · 낮 · 서재
     sumEl.textContent = `${sumText(s)} · ${PH[s.ph]}${room}${s.ms.manual ? '' : ' · 자동'}`;
     // 왼쪽 아래: 민정 위치 · 하는 일 (누르면 바로 바꾸기)
-    $('#stLoc').innerHTML = `<span class="st-pl">${esc(s.mode === 'together' ? '같이 외출' : s.ms.place)}</span>${mjAct && s.inMj ? `<span class="st-pa">${esc(mjAct)}</span>` : ''}`;
+    $('#stLoc').innerHTML = `<span class="st-pl">${esc(s.ms.place)}</span>${mjAct && s.inMj ? `<span class="st-pa">${esc(mjAct)}</span>` : ''}`;
     $('#stLoc').classList.toggle('out', !s.inMj);
-    withBtn.textContent = s.mode === 'together' ? '시온이랑 함께 ✓' : '시온이랑 함께';
-    withBtn.classList.toggle('on', s.mode === 'together');
     const sl = document.querySelectorAll('#slotSeg button');
     if (sl[SI]) sl[SI].textContent = short(n.si);
     if (sl[MJ]) sl[MJ].textContent = short(n.mj);
@@ -345,7 +343,15 @@
     box.style.top = Math.round(Math.min(y + 62, innerHeight - h - 14)) + 'px';
     box.style.bottom = 'auto';
   }
-  addEventListener('resize', () => setTimeout(placeDialog, 50));
+  addEventListener('resize', () => setTimeout(() => { placeDialog(); placeTalk(); }, 50));
+  // 대화창은 위쪽 끝이 캐릭터 발밑까지 (폰)
+  function placeTalk() {
+    const box = SHEETS.talk; if (!box) return;
+    if (openSheet !== 'talk' || innerWidth >= 760 || !H || !v3) { box.style.height = ''; return; }
+    const r = gl.getBoundingClientRect(); let y = 0;
+    H.chars.forEach(c => { if (!c.root.visible) return; c.root.getWorldPosition(v3); v3.y = 0; v3.project(H.camera); y = Math.max(y, r.top + (1 - v3.y) / 2 * r.height); });
+    if (y) box.style.height = Math.round(innerHeight - Math.max(y + 8, 90)) + 'px';
+  }
 
   /* ---------------- 표정 ----------------
      시온: 기분대로 · 민정(토끼): 까만 콩 ↔ 웃는 눈 랜덤 · 둘 다 침실이나 잠이면 졸린 눈
@@ -547,7 +553,7 @@
   }
 
   /* ---------------- 시온 AI: 지금 뭐 하는지 · 한마디 · 기분 ---------------- */
-  async function askSion(why) {
+  async function askSion(why, pre) {
     if (!P || !P.ai || thinking) return;
     if (!P.ai.hasToken()) { say('', 'GitHub 토큰이 있어야 시온한테 물어볼 수 있어요.', -1); return; }
     const s = situation(), n = names(), before = (ai().sion || {}).at || '';
@@ -556,13 +562,16 @@
       await P.ai.write('Status: ' + (why || '시온 상태'), st => {
         st.ctx = { gapH: Math.round(gapH), mode: s.mode, me: s.inMj ? 'home' : 'out', place: s.ms.place, si: s.inSi ? 'home' : 'out', ph: s.ph, bg: (BG.find(b => b[0] === s.bg) || [0, ''])[1], weather: wx ? `${wx.d} ${wx.t}°` : '', at: new Date().toISOString() };
         if (s.my.auto) st.me = { acts: s.my.acts, etc: '', at: new Date().toISOString(), auto: true };   // 캘린더에서 자동으로 고른 것도 시온이 알게
+        if (pre) pre(st);
       });
+      if (openSheet === 'talk') drawTalk();
       await P.ai.run();
     } catch (e) { console.error(e); }
     thinking = false;
     const st = ai();
     if (st.sion && st.sion.at && st.sion.at !== before) { apply(); say(n.si, st.sion.line || '…', SI); onNewSion(); }
-    else { apply(); say('', '시온이 대답을 못 했어요. 잠시 뒤 다시 꾹 눌러 주세요.', -1); }
+    else { apply(); say('', '시온이 대답을 못 했어요. 잠시 뒤 다시 해 주세요.', -1); }
+    if (openSheet === 'talk') drawTalk();
   }
 
   /* ---------------- 꾹 누르면 상태 카드 ---------------- */
@@ -612,6 +621,7 @@
           <div class="st-prow"><input class="st-in" id="stPnew" placeholder="새 위치 (예: 카페)" maxlength="12"><button type="button" class="st-btn main st-padd" data-padd>추가</button></div></div>
         <div class="st-btns"><button class="st-btn ghost" type="button" data-pdefault>기본으로</button><button class="st-btn main" type="button" data-pdone>다 했어요</button></div>` : `
         <div class="st-f col"><div class="st-seg st-locs">${[['auto', '자동']].concat(list.map(p => [p, p])).map(([v, l]) => `<button type="button" data-loc="${esc(v)}" aria-pressed="${v === cur}">${esc(l)}</button>`).join('')}</div>
+          <div class="st-seg st-with-seg"><button type="button" data-with aria-pressed="${withOn()}">시온이랑 함께</button></div>
           <p class="st-hint">${s.ms.manual ? hm(s.ms.t0) + '에 고름' : '자동은 집'}</p></div>
         <div class="st-btns"><button class="st-btn ghost" type="button" data-pedit>목록 고치기</button><button class="st-btn main" type="button" data-x>닫기</button></div>`);
       return;
@@ -652,14 +662,22 @@
       el.innerHTML = head(short(card.who === SI ? n.si : n.mj), '누르면 바로 해요') + `<div class="st-reacts">${reactsFor(card.who).map(([g, list]) => `<p class="st-rg">${esc(g)}</p><div class="st-rgrid">${list.map(([nm, , , ic]) => `<button type="button" data-react="${esc(nm)}"><b>${esc(ic)}</b><span>${esc(nm)}</span></button>`).join('')}</div>`).join('')}</div>`;
       return;
     }
+    if (card.who === MJ && card.aedit) {
+      const list = actList().filter(a => a !== 'etc.');
+      el.innerHTML = head(short(n.mj), '하는 일 목록') + `
+        <div class="st-f col"><div class="st-places">${list.map((a, i) => `<div class="st-prow"><input class="st-in" data-ai="${i}" value="${esc(a)}"${a === '숙면' ? ' readonly' : ''} maxlength="12">${a === '숙면' ? '<span class="st-pfix">고정</span>' : `<button type="button" class="st-pdel" data-adel="${i}" aria-label="지우기">${X_ICON}</button>`}</div>`).join('')}</div>
+          <div class="st-prow"><input class="st-in" id="stAnew" maxlength="12"><button type="button" class="st-btn main st-padd" data-aadd>추가</button></div></div>
+        <div class="st-btns"><button class="st-btn ghost" type="button" data-adefault>기본으로</button><button class="st-btn main" type="button" data-adone>다 했어요</button></div>`;
+      return;
+    }
     if (card.who === MJ) {
       const fCur = mjManual() || 'auto';
       el.innerHTML = head(short(n.mj), '지금 뭐 해?') + `
         <div class="st-f col"><span>표정 (고르면 1시간 유지${fCur !== 'auto' ? ' · ' + hm(Date.parse(cfg.mjFaceAt) + FACE_HOLD) + '까지' : ''})</span>${seg('face', MJ_FACES, fCur)}</div>
-        <div class="st-f col"><span>하는 일 (여러 개)</span><div class="st-chips">${ACTS.map(a => `<button type="button" data-act="${esc(a)}" aria-pressed="${card.acts.has(a)}">${esc(a)}</button>`).join('')}</div>
+        <div class="st-f col"><span>하는 일 (여러 개)</span><div class="st-chips">${actList().map(a => `<button type="button" data-act="${esc(a)}" aria-pressed="${card.acts.has(a)}">${esc(a)}</button>`).join('')}</div>
           <p class="st-hint">${s.my.auto ? (calNow.length ? `캘린더에서 지금: ${esc(calNow.join(', '))} → 자동으로 골라 뒀어요` : '캘린더에 지금 진행 중인 일이 없어요') : '직접 고른 게 3시간 동안 먼저 보여요'} · ATracker Sleep은 숙면</p></div>
         <label class="st-f col"${card.acts.has('etc.') ? '' : ' hidden'} id="stEtcBox"><span>etc. — 직접 쓰기 (시온이 읽고 알아서 판단해요)</span><textarea class="st-in" id="stEtc" rows="2" maxlength="200" placeholder="예: 과제 마감이라 예민함, 말 걸면 짧게 대답할 듯">${esc(card.etc)}</textarea></label>
-        <div class="st-btns"><button class="st-btn ghost" type="button" data-x>닫기</button><button class="st-btn main" type="button" data-save-me>저장하고 시온한테 알리기</button></div>`;
+        <div class="st-btns"><button class="st-btn ghost" type="button" data-aedit>목록 고치기</button><button class="st-btn main" type="button" data-save-me>저장하고 시온한테 알리기</button></div>`;
     } else {
       const sio = st.sion || {}, m = mood();
       el.innerHTML = head(short(n.si), sio.at ? hm(sio.at) + ' 기준' : 'AI가 정해요') + `
@@ -670,7 +688,14 @@
     }
   }
   locBtn.addEventListener('click', () => openExtra('loc'));
-  withBtn.addEventListener('click', () => { const on = cfg.mode === 'together'; setCfg({ mode: on ? undefined : 'together' }, on ? 'Status: 함께 끝' : 'Status: 시온이랑 함께'); apply(); });
+  // 시온이랑 함께: 집이면 시온이 집에 있는지(보통 켜짐), 밖이면 같이 외출(cfg.mode 'together')
+  const withOn = () => { const pl = placeOf(cfg.me || '집'); return pl === '집' ? cfg.si !== 'out' && cfg.mode !== 'sleep' : cfg.mode === 'together'; };
+  function toggleWith() {
+    const pl = placeOf(cfg.me || '집'), on = withOn();
+    if (pl === '집') setCfg(on ? { si: 'out', mode: undefined } : { si: undefined, mode: undefined }, on ? 'Status: 시온 외출' : 'Status: 시온이랑 함께');
+    else setCfg(on ? { mode: undefined } : { mode: 'together', si: undefined }, on ? 'Status: 함께 끝' : 'Status: 시온이랑 함께');
+    apply();
+  }
   function savePlaces(list) { setCfg({ places: list }, 'Status: 위치 목록'); }
   $('#stPop').addEventListener('click', async e => {
     if (e.target.id === 'stPop' || e.target.closest('[data-x]')) return closeCard();
@@ -682,7 +707,8 @@
     }
     if (card.kind === 'loc') {
       const b = e.target.closest('[data-loc]');
-      if (b) { const v = b.dataset.loc; setCfg(v === 'auto' ? { me: undefined, meAt: undefined } : { me: v, meAt: new Date().toISOString() }, 'Status: 민정 ' + v); closeCard(); apply(); return; }
+      if (b) { const v = b.dataset.loc, home = v === 'auto' || v === '집'; setCfg(Object.assign(v === 'auto' ? { me: undefined, meAt: undefined } : { me: v, meAt: new Date().toISOString() }, home && cfg.mode === 'together' ? { mode: undefined } : {}), 'Status: 민정 ' + v); apply(); return drawExtra(); }
+      if (e.target.closest('[data-with]')) { toggleWith(); return drawExtra(); }
       if (e.target.closest('[data-pedit]')) { card.edit = true; return drawExtra(); }
       if (e.target.closest('[data-pdone]')) { card.edit = false; return drawExtra(); }
       if (e.target.closest('[data-pdefault]')) { setCfg({ places: undefined }, 'Status: 위치 목록 기본'); return drawExtra(); }
@@ -725,6 +751,15 @@
       }
       return;
     }
+    if (card.who === MJ) {
+      const list = actList().filter(a => a !== 'etc.'), saveActs = l => setCfg({ acts: l }, 'Status: 하는 일 목록');
+      if (e.target.closest('[data-aedit]')) { card.aedit = true; return drawCard(); }
+      if (e.target.closest('[data-adone]')) { card.aedit = false; return drawCard(); }
+      if (e.target.closest('[data-adefault]')) { setCfg({ acts: undefined }, 'Status: 하는 일 목록 기본'); return drawCard(); }
+      const ad = e.target.closest('[data-adel]');
+      if (ad) { const gone = list.splice(+ad.dataset.adel, 1)[0]; card.acts.delete(gone); saveActs(list); return drawCard(); }
+      if (e.target.closest('[data-aadd]')) { const v = ($('#stAnew').value || '').trim(); if (v && v !== 'etc.' && !list.includes(v)) { saveActs(list.concat(v)); drawCard(); } return; }
+    }
     const tb = e.target.closest('[data-tab]');
     if (tb) { card.tab = tb.dataset.tab; return drawCard(); }
     const rb = e.target.closest('[data-react]');
@@ -752,7 +787,8 @@
       if (!P || !P.ai) return;
       P.ai.local(st => { st.me = { acts, etc, at: new Date().toISOString() }; });
       apply();
-      askSion('민정 하는 일');
+      const what = acts.filter(a => a !== 'etc.').concat(etc ? [etc] : []).join(' · ') || '쉬는 중';
+      askSion('민정 하는 일', st => { st.talk = (st.talk || []).concat([{ id: 'a' + Date.now().toString(36), from: 'me', kind: 'act', text: what, at: new Date().toISOString() }]).slice(-200); });
       return;
     }
     if (e.target.closest('[data-ask]')) {
@@ -763,6 +799,13 @@
     }
   });
   $('#stPop').addEventListener('change', e => {
+    if (card && card.who === MJ && card.aedit && e.target.dataset.ai != null) {
+      const list = actList().filter(a => a !== 'etc.'), i = +e.target.dataset.ai, v = e.target.value.trim(), old = list[i];
+      if (!v || v === 'etc.' || old === '숙면' || list.some((x, k) => k !== i && x === v)) { e.target.value = old; return; }
+      list[i] = v; setCfg({ acts: list }, 'Status: 하는 일 목록');
+      if (card.acts.delete(old)) card.acts.add(v);
+      return;
+    }
     if (!card || card.kind !== 'loc' || e.target.dataset.pi == null) return;
     const list = places(), i = +e.target.dataset.pi, v = e.target.value.trim(), old = list[i];
     if (!v || old === '집' || list.some((x, k) => k !== i && x === v)) { e.target.value = old; return; }
@@ -808,7 +851,7 @@
   const sseg = $('#slotSeg'); if (sseg) sseg.addEventListener('click', () => setTimeout(slotTint, 0));
 
   /* ---------------- 올라오는 창 (상황 · 놀이 · 꾸미기) ---------------- */
-  const SHEETS = { sit: $('#hmSit'), play: $('.controls'), dress: $('.menu') };
+  const SHEETS = { sit: $('#hmSit'), play: $('.controls'), dress: $('.menu'), talk: $('#hmTalk') };
   let openSheet = null;
   function header(el, title) {
     const h = document.createElement('div');
@@ -830,6 +873,7 @@
     if (openSheet === id) { closeSheets(); return; }
     closeSheets(true);
     openSheet = id;
+    if (id === 'talk') { drawTalk(true); setTimeout(placeTalk, 330); }
     if (id === 'sit') { staging = true; sitDirty = false; sitSnap = JSON.parse(JSON.stringify(cfg)); drawSit(); }
     if (id === 'dress' && H) { [SI, MJ].forEach(i => { if (base[i] && H.face) H.face(i, base[i]); }); savedLook = lookOf(); dirty = false; drawDressBar(); dressing = true; H.presence(true, true); slotTint(); }
     SHEETS[id].classList.add('open');
@@ -852,6 +896,41 @@
   const setMenu = open => { menuList.hidden = !open; menuBtn.setAttribute('aria-expanded', String(open)); menuBtn.classList.toggle('on', open); };
   menuBtn.addEventListener('click', () => setMenu(menuList.hidden));
   menuList.addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b && SHEETS[b.dataset.open]) { setMenu(false); showSheet(b.dataset.open); } });
+
+  /* ---------------- 대화 창: 같이 있을 때 옆에서 직접 하는 말 (letters.json status.talk) ---------------- */
+  // 메시지(문자)와는 따로 — 시온 AI는 둘 다 같은 기억으로 봄. 같이 있을 때 점심·저녁·밤·새벽 선톡도 여기로 와요.
+  let talkDraft = '';
+  function drawTalk(jump) {
+    const box = SHEETS.talk;
+    if (!box) return;
+    const n = names(), rows = (ai().talk || []).slice(-80);
+    const list = box.querySelector('.st-talk-list'), keep = list && list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+    let lastDay = '';
+    const items = rows.map(r => {
+      const d = new Date(r.at), day = `${d.getMonth() + 1}월 ${d.getDate()}일`;
+      const sep = day !== lastDay ? `<p class="st-talk-day">${day}</p>` : '';
+      lastDay = day;
+      const me = r.from === 'me';
+      if (r.kind === 'act') return `${sep}<p class="st-talk-act ${me ? 'mj' : 'si'}"><b>${me ? '🐰' : '🐱'}</b>${esc(r.text || '')}<span>${hm(d)}</span></p>`;
+      return `${sep}<div class="st-talk-row ${me ? 'mj' : 'si'}"><p class="st-talk-b">${esc(r.text || '')}</p><span class="st-talk-t">${hm(d)}</span></div>`;
+    }).join('') + (thinking ? `<div class="st-talk-row si"><p class="st-talk-b wait">…</p></div>` : '');
+    box.innerHTML = `<div class="hm-sheet-h"><b>대화</b><span class="hm-sp"></span><button class="hm-x" type="button" aria-label="닫기">${X_ICON}</button></div>
+      <div class="st-talk-list">${items}</div>
+      <form class="st-talk-in"><textarea rows="1" maxlength="600">${esc(talkDraft)}</textarea><button type="submit" class="st-btn main st-send" aria-label="보내기"${thinking ? ' disabled' : ''}><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M2.6 9.1 16.5 2.9c.7-.3 1.4.4 1.1 1.1l-6.2 13.9c-.3.7-1.3.7-1.5-.1l-1.4-5.2a1 1 0 0 0-.7-.7L2.7 10.6c-.8-.2-.8-1.2-.1-1.5z"/></svg></button></form>`;
+    box.querySelector('.hm-x').addEventListener('click', () => closeSheets());
+    const ta = box.querySelector('textarea'), nl = box.querySelector('.st-talk-list');
+    ta.addEventListener('input', () => { talkDraft = ta.value; });
+    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover: hover)').matches) { e.preventDefault(); sendTalk(); } });
+    box.querySelector('form').addEventListener('submit', e => { e.preventDefault(); sendTalk(); });
+    if (jump || keep) nl.scrollTop = nl.scrollHeight;
+  }
+  function sendTalk() {
+    const text = talkDraft.trim();
+    if (!text || thinking) return;
+    if (!P || !P.ai || !P.ai.hasToken()) { say('', 'GitHub 토큰이 있어야 시온이랑 대화할 수 있어요.', -1); return; }
+    talkDraft = '';
+    askSion('대화', st => { st.talk = (st.talk || []).concat([{ id: 'm' + Date.now().toString(36), from: 'me', text, at: new Date().toISOString() }]).slice(-200); });
+  }
 
   /* ---------------- 상황 창 ---------------- */
   function chips(name, opts, cur) {

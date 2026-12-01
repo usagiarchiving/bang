@@ -293,6 +293,7 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
 <section class="st-status" id="stStatus" aria-label="상태"></section>
 <nav class="hm-side" aria-label="메뉴">
   <div class="hm-menu-list" id="hmMenuList" hidden>
+    <button type="button" data-open="talk">대화</button>
     <button type="button" data-open="sit">상황</button>
     <button type="button" data-open="play">놀이</button>
     <button type="button" data-open="dress">꾸미기</button>
@@ -303,6 +304,7 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
   <button class="hm-dialog" id="hmDialog" type="button"><span class="hm-name" id="hmName"></span><span class="hm-say" id="hmSay"></span><span class="hm-next">▼</span></button>
 </div>
 <section class="card hm-sit" id="hmSit" aria-label="상황"></section>
+<section class="card hm-sit hm-talk" id="hmTalk" aria-label="대화"></section>
 <div class="st-pop" id="stPop" hidden><div class="st-card" id="stCard" role="dialog" aria-modal="true"></div></div>
 
 <script>

@@ -575,6 +575,8 @@ export function init() {
                 return sionCommit(message, cur => {
                     const st = cur.status = cur.status || {};
                     ['me', 'ctx'].forEach(k => { if (mine[k]) st[k] = mine[k]; });
+                    // Status 대화창: 내가 한 말을 id 기준으로 합침 (그새 시온이 한 말은 그대로)
+                    if (mine.talk) { const ids = new Set((st.talk || []).map(r => r.id)); st.talk = (st.talk || []).concat(mine.talk.filter(r => !ids.has(r.id))).slice(-200); }
                     ['sion_note', 'examples'].forEach(k => { if (mine[k]) st[k] = mine[k]; else delete st[k]; });
                 });
             },
@@ -2309,13 +2311,14 @@ export function init() {
     function sionOpenFromNotice() {
         let tab = null;
         try { tab = sessionStorage.getItem('sion_open'); sessionStorage.removeItem('sion_open'); } catch (e) {}
+        if (tab === 'Status') { openStatus(); return; }
         if (tab) tab === 'Notice' ? notiOpen(todayKey()) : tab === 'Letter' ? openArchive('Letter') : tab === 'Call' ? callCheckRing(true) : openSion('Message');
     }
     // 시온 새 글: GitHub가 저장 직후 잠깐 옛 파일을 줄 때가 있어서, 바뀐 게 보일 때까지 몇 번 다시 읽음
     const sionSig = () => {
         const d = sion.data || {}, c = d.chat || [];
         return [c.length, (c[c.length - 1] || {}).id, JSON.stringify((d.calls || []).map(x => [x.status, (x.lines || []).length])),
-            JSON.stringify(Object.keys(d.letters || {}).map(k => (d.letters[k].replies || []).length)), Object.keys(d.briefs || {}).length, (d.status && d.status.sion && d.status.sion.at) || ''].join('|');
+            JSON.stringify(Object.keys(d.letters || {}).map(k => (d.letters[k].replies || []).length)), Object.keys(d.briefs || {}).length, (d.status && d.status.sion && d.status.sion.at) || '', ((d.status && d.status.talk) || []).length].join('|');
     };
     async function sionFresh(tries) {
         const before = sionSig();
@@ -2328,8 +2331,9 @@ export function init() {
         return false;
     }
     window.__sionPush = () => { if (root.isConnected) sionFresh(8); };
-    window.__openSion = tab => { if (!root.isConnected) return; if (tab === 'Notice') notiOpen(todayKey()); else if (tab === 'Letter') openArchive('Letter'); else if (tab === 'Call') { loadSion(true, true).then(() => callCheckRing(true)); } else openSion('Message'); };
+    window.__openSion = tab => { if (!root.isConnected) return; if (tab === 'Status') { openStatus(); return; } if (tab === 'Notice') notiOpen(todayKey()); else if (tab === 'Letter') openArchive('Letter'); else if (tab === 'Call') { loadSion(true, true).then(() => callCheckRing(true)); } else openSion('Message'); };
     function openSion(tab) {
+        if (tab === 'Status') { openStatus(); return; }
         const fresh = !wins.sion;
         openWin('sion');
         const st = wins.sion.st;
