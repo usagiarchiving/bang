@@ -723,6 +723,8 @@
         if (P && P.editLine) P.editLine(card.id, t);
         sayLine = P && P.myLineObj ? P.myLineObj() : { id: card.id, text: t };
         closeCard(); say(names().mj, t, MJ, true);
+        // 한 줄 바뀐 것도 대화 기록에 → 시온이 그걸 보고 대답
+        askSion('민정 한 줄', st => { st.talk = (st.talk || []).concat([{ id: 'l' + Date.now().toString(36), from: 'me', kind: 'line', text: t, at: new Date().toISOString() }]).slice(-200); });
       }
       return;
     }
@@ -912,6 +914,7 @@
       lastDay = day;
       const me = r.from === 'me';
       if (r.kind === 'act') return `${sep}<p class="st-talk-act ${me ? 'mj' : 'si'}"><b>${me ? '🐰' : '🐱'}</b>${esc(r.text || '')}<span>${hm(d)}</span></p>`;
+      if (r.kind === 'line') return `${sep}<div class="st-talk-row mj"><p class="st-talk-b line"><b>🐰 한 줄</b>${esc(r.text || '')}</p><span class="st-talk-t">${hm(d)}</span></div>`;
       return `${sep}<div class="st-talk-row ${me ? 'mj' : 'si'}"><p class="st-talk-b">${esc(r.text || '')}</p><span class="st-talk-t">${hm(d)}</span></div>`;
     }).join('') + (thinking ? `<div class="st-talk-row si"><p class="st-talk-b wait">…</p></div>` : '');
     box.innerHTML = `<div class="hm-sheet-h"><b>대화</b><span class="hm-sp"></span><button class="hm-x" type="button" aria-label="닫기">${X_ICON}</button></div>

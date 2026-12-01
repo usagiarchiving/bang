@@ -597,3 +597,5 @@ body.loading .st-bl, .home-mode.sheet-open .st-bl { visibility: hidden; }
 .st-with-seg { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); }
 /* MENU 글씨 흰 번짐 없음 */
 .home-mode .hm-side button, .home-mode .hm-side button.on { text-shadow: none; }
+.st-talk-b.line { border-style: dashed; }
+.st-talk-b.line b { display: block; margin-bottom: 2px; font-size: 10px; font-weight: 700; color: #b06f86; }
