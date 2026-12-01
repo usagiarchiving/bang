@@ -27,17 +27,15 @@
   const gl = $('#gl');
   const sumEl = document.createElement('p');   // 오른쪽 위 날짜 밑 작은 줄
   sumEl.className = 'st-sumline'; sumEl.addEventListener('click', () => openExtra('loc'));   // 날짜 밑 줄을 누르면 바로 민정 위치 바꾸기
-  // 시점 바꾸기 (날짜 · 장소 밑): 둘 → 시온 쪽 → 민정 쪽
-  let focus = 0;
+  // 시점 바꾸기 (날짜 · 장소 밑): 시온이랑 떨어져 있을 때만 보임 — 시온 있는 곳(시온만) ↔ 민정 있는 곳(민정만)
+  let view = '';
   const viewBtn = document.createElement('button');
   viewBtn.type = 'button'; viewBtn.className = 'st-view'; viewBtn.setAttribute('aria-label', '시점 바꾸기');
-  const VIEW_ICON = ['<svg viewBox="0 0 20 12" width="20" height="12" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="6" cy="6" r="4"/><circle cx="14" cy="6" r="4"/></svg>',
-    '<svg viewBox="0 0 20 12" width="20" height="12" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="6" cy="6" r="4" fill="currentColor"/><circle cx="14" cy="6" r="4"/></svg>',
+  const VIEW_ICON = ['', '<svg viewBox="0 0 20 12" width="20" height="12" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="6" cy="6" r="4" fill="currentColor"/><circle cx="14" cy="6" r="4"/></svg>',
     '<svg viewBox="0 0 20 12" width="20" height="12" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="6" cy="6" r="4"/><circle cx="14" cy="6" r="4" fill="currentColor"/></svg>'];
-  viewBtn.innerHTML = VIEW_ICON[0];
-  viewBtn.addEventListener('click', () => { focus = (focus + 1) % 3; viewBtn.innerHTML = VIEW_ICON[focus]; if (H && H.placeCamera) H.placeCamera(); placeDialog(); });
+  viewBtn.hidden = true;
+  viewBtn.addEventListener('click', () => { const s = situation(); view = s.view === 'si' ? 'mj' : 'si'; apply(); });
   document.body.appendChild(viewBtn);
-  window.HOME_FOCUS = () => { if (!focus || !H) return null; const c = H.chars[focus === 1 ? 0 : 1]; if (!c || !c.root.visible) return null; return { x: c.baseX * 0.9, k: 0.68, a: focus === 1 ? -0.2 : 0.2 }; };
   document.body.appendChild(sumEl);
   const locBtn = document.createElement('button');   // 왼쪽 아래: 민정 위치
   locBtn.type = 'button'; locBtn.id = 'stLoc'; locBtn.className = 'st-loc'; locBtn.setAttribute('aria-label', '민정 위치 바꾸기');
@@ -246,7 +244,14 @@
     const room = mode === 'home' && inMj && lateBed ? 'bedroom' : mode === 'home' && inMj ? (aiRoom && !(aiRoom === 'living' && cfg.byAct !== false && actRoom(my)) ? aiRoom : cfg.byAct !== false ? actRoom(my) : '') : '';
     const now = cfg.nowBg && BG.some(b => b[0] === cfg.nowBg) ? cfg.nowBg : '';   // 꾹 눌러 고른 지금 배경이 먼저
     const shop = my.acts.includes('장보기') && mode !== 'sleep' ? 'street' : '';   // 장보기 → 동네 길
-    return { me, si, ph, mode, key, inSi, inMj, bg: now || shop || room || map[key], auto: shop || room || map[key], my, ms };
+    const apart = mode === 'home' && !(inSi && inMj);   // 시온이랑 떨어져 있음
+    if (apart) {
+      const v = view || (inMj ? 'mj' : 'si');
+      const bgMj = shop || (inMj ? (room || map['home_' + phKey(ph)]) : 'town'), bgSi = inSi ? map['home_' + phKey(ph)] : 'town';
+      const b = v === 'mj' ? bgMj : bgSi;
+      return { me, si, ph, mode, key, inSi, inMj, apart, view: v, showSi: v === 'si', showMj: v === 'mj', bg: now || b, auto: b, my, ms };
+    }
+    return { me, si, ph, mode, key, inSi, inMj, apart: false, view: '', showSi: inSi, showMj: inMj, bg: now || shop || room || map[key], auto: shop || room || map[key], my, ms };
   }
   function apply(force) {
     const s = situation();
@@ -255,7 +260,9 @@
     if (H) {
       if (H.GS.bg !== s.bg) H.set('bg', s.bg);
       else if (lastPh && lastPh !== s.ph && OUR_ROOMS.has(s.bg)) H.rebuild();   // 시간대가 바뀌면 창밖·불빛 다시
-      if (!dressing) H.presence(s.inSi, s.inMj);
+      if (!dressing) H.presence(s.showSi, s.showMj);
+      if (!s.apart) view = '';   // 다시 같이 있으면 처음 시점으로
+      viewBtn.hidden = !s.apart; if (s.apart) viewBtn.innerHTML = VIEW_ICON[s.view === 'si' ? 1 : 2];
     }
     lastPh = s.ph;
     applyFrames();
@@ -293,7 +300,7 @@
     const m = mood(), room = OUR_ROOMS.has(s.bg) ? ' · ' + (BG.find(b => b[0] === s.bg) || [0, ''])[1] : '';
     // 왼쪽 위: 카오모지 + 시온 상태만 (카드 없이)
     $('#stStatus').innerHTML = !s.inSi && s.si === 'out' ? `<button class="pp-ret" type="button" data-sireturn>${esc(short(n.si))} 외출 중 · 돌아오기</button>` : '';
-    setThink(SI, s.inSi ? (thinking ? '<span class="st-dots"><i></i><i></i><i></i></span>' : esc(siAct)) : '');   // 기분(삐짐 등)은 꾹 눌러 카드에서
+    setThink(SI, s.inSi ? (thinking ? '<span class="st-dots one"><i></i></span>' : esc(siAct)) : '');   // 하는 중 주머니: 점 하나가 통통   // 기분(삐짐 등)은 꾹 눌러 카드에서
     setThink(MJ, !s.inMj ? '' : s.my.memo ? esc(s.my.memo) : mjAct ? esc(s.my.acts.concat(s.my.etc ? [s.my.etc] : []).join(' · ')) + ' 하는 중' : '');   // 메모가 있으면 메모 그대로
     refreshTags();
     // 날짜 밑 작은 줄: 둘 다 집 · 낮 · 서재
@@ -1206,7 +1213,7 @@
     if (wasDress) revertLook();
     if (openSheet === 'sit') { const d = sitDirty; sitRevert(); staging = false; if (d) say('', '저장 안 해서 상황을 되돌렸어요.', -1); }
     openSheet = null;
-    if (wasDress) { dressing = false; if (!quiet) apply(); else if (H) { const s = situation(); H.presence(s.inSi, s.inMj); applyFaces(); } }
+    if (wasDress) { dressing = false; if (!quiet) apply(); else if (H) { const s = situation(); H.presence(s.showSi, s.showMj); applyFaces(); } }
     setTimeout(placeDialog, 30);
   }
   const menuList = $('#hmMenuList'), menuBtn = $('#hmMenuBtn');
