@@ -2716,12 +2716,13 @@ document.addEventListener('keydown', e => { if (e.key==='Escape'){ $('#result').
 
 /* ================= Status: 우리 집 방 4개 (AI 채팅에서 받은 색·가구) + 시간대 조명 ================= */
 // window.HOME_PHASE = 'day' | 'eve' | 'night' 를 보고 창밖·조명을 정함 (바뀌면 status.js가 다시 지음)
-const HPH = () => window.HOME_PHASE || 'day';
+const HPH = () => GS.bg === 'room' ? 'night' : (window.HOME_PHASE || 'day');   // 밤 거실은 늘 밤
 const HROOM_LIGHT = { amb:[0.52,0.5,0.5], key:[0.58,0.54,0.48], rim:[0.12,0.11,0.13], wrap:0.24, near:17, far:42, sh:0.24 };
 Object.assign(BGS, {
   living:  Object.assign({ top:'#c8c4be', bot:'#c8c4be', floor:'#8c7b6b', wall:'#c8c4be', low:'#9e9890', fog:'#d8d4ce' }, HROOM_LIGHT),
   bedroom: Object.assign({ top:'#8e888a', bot:'#8e888a', floor:'#5e524c', wall:'#8e888a', low:'#615b5d', fog:'#9a9496' }, HROOM_LIGHT, { amb:[0.5,0.47,0.5], key:[0.5,0.46,0.44] }),
   kitchen: Object.assign({ top:'#c2c7c4', bot:'#c2c7c4', floor:'#9e9992', wall:'#c2c7c4', low:'#8d9490', fog:'#d2d6d3' }, HROOM_LIGHT),
+  room:    Object.assign({ top:'#c8c4be', bot:'#c8c4be', floor:'#8c7b6b', wall:'#c8c4be', low:'#9e9890', fog:'#d8d4ce' }, HROOM_LIGHT),   // 밤 거실 = 거실과 같은 방, 밤 색만
   study:   Object.assign({ top:'#7d8487', bot:'#7d8487', floor:'#4f4c49', wall:'#7d8487', low:'#52585b', fog:'#8a9093' }, HROOM_LIGHT, { amb:[0.6,0.6,0.6], key:[0.62,0.6,0.56] })
 });
 // 시간대: 저녁은 따뜻하게, 밤은 어둡고 푸르게 (방 불빛은 아래 램프가 켬)
@@ -2791,10 +2792,24 @@ const HROOM = {
     put(s, rbox(3.3,0.5,1.35,0.14), sc, [0,0.3,0], null, null, {rough:0.95}); put(s, rbox(3.3,0.75,0.34,0.14), sc, [0,0.75,-0.55], null, null, {rough:0.95});
     [-1,1].forEach(q => put(s, rbox(0.32,0.62,1.35,0.12), sc, [q*1.62,0.5,0], null, null, {rough:0.95}));
     put(s, rbox(0.66,0.55,0.2,0.12), '#c9c2b8', [-0.85,0.8,-0.32], null, [0.15,0.2,0.05], {rough:0.95});
-    const h = grp(W, [-6.0,0,-3.6], 1, Math.PI/2), wood = '#a68b71';   // 원목 토끼 하우스
-    put(h, rbox(1.65,1.0,1.05,0.06), wood, [0,0.5,0]); put(h, new THREE.ConeGeometry(1.25,0.6,4), mixHex(wood,'#000000',0.18), [0,1.3,0], [1,1,0.75], [0,Math.PI/4,0]);
-    put(h, new THREE.CircleGeometry(0.28,16), '#4a3a30', [0,0.38,0.53]); put(h, new THREE.PlaneGeometry(0.56,0.28), '#4a3a30', [0,0.24,0.53]);
-    put(h, rbox(0.5,0.14,0.04,0.02), '#e3dcd4', [0,0.82,0.54]);
+    const h = grp(W, [-4.9,0,-4.0], 1.15, 0.45), hw = '#f1e7da', hr = '#e7b3c0';   // 토끼집: 크림 원목 + 분홍 지붕 + 동그란 문 + 하트 명패 + 발매트
+    put(h, rbox(1.8,0.08,1.3,0.03), mixHex(hw,'#000000',0.14), [0,0.04,0]);
+    put(h, rbox(1.6,1.05,1.15,0.07), hw, [0,0.57,0]); put(h, rbox(1.12,0.36,1.12,0.05), hw, [0,1.2,0]);
+    [-1,1].forEach(q => { put(h, rbox(1.02,0.1,1.38,0.04), hr, [q*0.42,1.38,0], null, [0,0,-q*0.6]); });
+    put(h, rbox(0.12,0.12,1.4,0.05), mixHex(hr,'#ffffff',0.3), [0,1.68,0]);
+    put(h, new THREE.CircleGeometry(0.28,24), '#6b5446', [0,0.48,0.585]); put(h, new THREE.PlaneGeometry(0.56,0.32), '#6b5446', [0,0.3,0.585]);
+    put(h, new THREE.TorusGeometry(0.29,0.035,6,24,Math.PI), mixHex(hw,'#000000',0.12), [0,0.48,0.59]);
+    [-0.55,0.55].forEach(x => { put(h, new THREE.CircleGeometry(0.12,16), '#cfe4ee', [x,0.75,0.585], null, null, {unlit:true}); put(h, new THREE.TorusGeometry(0.12,0.025,6,16), '#ffffff', [x,0.75,0.59]); });
+    put(h, rbox(0.42,0.16,0.03,0.02), '#ffffff', [0,0.92,0.6]); put(h, new THREE.SphereGeometry(0.035,8,6), hr, [-0.025,0.93,0.62]); put(h, new THREE.SphereGeometry(0.035,8,6), hr, [0.025,0.93,0.62]);
+    put(h, new THREE.CylinderGeometry(0.5,0.5,0.02,28), '#f6d6de', [0,0.015,0.95], [1,1,0.55]);
+    const bk = grp(W, [5.1,0,-6.5]), bw = '#e8dccb', bkc = ['#d99b9b','#b8a390','#8ab8a8','#e9e1d6','#6e655c','#c9a7b5','#f0c9a8'];   // 원목 책장 + 책
+    put(bk, rbox(1.75,2.75,0.05,0.01), mixHex(bw,'#000000',0.12), [0,1.38,-0.26]);
+    [-0.85,0.85].forEach(x => put(bk, rbox(0.08,2.75,0.56,0.02), bw, [x,1.38,0]));
+    [0.05,0.72,1.39,2.06,2.72].forEach(y => put(bk, rbox(1.75,0.07,0.56,0.02), bw, [0,y,0]));
+    [0.09,0.76,1.43].forEach((y,r) => { let x = -0.76; for (let i=0; x < 0.62 - (r===1 ? 0.5 : 0); i++){ const w = 0.08 + ((i*7+r*3)%4)*0.02, hh = 0.36 + ((i*5+r)%3)*0.07;
+      put(bk, rbox(w,hh,0.36,0.01), bkc[(i+r*2)%bkc.length], [x+w/2,y+hh/2,0.02], null, [0,0,(i===4&&r===2)?0.18:0]); x += w + 0.015; } });
+    put(bk, new THREE.CylinderGeometry(0.13,0.1,0.22,14), '#f3f0ea', [0.5,0.9,0.05]); put(bk, new THREE.SphereGeometry(0.16,10,8), '#6f9a62', [0.5,1.07,0.05], [1,0.8,1]);
+    put(bk, new THREE.SphereGeometry(0.1,12,10), '#d99b9b', [-0.45,2.19,0.05]); put(bk, rbox(0.5,0.32,0.3,0.03), '#b8a390', [0.35,2.25,0]);
     const t = grp(W, [4.4,0,-1.2]), tw = '#f4f1ec';                // 흰색 동그란 티테이블 + 화이트 다기 + 꽃병
     put(t, new THREE.CylinderGeometry(0.85,0.85,0.08,36), tw, [0,0.58,0]); put(t, new THREE.CylinderGeometry(0.08,0.1,0.54,14), tw, [0,0.29,0]); put(t, new THREE.CylinderGeometry(0.42,0.46,0.04,28), tw, [0,0.02,0]);
     { const v = grp(t, [-0.42,0.62,-0.3]);                          // 꽃병 + 꽃
@@ -2803,11 +2818,13 @@ const HROOM = {
       put(v, new THREE.SphereGeometry(0.06,8,6), '#7fae6c', [0.06,0.4,-0.06], [1,0.5,1.6]); }
     put(t, new THREE.SphereGeometry(0.17,16,12), '#e6dfd6', [0.05,0.76,0.15], [1,0.85,1]); put(t, new THREE.CylinderGeometry(0.03,0.04,0.16,8), '#e6dfd6', [0.23,0.78,0.15], null, [0,0,-1.0]);
     [[0.45,-0.2],[0.3,0.45]].forEach(([x,z]) => put(t, new THREE.CylinderGeometry(0.08,0.06,0.11,14), '#e6dfd6', [x,0.68,z]));
-    const l = grp(W, [-4.3,0,-6.2]);                               // 플로어 스탠드
+    const l = grp(W, [-5.9,0,-6.3]);                               // 플로어 스탠드
     put(l, new THREE.CylinderGeometry(0.26,0.3,0.06,16), '#6e655c', [0,0.03,0]); put(l, new THREE.CylinderGeometry(0.03,0.03,2.1,8), '#6e655c', [0,1.1,0]);
     put(l, new THREE.CylinderGeometry(0.26,0.42,0.48,16,1,true), LAMP_ON() ? '#ffe2b0' : '#d4cfc7', [0,2.3,0], null, null, {unlit:LAMP_ON(), side:THREE.DoubleSide});
-    homeLamp(W, [-4.3,2.2,-5.8]); homeLamp(W, [0,4.5,0.5], 0.6);
+    homeLamp(W, [-5.9,2.2,-5.9]); homeLamp(W, [0,4.5,0.5], 0.6);
   },
+  // 밤 거실: 거실이랑 똑같고 밤 색·불빛만
+  room(W){ HROOM.living(W); },
   // 침실: 묵직한 암막 커튼과 포근한 침구
   bedroom(W){
     const bd = grp(W, [0,0,-4.7], 1.45), cr = '#e6dfd9';                  // 킹사이즈 침대 + 로즈 핑크 쿠션
@@ -2831,7 +2848,7 @@ const HROOM = {
   },
   // 부엌: 따뜻한 차와 정성스러운 식사
   kitchen(W){
-    homeBackdrop(W, { wx:0.3, fx:-2.4, sx:2.9, px:-2.9, frame:'#e0dcd5', curtain:null, art1:'#8ab8a8', art2:'#e0dcd5', shelf:'#947e69', items:['#e0dcd5','#8ab8a8','#b59c82','#636b67'] });
+    homeBackdrop(W, { wx:0.3, fx:-2.4, sx:2.9, px:null, frame:'#e0dcd5', curtain:null, art1:'#8ab8a8', art2:'#e0dcd5', shelf:'#947e69', items:['#e0dcd5','#8ab8a8','#b59c82','#636b67'] });
     const ov = grp(W, [-4.1,0,-6.65]), dk = '#636b67';               // 빌트인 오븐과 수납장
     put(ov, rbox(2.3,2.85,1.0,0.05), dk, [0,1.43,0]); put(ov, rbox(1.4,0.9,0.05,0.03), '#2f3432', [0,1.3,0.51]);
     put(ov, rbox(1.2,0.05,0.06,0.02), '#c9ccc9', [0,1.82,0.55]); [-0.55,0.55].forEach(x => put(ov, rbox(0.05,0.5,0.05,0.02), '#c9ccc9', [x,2.4,0.53]));
@@ -2858,14 +2875,23 @@ const HROOM = {
   study(W){
     homeRug(W, '#b5bdc0', [0,0,0.2], 3.2, 2.0);
     homeBackdrop(W, { wx:2.4, fx:-2.2, sx:-0.3, px:null, frame:'#3d4245', curtain:null, art1:'#82b3a3', art2:'#c7c3bc', shelf:'#3d4245', items:['#82b3a3','#c7c3bc','#575e61','#e0dcd5'] });
-    const dk = grp(W, [-3.4,0,-6.1]), bl = '#e8dccb';                // 밝은 원목 책상 (마이홈 원목) + 통신용 모니터
-    put(dk, rbox(2.4,0.1,1.2,0.03), bl, [0,1.1,0]); [-1.1,1.1].forEach(x => put(dk, rbox(0.12,1.08,1.1,0.03), '#d8c6ae', [x,0.54,0]));
+    const dk = grp(W, [-3.3,0,-5.9], 1.45), bl = '#c79f78', lg = '#262626';   // 큰 책상: 원목 상판 + 검정 다리 + 모니터
+    put(dk, rbox(2.6,0.1,1.25,0.03), bl, [0,1.1,0]); [[-1.2,-0.52],[1.2,-0.52],[-1.2,0.52],[1.2,0.52]].forEach(([x,z]) => put(dk, rbox(0.07,1.06,0.07,0.02), lg, [x,0.53,z]));
+    [-1.2,1.2].forEach(x => put(dk, rbox(0.07,0.06,1.1,0.02), lg, [x,0.12,0])); put(dk, rbox(2.4,0.06,0.06,0.02), lg, [0,0.98,-0.52]);
     put(dk, rbox(0.85,0.6,0.08,0.03), '#2a2e30', [0,1.62,-0.25]); put(dk, new THREE.PlaneGeometry(0.75,0.5), '#82b3a3', [0,1.62,-0.2], null, null, {unlit:true});
     put(dk, rbox(0.08,0.32,0.08,0.02), '#2a2e30', [0,1.28,-0.25]); put(dk, rbox(0.7,0.04,0.24,0.02), '#c7c3bc', [0,1.17,0.2]);
     put(dk, new THREE.CylinderGeometry(0.03,0.05,0.5,8), '#c7c3bc', [0.85,1.4,-0.2], null, [0,0,-0.3]); put(dk, new THREE.ConeGeometry(0.14,0.16,12,1,true), '#c7c3bc', [0.97,1.66,-0.2], null, [0,0,2.6], {side:THREE.DoubleSide});
-    homeLamp(W, [-2.5,1.8,-5.6], 1.4); homeLamp(W, [0,4.6,0.5], 0.9);
-    const ch = grp(W, [-3.2,0,-4.6], 1.45, Math.PI + 0.3);   // 민트 의자 (크게)
-    put(ch, rbox(0.8,0.14,0.8,0.06), '#82b3a3', [0,0.72,0]); put(ch, rbox(0.8,0.9,0.14,0.06), '#82b3a3', [0,1.2,0.35]); put(ch, new THREE.CylinderGeometry(0.05,0.05,0.62,8), '#c7c3bc', [0,0.36,0]); put(ch, new THREE.CylinderGeometry(0.34,0.34,0.05,14), '#c7c3bc', [0,0.03,0]);
+    homeLamp(W, [-2.5,2.4,-5.4], 1.4); homeLamp(W, [0,4.6,0.5], 0.9);
+    const ch = grp(W, [-3.3,0,-4.35], 1.5, 0.12), cg = '#9b9ea1', cw = '#ecebe8', cl = '#b3b5b7';   // 회색 메시 의자 (책상 보고 앉아서 뒷모습)
+    put(ch, rbox(0.86,0.16,0.8,0.08), cg, [0,0.66,-0.05], null, null, {rough:1});
+    { const bkr = grp(ch, [0,1.28,0.36]); bkr.rotation.x = -0.1;      // 등받이: 흰 테두리 + 회색 메시 (겹치는 면 없이)
+      put(bkr, rbox(0.66,0.7,0.04,0.01), '#7e8184', [0,0,0], null, null, {rough:1});
+      put(bkr, rbox(0.84,0.1,0.08,0.04), cw, [0,0.4,0]); put(bkr, rbox(0.84,0.1,0.08,0.04), cw, [0,-0.4,0]);
+      [-0.38,0.38].forEach(x => put(bkr, rbox(0.1,0.9,0.08,0.04), cw, [x,0,0])); }
+    put(ch, rbox(0.34,0.15,0.04,0.03), cw, [0,1.16,0.42], null, [-0.1,0,0]); put(ch, rbox(0.1,0.22,0.04,0.02), cw, [0,1.0,0.4], null, [-0.1,0,0]);
+    [-0.47,0.47].forEach(x => { put(ch, rbox(0.1,0.34,0.12,0.03), cw, [x,0.98,0.3]); put(ch, new THREE.CylinderGeometry(0.035,0.035,0.42,8), cl, [x,0.8,0.25], null, [0.2,0,0]); });
+    [[-0.36,0.3,-0.25],[0.36,0.3,-0.25],[-0.36,-0.32,0.25],[0.36,-0.32,0.25]].forEach(([x,z,r]) => put(ch, new THREE.CylinderGeometry(0.03,0.03,0.66,8), cl, [x,0.3,z], null, [r,0,0]));
+    [-0.36,0.36].forEach(x => put(ch, new THREE.CylinderGeometry(0.03,0.03,0.82,8), cl, [x,0.02,0], null, [Math.PI/2,0,0]));
     const cb = grp(W, [-6.3,0,-3.3], 1, Math.PI/2), cc = '#575e61';    // 장비 보관 캐비닛
     put(cb, rbox(1.65,2.6,0.75,0.05), cc, [0,1.3,0]); put(cb, rbox(0.02,2.4,0.04,0.01), '#3d4245', [0,1.3,0.39]);
     [-0.15,0.15].forEach(x => put(cb, rbox(0.04,0.4,0.05,0.02), '#c7c3bc', [x,1.4,0.4]));

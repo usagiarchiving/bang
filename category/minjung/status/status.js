@@ -40,7 +40,8 @@
     ['grass', '숲 잔디밭'], ['meadow', '초원'], ['night', '밤 캠핑'],
     ['snowday', '맑은 눈밭'], ['snow', '눈 오는 숲'], ['xmas', '크리스마스 마을'], ['pond', '얼음 호수'], ['cabin', '모닥불 오두막']
   ];
-  const OUR_ROOMS = new Set(['living', 'bedroom', 'kitchen', 'study']);
+  const OUR_ROOMS = new Set(['living', 'bedroom', 'kitchen', 'study', 'room']);
+  const frameRoom = () => H.GS.bg === 'room' ? 'living' : H.GS.bg;   // 밤 거실 액자 = 거실 액자
   const SITS = [
     ['home_day', '집 · 낮'], ['home_eve', '집 · 저녁'], ['home_night', '집 · 밤'], ['sleep', '잠'],
     ['out_day', '같이 외출 · 낮'], ['out_eve', '같이 외출 · 저녁'], ['out_night', '같이 외출 · 밤']
@@ -501,7 +502,7 @@
     const list = window.HOME_FRAMES || [];
     if (!force && list === framesRef) return;
     framesRef = list;
-    const paths = ((cfg.frames || {})[H.GS.bg]) || [];
+    const paths = ((cfg.frames || {})[frameRoom()]) || [];
     list.forEach((m, i) => {
       if (!m) return;
       if (!m.userData.plain) m.userData.plain = m.material;
@@ -642,7 +643,7 @@
       return;
     }
     if (card.kind === 'frame') {
-      const p = ((cfg.frames || {})[H.GS.bg] || [])[card.i];
+      const p = ((cfg.frames || {})[frameRoom()] || [])[card.i];
       el.innerHTML = head('액자 ' + (card.i + 1), (BG.find(b => b[0] === H.GS.bg) || [0, ''])[1]) + `
         ${card.err ? `<p class="st-hint" style="color:#d77f9c">${esc(card.err)}</p>` : ''}
         <div class="st-photo">${card.busy ? '<p class="st-wait">올리는 중…</p>' : p ? `<img src="${esc(P.img(p))}" alt="">` : '<p class="st-wait">아직 사진이 없어요</p>'}</div>
@@ -734,7 +735,7 @@
         const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
         inp.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
         document.body.appendChild(inp);   // 아이폰은 화면에 붙은 칸이어야 고른 사진이 들어옴
-        const room = H.GS.bg, i = card.i;
+        const room = frameRoom(), i = card.i;
         inp.onchange = async () => {
           const f = inp.files && inp.files[0]; inp.remove();
           if (!f || !P || !P.setFrame) return;
@@ -748,7 +749,7 @@
         inp.click();
       }
       if (e.target.closest('[data-fdel]')) {
-        const room = H.GS.bg, i = card.i;
+        const room = frameRoom(), i = card.i;
         if (P && P.setFrame) { await P.setFrame(room, i, null); setFrameLocal(room, i, null); }
         closeCard(); applyFrames(true);
       }
