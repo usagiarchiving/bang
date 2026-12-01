@@ -728,3 +728,8 @@ body.loading .st-bl, .home-mode.sheet-open .st-bl { visibility: hidden; }
 .st-pick { position: fixed; display: flex; gap: 2px; padding: 4px; border-radius: 10px; background: #5d4a42; box-shadow: 0 6px 18px rgba(60, 30, 30, .25); }
 .st-pick button { padding: 7px 12px; border: 0; border-radius: 7px; background: none; color: #fff; font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
 .st-pick button:active, .st-pick button:hover { background: rgba(255, 255, 255, .14); }
+
+/* 대화: 행동(하는 중) 줄과 말풍선 사이 여백 더 */
+.hm-talk .st-talk-act { margin-top: 16px; margin-bottom: 10px; }
+.hm-talk .st-talk-day + .st-talk-act { margin-top: 6px; }
+.hm-talk.kt .st-talk-b.line { border-style: solid; }
