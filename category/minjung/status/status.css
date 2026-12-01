@@ -513,3 +513,17 @@ body.loading .st-sumline, .home-mode.sheet-open .st-sumline { visibility: hidden
   .home-mode .st-loc { bottom: calc(28px + env(safe-area-inset-bottom)); left: 16px; }
   .home-mode .hm-side { bottom: calc(28px + env(safe-area-inset-bottom)); right: 16px; }
 }
+
+/* 대사창 글씨 조금 크게, 시온일 땐 글씨도 민트 */
+.home-mode .hm-dialog { font-size: 12.5px; line-height: 1.7; }
+.home-mode .hm-dialog.si .hm-say { color: #3f6b57; }
+/* 카드 입력칸 글씨 작게 (확대 막아 둠) · 대사 고치기 칸 */
+.home-mode .st-in { font-size: 12px; line-height: 1.6; }
+.home-mode #stLine { font-size: 11px; }
+/* 만졌을 때 말풍선: 대사 길이에 맞춰, 길면 줄바꿈 */
+.st-bubble { max-width: min(170px, 52vw); }
+/* 폰: 아래 민정 알약 · 상황/놀이/꾸미기를 조금 더 위로 (아이폰 둥근 모서리) */
+@media (max-width: 759px) {
+  .home-mode .st-loc { bottom: calc(38px + env(safe-area-inset-bottom)); left: 18px; }
+  .home-mode .hm-side { bottom: calc(38px + env(safe-area-inset-bottom)); right: 18px; }
+}

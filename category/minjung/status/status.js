@@ -66,21 +66,33 @@
   };
   const PAIR = new Set(['hug', 'highfive', 'facebow']);
   // 리액션: [이름, 눈, 몸짓, 머리 위 기호] — 꾹 → 리액션 탭에서 고르면 그 캐릭터가 함
-  // 리액션: [이름, 표정 {눈 e, 입 m, 눈썹 b, 볼 c}, 몸짓, 옆에 뜨는 기호]
-  // 눈 half·bean·smile·sleepy·flat·dot / 입 cat(ω)·arch(ㅅ)·smile·open(헤)·dash(일자) / 눈썹 flat·arch·worry(처진)·angry / 볼 cheek
+  // 리액션: [이름, 표정, 몸짓, 옆에 뜨는 기호, { mj: 민정용 표정 | si: 시온용 표정 | only: 'si'|'mj' }]
+  // 표정 {eye, mouth, brow, blush}: 눈 half·bean·smile·sleepy·flat·dot / 입 cat(ω)·arch(ㅅ)·smile·open(헤)·dash(ㅡ)·o(세로) / 눈썹 worry·angry 등 / 볼 cheek
+  // 민정은 기본 눈이 까만 콩이라, 따로 안 적으면 반감은 눈(half) 대신 까만 콩(bean)
   const F = (e, m, b, c) => { const o = { eye: e, mouth: m }; if (b) o.brow = b; if (c) o.blush = c; return o; };   // 안 적은 칸은 원래 모습
   const REACT = [
-    ['기본', [['안녕!', F('smile', 'open'), 'wave', '~'], ['해피', F('smile', 'open', '', 'cheek'), 'hop', '✿'], ['박수', F('smile', 'open'), 'clap', '✦'], ['아하!', F('dot', 'open', 'arch'), 'jump', '!']]],
-    ['느끼함', [['씨익', F('half', 'smile', 'flat'), 'tilt', '✧'], ['나참', F('flat', 'dash', 'worry'), 'shake', '…'], ['쿨쿨', F('sleepy', 'cat'), '', 'z'], ['실연', F('sleepy', 'arch', 'worry'), 'slip', '♡'], ['짜잔!', F('smile', 'open'), 'spin', '★']]],
-    ['단순활발', [['절레절레', F('flat', 'dash'), 'shake', '~'], ['웃기', F('smile', 'open'), 'hop', '♪'], ['꾸벅', F('sleepy', 'smile'), 'bow', '·'], ['씁쓸', F('half', 'arch', 'worry'), 'tilt', '…'], ['맡겨줘', F('smile', 'smile', 'arch'), 'jump', '✓']]],
-    ['먹보', [['아차!', F('dot', 'open', 'worry'), 'slip', '!'], ['부끄럼', F('smile', 'arch', '', 'cheek'), 'sway', '///'], ['머뭇', F('half', 'dash', 'worry', 'cheek'), 'tilt', '…'], ['울기', F('sleepy', 'arch', 'worry'), 'shiver', '｡ﾟ'], ['잘난체', F('half', 'smile', 'flat'), 'spin', '✦']]],
-    ['무뚝뚝', [['끄덕끄덕', F('half', 'dash'), 'bow', '·'], ['뭐', F('dot', 'dash'), '', '?'], ['쓴웃음', F('half', 'smile', 'worry'), 'tilt', ';'], ['곤란', F('flat', 'arch', 'worry'), 'tilt', ';;'], ['번뜩', F('dot', 'open', 'arch'), 'jump', '!']]],
-    ['성숙함', [['깜짝', F('dot', 'open'), 'jump', '!!'], ['고민', F('flat', 'dash', 'worry'), 'tilt', '…'], ['한숨', F('flat', 'arch', 'worry'), 'bow', '～'], ['조용', F('sleepy', 'dash'), '', '.'], ['러브', F('smile', 'cat', '', 'cheek'), 'hug', '♥']]],
-    ['아이돌', [['싱글벙글', F('smile', 'smile'), 'sway', '♪'], ['응?', F('dot', 'cat'), 'tilt', '?'], ['하품', F('sleepy', 'open'), 'stretch', 'o'], ['버럭', F('flat', 'open', 'angry'), 'stomp', '#'], ['꽁꽁이', F('flat', 'arch', 'angry'), 'shiver', '❄']]],
-    ['운동광', [['힘내', F('smile', 'open', 'arch'), 'jump', '!'], ['뜨악!', F('dot', 'open', 'worry'), 'shiver', '!?'], ['당황', F('dot', 'arch', 'worry', 'cheek'), 'shiver', ';'], ['재채기', F('sleepy', 'open'), 'shake', '*'], ['댄스', F('smile', 'open'), 'spin', '♪']]],
-    ['친절함', [['까딱', F('half', 'smile'), 'tilt', '~'], ['신바람', F('smile', 'open'), 'hop', '♫'], ['실망', F('flat', 'arch', 'worry'), 'bow', '…'], ['덜덜덜', F('dot', 'dash', 'worry'), 'shiver', ';;'], ['상상', F('half', 'smile'), 'sway', '○']]],
+    ['기본', [['안녕!', F('smile', 'open'), 'wave', '~'], ['해피', F('smile', 'open', '', 'cheek'), 'hop', '✿'], ['박수', F('smile', 'open'), 'clap', '✦'], ['아하!', F('dot', 'open'), 'jump', '!']]],
+    ['느끼함', [['씨익', F('half', 'smile', 'flat'), 'tilt', '✧'], ['쿨쿨', F('sleepy', 'o'), '', 'z'], ['짜잔!', F('smile', 'open'), 'spin', '★']]],
+    ['단순활발', [['절레절레', F('flat', 'dash'), 'tilt', '~'], ['웃기', F('smile', 'open'), 'hop', '♪'], ['꾸벅', F('sleepy', 'arch'), 'bow', '·'], ['씁쓸', F('half', 'arch', 'worry'), 'tilt', '…'], ['맡겨줘', F('smile', 'smile'), 'jump', '✓']]],
+    ['먹보', [['아차!', F('dot', 'open'), 'jump', '!'], ['부끄럼', F('half', 'arch', '', 'cheek'), 'sway', '///'], ['머뭇', F('flat', 'arch'), 'tilt', '…'], ['잘난체', F('half', 'smile', 'flat'), 'spin', '✦']]],
+    ['무뚝뚝', [['끄덕끄덕', F('half', 'dash'), 'bow', '·'], ['뭐', F('dot', 'dash'), '', '?'], ['곤란', F('flat', 'arch', 'worry'), 'tilt', ';;']]],
+    ['성숙함', [['깜짝', F('dot', 'open'), 'jump', '!!', { si: F('dot', 'dash') }], ['고민', F('flat', 'dash', 'worry'), 'tilt', '…'], ['한숨', F('flat', 'arch', 'worry'), 'bow', '～'], ['조용', F('sleepy', 'dash'), '', '.'], ['러브', F('smile', 'cat', '', 'cheek'), 'hug', '♥']]],
+    ['아이돌', [['싱글벙글', F('smile', 'smile'), 'sway', '♪'], ['응?', F('dot', 'cat'), 'tilt', '?'], ['하품', F('sleepy', 'open'), 'stretch', 'o'], ['버럭', F('flat', 'open'), 'stomp', '#'], ['꽁꽁이', F('flat', 'arch', 'angry'), 'shiver', '❄']]],
+    ['운동광', [['힘내', F('smile', 'open'), 'jump', '!'], ['당황', F('dot', 'dash'), 'jump', ';'], ['댄스', F('smile', 'open'), 'spin', '♪']]],
+    ['친절함', [['까딱', F('half', 'smile'), 'tilt', '~'], ['신바람', F('smile', 'open'), 'hop', '♫'], ['실망', F('flat', 'arch'), 'bow', '…'], ['덜덜덜', F('dot', 'dash', 'worry'), 'shiver', ';;', { only: 'mj' }], ['상상', F('half', 'smile'), 'sway', '○']]],
     ['더', [['왁!', F('dot', 'open', 'angry'), 'jump', '!'], ['겁주기', F('flat', 'open', 'angry'), 'stomp', '!']]]
   ];
+  const reactsFor = who => REACT.map(([g, list]) => [g, list.filter(r => !(r[4] && r[4].only && r[4].only !== (who === SI ? 'si' : 'mj')))]).filter(([, l]) => l.length);
+  // 둘이 같이 있을 때: 한 명이 하면 다른 한 명이 성격대로 받아침 (시온 = 차분, 민정 = 잘 놀람·잘 웃음)
+  const RESPOND = {
+    '왁!': { mj: '깜짝', si: '응?' }, '겁주기': { mj: '깜짝', si: '씨익' }, '안녕!': { mj: '안녕!', si: '까딱' },
+    '러브': { mj: '부끄럼', si: '러브' }, '해피': { mj: '싱글벙글', si: '까딱' }, '박수': { mj: '신바람', si: '끄덕끄덕' },
+    '짜잔!': { mj: '박수', si: '박수' }, '댄스': { mj: '박수', si: '씨익' }, '버럭': { mj: '깜짝', si: '곤란' },
+    '한숨': { mj: '고민', si: '까딱' }, '하품': { mj: '하품', si: '하품' }, '쿨쿨': { mj: '조용', si: '조용' },
+    '응?': { mj: '뭐', si: '끄덕끄덕' }, '꽁꽁이': { mj: '곤란', si: '씨익' }, '잘난체': { mj: '박수', si: '씨익' },
+    '힘내': { mj: '힘내', si: '끄덕끄덕' }, '부끄럼': { mj: '싱글벙글', si: '씨익' }, '고민': { mj: '응?', si: '응?' },
+    '삐짐': { mj: '머뭇', si: '머뭇' }, '실망': { mj: '머뭇', si: '까딱' }, '깜짝': { mj: '응?', si: '까딱' }
+  };
   const REACT_BY = {}; REACT.forEach(([, list]) => list.forEach(r => { REACT_BY[r[0]] = r; }));
   // 시온 기분 → 머리 위 생각 말풍선의 카오모지
   const KAO = { calm: '( ˘_˘ )', happy: '(｡•ᴗ•｡)', love: '(˘ᵕ˘)♡', surprised: '( ꒪o꒪ )', sleepy: '( ˘ω˘ )zZ', bored: '( ¬_¬ )', sulky: '( ˘^˘ )', tired: '( ´ー｀)' };
@@ -340,11 +352,11 @@
     const s = situation();
     // 원래 모습 위에 (리액션 표정이 있으면 그걸) 얹음
     const si = Object.assign({}, base[SI], { eye: sleepyNow(s) ? 'sleepy' : MOODS[mood()].eye }, faceTemp[SI] || {});
-    si.browCol = (H.CS[SI] && H.CS[SI].eyeCol) || '#405446';
+    si.browCol = (H.CS[SI] && H.CS[SI].eyeCol) || '#405446'; si.blushCol = '#a8d3bf';
     H.face(SI, si);
     const e = mjManual() || (sleepyNow(s) ? 'sleepy' : mjEye);
     const mj = Object.assign({}, base[MJ], { eye: e, mouth: e === 'flat' || e === 'dot' ? 'arch' : base[MJ].mouth }, faceTemp[MJ] || {});
-    mj.browCol = (H.CS[MJ] && H.CS[MJ].eyeCol) || '#272626';
+    mj.browCol = (H.CS[MJ] && H.CS[MJ].eyeCol) || '#272626'; mj.blushCol = '#f3b3c5';
     H.face(MJ, mj);
   }
   function mjBlinkLoop() {
@@ -363,13 +375,20 @@
     else if (c[who].root.visible) H.act(motion, c[who]);
   }
   // 리액션: 표정 3초 + 몸짓 + 머리 위 기호
-  function react(who, name) {
+  function react(who, name, noEcho) {
     const r = REACT_BY[name]; if (!r || !H) return;
-    const [, face, motion, icon] = r;
+    const [, face0, motion, icon, opt] = r;
+    let face = Object.assign({}, face0);
+    if (who === MJ && face.eye === 'half') face.eye = 'bean';
+    if (opt && opt[who === SI ? 'si' : 'mj']) face = Object.assign({}, opt[who === SI ? 'si' : 'mj']);
     faceTemp[who] = face; applyFaces();
     clearTimeout(faceT[who]); faceT[who] = setTimeout(() => { faceTemp[who] = null; applyFaces(); }, 3200);
     if (motion) play(motion, who);
     emote(who, icon, name);
+    // 상대가 받아침 (둘 다 보일 때, 받아치기로 시작된 건 다시 안 받아침)
+    const other = who === SI ? MJ : SI, resp = RESPOND[name] && RESPOND[name][other === SI ? 'si' : 'mj'];
+    if (!noEcho && resp && H.chars[other].root.visible && REACT_BY[resp] && !(REACT_BY[resp][4] && REACT_BY[resp][4].only && REACT_BY[resp][4].only !== (other === SI ? 'si' : 'mj')))
+      setTimeout(() => react(other, resp, true), 900);
   }
   let lastTouch = '';
   function touchSion() {
@@ -568,6 +587,7 @@
     if (card.kind === 'frame') {
       const p = ((cfg.frames || {})[H.GS.bg] || [])[card.i];
       el.innerHTML = head('액자 ' + (card.i + 1), (BG.find(b => b[0] === H.GS.bg) || [0, ''])[1]) + `
+        ${card.err ? `<p class="st-hint" style="color:#d77f9c">${esc(card.err)}</p>` : ''}
         <div class="st-photo">${card.busy ? '<p class="st-wait">올리는 중…</p>' : p ? `<img src="${esc(P.img(p))}" alt="">` : '<p class="st-wait">아직 사진이 없어요</p>'}</div>
         <div class="st-btns">${p ? '<button class="st-btn ghost" type="button" data-fdel>기본으로</button>' : '<button class="st-btn ghost" type="button" data-x>닫기</button>'}<button class="st-btn main" type="button" data-fpick${card.busy ? ' disabled' : ''}>${p ? '사진 바꾸기' : '사진 넣기'}</button></div>`;
     }
@@ -583,7 +603,7 @@
     const head = (title, sub) => `<div class="st-card-h"><span class="st-tag">${esc(title)}</span><span class="st-sub">${esc(sub)}</span><button class="hm-x" type="button" data-x aria-label="닫기">${X_ICON}</button></div>`
       + `<div class="st-tabs">${[['state', '상태'], ['react', '리액션']].map(([v, l]) => `<button type="button" data-tab="${v}" aria-pressed="${card.tab === v}">${l}</button>`).join('')}</div>`;
     if (card.tab === 'react') {
-      el.innerHTML = head(short(card.who === SI ? n.si : n.mj), '누르면 바로 해요') + `<div class="st-reacts">${REACT.map(([g, list]) => `<p class="st-rg">${esc(g)}</p><div class="st-rgrid">${list.map(([nm, , , ic]) => `<button type="button" data-react="${esc(nm)}"><b>${esc(ic)}</b><span>${esc(nm)}</span></button>`).join('')}</div>`).join('')}</div>`;
+      el.innerHTML = head(short(card.who === SI ? n.si : n.mj), '누르면 바로 해요') + `<div class="st-reacts">${reactsFor(card.who).map(([g, list]) => `<p class="st-rg">${esc(g)}</p><div class="st-rgrid">${list.map(([nm, , , ic]) => `<button type="button" data-react="${esc(nm)}"><b>${esc(ic)}</b><span>${esc(nm)}</span></button>`).join('')}</div>`).join('')}</div>`;
       return;
     }
     if (card.who === MJ) {
@@ -631,12 +651,17 @@
     if (card.kind === 'frame') {
       if (e.target.closest('[data-fpick]')) {
         const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+        inp.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+        document.body.appendChild(inp);   // 아이폰은 화면에 붙은 칸이어야 고른 사진이 들어옴
+        const room = H.GS.bg, i = card.i;
         inp.onchange = async () => {
-          const f = inp.files && inp.files[0]; if (!f || !P || !P.setFrame) return;
-          const room = H.GS.bg, i = card.i;
-          card.busy = true; drawExtra();
-          try { const path = await P.setFrame(room, i, f); if (path) setFrameLocal(room, i, path); } catch (er) { console.error(er); }
-          if (card) { card.busy = false; drawExtra(); }
+          const f = inp.files && inp.files[0]; inp.remove();
+          if (!f || !P || !P.setFrame) return;
+          if (card) { card.busy = true; card.err = ''; drawExtra(); }
+          let path = null, err = '';
+          try { path = await P.setFrame(room, i, f); if (!path) err = 'GitHub 토큰이 있어야 사진을 저장할 수 있어요.'; } catch (er) { console.error(er); err = '사진을 올리지 못했어요. ' + (er && er.message || ''); }
+          if (path) setFrameLocal(room, i, path);
+          if (card) { card.busy = false; card.err = err; drawExtra(); }
           applyFrames(true);
         };
         inp.click();

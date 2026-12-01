@@ -545,7 +545,7 @@ export function init() {
         // 방 뒷벽 액자 사진: settings.status.frames.<방>[0|1] (사진은 minjung/images/status/)
         img: p => imgSrc(p),
         setFrame: async (room, i, file) => {
-            if (!window.ghdb.hasToken()) { mjAlert('저장하려면 오른쪽 위 자물쇠에 GitHub 토큰을 넣어 주세요.'); return null; }
+            if (!window.ghdb.hasToken()) return null;   // Status 카드가 이유를 보여 줌
             const cur = ((S().status || {}).frames || {})[room] || [], old = cur[i], files = {};
             let path = null;
             if (file) { const up = await uploadImage(file, 'status', 1200, 'image/jpeg'); path = up.path; files[path] = up.sha; }

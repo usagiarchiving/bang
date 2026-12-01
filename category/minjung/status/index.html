@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!-- 김민정 → Status (시온이랑 같이 있는 방). 3D 캐릭터·배경은 Fluffy Poly Pals 코드, Status 기능은 status.js -->
 <html lang="ko"><head><meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f6eef0">
 <title>Status</title>
 <link rel="stylesheet" href="fonts.css">
@@ -855,7 +855,7 @@ function applyBg(){
   clearGroup(world); anims = []; rnd = 7;
   const indoor = GS.bg==='room' || GS.bg==='berry' || GS.bg==='cozy' || !!HROOM[GS.bg];
   world.add(indoor ? planks(b.floor) : GS.bg==='meadow' ? meadowGround() : ['xmas','snowday','aurora','pond','cabin'].includes(GS.bg) ? snowGround(GS.bg!=='snowday' && GS.bg!=='pond') : terrain(b.floor));
-  if (indoor) world.add(wall(b.wall, b.low));
+  if (indoor) world.add(HROOM[GS.bg] ? homeWall(b.wall, b.low) : wall(b.wall, b.low));
   if (GS.scenery==='on') scenery(GS.bg);
   PLS = []; world.traverse(o => { if (o.isPointLight) PLS.push(o); }); PLS.sort((a,b) => b.intensity - a.intensity); PLS = PLS.slice(0,4);
 }
@@ -1899,6 +1899,7 @@ function drawFaceRaw(){
       if (S.mouth==='arch' && Math.abs(my - (0.008 - Math.abs(mx)*1.07)) < lw*1.1 && Math.abs(mx) < 0.03) c = mouthCol;
       if (S.mouth==='smile'){ const rr = Math.hypot(mx, my-0.03); if (my < 0.0 && Math.abs(rr-0.06) < lw && Math.abs(mx) < 0.045) c = mouthCol; }
       if (S.mouth==='dash' && Math.abs(my) < lw && Math.abs(mx) < 0.04) c = mouthCol;
+      if (S.mouth==='o' && (mx/0.02)**2 + ((my+0.004)/0.036)**2 < 1) c = mouthCol;
       if (S.mouth==='open' && my < 0.012 && (mx/0.055)**2 + ((my-0.012)/0.06)**2 < 1) c = (mx/0.03)**2+((my+0.035)/0.022)**2 < 1 ? '#f28c9a' : mixHex(mouthCol,'#8a2c3c',0.6);
     }
     if (c){ if (ca < 1){ const q = new THREE.Color(tone(c)); fx.fillStyle = `rgba(${q.r*255|0},${q.g*255|0},${q.b*255|0},${ca})`; } else fx.fillStyle = tone(c); fx.fillRect(i,j,1,1); }
@@ -2761,8 +2762,16 @@ function homeAglaonema(W, p, k){
   return g;
 }
 // 캐릭터 뒤 화면에 보이는 자리(뒷벽 가운데 위쪽·양옆)를 채우는 공통 꾸밈: 창문 · 액자 · 벽선반 · 아글라오네마
+// 민무늬 벽 + 걸레받이 (가운데 가로선 없음)
+function homeWall(base, low){
+  const tris = [], Z = -7.2;
+  const quad = (x0,y0,x1,y1,z,c) => tris.push([[x0,y0,z],[x1,y0,z],[x1,y1,z],c],[[x0,y0,z],[x1,y1,z],[x0,y1,z],c]);
+  for (let x=-24; x<24; x+=2.4) quad(x, 0.16, x+2.4, 12, Z, shade(base, 0.97+rand()*0.05));
+  quad(-24, 0, 24, 0.16, Z+0.08, shade(low, 0.85));
+  return triMesh(tris);
+}
 function homeBackdrop(W, o){
-  homeWindow(W, [o.wx, 3.3, -7.05], 2.0, 1.7, o.frame, o.curtain);
+  homeWindow(W, [o.wx, 3.3, -7.05], 2.0, 1.7, o.frame, '#f8d3dc');   // 커튼은 마이홈처럼 분홍
   homeFrame(W, [o.fx, 3.9, -7.1], 1.05, 0.8, o.frame, o.art1, 0); homeFrame(W, [o.fx + (o.fx < 0 ? 1.0 : -1.0), 3.55, -7.1], 0.6, 0.78, o.frame, o.art2, 1);
   K.wallShelf(grp(W, [o.sx, 2.6, -6.95]), o.shelf, o.items);
   homeAglaonema(W, [o.px, 0, -4.9], 1.0);
@@ -2866,7 +2875,7 @@ const HROOM = {
 // 얼굴(눈)만 잠깐 바꾸기 — 꾸민 모습에는 저장 안 함 (status.js 가 원래 눈으로 되돌림)
 // f = { eye, mouth, brow, blush } (없는 칸은 그대로)
 function homeFace(i, f){ const ch = chars[i]; if (!ch || !ch.built || !f) return; let ch2 = false;
-  ['eye','mouth','brow','blush','browCol'].forEach(k => { if (f[k] && ch.s[k] !== f[k]){ ch.s[k] = f[k]; ch2 = true; } }); if (ch2){ use(ch); drawFace(); } }
+  ['eye','mouth','brow','blush','browCol','blushCol'].forEach(k => { if (f[k] && ch.s[k] !== f[k]){ ch.s[k] = f[k]; ch2 = true; } }); if (ch2){ use(ch); drawFace(); } }
 // 꾸미기 되돌리기: 저장한 모습으로 (저장 안 하고 닫으면)
 function homeReset(lk){
   if (!lk) return;
