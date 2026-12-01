@@ -1755,7 +1755,7 @@ export function init() {
         const isNew = !db[list].some(x => x.id === item.id);
         upsert(list, item, msg);
         if (item.type === 'meal' && isNew && item.date === todayKey() && window.ghdb.hasToken())
-            sionTellRecord('🍽️ ' + (label(MEAL_SLOTS, item.slot || '') || '식사') + (item.memo ? ' ' + String(item.memo).replace(/<[^>]+>/g, ' ').trim().slice(0, 80) : ''));
+            sionTellRecord('🍽️ ' + (label(MEAL_SLOTS, item.slot || '') || '식사') + (item.memo ? ' ' + String(item.memo).replace(/<[^>]+>/g, ' ').trim().slice(0, 80) : ''), item.id);
     }
     async function delItem(id, st) {
         const list = listOf(id, st), it = st.form;
@@ -1765,6 +1765,7 @@ export function init() {
         if (list === 'library' && it.cover && it.cover.startsWith(IMG_DIR)) files[it.cover] = null;
         st.form = (id === 'hp' || id === 'lines') ? {} : null;
         remove(list, it.id, list + ' 삭제 ' + (it.date || '') + ' ' + (it.time || ''), files);
+        if (list === 'condition') sionUntellRecord(it.id);
     }
 
     /* ---------------- 창 내용 ---------------- */
@@ -3534,8 +3535,15 @@ export function init() {
 
     // 내 글을 letters.json 에 커밋 (사이트에서 보낸 글끼리는 차례대로)
     // 기록(식사 등)을 남기면 시온이 메시지처럼 1~3개 (Status 대화 · 웹앱 알림) — 마이홈 요리·집안일도 같은 길 (myhome.js)
-    function sionTellRecord(text) {
-        const at = new Date().toISOString(), row = { id: 'h' + Date.now().toString(36), from: 'me', kind: 'act', src: 'record', text, at };
+    // 기록을 지우면 Status 대화의 그 🐰 줄 + 시온 반응도 같이 지움
+    function sionUntellRecord(cid) {
+        if (!cid || !window.ghdb.hasToken()) return;
+        sionCommit('Status 기록 지움', cur => { const st = cur.status = cur.status || {}, t = st.talk || [];
+            const gone = new Set(t.filter(r => (r.src === 'record' && r.cid === cid) || (r.src === 'myhome' && r.ref && r.ref.o === 'cook' && cid === 'cd_cook_' + r.ref.d + '_' + r.ref.s)).map(r => r.id));   // 마이홈 요리에서 온 식사도
+            if (gone.size) st.talk = t.filter(r => !gone.has(r.id) && !gone.has(r.re)); }).catch(e => console.warn('sion record', e));
+    }
+    function sionTellRecord(text, cid) {
+        const at = new Date().toISOString(), row = Object.assign({ id: 'h' + Date.now().toString(36), from: 'me', kind: 'act', src: 'record', text, at }, cid ? { cid } : {});
         sionCommit('Status 기록 ' + text, cur => { const st = cur.status = cur.status || {}; st.talk = (st.talk || []).concat([row]).slice(-200); })
             .then(() => sionRun('status')).catch(e => console.warn('sion record', e));
     }

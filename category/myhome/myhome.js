@@ -1041,9 +1041,18 @@ export function init() {
     // extra: 같은 커밋으로 함께 고칠 다른 파일 { 경로: { mutate, fallback } } (예: 요리 → 김민정 식사)
     // 마이홈에 집안일·요리·식사를 기록하면 → 김민정 Status 대화창에 🐰 줄 + 시온이 옆에서 한마디 (알림도)
     const SION_TALK = 'minjung/letters.json';
-    function statusExtra(text, extra) {
+    // 지우기: 마이홈에서 기록을 빼면 Status 대화의 그 🐰 줄 + 시온이 거기에 한 말(re)도 같이 지움 (ref 가 같은 것 중 마지막 하나 또는 전부)
+    function statusRemove(ref, all, extra) {
+        if (!ref) return extra;
+        const same = r => r.src === 'myhome' && r.ref && Object.keys(ref).every(k => r.ref[k] === ref[k]);
+        return Object.assign({}, extra || {}, { [SION_TALK]: { fallback: {}, mutate: cur => { cur = cur || {}; const st = cur.status = cur.status || {}, t = st.talk || [];
+            const mine = t.filter(same), gone = new Set((all ? mine : mine.slice(-1)).map(r => r.id));
+            if (gone.size) st.talk = t.filter(r => !gone.has(r.id) && !gone.has(r.re));
+            return cur; } } });
+    }
+    function statusExtra(text, extra, ref) {
         if (!text) return extra;
-        const at = new Date().toISOString(), row = { id: 'h' + Date.now().toString(36), from: 'me', kind: 'act', src: 'myhome', text, at };
+        const at = new Date().toISOString(), row = Object.assign({ id: 'h' + Date.now().toString(36), from: 'me', kind: 'act', src: 'myhome', text, at }, ref ? { ref } : {});
         const memo = text.replace(/^\S+\s/, '');   // 이모지 뗀 글
         const cook = /^🍳/.test(text);
         const me = cook ? { acts: ['etc.'], etc: '요리', memo, at, src: 'myhome' } : { acts: ['집안일'], etc: '', memo, at, src: 'myhome' };   // Status 민정 하는 중 바로 바뀜 (요리 → 부엌)
@@ -1052,11 +1061,11 @@ export function init() {
     function runSion() {   // GitHub Actions letter.yml → status (시온이 반응 · 알림)
         repo.api('/actions/workflows/letter.yml/dispatches', { method: 'POST', body: { ref: 'main', inputs: { mode: 'status', date: '' } } }).catch(e => console.warn('sion', e));
     }
-    function save(message, fn, extra, tell) {
+    function save(message, fn, extra, tell, ref, untell) {
         fn(db);
         if (!window.ghdb.hasToken()) { alert('저장하려면 오른쪽 위 자물쇠에 GitHub 토큰을 넣어 주세요.'); load().then(() => card && drawCard()); return; }
         setPending(pending + 1);
-        const j = Object.assign({}, statusExtra(tell, extra)); j[DATA] = { mutate: cur => { cur = normalize(cur); fn(cur); cur.updated_at = stamp(); return cur; }, fallback: { log: {} } };
+        const j = Object.assign({}, untell ? statusRemove(untell.ref, untell.all, extra) : statusExtra(tell, extra, ref)); j[DATA] = { mutate: cur => { cur = normalize(cur); fn(cur); cur.updated_at = stamp(); return cur; }, fallback: { log: {} } };
         repo.commit(message, {}, j).then(res => {
             if (tell) runSion();
             setPending(pending - 1);
@@ -1217,7 +1226,7 @@ export function init() {
             if (Object.keys(meals).length) r.meals = meals; else delete r.meals;
             r.at = atFor(k);
             if (!r.count && !r.memo && !r.meals) delete d.log[id][k]; else d.log[id][k] = r;
-        }, mealToMinjung(k, slot, after), tellMeal);
+        }, mealToMinjung(k, slot, after), tellMeal, { o: 'cook', d: k, s: slot }, !patch.memo && before.memo ? { ref: { o: 'cook', d: k, s: slot }, all: true } : null);
     }
     function bindMeals() {
         cardEl.querySelectorAll('.mh-meal').forEach(row => {
@@ -1305,7 +1314,7 @@ export function init() {
             if (items.length) { r.items = items; r.done = true; r.count = items.length; } else { delete r.items; delete r.done; delete r.count; }
             r.at = atFor(k);
             if (!r.count && !r.memo) delete d.log[id][k]; else d.log[id][k] = r;
-        }, null, tellK);
+        }, null, tellK, { o: id, d: k, s: kind }, on ? null : { ref: { o: id, d: k, s: kind }, all: true });
         drawCard();
     }
 
@@ -1320,7 +1329,7 @@ export function init() {
             if (n) { r.count = n; r.done = true; } else { delete r.count; delete r.done; }
             r.at = atFor(k);
             if (!r.count && !r.memo) delete d.log[id][k]; else d.log[id][k] = r;
-        }, null, tellC);
+        }, null, tellC, { o: id, d: k }, delta < 0 ? { ref: { o: id, d: k }, all: false } : null);
         drawCard();
     }
 
