@@ -766,3 +766,5 @@ body.st-clean .st-view { opacity: 0; pointer-events: none; transition: opacity .
 @media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) { .home-mode .st-view { display: none !important; } }
 .st-view[hidden] { display: none; }
 .st-dots.one i { animation-duration: .9s; }
+/* 생각 주머니 안 점 세 개가 꼬리 동그라미 스타일(absolute)을 받아 하나로 겹쳐 보이던 것 */
+.st-think .st-dots i { position: static; width: 6px; height: 6px; border: 0; background: currentColor; }
