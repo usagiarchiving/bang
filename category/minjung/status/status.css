@@ -660,3 +660,5 @@ body.loading .st-bl, .home-mode.sheet-open .st-bl { visibility: hidden; }
 .st-try { flex: none; height: 30px; padding: 0 14px; margin: 0; white-space: nowrap; }
 .st-think .st-mood { white-space: nowrap; display: inline-block; }
 @media (max-width: 759px) { .st-think { max-width: 46vw; padding: 6px 10px; font-size: 10px; } }
+/* 생각 주머니: 단어 단위로 줄바꿈 */
+.st-think { word-break: keep-all; overflow-wrap: break-word; }
