@@ -730,6 +730,6 @@ body.loading .st-bl, .home-mode.sheet-open .st-bl { visibility: hidden; }
 .st-pick button:active, .st-pick button:hover { background: rgba(255, 255, 255, .14); }
 
 /* 대화: 행동(하는 중) 줄과 말풍선 사이 여백 더 */
-.hm-talk .st-talk-act { margin-top: 16px; margin-bottom: 10px; }
+.hm-talk .st-talk-act { margin-top: 16px; margin-bottom: 0; }   /* 아래는 안 띄움 */
 .hm-talk .st-talk-day + .st-talk-act { margin-top: 6px; }
 .hm-talk.kt .st-talk-b.line { border-style: solid; }
