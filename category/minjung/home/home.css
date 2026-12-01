@@ -11,6 +11,8 @@
   --text: #6a6265; --muted: #b2a1a6; --red: #ec9cb4; --red2: #f3b3c5; --cream: #f3b3c5; --gold: #ec9cb4; --pine: #9cc5a1;
   --r: 6px; --f-body: 'Galmuri11', 'Gowun Dodum', sans-serif;
   --tag: #f3b3c5; --deep: #ec9cb4; --soft: #f8f1f2; --ink: #6a6265;
+  /* 시온 = 톤다운 민트 (#98B4A6을 분홍 이름표와 밝기를 맞춰 살짝 밝고 맑게) */
+  --si: #98b4a6; --si-tag: #a3c6b4; --si-deep: #86ab98; --si-soft: #eef5f1; --si-shadow: rgba(90, 135, 112, .45);
   --sheet-h: min(56svh, 520px); --sheet-w: 390px;
 }
 /* 창이 열리면 무대는 창 위쪽(PC는 왼쪽)만 써서 캐릭터가 가려지지 않게 */
@@ -56,10 +58,12 @@ body.home-mode button, body.home-mode input, body.home-mode select { font-family
 }
 .hm-btn { width: 30px; justify-content: center; padding: 0; cursor: pointer; }
 .hm-chip { font-family: 'Galmuri9', sans-serif; font-size: 10px; letter-spacing: .4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.hm-pill { font-size: 11px; cursor: pointer; white-space: nowrap; }
-.hm-pill small { font-family: 'Galmuri9', sans-serif; font-size: 9px; color: var(--deep); }
-.hm-pill.out { background: rgba(106, 98, 101, .82); color: #fff; border-color: transparent; }
-.hm-pill.out small { color: #ffd6e2; }
+.hm-pill { font-size: 11px; cursor: pointer; white-space: nowrap; gap: 6px; }
+.hm-pill .dot { width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid var(--deep); background: transparent; flex: none; }
+.hm-pill .dot + .dot { margin-left: -3px; }
+.hm-pill .dot.si { border-color: var(--si-deep); }
+.hm-pill .dot.mj.on { background: var(--deep); }
+.hm-pill .dot.si.on { background: var(--si-deep); }
 .hm-btn:active, .hm-pill:active { transform: translateY(1px); }
 
 /* ---------------- 아래: 대사창 + 메뉴 ---------------- */
@@ -78,15 +82,27 @@ body.home-mode button, body.home-mode input, body.home-mode select { font-family
 .hm-say { display: block; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; max-height: 5.3em; overflow: hidden; }
 .hm-next { position: absolute; right: 12px; bottom: 7px; font-size: 9px; color: var(--deep); animation: hmBob 1s steps(2) infinite; }
 @keyframes hmBob { 50% { transform: translateY(2px); } }
-.hm-nav { display: flex; gap: 6px; }
-.hm-nav button {
-  flex: 1; height: 38px; border-radius: 3px; cursor: pointer; font-size: 12px; color: var(--ink);
-  background: rgba(255, 253, 253, .9); border: 1px solid var(--line2); box-shadow: 0 0 0 2px rgba(255, 255, 255, .5);
+.hm-dialog.si .hm-name { background: var(--si-tag); text-shadow: 0 1px 0 var(--si-shadow); }
+.hm-dialog.si .hm-next { color: var(--si-deep); }
+.hm-side {
+  position: fixed; z-index: 10; right: 10px; bottom: calc(104px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: 6px;
 }
-.hm-nav button.on { background: var(--tag); border-color: var(--tag); color: #fff; font-weight: 700; text-shadow: 0 1px 0 rgba(214, 120, 150, .45); }
+.hm-side button {
+  width: 46px; height: 50px; padding: 0; border-radius: 4px; cursor: pointer; color: var(--deep);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  background: rgba(255, 253, 253, .86); border: 1px solid var(--line2); box-shadow: 0 0 0 2px rgba(255, 255, 255, .5);
+}
+.hm-side button span { font-family: 'Galmuri9', sans-serif; font-size: 9px; color: var(--ink); line-height: 1; }
+.hm-side button.on { background: var(--tag); border-color: var(--tag); color: #fff; }
+.hm-side button.on span { color: #fff; }
+.hm-side button:active { transform: translateY(1px); }
+.home-mode.sheet-open .hm-side { display: none; }
 @media (min-width: 760px) {
   .hm-bottom { left: 50%; right: auto; width: min(720px, 64vw); transform: translateX(-50%); bottom: calc(22px + env(safe-area-inset-bottom)); }
   .hm-top { left: 16px; right: 16px; top: calc(14px + env(safe-area-inset-top)); }
+  .hm-side { right: 16px; bottom: auto; top: 50%; transform: translateY(-50%); gap: 8px; }
+  .hm-side button { width: 52px; height: 56px; }
 }
 
 /* ---------------- 올라오는 창: 놀이(.controls) · 꾸미기(.menu) · 상황(.hm-sit) ---------------- */
@@ -169,3 +185,14 @@ body.home-mode button, body.home-mode input, body.home-mode select { font-family
 @media (max-width: 759px) { .hm-map select { font-size: 16px; } }
 .hm-field { display: grid; gap: 4px; margin-top: 8px; }
 .hm-field > span { font-size: 11px; color: var(--muted); }
+
+/* 꾸미기에서 시온(2P)을 고르면 민트 */
+.home-mode #slotSeg button[data-v="1"][aria-pressed="true"] { background: var(--si-tag); border-color: var(--si-tag); text-shadow: 0 1px 0 var(--si-shadow); }
+.home-mode.slot-si .menu .chip[aria-pressed="true"], .home-mode.slot-si .menu .sw.auto[aria-pressed="true"], .home-mode.slot-si .menu .tab[aria-selected="true"] {
+  background: var(--si-tag); border-color: var(--si-tag); text-shadow: 0 1px 0 var(--si-shadow);
+}
+.home-mode.slot-si .menu .sw[aria-pressed="true"], .home-mode.slot-si .menu .pick[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--si-deep); }
+.hm-row > span.who { font-weight: 700; }
+.hm-row > span.who.mj { color: var(--deep); }
+.hm-row > span.who.si { color: var(--si-deep); }
+.hm-row.si .hm-chips button[aria-pressed="true"] { background: var(--si-tag); border-color: var(--si-tag); text-shadow: 0 1px 0 var(--si-shadow); }
