@@ -786,3 +786,9 @@ body.st-clean .st-deskview { opacity: .35; }
 .st-sess button { height: 24px; padding: 0 10px; border: 0; border-radius: 12px; background: #f3e5ea; color: #8a4560; font: inherit; font-size: 11px; cursor: pointer; }
 .st-sess button[data-se] { background: #3a2f33; color: #fff; }
 body.loading .st-sess, .home-mode.sheet-open .st-sess { visibility: hidden; }
+
+/* NOW 카드: 방 불 */
+.st-light .st-lrow { display: flex; align-items: center; gap: 10px; }
+.st-light .st-seg { flex: none; }
+.st-light input[type=range] { flex: 1; min-width: 0; accent-color: #e9a5bb; }
+.st-light b { flex: none; width: 40px; text-align: right; font-weight: 400; font-size: 11px; }

@@ -535,6 +535,17 @@
     desk: '<svg viewBox="0 0 20 16" width="18" height="15" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="10" cy="8" r="5.5"/><path d="M10 2.5v2M10 11.5v2M4.5 8h2M13.5 8h2"/></svg>' };
   deskBtn.addEventListener('click', () => { const D = window.HOME_DESK; if (!D) return; D.view = D.view === 'desk' ? 'third' : 'desk'; deskBtn.innerHTML = DESK_ICON[D.view]; if (H) H.yaw = 0; });
   document.body.appendChild(deskBtn);
+  /* ---------------- 방 불 켜기·끄기 + 밝기 (집 공통, settings.status.light = { off, k }) ---------------- */
+  const lightOf = () => { const l = cfg.light || {}; return { off: !!l.off, k: l.k >= 0.5 && l.k <= 1.5 ? l.k : 1 }; };
+  window.HOME_LIGHT = lightOf();
+  function setLight(patch) {
+    const l = Object.assign(lightOf(), patch);
+    setCfg({ light: !l.off && l.k === 1 ? undefined : l }, 'Status: 방 불 ' + (l.off ? '끔' : '켬') + ' ' + Math.round(l.k * 100) + '%');
+    window.HOME_LIGHT = lightOf();
+    if (H) H.rebuild();
+  }
+  $('#stPop').addEventListener('input', e => { if (!card || card.kind !== 'now' || e.target.dataset.lightk == null) return; const k = +e.target.value / 100; e.target.nextElementSibling.textContent = Math.round(k * 100) + '%'; window.HOME_LIGHT = Object.assign(lightOf(), { k }); if (H) H.rebuild(); });
+  $('#stPop').addEventListener('change', e => { if (!card || card.kind !== 'now' || e.target.dataset.lightk == null) return; setLight({ k: +e.target.value / 100 }); });
   /* ---------------- 같이 하기: Start 를 눌러야 시작 (settings.status.session = { act, name, at, paused, pausedMs }) ---------------- */
   const sessAct = () => (cfg.session && cfg.session.act) || '';
   const sessMs = () => { const x = cfg.session; if (!x) return 0; const now = x.paused ? Date.parse(x.paused) : Date.now(); return Math.max(0, now - Date.parse(x.at) - (x.pausedMs || 0)); };
@@ -906,6 +917,9 @@
       el.innerHTML = head('NOW', '지금 배경') + `
         <div class="st-f col"><div class="st-seg st-locs">${[['auto', '자동 (' + ((BG.find(b => b[0] === s.auto) || [0, ''])[1]) + ')']].concat(BG).map(([v, l]) => `<button type="button" data-now="${v}" aria-pressed="${v === cur}">${esc(l)}</button>`).join('')}</div>
           <p class="st-hint">자동은 시간·장소·하는 일에 따라 바뀌어요. 고르면 '자동'으로 돌릴 때까지 그 배경이에요.</p></div>
+        <div class="st-f col st-light"><span>방 불 (집 공통)</span>
+          <div class="st-lrow"><div class="st-seg"><button type="button" data-light="on" aria-pressed="${!lightOf().off}">켜기</button><button type="button" data-light="off" aria-pressed="${!!lightOf().off}">끄기</button></div>
+          <input type="range" min="50" max="150" step="5" data-lightk value="${Math.round(lightOf().k * 100)}"><b>${Math.round(lightOf().k * 100)}%</b></div></div>
         <div class="st-btns"><button class="st-btn ghost st-full-btn" type="button" data-full><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg> 전체화면</button><button class="st-btn main" type="button" data-x>닫기</button></div>`;
       return;
     }
@@ -989,6 +1003,8 @@
     }
     if (card.kind === 'now') {
       if (e.target.closest('[data-full]')) { closeCard(); setClean(true, 'manual'); return; }
+      const lb = e.target.closest('[data-light]');
+      if (lb) { setLight({ off: lb.dataset.light === 'off' }); return drawExtra(); }
       const b = e.target.closest('[data-now]');
       if (b) { const v = b.dataset.now; setCfg({ nowBg: v === 'auto' ? undefined : v }, 'Status: NOW 배경 ' + b.textContent); closeCard(); apply(); }
       return;
