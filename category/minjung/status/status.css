@@ -829,3 +829,9 @@ body.st-desk-on #gl, body.st-desk-on .stage { touch-action: none; }
 .st-qai .qai-row { display: flex; align-items: center; gap: 8px; font-size: 11px; margin-top: 5px; }
 .st-qai .qai-row span { flex: none; width: 68px; color: var(--deep); }
 .st-qai .qai-row select { flex: 1; min-width: 0; padding: 5px 6px; font: inherit; font-size: 12px; border: 1px solid var(--line2); border-radius: 4px; background: #fff; color: var(--ink); }
+
+/* PC·아이패드: 대화 입력칸 밑 빈칸(배경 무늬가 한 번 더 보이던 곳) 없애기 — 입력칸이 창 맨 아래까지 */
+@media (min-width: 760px) {
+  .hm-talk.hm-sit { padding-bottom: 0; }
+  .hm-talk .st-talk-in { padding-bottom: 12px; }
+}
