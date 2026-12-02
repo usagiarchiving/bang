@@ -62,7 +62,9 @@
   blBox.append(locBtn); document.body.appendChild(blBox);
 
   /* ---------------- 설정 ---------------- */
-  let playDraft = null, drawPlay = null;   // 놀이 → 상호작용: 저장 전 초안 (시작할 때 놀이 창이 먼저 쓰므로 맨 위에)
+  let playDraft = null, drawPlay = null;
+  let talkFull = false;   // 대화 전체화면 (위에서 쓰는 곳이 있어 맨 위에)
+  try { talkFull = localStorage.getItem('st-talk-full') === '1'; } catch (e) {}   // 놀이 → 상호작용: 저장 전 초안 (시작할 때 놀이 창이 먼저 쓰므로 맨 위에)
   const BG = [
     ['living', '거실'], ['bedroom', '침실'], ['kitchen', '부엌'], ['study', '서재'], ['street', '동네 길'], ['town', '외출 거리'], ['desk', '공부 자리'], ['cookroom', '요리'],
     ['berry', '분홍 방'], ['cozy', '벽난로 거실'], ['room', '밤 거실'],
@@ -359,7 +361,8 @@
   (function trackThink() {
     requestAnimationFrame(trackThink);
     if (!H || !tv) return;
-    const r = gl.getBoundingClientRect(), hideAll = document.body.classList.contains('sheet-open') && !wide();
+    // 폰에서 창이 올라오면 생각 주머니는 숨김 — 대화창은 캐릭터 발밑까지만 올라오니 그대로 보임 (전체화면이면 숨김)
+    const r = gl.getBoundingClientRect(), hideAll = document.body.classList.contains('sheet-open') && !wide() && (openSheet !== 'talk' || talkFull);
     [SI, MJ].forEach(i => {
       const d = think[i]; if (d.hidden) return;
       const c = H.chars[i];
@@ -1569,8 +1572,7 @@
     box.style.fontFamily = getComputedStyle(ta).fontFamily; box.classList.add('st-talk-pick');
   }
   // 대화 전체화면 (메시지 창처럼 화면 가득) · 이 기기에서 기억
-  let talkFull = false;
-  try { talkFull = localStorage.getItem('st-talk-full') === '1'; } catch (e) {}
+
   function setTalkFull(on) {
     talkFull = !!on; try { localStorage.setItem('st-talk-full', talkFull ? '1' : '0'); } catch (e) {}
     if (SHEETS.talk) SHEETS.talk.classList.toggle('full', talkFull);
@@ -1675,6 +1677,8 @@
     st.setProperty('--kt-input', ic.input); st.setProperty('--kt-in-fg', ic.text); st.setProperty('--kt-btn', ic.btn); st.setProperty('--kt-btn-fg', ic.btnFg);
     st.setProperty('--kt-sbtn', ic.send); st.setProperty('--kt-sbtn-fg', ic.sendFg);
   }
+  // 다른 데서(알림·메시지·다른 기기) 시온 데이터가 바뀌면 바로: 생각 주머니(하는 일) · 대화
+  if (P && P.onData) P.onData(() => { if (thinking) return; apply(); if (openSheet === 'talk') drawTalk(); });
   if (P && P.talkTheme) Promise.resolve().then(() => P.talkTheme.load()).then(th => { talkTheme = th && (th.bubbles || th.font) ? th : null; talkLook(); }).catch(er => console.warn('talk theme', er));
   // 대화 메뉴 (오른쪽 위 ⋮): AI 설정 · 여러 개 골라서 지우기
   function talkHeadMenu(btn) {

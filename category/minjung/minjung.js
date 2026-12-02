@@ -548,7 +548,9 @@ export function init() {
         statusSave('Status 꾸미기', d => { d.settings.status = Object.assign({}, d.settings.status || {}, { look: lk }); });
     }
     const stLocal = fn => { if (!sion.data) sion.data = { letters: {}, chat: [] }; sion.data.status = sion.data.status || {}; fn(sion.data.status); };
+    let statusOnData = null;   // Status 화면이 열려 있으면: 시온 데이터(letters.json)가 새로 오면 바로 다시 그리게
     window.__mjStatus = {
+        onData: fn => { statusOnData = fn; },
         cfg: () => clone(S().status || {}),
         // 빠른 AI 설정 (Status → 대화 메뉴 → AI 설정)
         aiQuick: { html: cats => aiQuickHtml(cats, true), change: t => aiQuickChange(t), pick: t => modelPicked(t),
@@ -2280,6 +2282,7 @@ export function init() {
         callAfterLoad();
         if (wins.bang && !wins.bang.el.contains(document.activeElement) && wins.bang.st.mdraft == null && !(wins.bang.st.pd && Object.keys(wins.bang.st.pd).length)) renderWin('bang');
         sionOpenFromNotice();
+        if (statusOnData) { try { statusOnData(); } catch (e) { statusOnData = null; } }   // 닫힌 Status 화면이면 그만 부름
     }
     /* 날씨 위치 — 마이홈과 같은 기억 칸(mh-place: { p, t })과 시온 설정(sion.json place: { name, lat, lon, at })
        t·at = 그 위치로 정한 때. 마이홈·김민정 어디서 바꾸든 더 최근 것을 둘 다 따라감 */
