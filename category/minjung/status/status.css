@@ -807,3 +807,4 @@ body.st-desk-on #gl, body.st-desk-on .stage { touch-action: none; }
 .st-achips .ac-sleep { --ac: #4b4f8f; } .st-achips .ac-study { --ac: #d9534f; } .st-achips .ac-work { --ac: #8e99a6; }
 .st-achips .ac-mind { --ac: #6aae5c; } .st-achips .ac-body { --ac: #4a7fc1; } .st-achips .ac-life { --ac: #e0b628; }
 .st-achips .ac-fun { --ac: #e58fb0; } .st-achips .ac-etc { --ac: #a39aa0; }
+.st-achips .ac-work { --ac: #34407a; } .st-achips .ac-sleep { --ac: #5b4a86; } .st-achips .ac-etc { --ac: #9aa0a6; }

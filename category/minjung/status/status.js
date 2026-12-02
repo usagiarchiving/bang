@@ -60,7 +60,7 @@
   // 하는 일 목록 (민정 카드 '목록 고치기'로 추가·이름 바꾸기·지우기 → settings.status.acts). 숙면·etc.는 고정
   // 하는 일 색 (ATracker 카테고리 색): 숙면 남색 · 공부 빨강 · 독서·마음 초록 · 운동·자기계발 파랑 · 작업 회색 · 일상(집안일·요리·식사·장보기) 노랑 · 취미 분홍
   const ACT_GROUP = { 숙면: 'sleep', 공부: 'study', 작업: 'work', 독서: 'mind', 마음: 'mind', 운동: 'body', 집안일: 'life', 요리: 'life', 식사: 'life', 장보기: 'life', 취미: 'fun' };
-  const GROUP_ORDER = ['sleep', 'study', 'work', 'mind', 'body', 'life', 'fun', 'etc'];
+  const GROUP_ORDER = ['study', 'life', 'mind', 'body', 'work', 'fun', 'sleep', 'etc'];   // 빨 · 노 · 초 · 파 · 작업(남색) · 핑크 · 숙면 · etc(회색)
   const actGroup = a => ACT_GROUP[a] || (a === 'etc.' ? 'etc' : 'etc');
   const actChips = (list, attr, on) => {   // 색깔 묶음별로 (같은 색끼리 한 줄)
     const by = {}; list.forEach(a => { (by[actGroup(a)] = by[actGroup(a)] || []).push(a); });
