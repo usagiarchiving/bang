@@ -1632,7 +1632,7 @@
     if (c.input) st.setProperty('--kt-input', c.input);
     if (c.sendBtn) { st.setProperty('--kt-sbtn', c.sendBtn); st.setProperty('--kt-sbtn-fg', c.sendBtnFg || '#fff'); }
   }
-  if (P && P.talkTheme) P.talkTheme.load().then(th => { talkTheme = th && (th.bubbles || th.font) ? th : null; talkLook(); }).catch(er => console.warn('talk theme', er));
+  if (P && P.talkTheme) Promise.resolve().then(() => P.talkTheme.load()).then(th => { talkTheme = th && (th.bubbles || th.font) ? th : null; talkLook(); }).catch(er => console.warn('talk theme', er));
   // 대화 메뉴 (오른쪽 위 ⋮): AI 설정 · 여러 개 골라서 지우기
   function talkHeadMenu(btn) {
     const items = [
