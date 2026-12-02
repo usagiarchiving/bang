@@ -251,7 +251,7 @@
       const b = v === 'mj' ? bgMj : bgSi;
       return { me, si, ph, mode, key, inSi, inMj, apart, view: v, showSi: v === 'si', showMj: v === 'mj', bg: now || b, auto: b, my, ms };
     }
-    const desk = mode === 'home' && inSi && inMj && my.acts.includes('공부') && !(hmNow >= 23 * 60 + 30 || hmNow < 5 * 60) ? 'desk' : '';   // 공부 → 공부 자리
+    const desk = mode === 'home' && inSi && inMj && sessAct() === '공부' ? 'desk' : '';   // 공부 → 공부 자리
     return { me, si, ph, mode, key, inSi, inMj, apart: false, view: '', showSi: inSi, showMj: inMj, bg: now || shop || desk || room || map[key], auto: shop || desk || room || map[key], my, ms };
   }
   function apply(force) {
@@ -505,8 +505,8 @@
     H.face(MJ, mj);
   }
   /* ---------------- 같이 하기: 민정이 집안일 중이면 앞치마 + 빗자루로 계속 쓸기 (중간 리액션), 시온은 섞어서 (구경 · 가끔 같이 쓸기 · 방해) ---------------- */
-  const working = s => !!(s && s.inMj && s.mode !== 'sleep' && s.my.acts.includes('집안일'));
-  const studying = s => !!(s && s.inMj && s.inSi && s.mode === 'home' && s.my.acts.includes('공부'));   // 공부 자리 (둘 다 집)
+  const working = s => !!(s && s.inMj && s.mode !== 'sleep' && sessAct() === '집안일');
+  const studying = s => !!(s && s.inMj && s.inSi && s.mode === 'home' && sessAct() === '공부');   // 공부 자리 (둘 다 집)
   let workOn = false, workT = 0, workSmile = false, siJoin = 0;
   function workTick() {
     clearTimeout(workT);
@@ -535,16 +535,74 @@
     desk: '<svg viewBox="0 0 20 16" width="18" height="15" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="10" cy="8" r="5.5"/><path d="M10 2.5v2M10 11.5v2M4.5 8h2M13.5 8h2"/></svg>' };
   deskBtn.addEventListener('click', () => { const D = window.HOME_DESK; if (!D) return; D.view = D.view === 'desk' ? 'third' : 'desk'; deskBtn.innerHTML = DESK_ICON[D.view]; if (H) H.yaw = 0; });
   document.body.appendChild(deskBtn);
+  /* ---------------- 방 불 켜기·끄기 + 밝기 (집 공통, settings.status.light = { off, k }) ---------------- */
+  const lightOf = () => { const l = cfg.light || {}; return { off: !!l.off, k: l.k >= 0.5 && l.k <= 1.5 ? l.k : 1 }; };
+  window.HOME_LIGHT = lightOf();
+  function setLight(patch) {
+    const l = Object.assign(lightOf(), patch);
+    setCfg({ light: !l.off && l.k === 1 ? undefined : l }, 'Status: 방 불 ' + (l.off ? '끔' : '켬') + ' ' + Math.round(l.k * 100) + '%');
+    window.HOME_LIGHT = lightOf();
+    if (H) H.rebuild();
+  }
+  $('#stPop').addEventListener('input', e => { if (!card || card.kind !== 'now' || e.target.dataset.lightk == null) return; const k = +e.target.value / 100; e.target.nextElementSibling.textContent = Math.round(k * 100) + '%'; window.HOME_LIGHT = Object.assign(lightOf(), { k }); if (H) H.rebuild(); });
+  $('#stPop').addEventListener('change', e => { if (!card || card.kind !== 'now' || e.target.dataset.lightk == null) return; setLight({ k: +e.target.value / 100 }); });
+  /* ---------------- 같이 하기: Start 를 눌러야 시작 (settings.status.session = { act, name, at, paused, pausedMs }) ---------------- */
+  const sessAct = () => (cfg.session && cfg.session.act) || '';
+  const sessMs = () => { const x = cfg.session; if (!x) return 0; const now = x.paused ? Date.parse(x.paused) : Date.now(); return Math.max(0, now - Date.parse(x.at) - (x.pausedMs || 0)); };
+  const durTxt = ms => { const m = Math.round(ms / 60000), h = Math.floor(m / 60); return h ? `${h}시간${m % 60 ? ' ' + (m % 60) + '분' : ''}` : `${m}분`; };
+  const sessBar = document.createElement('div');
+  sessBar.className = 'st-sess'; sessBar.hidden = true;
+  sessBar.innerHTML = '<span class="n"></span><b class="tm"></b><button type="button" data-sp>Pause</button><button type="button" data-se>End</button>';
+  document.body.appendChild(sessBar);
+  function drawSess() {
+    const x = cfg.session; sessBar.hidden = !x; if (!x) return;
+    sessBar.querySelector('.n').textContent = x.name || x.act;
+    const sec = Math.floor(sessMs() / 1000), h = Math.floor(sec / 3600);
+    sessBar.querySelector('.tm').textContent = (h ? h + ':' : '') + pad(Math.floor(sec / 60) % 60) + ':' + pad(sec % 60);
+    sessBar.querySelector('[data-sp]').textContent = x.paused ? 'Resume' : 'Pause';
+    sessBar.classList.toggle('paused', !!x.paused);
+  }
+  setInterval(drawSess, 1000);
+  function sessStart(act, name) {
+    const at = new Date().toISOString();
+    setCfg({ session: { act, name, at } }, 'Status: 같이 하기 ' + act);
+    if (P && P.ai) {
+      const me = Object.assign({ acts: [act], etc: '', at }, name ? { memo: name } : {});
+      P.ai.local(st => { st.me = me; });
+      askSion('같이 하기 시작', st => { st.me = me; st.talk = (st.talk || []).concat([{ id: 'a' + Date.now().toString(36), from: 'me', kind: 'act', src: 'record', text: '▶ ' + (name ? name + ' (' + act + ')' : act) + ' 시작', at }]).slice(-200); });
+    }
+    apply(); drawSess();
+  }
+  function sessEnd() {
+    const x = cfg.session; if (!x) return;
+    const ms = sessMs(), at = new Date().toISOString();
+    setCfg({ session: undefined }, 'Status: 같이 하기 끝');
+    if (P && P.ai) {
+      P.ai.local(st => { st.me = { acts: [], etc: '', at }; });
+      askSion('같이 하기 끝', st => { st.me = { acts: [], etc: '', at };
+        st.talk = (st.talk || []).concat([{ id: 'a' + Date.now().toString(36), from: 'me', kind: 'act', src: 'record', text: '■ ' + (x.name || x.act) + ' ' + durTxt(ms) + ' 끝', act: x.act, name: x.name || '', mins: Math.round(ms / 60000), start: x.at, at }]).slice(-200); });
+    }
+    apply(); drawSess();
+  }
+  sessBar.addEventListener('click', e => {
+    const x = cfg.session; if (!x) return;
+    if (e.target.closest('[data-se]')) { if (confirm('끝낼까요?')) sessEnd(); return; }
+    if (e.target.closest('[data-sp]')) {
+      if (x.paused) setCfg({ session: Object.assign({}, x, { paused: undefined, pausedMs: (x.pausedMs || 0) + (Date.now() - Date.parse(x.paused)) }) }, 'Status: 같이 하기 다시');
+      else setCfg({ session: Object.assign({}, x, { paused: new Date().toISOString() }) }, 'Status: 같이 하기 잠깐 멈춤');
+      drawSess();
+    }
+  });
+  setInterval(() => { const D = window.HOME_DESK; if (D && D.on) D.info.startMs = Date.now() - sessMs(); }, 1000);
   function deskSync(s) {
     const D = window.HOME_DESK; if (!D) return;
     const on = !!H && s.bg === 'desk' && !dressing;
     if (on !== D.on) { D.on = on; D.view = 'third'; D.zoom = 1; if (H) H.yaw = 0; deskBtn.innerHTML = DESK_ICON.third; }
     deskBtn.hidden = !on;
     if (!on) return;
-    const me = ai().me || {}, my = s.my;
-    D.info.subj = (my.memo || (my.acts.filter(a => a !== '공부' && a !== 'etc.').concat(my.etc ? [my.etc] : []).join(' · ')) || '공부').slice(0, 18);
-    const st = me.at && (me.acts || []).includes('공부') ? Date.parse(me.at) : (D.info.startMs || Date.now());
-    D.info.startMs = st; const d = new Date(st); D.info.start = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    const x = cfg.session || {};
+    D.info.subj = (x.name || '공부').slice(0, 18);
+    D.info.startMs = Date.now() - sessMs(); const d = new Date(x.at || Date.now()); D.info.start = pad(d.getHours()) + ':' + pad(d.getMinutes());
   }
   function mjBlinkLoop() {
     clearTimeout(mjT);
@@ -846,11 +904,22 @@
         <div class="st-btns"><button class="st-btn ghost" type="button" data-pedit>목록 고치기</button><button class="st-btn main" type="button" data-x>닫기</button></div>`);
       return;
     }
+    if (card.kind === 'together') {
+      const list = actList().filter(a => a !== '숙면' && a !== 'etc.');
+      el.innerHTML = head('같이 하기', '시온이랑') + `
+        <div class="st-f col"><div class="st-seg st-locs">${list.map(a => `<button type="button" data-tact="${esc(a)}" aria-pressed="${a === card.act}">${esc(a)}</button>`).join('')}</div></div>
+        <label class="st-f col"><span>이름 (예: 영어 독해 · 안 써도 돼요)</span><input class="st-in" id="stTname" maxlength="24" value="${esc(card.name || '')}"></label>
+        <div class="st-btns"><button class="st-btn ghost" type="button" data-x>닫기</button><button class="st-btn main" type="button" data-tstart>Start</button></div>`;
+      return;
+    }
     if (card.kind === 'now') {
       const cur = cfg.nowBg || 'auto';
       el.innerHTML = head('NOW', '지금 배경') + `
         <div class="st-f col"><div class="st-seg st-locs">${[['auto', '자동 (' + ((BG.find(b => b[0] === s.auto) || [0, ''])[1]) + ')']].concat(BG).map(([v, l]) => `<button type="button" data-now="${v}" aria-pressed="${v === cur}">${esc(l)}</button>`).join('')}</div>
           <p class="st-hint">자동은 시간·장소·하는 일에 따라 바뀌어요. 고르면 '자동'으로 돌릴 때까지 그 배경이에요.</p></div>
+        <div class="st-f col st-light"><span>방 불 (집 공통)</span>
+          <div class="st-lrow"><div class="st-seg"><button type="button" data-light="on" aria-pressed="${!lightOf().off}">켜기</button><button type="button" data-light="off" aria-pressed="${!!lightOf().off}">끄기</button></div>
+          <input type="range" min="50" max="150" step="5" data-lightk value="${Math.round(lightOf().k * 100)}"><b>${Math.round(lightOf().k * 100)}%</b></div></div>
         <div class="st-btns"><button class="st-btn ghost st-full-btn" type="button" data-full><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg> 전체화면</button><button class="st-btn main" type="button" data-x>닫기</button></div>`;
       return;
     }
@@ -926,8 +995,16 @@
   $('#stPop').addEventListener('click', async e => {
     if (e.target.id === 'stPop' || e.target.closest('[data-x]')) return closeCard();
     if (!card) return;
+    if (card.kind === 'together') {
+      const b = e.target.closest('[data-tact]');
+      if (b) { card.act = b.dataset.tact; card.name = ($('#stTname') || {}).value || ''; return drawExtra(); }
+      if (e.target.closest('[data-tstart]')) { const name = (($('#stTname') || {}).value || '').trim(); closeCard(); sessStart(card ? card.act : '공부', name); }
+      return;
+    }
     if (card.kind === 'now') {
       if (e.target.closest('[data-full]')) { closeCard(); setClean(true, 'manual'); return; }
+      const lb = e.target.closest('[data-light]');
+      if (lb) { setLight({ off: lb.dataset.light === 'off' }); return drawExtra(); }
       const b = e.target.closest('[data-now]');
       if (b) { const v = b.dataset.now; setCfg({ nowBg: v === 'auto' ? undefined : v }, 'Status: NOW 배경 ' + b.textContent); closeCard(); apply(); }
       return;
@@ -1246,7 +1323,7 @@
   const menuList = $('#hmMenuList'), menuBtn = $('#hmMenuBtn');
   const setMenu = open => { menuList.hidden = !open; menuBtn.setAttribute('aria-expanded', String(open)); menuBtn.classList.toggle('on', open); };
   menuBtn.addEventListener('click', () => setMenu(menuList.hidden));
-  menuList.addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b && SHEETS[b.dataset.open]) { setMenu(false); showSheet(b.dataset.open); } });
+  menuList.addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (!b) return; if (b.dataset.open === 'together') { setMenu(false); return openExtra('together', { act: (cfg.session || {}).act || '공부', name: '' }); } if (SHEETS[b.dataset.open]) { setMenu(false); showSheet(b.dataset.open); } });
 
   /* ---------------- 대화 창: 같이 있을 때 옆에서 직접 하는 말 (letters.json status.talk) ---------------- */
   // 메시지(문자)와는 따로 — 시온 AI는 둘 다 같은 기억으로 봄. 같이 있을 때 점심·저녁·밤·새벽 선톡도 여기로 와요.
