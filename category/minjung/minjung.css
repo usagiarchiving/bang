@@ -676,6 +676,9 @@
 .sn-lnav button { width: 28px; height: 28px; border: 1px solid var(--mj-line); background: var(--mj-card); border-radius: 2px; }
 .sn-lnav button:disabled { opacity: .35; cursor: default; }
 .sn-lwbar { text-align: right; margin: -8px 0 10px; }
+.sn-lnav .sn-llist { display: inline-flex; align-items: center; justify-content: center; margin-left: 4px; }
+.sn-lnav .sn-llist.on { border-color: var(--mj-deep); color: var(--mj-deep); }
+.sn-llist-box .mj-month { margin-top: 6px; }
 .sn-lform input[type=date] { width: 100%; box-sizing: border-box; margin-bottom: 8px; border: 1px solid var(--mj-line); border-radius: 2px; background: var(--mj-paper); color: var(--mj-ink); padding: 6px 8px; font-size: 12px; }
 .sn-env { text-align: center; padding: 26px 14px 22px; border: 1px dashed var(--mj-line); border-radius: 3px; }
 .sn-env p { font-size: 11px; line-height: 1.9; color: var(--mj-sub); margin: 10px 0 16px; }

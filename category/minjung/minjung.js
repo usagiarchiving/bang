@@ -1288,7 +1288,8 @@ export function init() {
                 case 'sn-favs': st.favs = !st.favs; st.stick = true; fresh(); break;
                 case 'sn-search': st.searching = !st.searching; st.q = ''; st.lfavs = false; st.stick = true; fresh(); if (st.searching) { const q = el.querySelector('[data-sn=q]'); if (q) q.focus(); } break;
                 case 'sn-push': sionPushToggle(); break;
-                case 'sn-lgo': st.ldate = v; st.searching = false; st.q = ''; st.lfavs = false; fresh(); break;
+                case 'sn-lgo': st.ldate = v; st.searching = false; st.q = ''; st.lfavs = false; st.llist = false; fresh(); break;
+                case 'sn-llist': st.llist = !st.llist; st.searching = false; st.q = ''; st.lfavs = false; fresh(); break;
                 case 'sn-lfavs': st.lfavs = !st.lfavs; st.searching = false; st.q = ''; fresh(); break;
                 case 'sn-lfav': sionLetterFav(st.ldate); break;
                 case 'sn-lw': { const k = st.ldate || sionLetterDay(), lt = sion.data.letters[k]; st.lw = { date: k, body: lt ? lt.body || '' : '' }; st.searching = false; st.lfavs = false; fresh(); break; }
@@ -2641,6 +2642,7 @@ export function init() {
         if (!sion.data) return empty('불러오는 중…');
         if (st.searching) return sionTools(st) + `<div class="sn-results">${sionLetterResults(st)}</div>`;
         if (st.lw) return sionLetterWriter(st);
+        if (st.llist && !st.searching && !st.lfavs) return sionLetterList(st);
         if (st.lfavs) {
             const favs = Object.keys(sion.data.letters).sort().reverse().filter(k => sion.data.letters[k].fav);
             return sionTools(st) + (favs.length ? favs.map(k => `<button class="sn-hit" data-act="sn-lgo" data-v="${k}"><span class="d">${dayTitle(k)}</span><span class="s">${esc((sion.data.letters[k].body || '').replace(/\s+/g, ' ').slice(0, 70))}…</span></button>`).join('')
@@ -2648,7 +2650,7 @@ export function init() {
         }
         const k = st.ldate || sionLetterDay(), ks = sionDays(), i = ks.indexOf(k);
         const lt = sion.data.letters[k], name = esc(contact());
-        const nav = sionTools(st) + `<div class="sn-lnav"><button data-act="sn-ld" data-v="-1" ${i > 0 ? '' : 'disabled'}>‹</button><span>${dayTitle(k)}</span><button data-act="sn-ld" data-v="1" ${i < ks.length - 1 ? '' : 'disabled'}>›</button></div>`
+        const nav = sionTools(st) + `<div class="sn-lnav"><button data-act="sn-ld" data-v="-1" ${i > 0 ? '' : 'disabled'}>‹</button><span>${dayTitle(k)}</span><button data-act="sn-ld" data-v="1" ${i < ks.length - 1 ? '' : 'disabled'}>›</button><button class="sn-llist" data-act="sn-llist" title="편지 목록">${LIST_SVG}</button></div>`
             + `<div class="sn-lwbar"><button class="mj-link" data-act="sn-lw">${lt ? '✎ 편지 고치기' : '✎ 편지 직접 넣기'}</button></div>`;
         if (!lt) {
             if (k !== sionLetterDay()) return nav + empty('이 날은 편지가 없어요.');
@@ -2667,6 +2669,17 @@ export function init() {
                 <div class="mj-btns"><span class="sp"></span><button class="mj-btn" data-act="sn-lsend">Send</button></div></div>`}`;
     }
 
+    // 편지 목록: 편지 있는 날만 최신순 · 달마다 가름선 (Meal 의 목록 보기처럼)
+    function sionLetterList(st) {
+        const L = sion.data.letters, ks = Object.keys(L).sort().reverse();
+        const head = sionTools(st) + `<div class="sn-lnav"><span>편지 ${ks.length}통</span><button class="sn-llist on" data-act="sn-llist" title="날짜별로 보기">${LIST_SVG}</button></div>`;
+        if (!ks.length) return head + empty('아직 편지가 없어요.');
+        return head + `<div class="sn-results sn-llist-box">${ks.map((k, i) => {
+            const lt = L[k], n = (lt.replies || []).length, snip = (lt.body || '').replace(/\s+/g, ' ').slice(0, 70);
+            return (i === 0 || monthOf(k) !== monthOf(ks[i - 1]) ? monthBar(monthOf(k)) : '') +
+                `<button class="sn-hit" data-act="sn-lgo" data-v="${k}"><span class="d">${dayTitle(k)}${lt.fav ? ' ♥' : ''}${lt.manual ? ' ✎' : ''}${n ? ' · 답글 ' + n : ''}</span><span class="s">${esc(snip)}${(lt.body || '').length > 70 ? '…' : ''}</span></button>`;
+        }).join('')}</div>`;
+    }
     // 시온 편지 직접 넣기·고치기 (날짜 골라서) — 답글은 그대로 남고, 이후 답글은 예전처럼 AI가 씀
     function sionLetterWriter(st) {
         const w = st.lw, has = !!sion.data.letters[w.date];
@@ -2959,10 +2972,10 @@ export function init() {
         ['letter', '편지', '밤 편지', 'letter'], ['reply', '편지 답글', '', 'light'], ['call', '전화', '', 'both'],
         ['status', 'Status', '같이 있을 때 옆에서 말 걸기 포함', 'both'], ['etc', '기타', '기억 정리 · 운세 번역 · 영수증 한 줄', 'light']];
     // 고를 수 있는 Gemini 모델 (id = API에 보내는 이름 · 틀리면 그 모델은 건너뛰고 다음 순위로)
+    // 확인된 이름만 · 그 밖의 모델은 '직접 입력…' · 3.5 Flash 는 유료 키를 안 씀 (letter.py FREE_ONLY)
     const GEMINI_MODELS = [['gemini-2.5-pro', 'Gemini 2.5 Pro (메인)'],
         ['gemini-4-argon', 'Gemini 4 Argon'], ['gemini-4-neon', 'Gemini 4 Neon'], ['gemini-4-carbon', 'Gemini 4 Carbon'], ['gemini-4-hydrogen', 'Gemini 4 Hydrogen'],
-        ['gemini-3.8-flash', 'Gemini 3.8 Flash'], ['gemini-3.7-flash', 'Gemini 3.7 Flash'], ['gemini-3.6-flash', 'Gemini 3.6 Flash'], ['gemini-3.5-flash', 'Gemini 3.5 Flash'],
-        ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash Lite'], ['gemini-3.1-flash-lite', 'Gemini 3.1 Flash Lite']];
+        ['gemini-3.5-flash', 'Gemini 3.5 Flash (무료 키만)'], ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash Lite']];
     // 유저 노트를 쓸 수 있는 모델: 목록 + 설정에 들어 있는 다른 이름(직접 넣은 모델)
     const noteModels = () => {
         const ids = GEMINI_MODELS.map(m => m[0]), c = sion.cfg || {};
@@ -2982,7 +2995,7 @@ export function init() {
         };
         return `<div class="bg-pf bg-ai">${Array.from({ length: n }, (_, i) => one(i, cur[i] || '')).join('')}</div>`;
     }
-    const THINK_OPTS = [['minimal', '최소 · 제일 빠름'], ['low', '낮음 · 빠름'], ['medium', '보통'], ['high', '높음 · 느림']];
+    const THINK_OPTS = [['low', '낮음 · 빠름'], ['medium', '보통'], ['high', '높음 · 느림']];
     const KEY_OPTS = [['', '자동 · 유료 먼저'], ['paid', '유료 키'], ['1', '1번'], ['2', '2번'], ['3', '3번'], ['4', '4번']];
     const AI_DEF = { think_chat: 'high', think_proactive: 'high', think_letter: 'high', think_reply: '', think_call: 'medium', call_key: '4', think_status: 'medium', status_key: '3', think_etc: 'medium',
         ...Object.fromEntries(AI_CATS.map(([k]) => ['key_' + k, ''])),
@@ -3014,7 +3027,7 @@ export function init() {
             <div class="mj-sec">가벼운 모델</div>${modelPicks(st, 'light', 3, '— 없음 —')}
             <div class="bg-group">카테고리별 키·생각·모델</div>
             <p class="bg-info">키: 고른 키를 먼저 쓰고, 한도가 차거나 막히면 다른 키로 넘어가요. '자동'은 유료 키(GEMINI_API_KEY_PAID) → 1~4번 순서예요.<br>
-                생각(추론): 높을수록 말이 깊어지지만 답이 늦고 토큰(크레딧)을 더 써요. 2.5 Pro는 생각을 끌 수 없어서 '최소'도 조금은 생각해요.<br>모델이 '기본'이면 위 기본 모델을 써요.</p>
+                생각(추론): 높을수록 말이 깊어지지만 답이 늦고 토큰(크레딧)을 더 써요.<br>3.5 Flash 는 유료 키를 쓰지 않고 1~4번 무료 키로만 불러요. 모델이 '기본'이면 위 기본 모델을 써요.</p>
             ${AI_CATS.map(([k, l, sub, def]) => `<div class="mj-sec">${l}${sub ? ` <em class="bg-sub">${sub}</em>` : ''}</div>
             <div class="bg-pf bg-ai">${row('메인 키', sel('key_' + k, KEY_OPTS))}${row('생각 단계', think('think_' + k))}</div>
             ${modelPicks(st, 'by_' + k, 2, '기본 (' + (def === 'letter' ? '편지용' : def === 'both' ? '가벼운 → 편지용' : '가벼운 모델') + ')')}`).join('')}

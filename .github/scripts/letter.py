@@ -200,6 +200,7 @@ SAFETY = [{'category': c, 'threshold': 'BLOCK_ONLY_HIGH'} for c in (
     'HARM_CATEGORY_HARASSMENT', 'HARM_CATEGORY_HATE_SPEECH', 'HARM_CATEGORY_DANGEROUS_CONTENT', 'HARM_CATEGORY_SEXUALLY_EXPLICIT')]
 
 
+FREE_ONLY = ('gemini-3.5-flash',)   # 무료 키로도 쓸 수 있는 모델 → 유료 키(크레딧) 안 씀 ('-preview' 같은 꼬리 포함, '-lite' 는 아님)
 PAID_KEY = 'GEMINI_API_KEY_PAID'   # 유료(크레딧) 키: 있으면 언제나 맨 먼저 씀. 한도가 차거나 막히면 아래 기존 키로 넘어감
 KEY_NAMES = ['GEMINI_API_KEY', 'GEMINI_API_KEY_2', 'GEMINI_API_KEY_3', 'GEMINI_API_KEY_4']
 SPENT = set()   # 이번 실행에서 한도가 찬 (키, 모델) — 다음 호출 때 바로 건너뜀
@@ -253,14 +254,15 @@ def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=
         body['systemInstruction'] = {'parts': [{'text': system + note_of(model)}]}
         if think and model not in NO_THINK:
             if model.startswith('gemini-2'):   # 2.x 모델은 단계 대신 생각 토큰 수 (생각도 출력 한도에 들어가서 그만큼 늘려 줌)
-                budget = THINK_BUDGET[think]
-                if 'pro' in model:
-                    budget = max(budget, 128)   # 2.5 Pro 는 생각을 끌 수 없음
+                budget = THINK_BUDGET.get(think, THINK_BUDGET['high'])
                 body['generationConfig']['thinkingConfig'] = {'thinkingBudget': budget}
                 body['generationConfig']['maxOutputTokens'] = max_tokens + budget
             else:
                 body['generationConfig']['thinkingConfig'] = {'thinkingLevel': think}
+        free_only = any(model == m or (model.startswith(m + '-') and not model.startswith(m + '-lite')) for m in FREE_ONLY)
         for name, key in keys:
+            if free_only and name == PAID_KEY:
+                continue
             if skip_model:
                 break
             if (name, model) in SPENT:
@@ -322,8 +324,8 @@ def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=
 
 # BANG → AI 칸에서 고치는 설정 (minjung/sion.json 의 ai)
 THINK_DEFAULT = {'chat': 'high', 'proactive': 'high', 'letter': 'high', 'reply': 'high', 'call': 'medium', 'status': 'medium', 'etc': 'medium'}
-THINK_LEVELS = ('minimal', 'low', 'medium', 'high')
-THINK_BUDGET = {'minimal': 0, 'low': 1024, 'medium': 8192, 'high': 24576}   # gemini-2.x 용
+THINK_LEVELS = ('low', 'medium', 'high')
+THINK_BUDGET = {'low': 1024, 'medium': 8192, 'high': 24576}   # gemini-2.x 용
 
 
 def AI(cfg, k, d=None):
