@@ -858,7 +858,7 @@ export function init() {
                         '<span class="bt">' + (safeUrl(x.url) ? '<a class="dy-del" href="' + esc(safeUrl(x.url)) + '" target="_blank" rel="noopener" title="YouTube에서 열기">' + ic('out') + '</a>' : '') +
                         '<button class="dy-del" data-y="edit" title="고치기">' + ic('pen') + '</button><button class="dy-del" data-y="del" title="지우기">' + ic('x') + '</button></span></div>';
                 }).join('') + '</div>' +
-                '<div class="foot"><button class="dy-rb" data-y="add">' + ic('plus') + '<span class="lbl">추가</span></button><span style="flex:1"></span><button class="dy-rb on" data-y="close">닫기</button></div>';
+                '<div class="foot"><button class="dy-rb" data-y="add">' + ic('plus') + '<span class="lbl">추가</span></button></div>';
         });
         cardBox.onclick = async e => {
             const b = e.target.closest('[data-y]'); if (!b) return;
@@ -1129,7 +1129,7 @@ export function init() {
                     '<input class="dy-in" type="date" id="td-target" value="' + esc(d.target) + '"><input class="dy-in" type="date" id="td-done" value="' + esc(d.done) + '"></div>' +
                 '<div class="lb">반복</div>' + seg('rep', REPEAT_OPT, d.repeat) +
                 '<div class="foot"><button class="dy-rb" data-c="del">' + ic('x') + '<span class="lbl">지우기</span></button><span style="flex:1"></span>' +
-                    '<button class="dy-rb" data-c="close">닫기</button><button class="dy-rb on" data-c="save">저장</button></div>';
+                    '<button class="dy-rb on" data-c="save">저장</button></div>';
             cardBox.querySelector('.td-content').oninput = e => { d.content = e.target.value; };
             cardBox.querySelectorAll('[data-subtx]').forEach(el => { el.oninput = () => { d.subtasks[+el.closest('.td-sub').dataset.i].content = el.value; }; });
             cardBox.querySelector('#td-target').oninput = e => { d.target = e.target.value; };
@@ -1206,7 +1206,7 @@ export function init() {
                     '<b class="side">중요함</b><div class="q q1"><div class="qh">실행</div>' + box(1) + '</div><div class="q q2"><div class="qh">계획</div>' + box(2) + '</div>' +
                     '<b class="side">중요하지 않음</b><div class="q q3"><div class="qh">위임</div>' + box(3) + '</div><div class="q q4"><div class="qh">제거</div>' + box(4) + '</div></div>' +
                 (box(0) ? '<div class="lb">미지정</div><div class="q q0">' + box(0) + '</div>' : '') +
-                '<div class="foot"><span></span><button class="dy-rb on" data-c="close">닫기</button></div>';
+                '';
             cardBox.onclick = e => { if (e.target.closest('[data-c="close"]')) closeCard(); };
         });
     }
@@ -1284,7 +1284,7 @@ export function init() {
         openCard(function draw() {
             cardBox.innerHTML = '<h3><img src="' + CHAR['c-white'] + '" alt="">영수증 그림</h3>' +
                 '<div class="dy-pick">' + stickerOptions(cur, 'rimg', false) + '</div>' +
-                '<div class="foot"><button class="dy-rb" data-c="photo">' + ic('photo') + '<span class="lbl">사진으로</span></button><button class="dy-rb on" data-c="close">닫기</button></div>';
+                '<div class="foot"><button class="dy-rb" data-c="photo">' + ic('photo') + '<span class="lbl">사진으로</span></button></div>';
             cardBox.onclick = async e => {
                 const b = e.target.closest('[data-rimg]'), c = e.target.closest('[data-c]');
                 const old = cur;
@@ -1500,7 +1500,7 @@ export function init() {
                     (cleanNote(e.note || e.memo) ? '<div class="nt">' + esc(cleanNote(e.note || e.memo)) + '</div>' : '') +
                 '</div>' +
                 '<div class="foot">' + (e.src === 'me' ? '<button class="dy-rb" data-c="del">' + ic('x') + '<span class="lbl">지우기</span></button><span style="flex:1"></span><button class="dy-rb" data-c="edit">' + ic('pen') + '<span class="lbl">고치기</span></button>' : '<span style="flex:1"></span>') +
-                '<button class="dy-rb on" data-c="close">닫기</button></div>';
+                '</div>';
         });
         cardBox.onclick = async ev => {
             const c = ev.target.closest('[data-c]'); if (!c) return;
@@ -1528,7 +1528,7 @@ export function init() {
                     '<div class="f"><span>끝</span><div class="dt"><input class="dy-in" type="date" id="ttf-ed" value="' + d.ed + '"><input class="dy-in" type="time" step="600" id="ttf-et" value="' + d.et + '"' + (d.allDay ? ' hidden' : '') + '></div></div>' +
                     '<label class="f"><span>메모</span><textarea class="dy-in" id="ttf-memo">' + esc(d.memo) + '</textarea></label>' +
                 '</div>' +
-                '<div class="foot"><span style="flex:1"></span><button class="dy-rb" data-c="close">닫기</button><button class="dy-rb on" data-c="save">' + (it ? '저장' : '넣기') + '</button></div>';
+                '<div class="foot"><span style="flex:1"></span><button class="dy-rb on" data-c="save">' + (it ? '저장' : '넣기') + '</button></div>';
             const bind = (id, k, ev) => { const el = cardBox.querySelector('#' + id); el.addEventListener(ev || 'input', () => { d[k] = el.type === 'checkbox' ? el.checked : el.value; if (id === 'ttf-all') draw(); if (id === 'ttf-sd' && d.ed < d.sd) { d.ed = d.sd; cardBox.querySelector('#ttf-ed').value = d.ed; } }); };
             bind('ttf-title', 'title'); bind('ttf-all', 'allDay', 'change'); bind('ttf-sd', 'sd'); bind('ttf-st', 'st'); bind('ttf-ed', 'ed'); bind('ttf-et', 'et'); bind('ttf-memo', 'memo');
             if (!it) setTimeout(() => { const t = cardBox.querySelector('#ttf-title'); t && t.focus(); }, 30);
@@ -1809,7 +1809,7 @@ export function init() {
                 '<input class="dy-in me-tags" value="' + esc((d0.tags || []).map(g => '#' + g).join(' ')) + '" placeholder="#태그">' +
                 '<div class="row" style="margin-top:6px"><input class="dy-in me-date" type="date" value="' + esc(d0.date) + '"><input class="dy-in me-time" type="time" value="' + esc(d0.time || '') + '"></div>' +
                 '<div class="foot">' + (it ? '<button class="dy-rb" data-c="del">' + ic('x') + '<span class="lbl">지우기</span></button>' : '') + '<span style="flex:1"></span>' +
-                    '<button class="dy-rb" data-c="close">닫기</button><button class="dy-rb on" data-c="save">저장</button></div>';
+                    '<button class="dy-rb on" data-c="save">저장</button></div>';
             first = snap();
         });
         cardBox.parentElement.classList.add('wide');
@@ -1890,7 +1890,7 @@ export function init() {
         openCard(() => {
             cardBox.innerHTML = '<h3><img src="' + CHAR['c-gray'] + '" alt="">메모 탭</h3><div class="dy-pf-edit">' + mtabs().map(row).join('') + '</div>' +
                 '<button class="dy-rb" data-c="add" style="margin-top:8px">' + ic('plus') + '<span class="lbl">탭 추가</span></button>' +
-                '<div class="foot"><span style="flex:1"></span><button class="dy-rb" data-c="close">닫기</button><button class="dy-rb on" data-c="save">저장</button></div>';
+                '<div class="foot"><span style="flex:1"></span><button class="dy-rb on" data-c="save">저장</button></div>';
             first = snap();
         });
         cardGuard = () => snap() !== first;
@@ -2232,7 +2232,7 @@ export function init() {
                     (dr.photo ? '<img class="dv-photo" src="' + esc(src(dr.photo)) + '" alt="">' : dr.sticker ? '<img class="dv-stk" src="' + esc(src(dr.sticker)) + '" alt="">' : '') +
                     ents.filter(e => e.title.trim() || e.body.trim()).map(e => '<div class="dv-ent">' + (e.title.trim() ? '<div class="t">' + esc(e.title) + '</div>' : '') + '<div class="b">' + bodyHtml(e.body) + '</div></div>').join('') +
                     (safeUrl(dr.link) ? '<a class="dv-link" href="' + esc(safeUrl(dr.link)) + '" target="_blank" rel="noopener">' + ic('out') + '<span>' + esc(dr.link) + '</span></a>' : '') +
-                    '<div class="foot"><span style="flex:1"></span><button class="dy-rb" data-c="edit">' + ic('pen') + '<span class="lbl">편집</span></button><button class="dy-rb on" data-c="close">닫기</button></div>';
+                    '<div class="foot"><span style="flex:1"></span><button class="dy-rb" data-c="edit">' + ic('pen') + '<span class="lbl">편집</span></button></div>';
                 return;
             }
             cardBox.innerHTML = title +
@@ -2254,7 +2254,7 @@ export function init() {
                 '<div class="lb">칸 색</div><div class="dy-seg">' + CELL_COLORS.map(([c, n]) => '<button class="dy-rb' + ((dr.color || '') === c ? ' on' : '') + '" data-color="' + c + '">' +
                     (c ? '<i style="display:inline-block;width:10px;height:10px;border-radius:50%;border:1px solid var(--dy-line);background:' + c + '"></i>' : '') + '<span class="lbl">' + n + '</span></button>').join('') + '</div>' +
                 '<div class="foot"><button class="dy-rb" data-c="clear">이 날 비우기</button><span style="flex:1"></span>' +
-                    '<button class="dy-rb" data-c="close">닫기</button><button class="dy-rb on" data-c="save">저장</button></div>';
+                    '<button class="dy-rb on" data-c="save">저장</button></div>';
 
             // 입력은 바로 초안에만 (다시 그리지 않음)
             cardBox.querySelectorAll('textarea.lined').forEach(autoGrow);
@@ -2346,7 +2346,7 @@ export function init() {
                 cardBox.innerHTML = '<h3><img src="' + CHAR['c-white'] + '" alt="">프로필</h3>' +
                     '<div class="dy-pf">' + rows.map(x => '<div class="it"><span class="k">' + esc(x.label) + '</span><span class="v">' + (x.value ? esc(x.value).replace(/\n/g, '<br>') : '<i>—</i>') + '</span></div>').join('') + '</div>' +
                     '<div class="foot"><span style="font-size:10px;color:var(--dy-sub)">김민정 프로필과 같이 바뀌어요</span><span style="flex:1"></span>' +
-                    '<button class="dy-rb" data-c="edit">' + ic('pen') + '<span class="lbl">편집</span></button><button class="dy-rb on" data-c="close">닫기</button></div>';
+                    '<button class="dy-rb" data-c="edit">' + ic('pen') + '<span class="lbl">편집</span></button></div>';
             } else {
                 cardBox.innerHTML = '<h3><img src="' + CHAR['c-white'] + '" alt="">프로필 편집</h3>' +
                     '<div class="dy-pf-edit">' + rows.map(x => pfRow(x)).join('') + '</div>' +
@@ -2391,7 +2391,7 @@ export function init() {
         openCard(function draw() {
             cardBox.innerHTML = '<h3><img src="' + CHAR['c-pink'] + '" alt="">말풍선</h3>' +
                 '<textarea class="dy-in" id="dy-bub-ta" style="min-height:90px">' + esc(cur || '') + '</textarea>' +
-                '<div class="foot"><button class="dy-rb" data-c="close">닫기</button><button class="dy-rb on" data-c="ok">저장</button></div>';
+                '<div class="foot"><button class="dy-rb on" data-c="ok">저장</button></div>';
             const ta = cardBox.querySelector('#dy-bub-ta'); setTimeout(() => ta.focus(), 30);
             cardBox.onclick = e => {
                 const c = e.target.closest('[data-c]'); if (!c) return;
@@ -2405,7 +2405,7 @@ export function init() {
     function openPickCard(title, cur, onPick) {
         openCard(function draw() {
             cardBox.innerHTML = '<h3><img src="' + CHAR['c-puppy'] + '" alt="">' + esc(title) + '</h3><div class="dy-pick">' + stickerOptions(cur || '', 'pk', false) + '</div>' +
-                '<div class="foot"><span></span><button class="dy-rb on" data-c="close">닫기</button></div>';
+                '';
             cardBox.onclick = e => {
                 const b = e.target.closest('[data-pk]'); if (b) { closeCard(); return onPick(b.dataset.pk); }
                 if (e.target.closest('[data-c="close"]')) closeCard();
@@ -2434,7 +2434,7 @@ export function init() {
                 '</div>' +
                 '<div class="row" style="margin-top:8px;flex-wrap:wrap">' + (myStickerPaths().length ? '<button class="dy-rb' + (editMine ? ' on' : '') + '" data-c="edit-mine">' + (editMine ? '다 지웠어요' : '내 스티커 지우기') + '</button>' : '') +
                 (db.stickers.length ? '<button class="dy-rb" data-c="clear-stk">붙인 스티커 모두 떼기 (' + db.stickers.length + ')</button>' : '') + '</div>' +
-                '<div class="foot"><button class="dy-rb" data-c="reset">처음 색으로</button><button class="dy-rb on" data-c="close">닫기</button></div>';
+                '<div class="foot"><button class="dy-rb" data-c="reset">처음 색으로</button></div>';
 
             cardBox.querySelectorAll('input[type=color]').forEach(inp => {
                 inp.addEventListener('input', () => wrap.style.setProperty('--dy-' + inp.dataset.var, inp.value));   // 미리 보기
@@ -2545,7 +2545,7 @@ export function init() {
                     '<button data-ico="' + esc(k) + '" class="' + (st.icon === k ? 'on' : '') + '"><img src="' + esc(ICON_SRC[k] || src(k)) + '" alt=""></button>').join('') + '</div>' +
                 '<div class="row" style="margin-top:8px"><button class="dy-rb" data-c="photo">' + ic('photo') + '<span class="lbl">사진으로</span></button>' +
                     '<span style="flex:1"></span><span class="lbl" style="font-size:11px;color:var(--dy-sub)">순서</span><button class="dy-rb round" data-c="up">' + ic('up') + '</button><button class="dy-rb round" data-c="down">' + ic('down') + '</button></div>' +
-                '<div class="foot"><button class="dy-rb" data-c="reset">처음대로</button><span style="flex:1"></span><button class="dy-rb" data-c="close">닫기</button><button class="dy-rb on" data-c="save">저장</button></div>';
+                '<div class="foot"><button class="dy-rb" data-c="reset">처음대로</button><span style="flex:1"></span><button class="dy-rb on" data-c="save">저장</button></div>';
             cardBox.querySelector('#dy-app-name').oninput = e => { st.name = e.target.value; };
         });
         cardGuard = () => JSON.stringify(st) !== first;
