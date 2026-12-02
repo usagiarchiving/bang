@@ -1614,7 +1614,7 @@
   function themeOn(el, th) {
     el.classList.toggle('custom', !!(th && th.bubbles));
     const st = el.style;
-    TH_VARS.forEach(k => ['', '-pad', '-mw', '-mh'].forEach(x => st.removeProperty('--kt-' + k + x)));
+    TH_VARS.forEach(k => ['', '-pad', '-mw', '-mh', '-lift'].forEach(x => st.removeProperty('--kt-' + k + x)));
     ['--kt-bg', '--kt-bgc', '--kt-send-fg', '--kt-recv-fg', '--kt-head-fg', '--kt-input', '--kt-sbtn', '--kt-sbtn-fg', '--kt-act-bd', '--kt-act-fg'].forEach(v => st.removeProperty(v));
     if (!th || !th.bubbles) return;
     const paths = [].concat(Object.values(th.bubbles).map(b => b && b.path), Object.values(th.img || {})).filter(Boolean);
@@ -1630,6 +1630,8 @@
       st.setProperty('--kt-' + k + '-pad', `${b.pad.t}px ${b.pad.r}px ${b.pad.b}px ${b.pad.l}px`);
       st.setProperty('--kt-' + k + '-mw', Math.ceil(b.L + R + 1) + 'px'); st.setProperty('--kt-' + k + '-mh', Math.ceil(b.T + B + 1) + 'px');
     });
+    // 첫 말풍선 위 그림 높이(이어지는 말풍선보다 위 여백이 더 큰 만큼) → 간격은 그림 빼고 네모끼리 맞춤
+    [['recv1', 'recv2'], ['send1', 'send2']].forEach(([a, b]) => { const A = bb[a], B = bb[b] || bb[a]; if (A && B && A.pad && B.pad) st.setProperty('--kt-' + a + '-lift', Math.max(0, A.pad.t - B.pad.t) + 'px'); });
     if (c.bg) st.setProperty('--kt-bgc', c.bg);
     if (th.img && th.img.bg && themeUrl[th.img.bg]) st.setProperty('--kt-bg', `url("${themeUrl[th.img.bg]}")`);
     st.setProperty('--kt-send-fg', c.sendText || '#3a3235'); st.setProperty('--kt-recv-fg', c.recvText || '#3a3235');
