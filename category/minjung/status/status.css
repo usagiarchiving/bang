@@ -792,3 +792,6 @@ body.loading .st-sess, .home-mode.sheet-open .st-sess { visibility: hidden; }
 .st-light .st-seg { flex: none; }
 .st-light input[type=range] { flex: 1; min-width: 0; accent-color: #e9a5bb; }
 .st-light b { flex: none; width: 40px; text-align: right; font-weight: 400; font-size: 11px; }
+
+/* 책상 뷰: 대사창 숨김 (시온 대사는 미니 시온 말풍선으로) */
+body.st-deskview-on .hm-bottom { display: none !important; }
