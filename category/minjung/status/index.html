@@ -186,7 +186,7 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
 .resrow a.key{text-decoration:none}
 @media (prefers-reduced-motion:reduce){.boot i,#garlandLights,.lights i{animation:none}.boot{transition:none}}
 </style>
-<link rel="stylesheet" href="status.css?v=a437259f">
+<link rel="stylesheet" href="status.css?v=68c61a6f">
 </head>
 <body class="home-mode loading">
 <div class="app">
@@ -3154,7 +3154,7 @@ DUR.study = 3.6; DUR.life = 1e9; DUR.mini = 1e9;
 BGS.desk = Object.assign({}, BGS.study, { top:'#ece8e2', bot:'#ece8e2', wall:'#ece8e2', low:'#d9d3ca', fog:'#efebe5' });
 HROOM.desk = function(W){
   // 앞 흰 벽 (책상이 붙어 있는 벽) + 걸레받이
-  put(W, new THREE.BoxGeometry(30, 8, 0.2), '#f3f1ec', [0, 4, -2.25]); put(W, new THREE.BoxGeometry(30, 0.14, 0.24), '#ddd6cb', [0, 0.07, -2.15]);
+  window.__deskWall = [put(W, new THREE.BoxGeometry(30, 8, 0.2), '#f3f1ec', [0, 4, -2.25]), put(W, new THREE.BoxGeometry(30, 0.14, 0.24), '#ddd6cb', [0, 0.07, -2.15])];
   // 뒤·옆: 흰 커튼 (너무 가깝지도 멀지도 않게)
   const curtain = (p, w, ry) => { const g = grp(W, p, 1.4, ry); put(g, new THREE.BoxGeometry(w + 0.4, 0.12, 0.12), '#d9d3c9', [0, 4.3, -0.15]);
     for (let x = -w/2; x < w/2; x += 0.34) put(g, new THREE.CylinderGeometry(0.2, 0.22, 4.3, 8, 1, true, 0, Math.PI), '#f7f5f0', [x, 2.15, 0], [1, 1, 0.55], [0, Math.PI, 0], {side:THREE.DoubleSide});
@@ -3215,7 +3215,7 @@ HROOM.desk = function(W){
 };
 
 // 공부 모드: status.js 가 HOME_DESK.on 을 켬 · view 'third'(3인칭, 끌어서 180도 · 두 손가락/휠로 줌) | 'desk'(책상 뷰 · 미니 시온)
-const HOME_DESK = window.HOME_DESK = { on: false, view: 'third', zoom: 1, slow: 3, info: { subj: '공부', start: '', startMs: 0 }, saved: null };
+const HOME_DESK = window.HOME_DESK = { on: false, view: 'third', zoom: 1, zoomNow: 1, slow: 3, info: { subj: '공부', start: '', startMs: 0 }, saved: null };
 function deskPose(ch){
   const D = HOME_DESK;
   if (!D.on){
@@ -3236,17 +3236,21 @@ const _dc = new THREE.Vector3();
 window.HOME_CAM = c => {
   const D = HOME_DESK; if (!D.on) return;
   if (D.view === 'desk'){ const nar = W/H < 1.2; c.position.set(0, nar ? 2.5 : 2.1, nar ? 1.25 : 0.85); c.lookAt(0, 1.05, -1.35); return; }
-  let y = HOME.yaw; if (y > 1.45 || y < -1.45){ y = Math.max(-1.45, Math.min(1.45, y)); HOME.yaw = y; }   // 180도 안에서
-  const a = y, r = (W/H < 1 ? 15 : 15.5) * D.zoom;
-  c.position.set(Math.sin(a)*r - 1.6, 4 + 2.6*D.zoom, Math.cos(a)*r + 0.6); c.lookAt(-1.6, 1.0, -0.6);
+  D.zoomNow += (D.zoom - D.zoomNow) * 0.18;   // 줌은 부드럽게 따라감
+  const a = HOME.yaw, front = Math.max(0, -Math.cos(a));   // 360도 · 앞(벽 쪽)으로 돌면 조금 가까이
+  const r = (W/H < 1 ? 15 : 15.5) * D.zoomNow * (1 - 0.42*front), z0 = front > 0.05 ? -1.2 : -0.6;
+  c.position.set(Math.sin(a)*r - 1.6, 4 + 2.6*D.zoomNow - 1.2*front, Math.cos(a)*r + 0.6); c.lookAt(-1.6, 1.0, z0);
+  const behind = c.position.z < -2.0; (window.__deskWall || []).forEach(m => { m.visible = !behind; });   // 앞에서 볼 땐 벽 안 보이게
 };
 // 노트북 화면: 공부 이름 · 흐른 시간 · 시작 시각
 setInterval(() => { const D = HOME_DESK; if (!D.on || !window.__deskTime) return; window.__deskInfo = { subj: D.info.subj, start: D.info.start }; window.__deskTime(Math.max(0, Math.floor((Date.now() - D.info.startMs) / 1000))); }, 1000);
 // 줌: 휠 · 두 손가락
 { const pts = new Map(); let d0 = 0, z0 = 1;
   canvas.addEventListener('wheel', e => { if (!HOME_DESK.on || HOME_DESK.view !== 'third') return; e.preventDefault(); HOME_DESK.zoom = Math.max(0.55, Math.min(1.5, HOME_DESK.zoom * (e.deltaY > 0 ? 1.08 : 0.93))); }, { passive: false });
-  canvas.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2){ const [a, b] = [...pts.values()]; d0 = Math.hypot(a[0]-b[0], a[1]-b[1]); z0 = HOME_DESK.zoom; } });
+  let yHold = 0;
+  canvas.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2){ const [a, b] = [...pts.values()]; d0 = Math.hypot(a[0]-b[0], a[1]-b[1]); z0 = HOME_DESK.zoom; yHold = HOME.yaw; } });
   canvas.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size >= 2 && HOME_DESK.on) HOME.yaw = yHold;   // 두 손가락(줌)일 땐 안 돌아감 (버벅임)
     if (pts.size === 2 && d0 && HOME_DESK.on && HOME_DESK.view === 'third'){ const [a, b] = [...pts.values()]; HOME_DESK.zoom = Math.max(0.55, Math.min(1.5, z0 * d0 / Math.max(20, Math.hypot(a[0]-b[0], a[1]-b[1])))); } });
   ['pointerup','pointercancel'].forEach(ev => canvas.addEventListener(ev, e => { pts.delete(e.pointerId); if (pts.size < 2) d0 = 0; })); }
 
@@ -3269,5 +3273,5 @@ requestAnimationFrame(animate);
 window.HOME_BOOT_DONE = () => { $('#boot').classList.add('gone'); document.body.classList.remove('loading'); }; setTimeout(window.HOME_BOOT_DONE, 8000);
 })();
 </script>
-<script src="status.js?v=a437259f"></script>
+<script src="status.js?v=68c61a6f"></script>
 </body></html>
