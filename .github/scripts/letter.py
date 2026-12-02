@@ -206,20 +206,27 @@ SPENT = set()   # 이번 실행에서 한도가 찬 (키, 모델) — 다음 호
 NO_THINK = set()   # thinkingLevel 을 모르는 모델
 
 
-def api_keys(first=None):
-    """유료 키(GEMINI_API_KEY_PAID) → 메인 키 + 서브 키 (넣은 것만, 순서대로). first: 그 키부터 차례로 (예: 3번 → 3, 4, 1, 2)"""
+def api_keys(first=None, paid_first=True):
+    """넣은 키만 순서대로. first: 그 키부터 차례로 (예: 3번 → 3, 4, 1, 2)
+    paid_first: 유료 키(GEMINI_API_KEY_PAID)를 맨 앞에 (False면 고른 키 바로 다음에)"""
     out = []
-    order = KEY_NAMES[KEY_NAMES.index(first):] + KEY_NAMES[:KEY_NAMES.index(first)] if first in KEY_NAMES else ([first] if first else []) + KEY_NAMES
-    for n in [PAID_KEY] + order:
+    order = KEY_NAMES[KEY_NAMES.index(first):] + KEY_NAMES[:KEY_NAMES.index(first)] if first in KEY_NAMES else list(KEY_NAMES)
+    names = [PAID_KEY] + order if paid_first or first == PAID_KEY else order[:1] + [PAID_KEY] + order[1:]
+    for n in names:
         k = os.environ.get(n, '').strip()
         if k and k not in [x for _, x in out]:
             out.append((n, k))
     return out
 
 
-def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=False, think='high', key_first=None, fast=False, images=None):
+def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=False, think='high', key_first=None, fast=False, images=None, cat=None, cfg=None):
     """좋은 모델부터, 키를 차례로 써 봄. 한도가 차면(429) 다음 키로, 그 모델을 모든 키가 못 쓰면 다음 모델로"""
-    keys = api_keys(key_first)
+    if cat and cfg is not None:   # 카테고리별 키·모델 (BANG → AI)
+        models = MODELS(cfg, cat, models)
+        key_first, paid_first = KEY_OF(cfg, cat, key_first)
+        keys = api_keys(key_first, paid_first)
+    else:
+        keys = api_keys(key_first)
     if not keys:
         sys.exit('GEMINI_API_KEY가 없어요. 저장소 Settings → Secrets and variables → Actions에 넣어 주세요.')
     body = {
@@ -323,6 +330,35 @@ def num(v, d):
 
 def slot_on(cfg, slot):
     return str(AI(cfg, 'slot_' + slot, 'on')) != 'off'
+
+
+# 카테고리별 메인 키·모델 (BANG → AI → 카테고리별). 사이트 minjung.js 의 AI_CATS 와 같은 이름
+#   chat 메시지 답장·전화 뒤 메시지 · proactive 선톡·아침 알림·일정 알림 · letter 편지 · reply 편지 답글
+#   call 전화 · status Status(같이 있을 때 말 걸기 포함) · etc 기억 정리·운세 번역·영수증
+AI_CATS = ['chat', 'proactive', 'letter', 'reply', 'call', 'status', 'etc']
+LEGACY_KEY = {'call': ('call_key', '4'), 'status': ('status_key', '3')}   # 예전 '몇 번 키부터' 설정
+
+
+def KEY_OF(cfg, cat, fallback=None):
+    """(먼저 쓸 키 이름, 유료 키를 맨 앞에 둘지). sion.json ai.key_<cat>: '' 자동(유료 → 1~4) · paid · 1~4"""
+    v = str(AI(cfg, 'key_' + cat, '') or '').strip().lower()
+    if v == 'paid':
+        return PAID_KEY, True
+    if v in ('1', '2', '3', '4'):
+        return 'GEMINI_API_KEY' + ('' if v == '1' else '_' + v), False
+    if cat in LEGACY_KEY:   # 자동: 유료 키 먼저, 그다음 예전처럼 그 번호부터
+        k, d = LEGACY_KEY[cat]
+        n = str(AI(cfg, k, d))
+        return 'GEMINI_API_KEY' + ('' if n == '1' else '_' + n), True
+    return fallback, True
+
+
+def MODELS(cfg, cat, default):
+    """sion.json models.by_<cat> (한 줄에 하나) → 비어 있으면 원래 쓰던 모델"""
+    v = (cfg.get('models') or {}).get('by_' + cat)
+    if isinstance(v, str):
+        v = [x.strip() for x in v.splitlines() if x.strip()]
+    return list(v) if v else default
 
 
 PROMPT_TITLES = [('profile', ''), ('personality', '성격'), ('relationship', '관계'), ('speech', '말투'),
@@ -643,7 +679,7 @@ def make_letter(store, cfg, day, force):
               f"# 내일부터 사흘 일정 (내일 챙길 것)\n{upcoming(day) or '(없음)'}\n\n"
               f"# 오늘 {r}의 기록\n{gather(day) or '(오늘은 남긴 기록이 거의 없음)'}\n\n"
               f"# 쓰는 법\n{P(cfg, 'letter', '손편지. 600~1000자. 마지막은 잘 자라는 말로.')}\n- 서명 없이 편지 본문만 출력.")
-    body, model = gemini(cfg['models']['letter'], system_prompt(cfg), prompt, max_tokens=8192, think=TH(cfg, 'letter'))
+    body, model = gemini(cfg['models']['letter'], system_prompt(cfg), prompt, max_tokens=8192, think=TH(cfg, 'letter'), cat='letter', cfg=cfg)
     body = clean(body)
     patch = {'letter': {'date': day, 'body': body, 'at': stamp(), 'model': model, 'replies': []}, 'force': force}
     mem = make_memory(store, cfg, day, body)
@@ -667,7 +703,7 @@ def make_memory(store, cfg, day, new_body):
               "민정이 직접 고친 내용(기존 기억)은 존중해. 짧은 문장 목록으로, 사실로 드러난 것만.\n\n"
               f"# 기존 기억\n{store['memory'].get('summary') or '(없음)'}\n\n# 최근 편지\n{chunk}")
     try:
-        summary, _ = gemini(cfg['models']['light'], '너는 기록을 간결하게 정리하는 비서야.', prompt, temperature=0.3)
+        summary, _ = gemini(cfg['models']['light'], '너는 기록을 간결하게 정리하는 비서야.', prompt, temperature=0.3, cat='etc', cfg=cfg)
     except SystemExit as e:
         print(f'[기억 정리 건너뜀] {e}', file=sys.stderr)
         return None
@@ -715,7 +751,7 @@ def make_message(store, cfg, slot):
                   f"# 오늘 지금까지 민정의 기록\n{clip(gather(day, upto=t.strftime('%H:%M')), 1200) or '(아직 없음)'}\n\n"
                   f"{('# Status 대사 예시' + chr(10) + clip(P(cfg, 'status'), 800) + chr(10) + chr(10)) if P(cfg, 'status') else ''}"
                   "# 쓰는 법\n- 옆에서 하는 말 한두 문장만. 괄호·행동 묘사 없이.")
-        text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=2048, think=TH(cfg, 'status'))
+        text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=2048, think=TH(cfg, 'status'), cat='status', cfg=cfg)
         line = re.sub(r'\s{2,}', ' ', re.sub(r'[(（][^)）]*[)）]', '', clean(text)).replace('\n', ' ')).strip()
         if not line:
             return None
@@ -733,7 +769,7 @@ def make_message(store, cfg, slot):
               f"# 다가오는 일정\n{upcoming(day) or '(없음)'}\n\n"
               f"# 오늘 지금까지 민정의 기록\n{gather(day, upto=t.strftime('%H:%M')) or '(아직 없음)'}\n\n"
               f"# 쓰는 법\n- 말풍선마다 줄을 바꿔. 메시지 본문만.\n{photo_rule(cfg)}")
-    text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, think=TH(cfg, 'proactive'))
+    text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, think=TH(cfg, 'proactive'), cat='proactive', cfg=cfg)
     at = stamp(t)
     return {'chat': [{'id': new_id('s'), 'from': 'ai', 'text': b, 'at': at, 'slot': slot, 'model': model} for b in bubbles(text, 4)]}
 
@@ -822,7 +858,7 @@ def make_remind(store, cfg):
               f"# 최근 메시지 (참고)\n{chat_history(store, 8, days=0.5) or '(없음)'}\n\n"
               f"# 오늘의 알림\n{brief_text((store.get('briefs') or {}).get(day) or {}) or '(없음)'}\n\n"
               f"# 쓰는 법\n- 말풍선 1~3개. 말풍선마다 줄을 바꿔. 메시지 본문만.")
-    text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, think=TH(cfg, 'proactive'))
+    text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, think=TH(cfg, 'proactive'), cat='proactive', cfg=cfg)
     at = stamp(t)
     return {'chat': [{'id': new_id('s'), 'from': 'ai', 'text': b, 'at': at, 'slot': 'remind', 'model': model} for b in bubbles(text, 3)],
             'reminded': [k for _, k, _ in group]}
@@ -904,7 +940,7 @@ def make_morning(store, cfg, t, day):
         # 메시지는 이미 보냈고 운세만 늦게 나온 경우: 번역만 (짧은 호출 하나)
         text, _ = gemini(cfg['models']['light'], '너는 일본어를 자연스러운 한국어로 옮기는 번역가야.',
                          '아래 오하아사 운세 문장들을 한 줄씩 자연스러운 한국어로 옮겨. 마지막 줄은 행운의 아이템이야. JSON 배열(문자열)만 출력.\n' + '\n'.join(fo['jp']),
-                         max_tokens=512, temperature=0.3, json_mode=True)
+                         max_tokens=512, temperature=0.3, json_mode=True, cat='etc', cfg=cfg)
         fo['ko'] = parse_json(text, list) or []
         return {'brief': dict(old, fortune=fo, weather=old.get('weather') or b['weather'])}
     prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. 민정에게 아침 메시지를 먼저 보내.\n"
@@ -919,7 +955,7 @@ def make_morning(store, cfg, t, day):
               '{"messages": ["말풍선1", "말풍선2"], "fortune_ko": ["운세 문장을 한 줄씩 자연스러운 한국어로", "...", "행운의 아이템"]}\n'
               "- messages: 실제 메신저 말풍선들 (위 지시대로).\n"
               "- fortune_ko: 운세가 없으면 빈 배열.")
-    text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, json_mode=True, think=TH(cfg, 'proactive'))
+    text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, json_mode=True, think=TH(cfg, 'proactive'), cat='proactive', cfg=cfg)
     out = parse_json(text, dict) or {'messages': [text]}
     if fo:
         fo['ko'] = [x for x in out.get('fortune_ko') or [] if isinstance(x, str)]
@@ -1041,7 +1077,7 @@ def make_chat(store, cfg):
               + ('' if ringing else f"{P(cfg, 'callmsg', CALL_RULE)}\n"))
     if imgs:
         prompt += '\n- 민정이 사진을 보냈어 (첨부). 사진을 직접 보고 그 내용에 맞게 반응해.'
-    text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, think=TH(cfg, 'chat'), images=imgs)
+    text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, think=TH(cfg, 'chat'), images=imgs, cat='chat', cfg=cfg)
     at = stamp(t)
     ring = bool(re.search(r'\[\s*전화\s*\]', text)) and not ringing
     text = re.sub(r'\[\s*전화\s*\]', '', text).strip() or '…잠깐만요.'
@@ -1083,7 +1119,7 @@ def make_call(store, cfg, call_id):
               f"# 말하는 법\n{P(cfg, 'call', '전화로 말하는 대사만. 한두 문장. 숨소리나 행동 묘사, 괄호 금지.')}\n- 시온이 지금 할 말만 출력.")
     # 통화: 생각 보통, 4번 키부터, 막히면 기다리지 않고 바로 다른 모델로
     models = list(dict.fromkeys(cfg['models']['light'] + cfg['models']['letter']))
-    text, model = gemini(models, system_prompt(cfg), prompt, max_tokens=2048, think=TH(cfg, 'call'), key_first='GEMINI_API_KEY' + ('' if str(AI(cfg, 'call_key', '4')) == '1' else '_' + str(AI(cfg, 'call_key', '4'))), fast=True)
+    text, model = gemini(models, system_prompt(cfg), prompt, max_tokens=2048, think=TH(cfg, 'call'), key_first='GEMINI_API_KEY' + ('' if str(AI(cfg, 'call_key', '4')) == '1' else '_' + str(AI(cfg, 'call_key', '4'))), fast=True, cat='call', cfg=cfg)
     text = re.sub(r'\s{2,}', ' ', re.sub(r'[(（][^)）]*[)）]', '', clean(text)).replace('\n', ' ')).strip() or '…여보?'   # 통화엔 괄호 묘사 없이
     return {'call_line': {'id': call_id, 'item': {'id': new_id('l'), 'from': 'ai', 'text': text, 'at': stamp(t), 'model': model}}}
 
@@ -1140,7 +1176,7 @@ def make_status(store, cfg):
     kn = str(AI(cfg, 'status_key', '3'))
     models = list(dict.fromkeys(cfg['models']['light'] + cfg['models']['letter']))
     text, model = gemini(models, system_prompt(cfg), prompt, max_tokens=2048, json_mode=True, think=TH(cfg, 'status'),
-                         key_first='GEMINI_API_KEY' + ('' if kn == '1' else '_' + kn), fast=True)
+                         key_first='GEMINI_API_KEY' + ('' if kn == '1' else '_' + kn), fast=True, cat='status', cfg=cfg)
     try:
         j = json.loads(re.sub(r'^```(?:json)?|```$', '', text.strip()).strip())
     except Exception:
@@ -1192,7 +1228,7 @@ def make_aftercall(store, cfg, call_id):
               f"# 기억\n{memory(store)}\n\n"
               f"# 통화 전 메시지 (참고)\n{chat_history(store, 8, days=0.5) or '(없음)'}\n\n"
               f"# 쓰는 법\n- 말풍선 1~3개. 말풍선마다 줄을 바꿔. 메시지 본문만.\n{photo_rule(cfg)}")
-    text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, think=TH(cfg, 'chat'))
+    text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, think=TH(cfg, 'chat'), cat='chat', cfg=cfg)
     at = stamp(t)
     return {'chat': [{'id': new_id('c'), 'from': 'ai', 'text': b, 'at': at, 'slot': 'aftercall', 'after_call': call_id, 'model': model} for b in bubbles(text, 3)]}
 
@@ -1213,7 +1249,7 @@ def make_reply(store, cfg, day):
     prompt = (f"{date_label(day)} 밤에 네가 쓴 편지와, 민정이 거기에 단 답장이야. 마지막 답장에 짧게 답글을 써.\n\n"
               f"# 네 편지\n{lt['body']}\n\n# 답장\n{thread}\n\n"
               f"# 쓰는 법\n{P(cfg, 'reply', '짧은 추신. 2~5문장.')}\n- 본문만.")
-    text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, think=TH(cfg, 'letter'))
+    text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, think=TH(cfg, 'letter'), cat='reply', cfg=cfg)
     text = clean(text)
     return {'reply': {'date': day, 'item': {'id': new_id('r'), 'from': 'ai', 'text': text, 'at': stamp(), 'model': model}}}
 
@@ -1235,7 +1271,7 @@ def make_receipt(store, cfg, day, force):
               f"# 오늘 민정의 기록\n{rec or '(기록 없음)'}\n\n"
               f"# 쓰는 법\n- 딱 한 줄, 40자 안쪽. 오늘 한 일 중 하나를 콕 집어 다정하게.\n"
               f"- 따옴표·이모지·해시태그·괄호 없이 코멘트 본문만.")
-    text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=1024)
+    text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=1024, cat='etc', cfg=cfg)
     line = next((l.strip().strip('"“”').strip() for l in clean(text).split('\n') if l.strip().strip('"“”').strip()), '')
     if not line:
         return None

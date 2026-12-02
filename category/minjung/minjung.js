@@ -2851,7 +2851,7 @@ export function init() {
             <div class="bg-group">AI</div>
             <div class="bg-pf bg-ai">
                 <label><span>생각 단계</span>${sel('think_status', [['low', '낮음 · 빠름'], ['medium', '보통'], ['high', '높음 · 느림']])}</label>
-                <label><span>키</span>${sel('status_key', [['1', '1번'], ['2', '2번'], ['3', '3번'], ['4', '4번']])}<em>부터</em></label>
+                <label><span>메인 키</span>${sel('key_status', KEY_OPTS)}</label>
             </div>
             <div class="mj-sec">Status 대사 예시 (말투 참고)</div>
             <div class="mj-form"><textarea data-bf="status" rows="6" placeholder="비우면 Prompt 탭의 말투 예시만 써요">${esc(pval(st, 'status'))}</textarea></div>
@@ -2901,7 +2901,13 @@ export function init() {
                 ${st.mdraft != null ? '<button class="mj-btn ghost" data-act="bg-reset">Cancel</button>' : ''}<button class="mj-btn" data-act="bg-save">Save</button></div>`;
     }
     // AI 칸: 생각 단계 · 모델 · 한도 · 선톡 켜기/끄기 (minjung/sion.json 의 ai · models · max_*)
+    // 카테고리별 메인 키·모델 (letter.py 의 AI_CATS 와 같은 이름) — ai.key_<cat> · models.by_<cat>
+    const AI_CATS = [['chat', '메시지 답장', '전화 끝난 뒤 메시지 포함', 'light'], ['proactive', '선톡·아침·일정', '점심·저녁·밤·새벽 선톡, 오늘의 알림, 일정 알림', 'light'],
+        ['letter', '편지', '밤 편지', 'letter'], ['reply', '편지 답글', '', 'light'], ['call', '전화', '', 'both'],
+        ['status', 'Status', '같이 있을 때 옆에서 말 걸기 포함', 'both'], ['etc', '기타', '기억 정리 · 운세 번역 · 영수증 한 줄', 'light']];
+    const KEY_OPTS = [['', '자동 · 유료 먼저'], ['paid', '유료 키'], ['1', '1번'], ['2', '2번'], ['3', '3번'], ['4', '4번']];
     const AI_DEF = { think_chat: 'high', think_proactive: 'high', think_letter: 'high', think_call: 'medium', call_key: '4', think_status: 'medium', status_key: '3',
+        ...Object.fromEntries(AI_CATS.map(([k]) => ['key_' + k, ''])),
         slot_lunch: 'on', slot_evening: 'on', slot_night: 'on', slot_dawn: 'on', slot_trip: 'on', slot_remind: 'on', dawn_chance: '25', remind_min: '5' };
     const aval = (st, k) => st.pd && st.pd['%' + k] != null ? st.pd['%' + k] : String(((sion.cfg || {}).ai || {})[k] ?? AI_DEF[k]);
     const mval = (st, k) => st.pd && st.pd['#' + k] != null ? st.pd['#' + k] : (((sion.cfg || {}).models || {})[k] || []).join('\n');
@@ -2921,7 +2927,6 @@ export function init() {
                 ${row('하루 답장', numIn('max_chat_replies_per_day', '@', 1, 500), '번')}
                 ${row('편지 답글', numIn('max_letter_replies', '@', 0, 50), '번')}
                 ${row('기억 정리', numIn('memory_every', '@', 1, 30), '통마다')}
-                ${row('전화 키', sel('call_key', [['1', '1번'], ['2', '2번'], ['3', '3번'], ['4', '4번']]), '부터')}
             </div>
             <div class="bg-group">먼저 보내기</div>
             <div class="bg-pf bg-ai">
@@ -2930,10 +2935,15 @@ export function init() {
                 ${row('여행날 아침', onoff('slot_trip'))}
                 ${row('일정 알림', onoff('slot_remind'))}${row('일정 몇 분 전', numIn('remind_min', '%', 1, 30), '분')}
             </div>
-            <div class="bg-group">모델</div>
-            <p class="bg-info">한 줄에 하나 · 위에서부터 써 보고 안 되면 다음 줄. 편지는 편지용, 나머지(메시지·선톡·전화)는 가벼운 모델.</p>
+            <div class="bg-group">기본 모델</div>
+            <p class="bg-info">한 줄에 하나 · 위에서부터 써 보고 안 되면 다음 줄. 아래 카테고리별 모델을 비워 두면 이걸 써요 (편지는 편지용, 나머지는 가벼운 모델 · 전화·Status는 둘 다).</p>
             <div class="mj-sec">편지용</div><div class="mj-form"><textarea data-bf="#letter" rows="3">${esc(mval(st, 'letter'))}</textarea></div>
-            <div class="mj-sec">가벼운 모델</div><div class="mj-form"><textarea data-bf="#light" rows="3">${esc(mval(st, 'light'))}</textarea></div>`;
+            <div class="mj-sec">가벼운 모델</div><div class="mj-form"><textarea data-bf="#light" rows="3">${esc(mval(st, 'light'))}</textarea></div>
+            <div class="bg-group">카테고리별 키·모델</div>
+            <p class="bg-info">키: 고른 키를 먼저 쓰고, 한도가 차거나 막히면 다른 키로 넘어가요. '자동'은 유료 키(GEMINI_API_KEY_PAID) → 1~4번 순서예요. 모델 칸을 비우면 기본 모델을 써요.</p>
+            ${AI_CATS.map(([k, l, sub, def]) => `<div class="mj-sec">${l}${sub ? ` <em class="bg-sub">${sub}</em>` : ''}</div>
+            <div class="bg-pf bg-ai">${row('메인 키', sel('key_' + k, KEY_OPTS))}</div>
+            <div class="mj-form"><textarea data-bf="#by_${k}" rows="2" placeholder="비우면 기본: ${def === 'letter' ? '편지용' : def === 'both' ? '가벼운 모델 → 편지용' : '가벼운 모델'}">${esc(mval(st, 'by_' + k))}</textarea></div>`).join('')}`;
     }
     // 시온 설정(minjung/sion.json) 저장: 고친 칸만 (files = 사진 올리기·지우기)
     function bangPromptSave(st, files, extra) {
@@ -2944,7 +2954,11 @@ export function init() {
             Object.keys(pd).forEach(k => {
                 const v = pd[k].trim();
                 if (k[0] === '%') (c.ai = c.ai || {})[k.slice(1)] = v;
-                else if (k[0] === '#') { const list = v.split(/\s*\n\s*/).filter(Boolean); if (list.length) (c.models = c.models || {})[k.slice(1)] = list; }
+                else if (k[0] === '#') {   // 기본 모델은 비우지 못함 · 카테고리별(by_*)은 비우면 기본 모델로
+                    const list = v.split(/\s*\n\s*/).filter(Boolean), name = k.slice(1);
+                    if (list.length) (c.models = c.models || {})[name] = list;
+                    else if (name.startsWith('by_') && c.models) delete c.models[name];
+                }
                 else if (k[0] === '@') c[k.slice(1)] = /^\d+$/.test(v) ? Number(v) : v;
                 else if (k[0] === '~') {   // Status: 시간대 대사 · 기분별 만졌을 때 대사
                     c.status = c.status || {};
