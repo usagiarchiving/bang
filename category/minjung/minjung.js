@@ -551,7 +551,7 @@ export function init() {
     window.__mjStatus = {
         cfg: () => clone(S().status || {}),
         // 빠른 AI 설정 (Status → 대화 메뉴 → AI 설정)
-        aiQuick: { html: cats => aiQuickHtml(cats), change: (t, root) => aiQuickChange(t, root) },
+        aiQuick: { html: cats => aiQuickHtml(cats, true), change: t => aiQuickChange(t) },
         set: (keep, message) => statusSave(message || 'Status 설정', d => {
             const old = d.settings.status || {};
             d.settings.status = Object.assign(clone(keep), old.look ? { look: old.look } : {});
@@ -1117,7 +1117,8 @@ export function init() {
         w.el.innerHTML = id === 'sion' ? (st.view === 'call' || st.view === 'ring' ? `<div class="mj-win-body kk-callbody">${VIEW[id](st)}</div>` : `
             <div class="mj-win-head sn-head kk-head" data-drag>
                 <button class="kk-pill kk-back" data-act="sn-back" aria-label="뒤로">${KK.back}${!st.view || st.view === 'chat' ? `<span class="n">${(sion.data && sion.data.chat || []).length}</span>` : ''}</button>
-                <b class="kk-name">${esc(st.view === 'kset' ? '채팅방 설정' : st.view === 'cedit' ? '프로필 편집' : '')}</b>
+                ${!st.view || st.view === 'chat' ? `<span class="kk-name kk-mname">${(m => modelSel('by_chat', m, m ? null : [['', '모델 고르기']], 'kk-model'))(effModel({}, 'chat'))}</span>`
+                    : `<b class="kk-name">${esc(st.view === 'kset' ? '채팅방 설정' : st.view === 'cedit' ? '프로필 편집' : '')}</b>`}
                 ${!st.view || st.view === 'chat' ? `<span class="kk-pill kk-r"><button data-act="sn-search" aria-label="검색">${KK.search}</button><button data-act="sn-contact" aria-label="전화">${KK.phone}</button><button data-act="sn-menu" aria-label="메뉴">${KK.menu}</button></span>`
                     : st.view === 'contact' ? '<span class="kk-pill kk-r kk-txt"><button data-act="call-edit">편집</button></span>' : '<span class="kk-r"></span>'}
             </div>
@@ -1193,7 +1194,7 @@ export function init() {
         window.addEventListener('pointerup', () => { if (tabDrag && tabDrag.moved) el.dataset.noclick = '1'; tabDrag = null; setTimeout(() => { delete el.dataset.noclick; }, 0); });
         // PC: 머리 부분 끌어서 옮기기
         el.addEventListener('pointerdown', e => {
-            if (!isPC() || !e.target.closest('[data-drag]') || e.target.closest('button')) return;
+            if (!isPC() || !e.target.closest('[data-drag]') || e.target.closest('button, select')) return;
             const r = el.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top;
             const move = ev => {
                 el.style.left = Math.min(window.innerWidth - 60, Math.max(-r.width + 80, ev.clientX - ox)) + 'px';
@@ -1208,15 +1209,7 @@ export function init() {
         if (id === 'bang') el.addEventListener('input', e => {
             const t = e.target;
             if (t.matches('[data-bg=mem]')) { w.st.mdraft = t.value; const n = el.querySelector('.bg-count'); if (n) n.textContent = t.value.length + '자'; }
-            if (t.matches('[data-mp]')) {   // 모델 고르기: 같은 이름 칸들을 순서대로 모아 '#이름' 한 값으로
-                if (t.value === '__custom') {
-                    const v = (prompt('모델 이름 (API에 보내는 id, 예: gemini-4-argon)') || '').trim();
-                    if (v && !GEMINI_MODELS.some(o => o[0] === v)) t.add(new Option(v + ' (직접)', v), t.options.length - 1);
-                    t.value = v;
-                }
-                const list = [...el.querySelectorAll(`[data-mp="${t.dataset.mp}"]`)].map(x => x.value).filter(v => v && v !== '__custom');
-                t.dataset.bf = '#' + t.dataset.mp; t.dataset.mv = [...new Set(list)].join('\n');
-            }
+            if (t.matches('[data-qm]')) { t.dataset.bf = '#' + t.dataset.qm; t.dataset.mv = modelPicked(t); }   // 모델 고르기 → '#이름' 한 줄 (Save 눌러야 저장)
             if (t.matches('[data-bf]')) {
                 const first = !(w.st.pd && Object.keys(w.st.pd).length);
                 (w.st.pd = w.st.pd || {})[t.dataset.bf] = t.dataset.mv != null ? t.dataset.mv : t.value;
@@ -2483,7 +2476,8 @@ export function init() {
         });
         el.addEventListener('scroll', e => { if (e.target.classList && e.target.classList.contains('sn-chat')) { const c = e.target; w.st.stick = c.scrollHeight - c.scrollTop - c.clientHeight < 40; } }, true);
         // 채팅방 설정의 AI 칸: 고르면 바로 저장
-        el.addEventListener('change', e => { const t = e.target; if (t.matches('[data-qai], [data-qmp]')) aiQuickChange(t, el); });
+        el.addEventListener('focusin', e => { if (e.target.matches('[data-qm]')) e.target.dataset.was = e.target.value; });
+        el.addEventListener('change', e => { const t = e.target; if (t.matches('.kk-model, [data-qai]')) aiQuickChange(t).then(ok => { if (ok && t.matches('.kk-model')) toast('메시지 모델: ' + (GEMINI_MODELS.find(m => m[0] === t.value) || [0, t.value])[1]); }); });
         // 말풍선 두 번 누르기 → 수정 · 하트 · 삭제 (꾹 누르면 글자 선택해서 복사)
         onDoubleTap(el, '.sn-b[data-id]', sionBubbleMenu);
         onDoubleTap(el, '.sn-b[data-bi]', b => briefMenuFor(b.dataset.bk, Number(b.dataset.bi), b, sionRefresh));
@@ -2971,15 +2965,14 @@ export function init() {
                 ${st.mdraft != null ? '<button class="mj-btn ghost" data-act="bg-reset">Cancel</button>' : ''}<button class="mj-btn" data-act="bg-save">Save</button></div>`;
     }
     // AI 칸: 생각 단계 · 모델 · 한도 · 선톡 켜기/끄기 (minjung/sion.json 의 ai · models · max_*)
-    // 카테고리별 메인 키·모델 (letter.py 의 AI_CATS 와 같은 이름) — ai.key_<cat> · models.by_<cat>
-    const AI_CATS = [['chat', '메시지 답장', '전화 끝난 뒤 메시지 포함', 'light'], ['proactive', '선톡·아침·일정', '점심·저녁·밤·새벽 선톡, 오늘의 알림, 일정 알림', 'light'],
+    // AI 기능별 설정 (letter.py AI_CATS 와 같은 이름) — 모델 models.by_<기능> · 생각 ai.think_<기능> · 키 ai.key_<기능>
+    const AI_CATS = [['chat', '메시지', '답장 · 전화 끝난 뒤 메시지', 'light'], ['proactive', '선톡', '점심·저녁·밤·새벽 · 오늘의 알림 · 일정 알림', 'light'],
         ['letter', '편지', '밤 편지', 'letter'], ['reply', '편지 답글', '', 'light'], ['call', '전화', '', 'both'],
-        ['status', 'Status', '같이 있을 때 옆에서 말 걸기 포함', 'both'], ['etc', '기타', '기억 정리 · 운세 번역 · 영수증 한 줄', 'light']];
-    // 고를 수 있는 Gemini 모델 (id = API에 보내는 이름 · 틀리면 그 모델은 건너뛰고 다음 순위로)
-    // 확인된 이름만 · 그 밖의 모델은 '직접 입력…' · Flash·Flash Lite 는 유료 키를 안 씀 (letter.py FREE_ONLY)
-    const GEMINI_MODELS = [['gemini-2.5-pro', 'Gemini 2.5 Pro (메인)'],
+        ['status', 'Status', '같이 있을 때 말 걸기 포함', 'both'], ['etc', '기타', '기억 정리 · 운세 번역 · 영수증', 'light']];
+    // 고를 수 있는 Gemini 모델 (확인된 이름만 · 그 밖은 '직접 입력…') · Flash·Flash Lite 는 무료 키로만 (letter.py FREE_ONLY)
+    const GEMINI_MODELS = [['gemini-2.5-pro', 'Gemini 2.5 Pro'],
         ['gemini-4-argon', 'Gemini 4 Argon'], ['gemini-4-neon', 'Gemini 4 Neon'], ['gemini-4-carbon', 'Gemini 4 Carbon'], ['gemini-4-hydrogen', 'Gemini 4 Hydrogen'],
-        ['gemini-3.5-flash', 'Gemini 3.5 Flash (무료 키만)'], ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash Lite (무료 키만)']];
+        ['gemini-3.5-flash', 'Gemini 3.5 Flash (무료)'], ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash Lite (무료)']];
     // 유저 노트를 쓸 수 있는 모델: 목록 + 설정에 들어 있는 다른 이름(직접 넣은 모델)
     const noteModels = () => {
         const ids = GEMINI_MODELS.map(m => m[0]), c = sion.cfg || {};
@@ -2988,17 +2981,6 @@ export function init() {
         return ids.map(id => [id, (GEMINI_MODELS.find(m => m[0] === id) || [id, id])[1]]);
     };
     const nval = (st, k) => st.pd && st.pd['!' + k] != null ? st.pd['!' + k] : ((sion.cfg || {}).notes || {})[k] || '';
-    // 모델 고르기: n칸(1순위·2순위…) · 비운 칸은 건너뜀 · 목록에 없는 이름은 그대로 보여 줌 · '직접 입력…'
-    function modelPicks(st, name, n, emptyLabel) {
-        const cur = mval(st, name).split(/\s*\n\s*/).filter(Boolean);
-        const one = (i, v) => {
-            const opts = [['', i === 0 ? emptyLabel : '— 없음 —']].concat(GEMINI_MODELS);
-            if (v && !opts.some(o => o[0] === v)) opts.push([v, v + ' (직접)']);
-            opts.push(['__custom', '직접 입력…']);
-            return `<label><span>${i + 1}순위</span><select data-mp="${name}" data-i="${i}">${opts.map(([id, l]) => `<option value="${esc(id)}"${id === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
-        };
-        return `<div class="bg-pf bg-ai">${Array.from({ length: n }, (_, i) => one(i, cur[i] || '')).join('')}</div>`;
-    }
     const THINK_OPTS = [['low', '낮음 · 빠름'], ['medium', '보통'], ['high', '높음 · 느림']];
     const KEY_OPTS = [['', '자동 · 유료 먼저'], ['paid', '유료 키'], ['1', '1번'], ['2', '2번'], ['3', '3번'], ['4', '4번']];
     const AI_DEF = { think_chat: 'high', think_proactive: 'high', think_letter: 'high', think_reply: '', think_call: 'medium', call_key: '4', think_status: 'medium', status_key: '3', think_etc: 'medium',
@@ -3006,13 +2988,51 @@ export function init() {
         slot_lunch: 'on', slot_evening: 'on', slot_night: 'on', slot_dawn: 'on', slot_trip: 'on', slot_remind: 'on', dawn_chance: '25', remind_min: '5' };
     const aval = (st, k) => st.pd && st.pd['%' + k] != null ? st.pd['%' + k] : String(((sion.cfg || {}).ai || {})[k] ?? AI_DEF[k]);
     const mval = (st, k) => st.pd && st.pd['#' + k] != null ? st.pd['#' + k] : (((sion.cfg || {}).models || {})[k] || []).join('\n');
+    const first = v => String(v || '').split(/\s*\n\s*/).filter(Boolean)[0] || '';
+    // 지금 이 기능이 쓰는 모델: 고른 것 → 안 골랐으면 예전에 쓰던 모델
+    const effModel = (st, k) => {
+        const own = first(mval(st, 'by_' + k)); if (own) return own;
+        const m = (sion.cfg || {}).models || {}, def = (AI_CATS.find(x => x[0] === k) || [])[3];
+        return ((def === 'letter' ? m.letter : m.light) || [])[0] || '';
+    };
+    const optHtml = (opts, v) => opts.map(([id, l]) => `<option value="${esc(id)}"${id === v ? ' selected' : ''}>${esc(l)}</option>`).join('');
+    // 모델 고르기 칸 하나 (data-qm = models 의 이름) · 목록에 없는 이름은 '(직접)'으로 · 맨 아래 '직접 입력…'
+    function modelSel(name, v, extra, cls) {
+        const o = (extra || []).concat(GEMINI_MODELS);
+        if (v && !o.some(x => x[0] === v)) o.push([v, v + ' (직접)']);
+        return `<select data-qm="${name}"${cls ? ` class="${cls}"` : ''}>${optHtml(o.concat([['__custom', '직접 입력…']]), v)}</select>`;
+    }
+    // '직접 입력…' 을 고르면 이름을 물어서 넣음 → 고른 값
+    function modelPicked(t) {
+        if (t.value !== '__custom') return t.value;
+        const v = (prompt('모델 이름 (API에 보내는 id, 예: gemini-2.5-pro)') || '').trim();
+        if (v && ![...t.options].some(o => o.value === v)) t.add(new Option(v + ' (직접)', v), t.options.length - 1);
+        t.value = v || t.dataset.was || '';
+        return t.value;
+    }
     function bangAiView(st) {
         const sel = (k, opts) => `<select data-bf="%${k}">${opts.map(([v, l]) => `<option value="${v}"${aval(st, k) === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
         const think = k => sel(k, (k === 'think_reply' ? [['', '편지와 같게']] : []).concat(THINK_OPTS));
         const onoff = k => sel(k, [['on', '켜기'], ['off', '끄기']]);
         const numIn = (k, src, min, max) => `<input type="number" inputmode="numeric" min="${min}" max="${max}" data-bf="${src}${k}" value="${esc(src === '%' ? aval(st, k) : fval(st, k) || '')}">`;
         const row = (l, c, sub) => `<label><span>${l}</span>${c}${sub ? `<em>${sub}</em>` : ''}</label>`;
-        return `<div class="bg-group">한도</div>
+        return `<div class="bg-group">모델</div>
+            <p class="bg-info">기능마다 쓸 모델을 골라요. 메시지 모델은 메시지 창 위에서도 바로 바꿀 수 있어요.<br>고른 모델이 막히면 예비 모델로 넘어가요. Flash 계열은 무료 키로만 불러요.</p>
+            <div class="bg-pf bg-ai">
+                ${AI_CATS.map(([k, l]) => row(l, modelSel('by_' + k, effModel(st, k)))).join('')}
+                ${row('예비 모델', modelSel('backup', first(mval(st, 'backup')), [['', '없음']]))}
+            </div>
+            <details class="bg-note"><summary>생각 단계 · 키 (고급)</summary>
+                <p class="bg-info">생각 단계: 높을수록 말이 깊어지지만 답이 늦고 크레딧을 더 써요.<br>키: '자동'은 유료 키 → 1~4번 무료 키 순서예요.</p>
+                <div class="bg-pf bg-ai">${AI_CATS.map(([k, l]) => row(l + ' 생각', think('think_' + k))).join('')}</div>
+                <div class="bg-pf bg-ai">${AI_CATS.map(([k, l]) => row(l + ' 키', sel('key_' + k, KEY_OPTS))).join('')}</div>
+            </details>
+            <div class="bg-group">유저 노트 (지시사항)</div>
+            <p class="bg-info">시온 프롬프트 뒤에 붙는 지시사항. 공통은 모든 모델에, 모델별은 그 모델이 답할 때만 붙어요 (모델마다 문체 다듬기).</p>
+            <div class="mj-sec">공통</div><div class="mj-form"><textarea data-bf="!common" rows="4" placeholder="예: 이모티콘은 쓰지 말 것">${esc(nval(st, 'common'))}</textarea></div>
+            ${noteModels().map(([id, l]) => { const v = nval(st, id);
+                return `<details class="bg-note"${v ? ' open' : ''}><summary>${esc(l)}${v ? ' ·' : ''}</summary><div class="mj-form"><textarea data-bf="!${esc(id)}" rows="4" placeholder="${esc(l)}이 답할 때만 붙는 지시사항">${esc(v)}</textarea></div></details>`; }).join('')}
+            <div class="bg-group">한도</div>
             <div class="bg-pf bg-ai">
                 ${row('하루 답장', numIn('max_chat_replies_per_day', '@', 1, 500), '번')}
                 ${row('편지 답글', numIn('max_letter_replies', '@', 0, 50), '번')}
@@ -3024,55 +3044,24 @@ export function init() {
                 ${row('새벽', onoff('slot_dawn'))}${row('새벽 확률', numIn('dawn_chance', '%', 0, 100), '%')}
                 ${row('여행날 아침', onoff('slot_trip'))}
                 ${row('일정 알림', onoff('slot_remind'))}${row('일정 몇 분 전', numIn('remind_min', '%', 1, 30), '분')}
-            </div>
-            <div class="bg-group">기본 모델</div>
-            <p class="bg-info">1순위부터 써 보고 안 되면 다음 순위. 아래 카테고리별 모델을 '기본'으로 두면 이걸 써요 (편지는 편지용, 나머지는 가벼운 모델 · 전화·Status는 둘 다).</p>
-            <div class="mj-sec">편지용</div>${modelPicks(st, 'letter', 3, '— 없음 —')}
-            <div class="mj-sec">가벼운 모델</div>${modelPicks(st, 'light', 3, '— 없음 —')}
-            <div class="bg-group">카테고리별 키·생각·모델</div>
-            <p class="bg-info">키: 고른 키를 먼저 쓰고, 한도가 차거나 막히면 다른 키로 넘어가요. '자동'은 유료 키(GEMINI_API_KEY_PAID) → 1~4번 순서예요.<br>
-                생각(추론): 높을수록 말이 깊어지지만 답이 늦고 토큰(크레딧)을 더 써요.<br>Flash · Flash Lite 모델은 유료 키를 쓰지 않고 1~4번 무료 키로만 불러요. 모델이 '기본'이면 위 기본 모델을 써요.</p>
-            ${AI_CATS.map(([k, l, sub, def]) => `<div class="mj-sec">${l}${sub ? ` <em class="bg-sub">${sub}</em>` : ''}</div>
-            <div class="bg-pf bg-ai">${row('메인 키', sel('key_' + k, KEY_OPTS))}${row('생각 단계', think('think_' + k))}</div>
-            ${modelPicks(st, 'by_' + k, 2, '기본 (' + (def === 'letter' ? '편지용' : def === 'both' ? '가벼운 → 편지용' : '가벼운 모델') + ')')}`).join('')}
-            <div class="bg-group">유저 노트 (지시사항)</div>
-            <p class="bg-info">시온 프롬프트 뒤에 붙는 지시사항이에요. 공통은 모든 모델에, 모델별은 그 모델이 답할 때만 붙어요 (모델마다 문체 다듬기). 기타(기억 정리·번역·영수증)에는 안 붙어요.</p>
-            <div class="mj-sec">공통</div><div class="mj-form"><textarea data-bf="!common" rows="4" placeholder="예: 이모티콘은 쓰지 말 것">${esc(nval(st, 'common'))}</textarea></div>
-            ${noteModels().map(([id, l]) => { const v = nval(st, id);
-                return `<details class="bg-note"${v ? ' open' : ''}><summary>${esc(l)}${v ? ' ·' : ''}</summary><div class="mj-form"><textarea data-bf="!${esc(id)}" rows="4" placeholder="${esc(l)}이 답할 때만 붙는 지시사항">${esc(v)}</textarea></div></details>`; }).join('')}`;
+            </div>`;
     }
-    // 빠른 AI 설정 (메시지 → 채팅방 설정 · Status → 대화 메뉴): 고르면 바로 저장 · BANG → AI 와 같은 값
-    function aiQuickHtml(cats) {
+    // 바로 바꾸기 (메시지 창 위 모델 · Status → 대화 메뉴 → AI 설정): 고르면 바로 저장 · BANG → AI 와 같은 값
+    function aiQuickHtml(cats, withThink) {
         const st = {};
-        const sel = (attr, opts, cur) => `<select ${attr}>${opts.map(([v, l]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
-        const defL = d => d === 'letter' ? '편지용' : d === 'both' ? '가벼운 → 편지용' : '가벼운 모델';
         return cats.map(k => {
-            const [, l, sub, def] = AI_CATS.find(x => x[0] === k), cur = mval(st, 'by_' + k).split(/\s*\n\s*/).filter(Boolean);
-            const mopt = (i, v) => {
-                const opts = [['', i === 0 ? '기본 (' + defL(def) + ')' : '— 없음 —']].concat(GEMINI_MODELS);
-                if (v && !opts.some(o => o[0] === v)) opts.push([v, v + ' (직접)']);
-                return sel(`data-qmp="by_${k}" data-i="${i}"`, opts.concat([['__custom', '직접 입력…']]), v);
-            };
-            return `<div class="qai-cat"><div class="qai-h">${esc(l)}${sub ? ` <em>${esc(sub)}</em>` : ''}</div>
-                <label class="qai-row"><span>메인 키</span>${sel(`data-qai="key_${k}"`, KEY_OPTS, aval(st, 'key_' + k))}</label>
-                <label class="qai-row"><span>생각 단계</span>${sel(`data-qai="think_${k}"`, (k === 'reply' ? [['', '편지와 같게']] : []).concat(THINK_OPTS), aval(st, 'think_' + k))}</label>
-                <label class="qai-row"><span>모델 1순위</span>${mopt(0, cur[0] || '')}</label>
-                <label class="qai-row"><span>모델 2순위</span>${mopt(1, cur[1] || '')}</label></div>`;
+            const [, l] = AI_CATS.find(x => x[0] === k);
+            return `<div class="qai-cat">${cats.length > 1 ? `<div class="qai-h">${esc(l)}</div>` : ''}
+                <label class="qai-row"><span>모델</span>${modelSel('by_' + k, effModel(st, k))}</label>
+                ${withThink ? `<label class="qai-row"><span>생각 단계</span><select data-qai="think_${k}">${optHtml((k === 'reply' ? [['', '편지와 같게']] : []).concat(THINK_OPTS), aval(st, 'think_' + k))}</select></label>` : ''}</div>`;
         }).join('');
     }
-    function aiQuickChange(t, root) {
+    function aiQuickChange(t) {
         if (sionNeedToken()) return Promise.resolve(false);
         if (!sion.cfg) { mjAlert('시온 설정을 아직 못 불러왔어요. 잠시 뒤에 다시 해 주세요.'); return Promise.resolve(false); }
-        let pd;
-        if (t.dataset.qmp != null) {
-            if (t.value === '__custom') {
-                const v = (prompt('모델 이름 (API에 보내는 id, 예: gemini-2.5-pro)') || '').trim();
-                if (v && ![...t.options].some(o => o.value === v)) t.add(new Option(v + ' (직접)', v), t.options.length - 1);
-                t.value = v;
-            }
-            const list = [...root.querySelectorAll(`[data-qmp="${t.dataset.qmp}"]`)].map(x => x.value).filter(v => v && v !== '__custom');
-            pd = { ['#' + t.dataset.qmp]: [...new Set(list)].join('\n') };
-        } else pd = { ['%' + t.dataset.qai]: t.value };
+        const pd = t.dataset.qm != null ? { ['#' + t.dataset.qm]: modelPicked(t) } : { ['%' + t.dataset.qai]: t.value };
+        if (t.dataset.qm != null && !pd['#' + t.dataset.qm] && t.dataset.qm !== 'backup') return Promise.resolve(false);
+        t.dataset.was = t.value;
         return bangPromptSave({ pd }).then(() => true);
     }
     // 시온 설정(minjung/sion.json) 저장: 고친 칸만 (files = 사진 올리기·지우기)
@@ -3086,8 +3075,8 @@ export function init() {
                 if (k[0] === '%') (c.ai = c.ai || {})[k.slice(1)] = v;
                 else if (k[0] === '#') {   // 기본 모델은 비우지 못함 · 카테고리별(by_*)은 비우면 기본 모델로
                     const list = v.split(/\s*\n\s*/).filter(Boolean), name = k.slice(1);
-                    if (list.length) (c.models = c.models || {})[name] = list;
-                    else if (name.startsWith('by_') && c.models) delete c.models[name];
+                    if (list.length) (c.models = c.models || {})[name] = name.startsWith('by_') || name === 'backup' ? list.slice(0, 1) : list;
+                    else if ((name.startsWith('by_') || name === 'backup') && c.models) delete c.models[name];
                 }
                 else if (k[0] === '@') c[k.slice(1)] = /^\d+$/.test(v) ? Number(v) : v;
                 else if (k[0] === '!') { const n = k.slice(1); c.notes = c.notes || {}; if (v) c.notes[n] = v; else delete c.notes[n]; }   // 유저 노트: 공통 · 모델별
@@ -3376,8 +3365,6 @@ export function init() {
             <div class="kk-sec">글꼴</div>
             <div class="kk-card kk-fonts">${fonts.map(([k, l]) => `<button class="${o.font === k ? 'on' : ''}" data-act="kk-font" data-v="${k}">${l}</button>`).join('')}
                 <small>${o.font === 'mine' ? '' : '‘내 글꼴’을 누르면 글꼴 파일(.ttf · .otf · .woff)을 넣을 수 있어요'}</small></div>
-            <div class="kk-sec">AI</div>
-            <div class="kk-card qai">${aiQuickHtml(['chat', 'proactive', 'call'])}<small>고르면 바로 저장돼요 · 편지·Status·유저 노트는 BANG → AI</small></div>
             <div class="kk-sec">대화 상대</div>
             <div class="kk-card">
                 <label class="kk-opt"><span>이름</span><button class="mj-link" data-act="kk-name">${esc(contact())}</button></label>

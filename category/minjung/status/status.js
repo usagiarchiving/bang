@@ -975,7 +975,7 @@
     }
     if (card.kind === 'ai') {
       el.innerHTML = head('AI', 'Status · 시온') + (P && P.aiQuick ? `<div class="st-qai">${P.aiQuick.html(['status'])}</div>
-        <p class="st-hint">고르면 바로 저장돼요 · 다른 카테고리·유저 노트는 BANG → AI</p>` : '<p class="st-hint">김민정 화면에서 열어야 바꿀 수 있어요.</p>');
+        <p class="st-hint">고르면 바로 저장돼요 · 나머지는 BANG → AI</p>` : '<p class="st-hint">김민정 화면에서 열어야 바꿀 수 있어요.</p>');
       return;
     }
     if (card.kind === 'tedit') {
@@ -1196,10 +1196,10 @@
     }
   });
   $('#stPop').addEventListener('change', e => {
-    if (card && card.kind === 'ai' && e.target.matches('[data-qai], [data-qmp]') && P && P.aiQuick) {
+    if (card && card.kind === 'ai' && e.target.matches('[data-qai], [data-qm]') && P && P.aiQuick) {
       const hint = () => $('#stCard .st-hint'), set = t => { const h = hint(); if (h && card && card.kind === 'ai') h.textContent = t; };
       set('저장하는 중…');
-      P.aiQuick.change(e.target, $('#stCard')).then(ok => set(ok ? '저장했어요 ♡' : '저장하지 못했어요'), () => set('저장하지 못했어요'));
+      P.aiQuick.change(e.target).then(ok => set(ok ? '저장했어요 ♡' : '저장하지 못했어요'), () => set('저장하지 못했어요'));
       return;
     }
     if (card && card.who === MJ && card.aedit && e.target.dataset.ai != null) {

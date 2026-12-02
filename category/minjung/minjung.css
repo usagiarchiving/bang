@@ -1127,3 +1127,9 @@ html.mj-status-open, html.mj-status-open body { overflow: hidden; }
 .qai-row span { flex: none; width: 70px; opacity: .7; }
 .qai-row select { flex: 1; min-width: 0; padding: 5px 6px; font-size: 12px; border-radius: 4px; border: 1px solid rgba(127,127,127,.35); background: transparent; color: inherit; }
 .qai-row select option { color: #000; }
+
+/* 메시지 창 위: 모델 바로 바꾸기 (AI 채팅처럼) */
+.kk-mname { display: flex; justify-content: center; }
+.kk-model { max-width: 100%; appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: inherit; font: inherit; font-size: 13px; font-weight: 700; text-align: center; text-align-last: center; padding: 2px 16px 2px 4px; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 7px) 55%, calc(100% - 3px) 55%; background-size: 4px 4px; background-repeat: no-repeat; }
+.kk-model option { color: #000; font-weight: 400; }

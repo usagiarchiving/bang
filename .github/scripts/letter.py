@@ -385,11 +385,10 @@ def KEY_OF(cfg, cat, fallback=None):
 
 
 def MODELS(cfg, cat, default):
-    """sion.json models.by_<cat> (한 줄에 하나) → 비어 있으면 원래 쓰던 모델"""
-    v = (cfg.get('models') or {}).get('by_' + cat)
-    if isinstance(v, str):
-        v = [x.strip() for x in v.splitlines() if x.strip()]
-    return list(v) if v else default
+    """고른 모델(models.by_<cat>) → 예비 모델(models.backup) → 예전에 쓰던 모델 순서로 (겹치면 한 번만)"""
+    m = cfg.get('models') or {}
+    as_list = lambda v: [x.strip() for x in v.splitlines() if x.strip()] if isinstance(v, str) else list(v or [])
+    return list(dict.fromkeys(as_list(m.get('by_' + cat)) + as_list(m.get('backup')) + list(default or [])))
 
 
 PROMPT_TITLES = [('profile', ''), ('personality', '성격'), ('relationship', '관계'), ('speech', '말투'),
