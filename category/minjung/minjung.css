@@ -1117,3 +1117,13 @@ html.mj-status-open, html.mj-status-open body { overflow: hidden; }
 .sn-with .a { font-size: 11px; opacity: .85; }
 .sn-with:active { opacity: .6; }
 .mj-win > .mj-ask { position: absolute; z-index: 40; border-radius: inherit; }
+
+/* 빠른 AI 설정 (채팅방 설정) */
+.kk-card.qai { display: flex; flex-direction: column; gap: 10px; }
+.qai-cat { display: flex; flex-direction: column; gap: 5px; }
+.qai-h { font-size: 12px; font-weight: 600; }
+.qai-h em { font-style: normal; font-weight: 400; font-size: 10px; opacity: .6; margin-left: 4px; }
+.qai-row { display: flex; align-items: center; gap: 8px; font-size: 11px; }
+.qai-row span { flex: none; width: 70px; opacity: .7; }
+.qai-row select { flex: 1; min-width: 0; padding: 5px 6px; font-size: 12px; border-radius: 4px; border: 1px solid rgba(127,127,127,.35); background: transparent; color: inherit; }
+.qai-row select option { color: #000; }

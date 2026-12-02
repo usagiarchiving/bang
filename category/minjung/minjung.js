@@ -550,6 +550,8 @@ export function init() {
     const stLocal = fn => { if (!sion.data) sion.data = { letters: {}, chat: [] }; sion.data.status = sion.data.status || {}; fn(sion.data.status); };
     window.__mjStatus = {
         cfg: () => clone(S().status || {}),
+        // 빠른 AI 설정 (Status → 대화 메뉴 → AI 설정)
+        aiQuick: { html: cats => aiQuickHtml(cats), change: (t, root) => aiQuickChange(t, root) },
         set: (keep, message) => statusSave(message || 'Status 설정', d => {
             const old = d.settings.status || {};
             d.settings.status = Object.assign(clone(keep), old.look ? { look: old.look } : {});
@@ -2480,6 +2482,8 @@ export function init() {
             if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && e.target.matches('[data-call=in]')) { e.preventDefault(); callSendTyped(); }
         });
         el.addEventListener('scroll', e => { if (e.target.classList && e.target.classList.contains('sn-chat')) { const c = e.target; w.st.stick = c.scrollHeight - c.scrollTop - c.clientHeight < 40; } }, true);
+        // 채팅방 설정의 AI 칸: 고르면 바로 저장
+        el.addEventListener('change', e => { const t = e.target; if (t.matches('[data-qai], [data-qmp]')) aiQuickChange(t, el); });
         // 말풍선 두 번 누르기 → 수정 · 하트 · 삭제 (꾹 누르면 글자 선택해서 복사)
         onDoubleTap(el, '.sn-b[data-id]', sionBubbleMenu);
         onDoubleTap(el, '.sn-b[data-bi]', b => briefMenuFor(b.dataset.bk, Number(b.dataset.bi), b, sionRefresh));
@@ -3037,6 +3041,40 @@ export function init() {
             ${noteModels().map(([id, l]) => { const v = nval(st, id);
                 return `<details class="bg-note"${v ? ' open' : ''}><summary>${esc(l)}${v ? ' ·' : ''}</summary><div class="mj-form"><textarea data-bf="!${esc(id)}" rows="4" placeholder="${esc(l)}이 답할 때만 붙는 지시사항">${esc(v)}</textarea></div></details>`; }).join('')}`;
     }
+    // 빠른 AI 설정 (메시지 → 채팅방 설정 · Status → 대화 메뉴): 고르면 바로 저장 · BANG → AI 와 같은 값
+    function aiQuickHtml(cats) {
+        const st = {};
+        const sel = (attr, opts, cur) => `<select ${attr}>${opts.map(([v, l]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+        const defL = d => d === 'letter' ? '편지용' : d === 'both' ? '가벼운 → 편지용' : '가벼운 모델';
+        return cats.map(k => {
+            const [, l, sub, def] = AI_CATS.find(x => x[0] === k), cur = mval(st, 'by_' + k).split(/\s*\n\s*/).filter(Boolean);
+            const mopt = (i, v) => {
+                const opts = [['', i === 0 ? '기본 (' + defL(def) + ')' : '— 없음 —']].concat(GEMINI_MODELS);
+                if (v && !opts.some(o => o[0] === v)) opts.push([v, v + ' (직접)']);
+                return sel(`data-qmp="by_${k}" data-i="${i}"`, opts.concat([['__custom', '직접 입력…']]), v);
+            };
+            return `<div class="qai-cat"><div class="qai-h">${esc(l)}${sub ? ` <em>${esc(sub)}</em>` : ''}</div>
+                <label class="qai-row"><span>메인 키</span>${sel(`data-qai="key_${k}"`, KEY_OPTS, aval(st, 'key_' + k))}</label>
+                <label class="qai-row"><span>생각 단계</span>${sel(`data-qai="think_${k}"`, (k === 'reply' ? [['', '편지와 같게']] : []).concat(THINK_OPTS), aval(st, 'think_' + k))}</label>
+                <label class="qai-row"><span>모델 1순위</span>${mopt(0, cur[0] || '')}</label>
+                <label class="qai-row"><span>모델 2순위</span>${mopt(1, cur[1] || '')}</label></div>`;
+        }).join('');
+    }
+    function aiQuickChange(t, root) {
+        if (sionNeedToken()) return Promise.resolve(false);
+        if (!sion.cfg) { mjAlert('시온 설정을 아직 못 불러왔어요. 잠시 뒤에 다시 해 주세요.'); return Promise.resolve(false); }
+        let pd;
+        if (t.dataset.qmp != null) {
+            if (t.value === '__custom') {
+                const v = (prompt('모델 이름 (API에 보내는 id, 예: gemini-2.5-pro)') || '').trim();
+                if (v && ![...t.options].some(o => o.value === v)) t.add(new Option(v + ' (직접)', v), t.options.length - 1);
+                t.value = v;
+            }
+            const list = [...root.querySelectorAll(`[data-qmp="${t.dataset.qmp}"]`)].map(x => x.value).filter(v => v && v !== '__custom');
+            pd = { ['#' + t.dataset.qmp]: [...new Set(list)].join('\n') };
+        } else pd = { ['%' + t.dataset.qai]: t.value };
+        return bangPromptSave({ pd }).then(() => true);
+    }
     // 시온 설정(minjung/sion.json) 저장: 고친 칸만 (files = 사진 올리기·지우기)
     function bangPromptSave(st, files, extra) {
         if (sionNeedToken()) return Promise.resolve();
@@ -3338,6 +3376,8 @@ export function init() {
             <div class="kk-sec">글꼴</div>
             <div class="kk-card kk-fonts">${fonts.map(([k, l]) => `<button class="${o.font === k ? 'on' : ''}" data-act="kk-font" data-v="${k}">${l}</button>`).join('')}
                 <small>${o.font === 'mine' ? '' : '‘내 글꼴’을 누르면 글꼴 파일(.ttf · .otf · .woff)을 넣을 수 있어요'}</small></div>
+            <div class="kk-sec">AI</div>
+            <div class="kk-card qai">${aiQuickHtml(['chat', 'proactive', 'call'])}<small>고르면 바로 저장돼요 · 편지·Status·유저 노트는 BANG → AI</small></div>
             <div class="kk-sec">대화 상대</div>
             <div class="kk-card">
                 <label class="kk-opt"><span>이름</span><button class="mj-link" data-act="kk-name">${esc(contact())}</button></label>

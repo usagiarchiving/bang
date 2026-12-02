@@ -24,6 +24,22 @@
   const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const X_ICON = '<svg viewBox="0 0 24 24" width="14" height="14"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.6"><path d="M19 5L5 19"/><path d="M19 19L5 5"/></g></svg>';
+  const MENU_ICON = '<svg viewBox="0 0 24 24" width="14" height="14"><g fill="currentColor"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></g></svg>';
+  // 확인 팝업 (브라우저 confirm 대신 Status 카드 모양) → Promise<boolean>
+  function stConfirm(msg, ok, danger) {
+    return new Promise(res => {
+      const bg = document.createElement('div');
+      bg.className = 'st-pop st-confirm';
+      bg.innerHTML = `<div class="st-card mj" role="alertdialog" aria-modal="true"><p class="st-confirm-msg">${esc(msg).replace(/\n/g, '<br>')}</p>
+        <div class="st-btns"><button class="st-btn ghost" type="button" data-no>취소</button><button class="st-btn main${danger ? ' danger' : ''}" type="button" data-yes>${esc(ok || '확인')}</button></div></div>`;
+      const done = v => { bg.remove(); document.removeEventListener('keydown', key, true); res(v); };
+      const key = e => { if (e.key === 'Escape') { e.stopPropagation(); done(false); } else if (e.key === 'Enter') { e.preventDefault(); done(true); } };
+      bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-no]')) done(false); else if (e.target.closest('[data-yes]')) done(true); });
+      document.addEventListener('keydown', key, true);
+      document.body.appendChild(bg);
+      bg.querySelector('[data-yes]').focus();
+    });
+  }
   const gl = $('#gl');
   const sumEl = document.createElement('p');   // 오른쪽 위 날짜 밑 작은 줄
   sumEl.className = 'st-sumline'; sumEl.addEventListener('click', () => openExtra('loc'));   // 날짜 밑 줄을 누르면 바로 민정 위치 바꾸기
@@ -602,7 +618,7 @@
   }
   sessBar.addEventListener('click', e => {
     const x = cfg.session; if (!x) return;
-    if (e.target.closest('[data-se]')) { if (confirm('끝낼까요?')) sessEnd(); return; }
+    if (e.target.closest('[data-se]')) { stConfirm('같이 하기를 끝낼까요?', '끝내기').then(ok => { if (ok) sessEnd(); }); return; }
     if (e.target.closest('[data-sp]')) {
       if (x.paused) setCfg({ session: Object.assign({}, x, { paused: undefined, pausedMs: (x.pausedMs || 0) + (Date.now() - Date.parse(x.paused)) }) }, 'Status: 같이 하기 다시');
       else setCfg({ session: Object.assign({}, x, { paused: new Date().toISOString() }) }, 'Status: 같이 하기 잠깐 멈춤');
@@ -920,7 +936,7 @@
     }
     $('#stPop').hidden = true; card = null; }
   function openExtra(kind, extra) {
-    if (kind === 'now') extra = Object.assign({ prev: { nowBg: cfg.nowBg, light: cfg.light ? Object.assign({}, cfg.light) : undefined } }, extra || {}); if (kind !== 'tedit') closeSheets(true);   /* 보낸 말 고치기는 대화창 위에 */ card = Object.assign({ kind, edit: false }, extra || {}); drawExtra(); $('#stPop').hidden = false; }
+    if (kind === 'now') extra = Object.assign({ prev: { nowBg: cfg.nowBg, light: cfg.light ? Object.assign({}, cfg.light) : undefined } }, extra || {}); if (kind !== 'tedit' && kind !== 'ai') closeSheets(true);   /* 보낸 말 고치기는 대화창 위에 */ card = Object.assign({ kind, edit: false }, extra || {}); drawExtra(); $('#stPop').hidden = false; }
   function drawExtra() {
     const el = $('#stCard'), n = names(), s = situation();
     const head = (title, sub, cls) => `<div class="st-card-h"><span class="st-tag">${esc(title)}</span><span class="st-sub">${esc(sub)}</span><button class="hm-x" type="button" data-x aria-label="닫기">${X_ICON}</button></div>`;
@@ -955,6 +971,11 @@
           <div class="st-lrow"><div class="st-seg"><button type="button" data-light="on" aria-pressed="${!lightOf().off}">켜기</button><button type="button" data-light="off" aria-pressed="${!!lightOf().off}">끄기</button></div>
           <input type="range" min="50" max="150" step="5" data-lightk value="${Math.round(lightOf().k * 100)}"><b>${Math.round(lightOf().k * 100)}%</b></div></div>
         <div class="st-btns"><button class="st-btn ghost st-full-btn" type="button" data-full><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg> 전체화면</button><button class="st-btn main" type="button" data-nowsave>저장</button></div>`;
+      return;
+    }
+    if (card.kind === 'ai') {
+      el.innerHTML = head('AI', 'Status · 시온') + (P && P.aiQuick ? `<div class="st-qai">${P.aiQuick.html(['status'])}</div>
+        <p class="st-hint">고르면 바로 저장돼요 · 다른 카테고리·유저 노트는 BANG → AI</p>` : '<p class="st-hint">김민정 화면에서 열어야 바꿀 수 있어요.</p>');
       return;
     }
     if (card.kind === 'tedit') {
@@ -1175,6 +1196,12 @@
     }
   });
   $('#stPop').addEventListener('change', e => {
+    if (card && card.kind === 'ai' && e.target.matches('[data-qai], [data-qmp]') && P && P.aiQuick) {
+      const hint = () => $('#stCard .st-hint'), set = t => { const h = hint(); if (h && card && card.kind === 'ai') h.textContent = t; };
+      set('저장하는 중…');
+      P.aiQuick.change(e.target, $('#stCard')).then(ok => set(ok ? '저장했어요 ♡' : '저장하지 못했어요'), () => set('저장하지 못했어요'));
+      return;
+    }
     if (card && card.who === MJ && card.aedit && e.target.dataset.ai != null) {
       const list = card.adraft, i = +e.target.dataset.ai, v = e.target.value.trim(), old = list[i].v;
       if (!v || v === 'etc.' || old === '숙면' || v === '숙면' || list.some((x, k) => k !== i && x.v === v)) { e.target.value = old; return; }
@@ -1368,6 +1395,20 @@
   /* ---------------- 대화 창: 같이 있을 때 옆에서 직접 하는 말 (letters.json status.talk) ---------------- */
   // 메시지(문자)와는 따로 — 시온 AI는 둘 다 같은 기억으로 봄. 같이 있을 때 점심·저녁·밤·새벽 선톡도 여기로 와요.
   let talkDraft = '';
+  let talkSel = null;   // 여러 개 골라서 지우기: 고른 대화 id (null = 안 고르는 중)
+  // 대화 메뉴 (오른쪽 위 ⋮): AI 설정 · 여러 개 골라서 지우기
+  function talkHeadMenu(btn) {
+    const items = [['AI 설정', () => openExtra('ai')], [talkSel ? '고르기 끝' : '여러 개 골라서 지우기', () => { talkSel = talkSel ? null : new Set(); drawTalk(); }]];
+    closePick();
+    pickEl = document.createElement('div');
+    pickEl.className = 'st-pick-bg';
+    pickEl.innerHTML = `<div class="st-pick col">${items.map(([l], i) => `<button type="button" data-i="${i}">${l}</button>`).join('')}</div>`;
+    document.body.appendChild(pickEl);
+    const box = pickEl.querySelector('.st-pick'), a = btn.getBoundingClientRect();
+    box.style.left = Math.max(8, Math.min(innerWidth - box.offsetWidth - 8, a.right - box.offsetWidth)) + 'px';
+    box.style.top = Math.min(innerHeight - box.offsetHeight - 8, a.bottom + 6) + 'px';
+    pickEl.addEventListener('click', e => { const b = e.target.closest('[data-i]'); closePick(); if (b) items[+b.dataset.i][1](); });
+  }
   function drawTalk(jump) {
     const box = SHEETS.talk;
     if (!box) return;
@@ -1390,10 +1431,22 @@
     }).join('') + (thinking ? `<div class="st-talk-row si${prev !== 'si' ? ' first' : ''}"><p class="st-talk-b wait"><span class="st-dots"><i></i><i></i><i></i></span></p></div>` : '');
     box.classList.add('kt');   // 카톡 테마 (김민정 → 하시온 메시지처럼)
     if (!box.querySelector('.st-talk-list')) {
-    box.innerHTML = `<div class="hm-sheet-h"><b>대화</b><span class="hm-sp"></span><button class="hm-x" type="button" aria-label="닫기">${X_ICON}</button></div>
+    box.innerHTML = `<div class="hm-sheet-h"><b>대화</b><span class="hm-sp"></span><button class="hm-x st-talk-menu" type="button" aria-label="메뉴" title="메뉴">${MENU_ICON}</button><button class="hm-x" type="button" data-close aria-label="닫기">${X_ICON}</button></div>
+      <div class="st-talk-selbar" hidden></div>
       <div class="st-talk-list"></div>
       <form class="st-talk-in"><textarea rows="1" maxlength="600" enterkeyhint="send">${esc(talkDraft)}</textarea><button type="button" class="st-act-btn" data-actsend aria-label="행동으로 보내기 (하는 중 메모)" title="행동 (하는 중 메모)">*</button><button type="submit" class="st-btn main st-send" aria-label="보내기"${thinking ? ' disabled' : ''}><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M2.6 9.1 16.5 2.9c.7-.3 1.4.4 1.1 1.1l-6.2 13.9c-.3.7-1.3.7-1.5-.1l-1.4-5.2a1 1 0 0 0-.7-.7L2.7 10.6c-.8-.2-.8-1.2-.1-1.5z"/></svg></button></form>`;
-    box.querySelector('.hm-x').addEventListener('click', () => closeSheets());
+    box.querySelector('[data-close]').addEventListener('click', () => { talkSel = null; closeSheets(); });
+    box.querySelector('.st-talk-menu').addEventListener('click', e => talkHeadMenu(e.currentTarget));
+    box.querySelector('.st-talk-selbar').addEventListener('click', async e => {
+      if (e.target.closest('[data-sel-x]')) { talkSel = null; drawTalk(); return; }
+      if (e.target.closest('[data-sel-all]')) { const ids = (ai().talk || []).slice(-80).map(r => r.id); talkSel = talkSel && talkSel.size === ids.length ? new Set() : new Set(ids); drawTalk(); return; }
+      if (e.target.closest('[data-sel-del]')) {
+        const ids = [...(talkSel || [])]; if (!ids.length) return;
+        if (!await stConfirm(ids.length + '개를 지울까요?', '삭제', true)) return;
+        const gone = new Set(ids); talkSel = null;
+        talkFix(st => { st.talk = (st.talk || []).filter(r => !gone.has(r.id)); st.talkDel = (st.talkDel || []).concat(ids); }, 'Status: 대화 ' + ids.length + '개 삭제');
+      }
+    });
     const ta = box.querySelector('textarea'), nl = box.querySelector('.st-talk-list');
     ta.value = talkDraft;
     ta.addEventListener('input', () => { talkDraft = ta.value; });
@@ -1404,6 +1457,7 @@
     let lastTap = null;
     nl.addEventListener('pointerup', e => {
       const el = e.target.closest('[data-tid]'); if (!el) { lastTap = null; return; }
+      if (talkSel) { const id = el.dataset.tid; if (talkSel.has(id)) talkSel.delete(id); else talkSel.add(id); drawTalk(); return; }   // 고르는 중: 누르면 고르기·빼기
       const now = Date.now();
       if (lastTap && lastTap.el === el && now - lastTap.t < 380 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 24) {
         lastTap = null; try { const sl = getSelection(); if (sl) sl.removeAllRanges(); } catch (er) {}
@@ -1412,8 +1466,12 @@
     });
     nl.addEventListener('dblclick', e => e.preventDefault());
     }
-    const nl = box.querySelector('.st-talk-list');
+    const nl = box.querySelector('.st-talk-list'), sb = box.querySelector('.st-talk-selbar');
     nl.innerHTML = items;
+    nl.classList.toggle('selecting', !!talkSel);
+    if (talkSel) nl.querySelectorAll('[data-tid]').forEach(x => x.classList.toggle('sel', talkSel.has(x.dataset.tid)));
+    sb.hidden = !talkSel;
+    if (talkSel) sb.innerHTML = `<button type="button" class="st-btn ghost" data-sel-x>취소</button><span>${talkSel.size}개 선택</span><span class="hm-sp"></span><button type="button" class="st-btn ghost" data-sel-all>전체</button><button type="button" class="st-btn main danger" data-sel-del${talkSel.size ? '' : ' disabled'}>삭제</button>`;
     box.querySelector('.st-send').disabled = thinking;
     if (jump || keep) nl.scrollTop = nl.scrollHeight;
   }
@@ -1441,7 +1499,8 @@
     const items = [];
     if (row.kind !== 'act') items.push(['수정', () => openExtra('tedit', { id, text: row.text || '' })]);
     if (row.kind !== 'act') items.push([row.fav ? '하트 빼기' : '하트', () => talkFix(st => { (st.talk || []).forEach(r => { if (r.id === id) { r.fav = !r.fav || undefined; r.edited = new Date().toISOString(); } }); }, 'Status: 대화 하트')]);
-    items.push(['삭제', () => { if (!confirm('이 기록을 지울까요?')) return; talkFix(st => { st.talk = (st.talk || []).filter(r => r.id !== id); st.talkDel = (st.talkDel || []).concat(id); }, 'Status: 대화 삭제'); }]);
+    items.push(['삭제', async () => { if (!await stConfirm('이 기록을 지울까요?', '삭제', true)) return; talkFix(st => { st.talk = (st.talk || []).filter(r => r.id !== id); st.talkDel = (st.talkDel || []).concat(id); }, 'Status: 대화 삭제'); }]);
+    items.push(['선택', () => { talkSel = new Set([id]); drawTalk(); }]);
     closePick();
     pickEl = document.createElement('div');
     pickEl.className = 'st-pick-bg';

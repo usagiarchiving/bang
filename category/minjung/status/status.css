@@ -808,3 +808,24 @@ body.st-desk-on #gl, body.st-desk-on .stage { touch-action: none; }
 .st-achips .ac-mind { --ac: #6aae5c; } .st-achips .ac-body { --ac: #4a7fc1; } .st-achips .ac-life { --ac: #e0b628; }
 .st-achips .ac-fun { --ac: #e58fb0; } .st-achips .ac-etc { --ac: #a39aa0; }
 .st-achips .ac-work { --ac: #34407a; } .st-achips .ac-sleep { --ac: #5b4a86; } .st-achips .ac-etc { --ac: #9aa0a6; }
+
+/* 확인 팝업 (confirm 대신) */
+.st-pop.st-confirm { z-index: 80; }
+.st-confirm .st-card { max-width: 280px; }
+.st-confirm-msg { margin: 4px 2px 14px; font-size: 13px; line-height: 1.6; color: var(--ink); text-align: center; word-break: keep-all; }
+.st-btn.main.danger { background: #d77f9c; border-color: #d77f9c; }
+/* 대화 메뉴 · 여러 개 고르기 */
+.st-pick.col { flex-direction: column; }
+.st-pick.col button { text-align: left; }
+.st-talk-selbar { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 2px; font-size: 12px; color: var(--deep); }
+.st-talk-selbar[hidden] { display: none; }
+.st-talk-selbar .st-btn { flex: none; height: 28px; padding: 0 10px; font-size: 11px; }
+.st-talk-list.selecting [data-tid] { cursor: pointer; opacity: .5; transition: opacity .12s; }
+.st-talk-list.selecting [data-tid].sel { opacity: 1; outline: 2px solid #d77f9c; outline-offset: 2px; border-radius: 10px; }
+/* AI 설정 카드 */
+.st-qai { display: flex; flex-direction: column; gap: 10px; margin-bottom: 8px; }
+.st-qai .qai-h { font-size: 12px; font-weight: 600; color: var(--ink); }
+.st-qai .qai-h em { font-style: normal; font-weight: 400; font-size: 10px; opacity: .6; margin-left: 4px; }
+.st-qai .qai-row { display: flex; align-items: center; gap: 8px; font-size: 11px; margin-top: 5px; }
+.st-qai .qai-row span { flex: none; width: 68px; color: var(--deep); }
+.st-qai .qai-row select { flex: 1; min-width: 0; padding: 5px 6px; font: inherit; font-size: 12px; border: 1px solid var(--line2); border-radius: 4px; background: #fff; color: var(--ink); }
