@@ -1133,3 +1133,11 @@ html.mj-status-open, html.mj-status-open body { overflow: hidden; }
 .kk-model { max-width: 100%; appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: inherit; font: inherit; font-size: 13px; font-weight: 700; text-align: center; text-align-last: center; padding: 2px 16px 2px 4px; cursor: pointer;
   background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 7px) 55%, calc(100% - 3px) 55%; background-size: 4px 4px; background-repeat: no-repeat; }
 .kk-model option { color: #000; font-weight: 400; }
+
+/* 메시지 삭제 (여러 개 고르기) */
+.kk-search.kk-msel span { text-align: center; }
+.kk-search.kk-msel .del { color: #e0708f; font-weight: 700; }
+.kk-search.kk-msel .del:disabled { opacity: .4; }
+.sn-chat.selecting [data-mid] { cursor: pointer; opacity: .45; transition: opacity .12s; }
+.sn-chat.selecting [data-mid][data-sel] { opacity: 1; }
+.sn-chat.selecting [data-mid][data-sel] .sn-b, .sn-chat.selecting [data-mid][data-sel] .sn-img { outline: 2px solid #e0708f; outline-offset: 2px; }
