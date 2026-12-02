@@ -949,7 +949,7 @@
     }
     $('#stPop').hidden = true; card = null; }
   function openExtra(kind, extra) {
-    if (kind === 'now') extra = Object.assign({ prev: { nowBg: cfg.nowBg, light: cfg.light ? Object.assign({}, cfg.light) : undefined } }, extra || {}); if (kind !== 'tedit' && kind !== 'ai') closeSheets(true);   /* 보낸 말 고치기는 대화창 위에 */ card = Object.assign({ kind, edit: false }, extra || {}); drawExtra(); $('#stPop').hidden = false; }
+    if (kind === 'now') extra = Object.assign({ prev: { nowBg: cfg.nowBg, light: cfg.light ? Object.assign({}, cfg.light) : undefined } }, extra || {}); if (kind !== 'tedit' && kind !== 'ai' && kind !== 'tset') closeSheets(true);   /* 보낸 말 고치기는 대화창 위에 */ card = Object.assign({ kind, edit: false }, extra || {}); drawExtra(); $('#stPop').hidden = false; }
   function drawExtra() {
     const el = $('#stCard'), n = names(), s = situation();
     const head = (title, sub, cls) => `<div class="st-card-h"><span class="st-tag">${esc(title)}</span><span class="st-sub">${esc(sub)}</span><button class="hm-x" type="button" data-x aria-label="닫기">${X_ICON}</button></div>`;
@@ -984,6 +984,16 @@
           <div class="st-lrow"><div class="st-seg"><button type="button" data-light="on" aria-pressed="${!lightOf().off}">켜기</button><button type="button" data-light="off" aria-pressed="${!!lightOf().off}">끄기</button></div>
           <input type="range" min="50" max="150" step="5" data-lightk value="${Math.round(lightOf().k * 100)}"><b>${Math.round(lightOf().k * 100)}%</b></div></div>
         <div class="st-btns"><button class="st-btn ghost st-full-btn" type="button" data-full><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg> 전체화면</button><button class="st-btn main" type="button" data-nowsave>저장</button></div>`;
+      return;
+    }
+    if (card.kind === 'tset') {
+      const o = talkOpt(), segB = (k, opts) => `<div class="st-seg">${opts.map(([v, l]) => `<button type="button" data-tset="${k}" data-v="${v}" aria-pressed="${String(o[k]) === v}">${esc(l)}</button>`).join('')}</div>`;
+      el.innerHTML = head('대화', '채팅방 설정') + `
+        <div class="st-f col"><span>글꼴</span>${segB('font', [['pretendard', 'Pretendard'], ['galmuri', '갈무리'], ['system', '시스템']])}</div>
+        <div class="st-f col"><span>글씨 크기</span>${segB('size', [['s', '작게'], ['m', '보통'], ['l', '크게']])}</div>
+        <div class="st-f col"><span>프사 (첫 말풍선 그림)</span>${segB('pic', [['true', '보이기'], ['false', '숨기기']])}</div>
+        <div class="st-f col"><span>🐱🐰 행동 줄</span>${segB('act', [['true', '보이기'], ['false', '숨기기']])}</div>
+        <p class="st-hint">누르면 바로 바뀌어요 · 모든 기기에 같이 적용</p>`;
       return;
     }
     if (card.kind === 'ai') {
@@ -1064,6 +1074,12 @@
   $('#stPop').addEventListener('click', async e => {
     if (e.target.id === 'stPop' || e.target.closest('[data-x]')) return closeCard();
     if (!card) return;
+    if (card.kind === 'tset') {
+      const b = e.target.closest('[data-tset]'); if (!b) return;
+      const k = b.dataset.tset, v = b.dataset.v === 'true' ? true : b.dataset.v === 'false' ? false : b.dataset.v;
+      setCfg({ talk: Object.assign({}, cfg.talk || {}, { [k]: v }) }, 'Status: 대화 채팅방 설정');
+      talkLook(); drawExtra(); return;
+    }
     if (card.kind === 'together') {
       const b = e.target.closest('[data-tact]');
       if (b) { card.act = b.dataset.tact; card.name = ($('#stTname') || {}).value || ''; return drawExtra(); }
@@ -1410,9 +1426,25 @@
   // 메시지(문자)와는 따로 — 시온 AI는 둘 다 같은 기억으로 봄. 같이 있을 때 점심·저녁·밤·새벽 선톡도 여기로 와요.
   let talkDraft = '';
   let talkSel = null;   // 여러 개 골라서 지우기: 고른 대화 id (null = 안 고르는 중)
+  let talkQ = null, talkFav = false;   // 검색어 (null = 검색 안 함) · 하트 모아 보기
+  // 채팅방 설정 (Status 설정 cfg.talk): 글꼴 · 글씨 크기 · 프사 · 행동 줄 보이기
+  const TALK_DEF = { font: 'pretendard', size: 'm', pic: true, act: true };
+  const talkOpt = () => Object.assign({}, TALK_DEF, cfg.talk || {});
+  function talkLook() {
+    const box = SHEETS.talk; if (!box) return;
+    const o = talkOpt();
+    ['pretendard', 'galmuri', 'system'].forEach(f => box.classList.toggle('tf-' + f, o.font === f));
+    ['s', 'm', 'l'].forEach(z => box.classList.toggle('tz-' + z, o.size === z));
+    box.classList.toggle('no-pic', !o.pic); box.classList.toggle('no-act', !o.act);
+  }
   // 대화 메뉴 (오른쪽 위 ⋮): AI 설정 · 여러 개 골라서 지우기
   function talkHeadMenu(btn) {
-    const items = [['AI 설정', () => openExtra('ai')], [talkSel ? '삭제 그만' : '메시지 삭제', () => { talkSel = talkSel ? null : new Set(); drawTalk(); }]];
+    const items = [
+      ['검색', () => { talkQ = talkQ == null ? '' : null; talkFav = false; talkSel = null; drawTalk(); const i = SHEETS.talk.querySelector('.st-talk-find input'); if (i) i.focus(); }],
+      [talkFav ? '하트 모아 보기 닫기' : '♥ 하트 모아 보기', () => { talkFav = !talkFav; talkQ = null; talkSel = null; drawTalk(true); }],
+      [talkSel ? '삭제 그만' : '메시지 삭제', () => { talkSel = talkSel ? null : new Set(); talkQ = null; talkFav = false; drawTalk(); }],
+      ['AI 설정', () => openExtra('ai')],
+      ['채팅방 설정', () => openExtra('tset')]];
     closePick();
     pickEl = document.createElement('div');
     pickEl.className = 'st-pick-bg';
@@ -1426,7 +1458,9 @@
   function drawTalk(jump) {
     const box = SHEETS.talk;
     if (!box) return;
-    const n = names(), rows = (ai().talk || []).slice(-80);
+    const q = (talkQ || '').trim().toLowerCase(), filtering = !!q || talkFav;
+    const n = names(), rows = filtering ? (ai().talk || []).filter(r => (!talkFav || r.fav) && (!q || noOoc(r.text).toLowerCase().includes(q))) : (ai().talk || []).slice(-80);
+    const mark = t => { const h = esc(t); if (!q) return h; const qq = esc(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return h.replace(new RegExp(qq, 'gi'), x => `<mark>${x}</mark>`); };
     const list = box.querySelector('.st-talk-list'), keep = list && list.scrollHeight - list.scrollTop - list.clientHeight < 40;
     let lastDay = '', prev = '';   // prev: 바로 앞 말풍선 보낸 사람 (같은 사람이 이어 말하면 02 말풍선)
     const items = rows.map(r => {
@@ -1435,22 +1469,25 @@
       if (sep) prev = '';
       lastDay = day;
       const me = r.from === 'me', who = me ? 'mj' : 'si';
-      if (r.kind === 'act') { prev = ''; return `${sep}<p class="st-talk-act ${who}" data-tid="${esc(r.id)}"><b>${me ? '🐰' : '🐱'}</b>${esc(r.text || '')}<span>${hm(d)}</span></p>`; }
+      if (r.kind === 'act') { prev = ''; return `${sep}<p class="st-talk-act ${who}" data-tid="${esc(r.id)}"><b>${me ? '🐰' : '🐱'}</b>${mark(r.text || '')}<span>${hm(d)}</span></p>`; }
       const first = prev !== who; prev = who;
       const heart = r.fav ? '<i class="st-heart">♥</i>' : '';
-      if (r.kind === 'line') return `${sep}<div class="st-talk-row mj${first ? ' first' : ''}" data-tid="${esc(r.id)}"><p class="st-talk-b line">${esc(r.text || '')}</p>${heart}<span class="st-talk-t">${hm(d)}</span></div>`;
+      if (r.kind === 'line') return `${sep}<div class="st-talk-row mj${first ? ' first' : ''}" data-tid="${esc(r.id)}"><p class="st-talk-b line">${mark(r.text || '')}</p>${heart}<span class="st-talk-t">${hm(d)}</span></div>`;
       const shown = noOoc(r.text);
       if (!shown) { prev = prev === who ? who : ''; return sep; }   // OOC 만 있는 말은 안 보임
-      return `${sep}<div class="st-talk-row ${who}${first ? ' first' : ''}" data-tid="${esc(r.id)}"><p class="st-talk-b">${esc(shown)}</p>${heart}<span class="st-talk-t">${hm(d)}</span></div>`;
-    }).join('') + (thinking ? `<div class="st-talk-row si${prev !== 'si' ? ' first' : ''}"><p class="st-talk-b wait"><span class="st-dots"><i></i><i></i><i></i></span></p></div>` : '');
+      return `${sep}<div class="st-talk-row ${who}${first ? ' first' : ''}" data-tid="${esc(r.id)}"><p class="st-talk-b">${mark(shown)}</p>${heart}<span class="st-talk-t">${hm(d)}</span></div>`;
+    }).join('') + (filtering && !rows.length ? `<p class="st-talk-empty">${talkFav ? '하트를 누른 대화가 없어요' : '찾는 대화가 없어요'}</p>` : '') + (thinking && !filtering ? `<div class="st-talk-row si${prev !== 'si' ? ' first' : ''}"><p class="st-talk-b wait"><span class="st-dots"><i></i><i></i><i></i></span></p></div>` : '');
     box.classList.add('kt');   // 카톡 테마 (김민정 → 하시온 메시지처럼)
     if (!box.querySelector('.st-talk-list')) {
     box.innerHTML = `<div class="hm-sheet-h"><b>대화</b><span class="hm-sp"></span><button class="hm-x st-talk-menu" type="button" aria-label="메뉴" title="메뉴">${MENU_ICON}</button><button class="hm-x" type="button" data-close aria-label="닫기">${X_ICON}</button></div>
       <div class="st-talk-selbar" hidden></div>
+      <div class="st-talk-find" hidden><input type="search" placeholder="대화 검색" enterkeyhint="search" autocomplete="off"><button type="button" class="st-btn ghost" data-find-x>닫기</button></div>
       <div class="st-talk-list"></div>
       <form class="st-talk-in"><textarea rows="1" maxlength="600" enterkeyhint="send">${esc(talkDraft)}</textarea><button type="button" class="st-act-btn" data-actsend aria-label="행동으로 보내기 (하는 중 메모)" title="행동 (하는 중 메모)">*</button><button type="submit" class="st-btn main st-send" aria-label="보내기"${thinking ? ' disabled' : ''}><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M2.6 9.1 16.5 2.9c.7-.3 1.4.4 1.1 1.1l-6.2 13.9c-.3.7-1.3.7-1.5-.1l-1.4-5.2a1 1 0 0 0-.7-.7L2.7 10.6c-.8-.2-.8-1.2-.1-1.5z"/></svg></button></form>`;
     box.querySelector('[data-close]').addEventListener('click', () => { talkSel = null; closeSheets(); });
     box.querySelector('.st-talk-menu').addEventListener('click', e => talkHeadMenu(e.currentTarget));
+    box.querySelector('.st-talk-find input').addEventListener('input', e => { talkQ = e.target.value; drawTalk(); });
+    box.querySelector('[data-find-x]').addEventListener('click', () => { talkQ = null; talkFav = false; drawTalk(true); });
     box.querySelector('.st-talk-selbar').addEventListener('click', async e => {
       if (e.target.closest('[data-sel-x]')) { talkSel = null; drawTalk(); return; }
       if (e.target.closest('[data-sel-all]')) { const ids = (ai().talk || []).slice(-80).map(r => r.id); talkSel = talkSel && talkSel.size === ids.length ? new Set() : new Set(ids); drawTalk(); return; }
@@ -1485,6 +1522,12 @@
     nl.classList.toggle('selecting', !!talkSel);
     if (talkSel) nl.querySelectorAll('[data-tid]').forEach(x => x.classList.toggle('sel', talkSel.has(x.dataset.tid)));
     sb.hidden = !talkSel;
+    const fb = box.querySelector('.st-talk-find'), fi = fb.querySelector('input');
+    fb.hidden = talkQ == null && !talkFav; fi.hidden = talkQ == null;
+    fb.classList.toggle('fav', talkFav && talkQ == null);
+    if (talkFav && talkQ == null) { let lab = fb.querySelector('span'); if (!lab) { lab = document.createElement('span'); fb.prepend(lab); } lab.textContent = '♥ 하트 모아 보기'; } else { const lab = fb.querySelector('span'); if (lab) lab.remove(); }
+    if (talkQ != null && document.activeElement !== fi) fi.value = talkQ;
+    talkLook();
     if (talkSel) sb.innerHTML = `<button type="button" class="st-btn ghost" data-sel-x>취소</button><span>${talkSel.size ? talkSel.size + '개 골랐어요' : '지울 메시지를 눌러요'}</span><span class="hm-sp"></span><button type="button" class="st-btn ghost" data-sel-all>전체</button><button type="button" class="st-btn main danger" data-sel-del${talkSel.size ? '' : ' disabled'}>삭제</button>`;
     box.querySelector('.st-send').disabled = thinking;
     if (jump || keep) nl.scrollTop = nl.scrollHeight;

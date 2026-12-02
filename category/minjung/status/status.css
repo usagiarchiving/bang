@@ -835,3 +835,20 @@ body.st-desk-on #gl, body.st-desk-on .stage { touch-action: none; }
   .hm-talk.hm-sit { padding-bottom: 0; }
   .hm-talk .st-talk-in { padding-bottom: 12px; }
 }
+
+/* 대화: 검색 · 하트 모아 보기 */
+.st-talk-find { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 2px; }
+.st-talk-find[hidden], .st-talk-find input[hidden] { display: none; }
+.st-talk-find input { flex: 1; min-width: 0; height: 32px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--line2); border-radius: 16px; background: #fff; color: var(--ink); font-family: 'Pretendard Variable', Pretendard, -apple-system, sans-serif; font-size: 16px; outline: none; }
+.st-talk-find span { flex: 1; font-size: 12px; color: #b4707f; }
+.st-talk-find .st-btn { flex: none; height: 28px; padding: 0 10px; font-size: 11px; }
+.st-talk-list mark { background: #ffe08a; color: inherit; border-radius: 2px; }
+.st-talk-empty { margin: 30px 0; text-align: center; font-size: 12px; color: #a58a7c; }
+/* 대화: 채팅방 설정 */
+.hm-talk.tf-galmuri .st-talk-b, .hm-talk.tf-galmuri .st-talk-act { font-family: 'Galmuri11', sans-serif; }
+.hm-talk.tf-system .st-talk-b, .hm-talk.tf-system .st-talk-act { font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif; }
+.hm-talk.tz-s .st-talk-b { font-size: 12px; }
+.hm-talk.tz-l .st-talk-b { font-size: 15px; }
+.hm-talk.no-act .st-talk-act { display: none; }
+.hm-talk.kt.no-pic .st-talk-row.si.first .st-talk-b { border-image: var(--kt-recv2); padding: var(--kt-recv2-pad); min-width: 84px; min-height: 40px; }
+.hm-talk.kt.no-pic .st-talk-row.mj.first .st-talk-b { border-image: var(--kt-send2); padding: var(--kt-send2-pad); min-width: 83px; min-height: 41px; }
