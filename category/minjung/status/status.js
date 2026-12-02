@@ -1621,7 +1621,7 @@
     el.classList.toggle('custom', !!(th && th.bubbles));
     const st = el.style;
     TH_VARS.forEach(k => ['', '-pad', '-mw', '-mh', '-lift'].forEach(x => st.removeProperty('--kt-' + k + x)));
-    ['--kt-bg', '--kt-bgc', '--kt-send-fg', '--kt-recv-fg', '--kt-head-fg', '--kt-input', '--kt-sbtn', '--kt-sbtn-fg', '--kt-act-bd', '--kt-act-fg'].forEach(v => st.removeProperty(v));
+    ['--kt-bg', '--kt-bgc', '--kt-send-fg', '--kt-recv-fg', '--kt-head-fg', '--kt-input', '--kt-sbtn', '--kt-sbtn-fg', '--kt-act-bd', '--kt-act-fg', '--kt-btn-fg', '--kt-in-fg'].forEach(v => st.removeProperty(v));
     if (!th || !th.bubbles) return;
     const paths = [].concat(Object.values(th.bubbles).map(b => b && b.path), Object.values(th.img || {})).filter(Boolean);
     const miss = paths.filter(p => !themeUrl[p]);
@@ -1647,6 +1647,8 @@
     if (tone) { const [h, sa, l] = hex2hsl(tone); st.setProperty('--kt-act-fg', hsl2hex(h, sa, Math.min(l, 45))); st.setProperty('--kt-act-bd', hsl2hex(h, Math.max(sa, 15), Math.min(80, Math.max(l, 30) + 25))); }
     if (c.input) st.setProperty('--kt-input', c.input);
     if (c.sendBtn) { st.setProperty('--kt-sbtn', c.sendBtn); st.setProperty('--kt-sbtn-fg', c.sendBtnFg || '#fff'); }
+    if (c.btnFg && /^#?[0-9a-f]{6}$/i.test(c.btnFg)) st.setProperty('--kt-btn-fg', c.btnFg[0] === '#' ? c.btnFg : '#' + c.btnFg);   // 입력창 왼쪽 버튼 색
+    st.setProperty('--kt-in-fg', c.head || c.recvText || '#3a3235');
   }
   if (P && P.talkTheme) Promise.resolve().then(() => P.talkTheme.load()).then(th => { talkTheme = th && (th.bubbles || th.font) ? th : null; talkLook(); }).catch(er => console.warn('talk theme', er));
   // 대화 메뉴 (오른쪽 위 ⋮): AI 설정 · 여러 개 골라서 지우기

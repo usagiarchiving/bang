@@ -919,3 +919,11 @@ body.st-desk-on #gl, body.st-desk-on .stage { touch-action: none; }
 .hm-talk .st-talk-find .st-btn, .hm-talk .st-talk-selbar .st-btn { font-size: 12px; }
 .hm-talk .st-talk-selbar span { font-size: 12px; }
 .st-pick.st-talk-pick button { font-size: 13px; padding: 8px 14px; -webkit-font-smoothing: antialiased; }
+
+/* 테마를 쓸 때 입력창: 카톡처럼 (메시지 창과 같은 모양) — 하얀 알약 안에 [* 동그라미] 글 칸 [보내기 동그라미] */
+.hm-talk.kt.custom .st-talk-in { align-items: center; gap: 0; margin: 0 -4px 10px; padding: 6px; border: 0; border-radius: 26px; background: rgba(255, 255, 255, .94); box-shadow: 0 2px 14px rgba(0, 0, 0, .1); }
+.hm-talk.kt.custom .st-talk-in textarea { order: 1; flex: 1; min-height: 36px; padding: 8px 8px 8px 10px; border: 0; border-radius: 0; background: transparent; color: var(--kt-in-fg, #3a3235); outline: none; box-shadow: none; }
+.hm-talk.kt.custom .st-act-btn { order: 0; flex: none; width: 36px !important; height: 36px; border-radius: 50%; background: rgba(0, 0, 0, .04) !important; color: var(--kt-btn-fg, #3a3235) !important; font-size: 20px; line-height: 36px; padding: 0; display: grid; place-items: center; }
+.hm-talk.kt.custom .st-talk-in .st-send { order: 2; flex: none; width: 36px; height: 36px; margin-left: 6px; padding: 0; border: 0; border-radius: 50%; background: var(--kt-sbtn, #f3b3c5); color: var(--kt-sbtn-fg, #fff); box-shadow: none; text-shadow: none; }
+.hm-talk.kt.custom .st-talk-in .st-send svg { width: 16px; height: 16px; }
+@media (min-width: 760px) { .hm-talk.kt.custom .st-talk-in { margin-bottom: 12px; } }
