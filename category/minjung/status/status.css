@@ -845,13 +845,14 @@ body.st-desk-on #gl, body.st-desk-on .stage { touch-action: none; }
 .st-talk-list mark { background: #ffe08a; color: inherit; border-radius: 2px; }
 .st-talk-empty { margin: 30px 0; text-align: center; font-size: 12px; color: #a58a7c; }
 /* 대화: 채팅방 설정 */
-.hm-talk.tf-galmuri .st-talk-b, .hm-talk.tf-galmuri .st-talk-act { font-family: 'Galmuri11', sans-serif; }
-.hm-talk.tf-system .st-talk-b, .hm-talk.tf-system .st-talk-act { font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif; }
+/* 글꼴: 대화창 전체 (말풍선 · 행동 줄 · 시간 · 날짜 · 이름 · 입력칸 · 제목) */
+.hm-talk.tf-pretendard, .hm-talk.tf-pretendard :is(.st-talk-b, .st-talk-act, .st-talk-t, .st-talk-day, .st-nm, textarea, .hm-sheet-h b, .st-talk-b.line b) { font-family: 'Pretendard Variable', Pretendard, -apple-system, sans-serif; }
+.hm-talk.tf-galmuri, .hm-talk.tf-galmuri :is(.st-talk-b, .st-talk-act, .st-talk-t, .st-talk-day, .st-nm, textarea, .hm-sheet-h b, .st-talk-b.line b) { font-family: 'Galmuri11', sans-serif; }
+.hm-talk.tf-system, .hm-talk.tf-system :is(.st-talk-b, .st-talk-act, .st-talk-t, .st-talk-day, .st-nm, textarea, .hm-sheet-h b, .st-talk-b.line b) { font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif; }
+.hm-talk.tf-mine, .hm-talk.tf-mine :is(.st-talk-b, .st-talk-act, .st-talk-t, .st-talk-day, .st-nm, textarea, .hm-sheet-h b, .st-talk-b.line b) { font-family: 'STMine', 'Pretendard Variable', Pretendard, sans-serif; }
 .hm-talk.tz-s .st-talk-b { font-size: 12px; }
 .hm-talk.tz-l .st-talk-b { font-size: 15px; }
 .hm-talk.no-act .st-talk-act { display: none; }
-.hm-talk.kt.no-pic .st-talk-row.si.first .st-talk-b { border-image: var(--kt-recv2); padding: var(--kt-recv2-pad); min-width: 84px; min-height: 40px; }
-.hm-talk.kt.no-pic .st-talk-row.mj.first .st-talk-b { border-image: var(--kt-send2); padding: var(--kt-send2-pad); min-width: 83px; min-height: 41px; }
 
 /* 대화창 테마 (카톡 테마 파일을 넣었을 때) */
 .hm-talk.kt.custom { background: var(--kt-bgc, #cff6e6) var(--kt-bg, none) center / cover no-repeat; }
@@ -859,11 +860,21 @@ body.st-desk-on #gl, body.st-desk-on .stage { touch-action: none; }
 .hm-talk.kt.custom .st-talk-row.si.first .st-talk-b { min-width: var(--kt-recv1-mw); min-height: var(--kt-recv1-mh); }
 .hm-talk.kt.custom .st-talk-row.mj .st-talk-b { min-width: var(--kt-send2-mw); min-height: var(--kt-send2-mh); color: var(--kt-send-fg); }
 .hm-talk.kt.custom .st-talk-row.mj.first .st-talk-b { min-width: var(--kt-send1-mw); min-height: var(--kt-send1-mh); }
-.hm-talk.kt.custom.no-pic .st-talk-row.si.first .st-talk-b { min-width: var(--kt-recv2-mw); min-height: var(--kt-recv2-mh); }
-.hm-talk.kt.custom.no-pic .st-talk-row.mj.first .st-talk-b { min-width: var(--kt-send2-mw); min-height: var(--kt-send2-mh); }
 .hm-talk.kt.custom .st-talk-in { background: transparent; }
 /* 채팅방 설정 미리보기 */
 .st-tprev { margin: 0 0 10px; padding: 8px 10px 10px; border: 1.5px solid #bf9784; border-radius: 12px; overflow: hidden; pointer-events: none; }
 .st-tprev .st-talk-list { display: flex; flex-direction: column; gap: 2px; overflow: visible; padding: 0; }
 .st-tprev .st-talk-day { align-self: center; margin: 0 0 4px; font-size: 10px; }
 .st-card .st-tprev + .st-f { margin-top: 0; }
+
+/* 대화: 시온 프사 · 이름 (메시지처럼 · 첫 말풍선 그림과는 따로) */
+.st-talk-row .st-av, .st-talk-row .st-nm { display: none; }
+.hm-talk.show-pic .st-talk-row.si { position: relative; margin-left: 46px; }
+.hm-talk.show-pic .st-talk-row.si .st-av { display: block; position: absolute; left: -46px; top: 0; width: 38px; height: 38px; border-radius: 14px; overflow: hidden; background: #fff; border: 1px solid rgba(0,0,0,.06); }
+.hm-talk.show-name .st-talk-row.si.first { position: relative; flex-wrap: wrap; padding-top: 18px; }
+.hm-talk.show-name .st-talk-row.si .st-nm { display: block; position: absolute; left: 2px; top: 0; font-size: 11px; color: inherit; opacity: .8; white-space: nowrap; }
+.st-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.st-av i { display: grid; place-items: center; width: 100%; height: 100%; font-style: normal; font-size: 20px; }
+.st-tprof { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.st-tprof .st-av { flex: none; width: 44px; height: 44px; border-radius: 16px; overflow: hidden; background: #fff; border: 1px solid var(--line2); }
+.st-tprof .st-seg { flex: 1; }

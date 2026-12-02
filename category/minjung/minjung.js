@@ -559,6 +559,17 @@ export function init() {
             save: (files, theme, msg) => repo.commit('김민정: ' + (msg || 'Status 대화 테마'), files || {}, { 'minjung/theme-status/theme.json': { fallback: {}, mutate: () => theme || {} } }),
             open: p => pageOpenImg(p).catch(() => imgSrc(p))
         },
+        // 시온 프사·이름 (메시지·전화와 같은 것) · 대화에서도 바꿀 수 있게
+        sionProfile: {
+            get: () => ({ photo: sion.cfg && sion.cfg.call_photo || '', emoji: (sion.cfg && sion.cfg.call_emoji) || '🐱', name: contact() }),
+            open: p => pageOpenImg(p).catch(() => imgSrc(p)),
+            setPhoto: f => callCfgSave('call_photo', f)
+        },
+        // 글꼴 파일 올리기 (저장은 테마와 같이)
+        putFont: async f => {
+            const ext = (/\.(ttf|otf|woff2?)$/i.exec(f.name) || [, 'ttf'])[1].toLowerCase(), path = 'minjung/theme-status/' + Date.now().toString(36) + '-font.' + ext;
+            return { path, name: f.name, sha: await repo.putBlob(new Uint8Array(await f.arrayBuffer())), local: URL.createObjectURL(f) };
+        },
         set: (keep, message) => statusSave(message || 'Status 설정', d => {
             const old = d.settings.status || {};
             d.settings.status = Object.assign(clone(keep), old.look ? { look: old.look } : {});
