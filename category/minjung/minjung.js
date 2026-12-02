@@ -560,6 +560,8 @@ export function init() {
             save: (files, theme, msg) => repo.commit('김민정: ' + (msg || 'Status 대화 테마'), files || {}, { 'minjung/theme-status/theme.json': { fallback: {}, mutate: () => theme || {} } }),
             open: p => pageOpenImg(p).catch(() => imgSrc(p))
         },
+        // 메시지 채팅방 테마 (Status 대화창 '메시지와 같게')
+        msgTheme: () => KT.data && KT.data.bubbles ? JSON.parse(JSON.stringify(KT.data)) : null,
         // 시온 프사·이름 (메시지·전화와 같은 것) · 대화에서도 바꿀 수 있게
         sionProfile: {
             get: () => ({ photo: sion.cfg && sion.cfg.call_photo || '', emoji: (sion.cfg && sion.cfg.call_emoji) || '🐱', name: contact() }),
