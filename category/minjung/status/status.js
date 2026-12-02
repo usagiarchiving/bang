@@ -599,9 +599,10 @@
     const at = new Date().toISOString();
     setCfg({ session: { act, name, at } }, 'Status: 같이 하기 ' + act);
     if (P && P.ai) {
-      const me = Object.assign({ acts: [act], etc: '', at }, name ? { memo: name } : {});
+      const prev = snapMe(), rid = 'a' + Date.now().toString(36);
+      const me = Object.assign({ acts: [act], etc: '', at, row: rid }, name ? { memo: name } : {});
       P.ai.local(st => { st.me = me; });
-      askSion('같이 하기 시작', st => { st.me = me; st.talk = (st.talk || []).concat([{ id: 'a' + Date.now().toString(36), from: 'me', kind: 'act', src: 'record', text: act === '숙면' ? '▶ 잠들기' + (name ? ' (' + name + ')' : '') : '▶ ' + (name ? name + ' (' + act + ')' : act) + ' 시작', at }]).slice(-200); });
+      askSion('같이 하기 시작', st => { st.me = me; st.talk = (st.talk || []).concat([{ id: rid, prevMe: prev, sess: at, from: 'me', kind: 'act', src: 'record', text: act === '숙면' ? '▶ 잠들기' + (name ? ' (' + name + ')' : '') : '▶ ' + (name ? name + ' (' + act + ')' : act) + ' 시작', at }]).slice(-200); });
     }
     apply(); drawSess();
   }
@@ -610,9 +611,10 @@
     const ms = sessMs(), at = new Date().toISOString();
     setCfg({ session: undefined }, 'Status: 같이 하기 끝');
     if (P && P.ai) {
-      P.ai.local(st => { st.me = { acts: [], etc: '', at }; });
-      askSion('같이 하기 끝', st => { st.me = { acts: [], etc: '', at };
-        st.talk = (st.talk || []).concat([{ id: 'a' + Date.now().toString(36), from: 'me', kind: 'act', src: 'record', text: x.act === '숙면' ? '■ ' + durTxt(ms) + ' 잠 · 일어남' : '■ ' + (x.name || x.act) + ' ' + durTxt(ms) + ' 끝', act: x.act, name: x.name || '', mins: Math.round(ms / 60000), start: x.at, at }]).slice(-200); });
+      const prev = snapMe(), rid = 'a' + Date.now().toString(36);
+      P.ai.local(st => { st.me = { acts: [], etc: '', at, row: rid }; });
+      askSion('같이 하기 끝', st => { st.me = { acts: [], etc: '', at, row: rid };
+        st.talk = (st.talk || []).concat([{ id: rid, prevMe: prev, prevSess: x, from: 'me', kind: 'act', src: 'record', text: x.act === '숙면' ? '■ ' + durTxt(ms) + ' 잠 · 일어남' : '■ ' + (x.name || x.act) + ' ' + durTxt(ms) + ' 끝', act: x.act, name: x.name || '', mins: Math.round(ms / 60000), start: x.at, at }]).slice(-200); });
     }
     apply(); drawSess();
   }
@@ -1176,13 +1178,14 @@
       if (!tg && cfg.session) { closeCard(); return sessEnd(); }
       closeCard();
       if (!P || !P.ai) return;
-      const was = ((ai().me || {}).acts || []).filter(a => a !== 'etc.');
-      const me = Object.assign({ acts, etc, at: new Date().toISOString() }, memo ? { memo } : {});
+      const was = ((ai().me || {}).acts || []).filter(a => a !== 'etc.'), prev = snapMe();
+      const me = Object.assign({ acts, etc, at: new Date().toISOString() }, memo ? { memo } : {}), rid = 'a' + Date.now().toString(36);
+      me.row = rid;
       P.ai.local(st => { st.me = me; });
       apply();
       const now = acts.filter(a => a !== 'etc.'), done = was.filter(a => !now.includes(a));
       const what = (memo || doingTxt(now, etc) || '쉬는 중') + (done.length ? ` (${done.join(' · ')} 끝)` : '');
-      const row = st => { st.me = me; st.talk = (st.talk || []).concat([{ id: 'a' + Date.now().toString(36), from: 'me', kind: 'act', text: what, at: new Date().toISOString() }]).slice(-200); };
+      const row = st => { st.me = me; st.talk = (st.talk || []).concat([withPrev({ id: rid, from: 'me', kind: 'act', text: what, at: new Date().toISOString() }, prev)]).slice(-200); };
       // '저장': 시온한테 안 알림 (대화 기록엔 남김) · '저장♡': 시온한테 알림
       if (sm.hasAttribute('data-quiet')) { if (P.ai.hasToken()) P.ai.write('Status: 민정 하는 일', row).catch(er => console.warn(er)); else P.ai.local(row); if (openSheet === 'talk') drawTalk(true); return; }
       askSion('민정 하는 일', row);
@@ -1443,8 +1446,8 @@
       if (e.target.closest('[data-sel-del]')) {
         const ids = [...(talkSel || [])]; if (!ids.length) return;
         if (!await stConfirm(ids.length + '개를 지울까요?', '삭제', true)) return;
-        const gone = new Set(ids); talkSel = null;
-        talkFix(st => { st.talk = (st.talk || []).filter(r => !gone.has(r.id)); st.talkDel = (st.talkDel || []).concat(ids); }, 'Status: 대화 ' + ids.length + '개 삭제');
+        talkSel = null;
+        talkDelete(ids, 'Status: 대화 ' + ids.length + '개 삭제');
       }
     });
     const ta = box.querySelector('textarea'), nl = box.querySelector('.st-talk-list');
@@ -1485,6 +1488,30 @@
   // *행동지문* (또는 * 버튼으로 통째로) → 민정 '하는 중' 메모 (etc. 태그, 보이는 건 메모만) · *OOC: …* 는 이번 답에만 따르는 지시 (안 보임)
   const OOC_RE = /\*\s*OOC\s*[:：][\s\S]*?\*/gi;
   const noOoc = t => String(t || '').replace(OOC_RE, ' ').replace(/[ \t]{2,}/g, ' ').trim();
+  // 하는 일 기록(대화의 🐰 줄)은 바꾸기 전 상태를 같이 남겨 둠 → 그 줄을 지우면 하는 일도 그 전으로 돌아감
+  const snapMe = () => { const m = ai().me; return m ? JSON.parse(JSON.stringify(m)) : null; };
+  const withPrev = (row, prev, me) => { row.prevMe = prev; if (me) me.row = row.id; return row; };
+  // 지운 줄 때문에 돌려놓을 하는 일 · 같이 하기 (지운 줄이 마지막으로 바꾼 거면, 그 전 상태로 · 여러 개면 계속 거슬러)
+  function undoFor(gone) {
+    const st = ai(), byId = {}; (st.talk || []).forEach(r => { byId[r.id] = r; });
+    let me = st.me, changed = false;
+    while (me && me.row && gone.has(me.row) && byId[me.row] && 'prevMe' in byId[me.row]) { me = byId[me.row].prevMe || { acts: [], etc: '', at: new Date().toISOString() }; changed = true; }
+    let sess;   // undefined = 그대로 · null = 같이 하기 끄기 · 객체 = 다시 켜기
+    [...gone].map(id => byId[id]).filter(Boolean).sort((a, b) => (a.at < b.at ? 1 : -1)).forEach(r => {
+      if (r.sess && cfg.session && cfg.session.at === r.sess) sess = null;            // 지금 하는 같이 하기의 '시작' 줄
+      else if (r.prevSess && !cfg.session && sess === undefined) sess = r.prevSess;   // 방금 끝낸 같이 하기의 '끝' 줄 → 다시 이어서
+    });
+    return { me: changed ? me : undefined, sess };
+  }
+  function talkDelete(ids, msg) {
+    const gone = new Set(ids), u = undoFor(gone);
+    if (u.sess !== undefined) setCfg({ session: u.sess || undefined }, u.sess ? 'Status: 같이 하기 되돌리기' : 'Status: 같이 하기 취소');
+    talkFix(st => {
+      st.talk = (st.talk || []).filter(r => !gone.has(r.id)); st.talkDel = (st.talkDel || []).concat(ids);
+      if (u.me !== undefined) st.me = u.me;
+    }, msg);
+    if (u.me !== undefined || u.sess !== undefined) { apply(); drawSess(); }
+  }
   function talkFix(fn, msg) {
     if (!P || !P.ai) return;
     const go = st => { fn(st); };
@@ -1499,7 +1526,7 @@
     const items = [];
     if (row.kind !== 'act') items.push(['수정', () => openExtra('tedit', { id, text: row.text || '' })]);
     if (row.kind !== 'act') items.push([row.fav ? '하트 빼기' : '하트', () => talkFix(st => { (st.talk || []).forEach(r => { if (r.id === id) { r.fav = !r.fav || undefined; r.edited = new Date().toISOString(); } }); }, 'Status: 대화 하트')]);
-    items.push(['삭제', async () => { if (!await stConfirm('이 기록을 지울까요?', '삭제', true)) return; talkFix(st => { st.talk = (st.talk || []).filter(r => r.id !== id); st.talkDel = (st.talkDel || []).concat(id); }, 'Status: 대화 삭제'); }]);
+    items.push(['삭제', async () => { if (!await stConfirm(row.kind === 'act' ? '이 기록을 지울까요?\n하는 일도 그 전으로 돌아가요.' : '이 기록을 지울까요?', '삭제', true)) return; talkDelete([id], 'Status: 대화 삭제'); }]);
     items.push(['선택', () => { talkSel = new Set([id]); drawTalk(); }]);
     closePick();
     pickEl = document.createElement('div');
@@ -1526,13 +1553,13 @@
         .replace(/\u0000(\d+)\u0000/g, (m, i) => oocs[+i]).replace(/[ \t]{2,}/g, ' ').trim();
       act = acts.filter(Boolean).join(' ');
     }
-    const t0 = Date.now();
+    const t0 = Date.now(), prev = snapMe();
     askSion('대화', st => {
       const add = [];
       if (act) {
         const cur = st.me || {}, acts = ((cur.acts || []).filter(a => a !== 'etc.')).concat('etc.');
         st.me = { acts, etc: '', memo: act, at: new Date().toISOString() };
-        add.push({ id: 'a' + t0.toString(36), from: 'me', kind: 'act', text: act, at: new Date(t0).toISOString() });
+        add.push(withPrev({ id: 'a' + t0.toString(36), from: 'me', kind: 'act', text: act, at: new Date(t0).toISOString() }, prev, st.me));
       }
       if (text) add.push({ id: 'm' + t0.toString(36), from: 'me', text, at: new Date(t0 + 1).toISOString() });
       st.talk = (st.talk || []).concat(add).slice(-200);
