@@ -795,3 +795,6 @@ body.loading .st-sess, .home-mode.sheet-open .st-sess { visibility: hidden; }
 
 /* 책상 뷰: 대사창 숨김 (시온 대사는 미니 시온 말풍선으로) */
 body.st-deskview-on .hm-bottom { display: none !important; }
+
+/* 공부 자리: 두 손가락 줌이 화면 확대로 안 가게 */
+body.st-desk-on #gl, body.st-desk-on .stage { touch-action: none; }

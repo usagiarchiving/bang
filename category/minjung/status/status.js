@@ -600,7 +600,7 @@
   function deskSync(s) {
     const D = window.HOME_DESK; if (!D) return;
     const on = !!H && s.bg === 'desk' && !dressing;
-    if (on !== D.on) { D.on = on; D.view = 'third'; D.zoom = 1; if (H) H.yaw = 0; deskBtn.innerHTML = DESK_ICON.third; }
+    if (on !== D.on) { D.on = on; D.view = 'third'; D.zoom = D.zoomNow = 1; if (H) H.yaw = 0; document.body.classList.toggle('st-desk-on', on); deskBtn.innerHTML = DESK_ICON.third; }
     deskBtn.hidden = !on;
     document.body.classList.toggle('st-deskview-on', on && D.view === 'desk');
     if (!on) return;
