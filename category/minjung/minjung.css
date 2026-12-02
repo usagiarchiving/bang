@@ -1141,3 +1141,10 @@ html.mj-status-open, html.mj-status-open body { overflow: hidden; }
 .sn-chat.selecting [data-mid] { cursor: pointer; opacity: .45; transition: opacity .12s; }
 .sn-chat.selecting [data-mid][data-sel] { opacity: 1; }
 .sn-chat.selecting [data-mid][data-sel] .sn-b, .sn-chat.selecting [data-mid][data-sel] .sn-img { outline: 2px solid #e0708f; outline-offset: 2px; }
+
+/* 채팅방 설정: 미리보기 · 저장 줄 */
+.kk-preview { display: flex; flex-direction: column; gap: 2px; padding: 10px 10px 12px; border: 1px solid var(--mj-line); border-radius: 14px; background: var(--kk-bg, var(--mj-paper)); overflow: hidden; pointer-events: none; }
+.kk-preview .sn-when { margin: 0 0 6px; }
+.kk-sec em { font-style: normal; font-size: 11px; color: #e0708f; }
+.kk-savebar { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; padding: 10px 12px; border-radius: 12px; background: var(--mj-card); border: 1px solid #e0708f; box-shadow: 0 4px 14px rgba(0,0,0,.08); }
+.kk-savebar span { flex: 1; font-size: 13px; color: #e0708f; font-weight: 600; }

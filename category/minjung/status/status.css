@@ -852,3 +852,18 @@ body.st-desk-on #gl, body.st-desk-on .stage { touch-action: none; }
 .hm-talk.no-act .st-talk-act { display: none; }
 .hm-talk.kt.no-pic .st-talk-row.si.first .st-talk-b { border-image: var(--kt-recv2); padding: var(--kt-recv2-pad); min-width: 84px; min-height: 40px; }
 .hm-talk.kt.no-pic .st-talk-row.mj.first .st-talk-b { border-image: var(--kt-send2); padding: var(--kt-send2-pad); min-width: 83px; min-height: 41px; }
+
+/* 대화창 테마 (카톡 테마 파일을 넣었을 때) */
+.hm-talk.kt.custom { background: var(--kt-bgc, #cff6e6) var(--kt-bg, none) center / cover no-repeat; }
+.hm-talk.kt.custom .st-talk-row.si .st-talk-b { min-width: var(--kt-recv2-mw); min-height: var(--kt-recv2-mh); color: var(--kt-recv-fg); }
+.hm-talk.kt.custom .st-talk-row.si.first .st-talk-b { min-width: var(--kt-recv1-mw); min-height: var(--kt-recv1-mh); }
+.hm-talk.kt.custom .st-talk-row.mj .st-talk-b { min-width: var(--kt-send2-mw); min-height: var(--kt-send2-mh); color: var(--kt-send-fg); }
+.hm-talk.kt.custom .st-talk-row.mj.first .st-talk-b { min-width: var(--kt-send1-mw); min-height: var(--kt-send1-mh); }
+.hm-talk.kt.custom.no-pic .st-talk-row.si.first .st-talk-b { min-width: var(--kt-recv2-mw); min-height: var(--kt-recv2-mh); }
+.hm-talk.kt.custom.no-pic .st-talk-row.mj.first .st-talk-b { min-width: var(--kt-send2-mw); min-height: var(--kt-send2-mh); }
+.hm-talk.kt.custom .st-talk-in { background: transparent; }
+/* 채팅방 설정 미리보기 */
+.st-tprev { margin: 0 0 10px; padding: 8px 10px 10px; border: 1.5px solid #bf9784; border-radius: 12px; overflow: hidden; pointer-events: none; }
+.st-tprev .st-talk-list { display: flex; flex-direction: column; gap: 2px; overflow: visible; padding: 0; }
+.st-tprev .st-talk-day { align-self: center; margin: 0 0 4px; font-size: 10px; }
+.st-card .st-tprev + .st-f { margin-top: 0; }
