@@ -1551,6 +1551,12 @@
   // 메시지(문자)와는 따로 — 시온 AI는 둘 다 같은 기억으로 봄. 같이 있을 때 점심·저녁·밤·새벽 선톡도 여기로 와요.
   let talkDraft = '';
   let talkSel = null;   // 여러 개 골라서 지우기: 고른 대화 id (null = 안 고르는 중)
+  // 대화에서 뜨는 메뉴(⋮ · 두 번 누르기)도 대화창 글꼴·크기로
+  function talkPickFont(box) {
+    if (!box || !SHEETS.talk) return;
+    const ta = SHEETS.talk.querySelector('textarea') || SHEETS.talk;
+    box.style.fontFamily = getComputedStyle(ta).fontFamily; box.classList.add('st-talk-pick');
+  }
   let talkQ = null, talkFav = false;   // 검색어 (null = 검색 안 함) · 하트 모아 보기
   // 채팅방 설정 (Status 설정 cfg.talk): 글꼴 · 글씨 크기 · 프사 · 행동 줄 보이기
   const TALK_DEF = { font: 'pretendard', size: 'm', pic: true, name: true, act: true };
@@ -1656,6 +1662,7 @@
     pickEl.className = 'st-pick-bg';
     pickEl.innerHTML = `<div class="st-pick col">${items.map(([l], i) => `<button type="button" data-i="${i}">${l}</button>`).join('')}</div>`;
     document.body.appendChild(pickEl);
+    talkPickFont(pickEl.querySelector('.st-pick'));
     const box = pickEl.querySelector('.st-pick'), a = btn.getBoundingClientRect();
     box.style.left = Math.max(8, Math.min(innerWidth - box.offsetWidth - 8, a.right - box.offsetWidth)) + 'px';
     box.style.top = Math.min(innerHeight - box.offsetHeight - 8, a.bottom + 6) + 'px';
@@ -1797,6 +1804,7 @@
     pickEl.className = 'st-pick-bg';
     pickEl.innerHTML = `<div class="st-pick">${items.map(([l], i) => `<button type="button" data-i="${i}">${l}</button>`).join('')}</div>`;
     document.body.appendChild(pickEl);
+    talkPickFont(pickEl.querySelector('.st-pick'));
     const box = pickEl.querySelector('.st-pick'), a = el.getBoundingClientRect(), bw = box.offsetWidth, bh = box.offsetHeight;
     box.style.left = Math.max(8, Math.min(innerWidth - bw - 8, (el.classList.contains('mj') ? a.right - bw : a.left))) + 'px';
     box.style.top = (a.top - bh - 6 > 8 ? a.top - bh - 6 : Math.min(innerHeight - bh - 8, a.bottom + 6)) + 'px';

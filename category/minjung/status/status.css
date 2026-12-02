@@ -846,10 +846,10 @@ body.st-desk-on #gl, body.st-desk-on .stage { touch-action: none; }
 .st-talk-empty { margin: 30px 0; text-align: center; font-size: 12px; color: #a58a7c; }
 /* 대화: 채팅방 설정 */
 /* 글꼴: 대화창 전체 (말풍선 · 행동 줄 · 시간 · 날짜 · 이름 · 입력칸 · 제목) */
-.hm-talk.tf-pretendard, .hm-talk.tf-pretendard :is(.st-talk-b, .st-talk-act, .st-talk-t, .st-talk-day, .st-nm, textarea, .hm-sheet-h b, .st-talk-b.line b) { font-family: 'Pretendard Variable', Pretendard, -apple-system, sans-serif; }
-.hm-talk.tf-galmuri, .hm-talk.tf-galmuri :is(.st-talk-b, .st-talk-act, .st-talk-t, .st-talk-day, .st-nm, textarea, .hm-sheet-h b, .st-talk-b.line b) { font-family: 'Galmuri11', sans-serif; }
-.hm-talk.tf-system, .hm-talk.tf-system :is(.st-talk-b, .st-talk-act, .st-talk-t, .st-talk-day, .st-nm, textarea, .hm-sheet-h b, .st-talk-b.line b) { font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif; }
-.hm-talk.tf-mine, .hm-talk.tf-mine :is(.st-talk-b, .st-talk-act, .st-talk-t, .st-talk-day, .st-nm, textarea, .hm-sheet-h b, .st-talk-b.line b) { font-family: 'STMine', 'Pretendard Variable', Pretendard, sans-serif; }
+.hm-talk.tf-pretendard, .hm-talk.tf-pretendard :is(.st-talk-b, .st-talk-act, .st-talk-t, .st-talk-day, .st-nm, textarea, input, button, .st-talk-selbar, .st-talk-find span, .hm-sheet-h b, .st-talk-b.line b) { font-family: 'Pretendard Variable', Pretendard, -apple-system, sans-serif; }
+.hm-talk.tf-galmuri, .hm-talk.tf-galmuri :is(.st-talk-b, .st-talk-act, .st-talk-t, .st-talk-day, .st-nm, textarea, input, button, .st-talk-selbar, .st-talk-find span, .hm-sheet-h b, .st-talk-b.line b) { font-family: 'Galmuri11', sans-serif; }
+.hm-talk.tf-system, .hm-talk.tf-system :is(.st-talk-b, .st-talk-act, .st-talk-t, .st-talk-day, .st-nm, textarea, input, button, .st-talk-selbar, .st-talk-find span, .hm-sheet-h b, .st-talk-b.line b) { font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif; }
+.hm-talk.tf-mine, .hm-talk.tf-mine :is(.st-talk-b, .st-talk-act, .st-talk-t, .st-talk-day, .st-nm, textarea, input, button, .st-talk-selbar, .st-talk-find span, .hm-sheet-h b, .st-talk-b.line b) { font-family: 'STMine', 'Pretendard Variable', Pretendard, sans-serif; }
 .hm-talk.tz-s .st-talk-b { font-size: 12px; }
 .hm-talk.tz-l .st-talk-b { font-size: 15px; }
 .hm-talk.no-act .st-talk-act { display: none; }
@@ -913,3 +913,9 @@ body.st-desk-on #gl, body.st-desk-on .stage { touch-action: none; }
 .hm-talk.kt .st-talk-day + .st-talk-row.si.first, .hm-talk.kt .st-talk-list > .st-talk-row.si.first:first-child { margin-top: max(0px, calc(var(--gap-ba) - var(--kt-recv1-lift))); }
 .hm-talk.kt .st-talk-day + .st-talk-row.mj.first, .hm-talk.kt .st-talk-list > .st-talk-row.mj.first:first-child { margin-top: max(0px, calc(var(--gap-ba) - var(--kt-send1-lift))); }
 .hm-talk.kt.show-name .st-talk-row.si.first { margin-top: calc(var(--gap-ba) - var(--kt-recv1-lift) + 18px); }
+
+/* 검색칸 · 메뉴: 대화창 글꼴, 크기는 말풍선에 맞춤 (화면 확대는 막혀 있어서 16px 아니어도 됨) */
+.hm-talk .st-talk-find input { height: 34px; font-size: 13px; }
+.hm-talk .st-talk-find .st-btn, .hm-talk .st-talk-selbar .st-btn { font-size: 12px; }
+.hm-talk .st-talk-selbar span { font-size: 12px; }
+.st-pick.st-talk-pick button { font-size: 13px; padding: 8px 14px; -webkit-font-smoothing: antialiased; }
