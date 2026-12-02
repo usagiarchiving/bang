@@ -200,16 +200,17 @@ SAFETY = [{'category': c, 'threshold': 'BLOCK_ONLY_HIGH'} for c in (
     'HARM_CATEGORY_HARASSMENT', 'HARM_CATEGORY_HATE_SPEECH', 'HARM_CATEGORY_DANGEROUS_CONTENT', 'HARM_CATEGORY_SEXUALLY_EXPLICIT')]
 
 
+PAID_KEY = 'GEMINI_API_KEY_PAID'   # 유료(크레딧) 키: 있으면 언제나 맨 먼저 씀. 한도가 차거나 막히면 아래 기존 키로 넘어감
 KEY_NAMES = ['GEMINI_API_KEY', 'GEMINI_API_KEY_2', 'GEMINI_API_KEY_3', 'GEMINI_API_KEY_4']
 SPENT = set()   # 이번 실행에서 한도가 찬 (키, 모델) — 다음 호출 때 바로 건너뜀
 NO_THINK = set()   # thinkingLevel 을 모르는 모델
 
 
 def api_keys(first=None):
-    """메인 키 + 서브 키 (넣은 것만, 순서대로). first: 그 키부터 차례로 (예: 3번 → 3, 4, 1, 2)"""
+    """유료 키(GEMINI_API_KEY_PAID) → 메인 키 + 서브 키 (넣은 것만, 순서대로). first: 그 키부터 차례로 (예: 3번 → 3, 4, 1, 2)"""
     out = []
     order = KEY_NAMES[KEY_NAMES.index(first):] + KEY_NAMES[:KEY_NAMES.index(first)] if first in KEY_NAMES else ([first] if first else []) + KEY_NAMES
-    for n in order:
+    for n in [PAID_KEY] + order:
         k = os.environ.get(n, '').strip()
         if k and k not in [x for _, x in out]:
             out.append((n, k))
