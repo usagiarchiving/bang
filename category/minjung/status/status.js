@@ -422,7 +422,9 @@
     }
   }
   addEventListener('resize', applyWide);
+  const deskView = () => !!(window.HOME_DESK && window.HOME_DESK.on && window.HOME_DESK.view === 'desk');
   function say(name, text, who, keep) {
+    if (who === SI && deskView() && text && text !== '…') setTimeout(() => bubble(String(text)), 0);   // 책상 뷰: 대사창 대신 미니 시온 말풍선 (잠깐)
     if (wide()) {
       if (who === MJ) {
         mjCardLine = keep ? sayLine : null; mjCard = [name, String(text || '')];
@@ -495,7 +497,7 @@
     const s = situation();
     // 원래 모습 위에 (리액션 표정이 있으면 그걸) 얹음
     const lm = window.HOME_DESK && window.HOME_DESK.on && H.chars[SI].lifeMode;
-    const deskEye = !lm ? '' : ['sleep', 'lie', 'doze'].includes(lm) ? 'sleepy' : lm === 'peek' ? 'round' : lm === 'cheer' ? 'smile' : 'half';
+    const deskEye = !lm ? '' : ['sleep', 'lie', 'doze'].includes(lm) ? 'sleepy' : lm === 'peek' || lm === 'lift' ? 'round' : lm === 'cheer' || lm === 'react' ? 'smile' : 'half';
     const si = Object.assign({}, base[SI], { eye: deskEye || (sleepyNow(s) ? 'sleepy' : MOODS[mood()].eye) }, faceTemp[SI] || {});
     si.browCol = (H.CS[SI] && H.CS[SI].eyeCol) || '#405446'; si.blushCol = '#f2b6c2';   // 시온 볼터치: 민트 몸에 어울리는 분홍
     H.face(SI, si);
@@ -533,7 +535,7 @@
   deskBtn.type = 'button'; deskBtn.className = 'st-deskview'; deskBtn.hidden = true; deskBtn.setAttribute('aria-label', '3인칭 ↔ 책상 뷰');
   const DESK_ICON = { third: '<svg viewBox="0 0 20 16" width="18" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M2 10h16M5 10v4M15 10v4"/><rect x="6" y="3" width="8" height="5" rx="1"/></svg>',
     desk: '<svg viewBox="0 0 20 16" width="18" height="15" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="10" cy="8" r="5.5"/><path d="M10 2.5v2M10 11.5v2M4.5 8h2M13.5 8h2"/></svg>' };
-  deskBtn.addEventListener('click', () => { const D = window.HOME_DESK; if (!D) return; D.view = D.view === 'desk' ? 'third' : 'desk'; deskBtn.innerHTML = DESK_ICON[D.view]; if (H) H.yaw = 0; });
+  deskBtn.addEventListener('click', () => { const D = window.HOME_DESK; if (!D) return; D.view = D.view === 'desk' ? 'third' : 'desk'; deskBtn.innerHTML = DESK_ICON[D.view]; if (H) H.yaw = 0; document.body.classList.toggle('st-deskview-on', D.view === 'desk'); });
   document.body.appendChild(deskBtn);
   /* ---------------- 방 불 켜기·끄기 + 밝기 (집 공통, settings.status.light = { off, k }) ---------------- */
   const lightOf = () => { const l = cfg.light || {}; return { off: !!l.off, k: l.k >= 0.5 && l.k <= 1.5 ? l.k : 1 }; };
@@ -594,11 +596,13 @@
     }
   });
   setInterval(() => { const D = window.HOME_DESK; if (D && D.on) D.info.startMs = Date.now() - sessMs(); }, 1000);
+  let lastLm = ''; setInterval(() => { const D = window.HOME_DESK; if (!D || !D.on || !H) return; const lm = H.chars[SI].lifeMode || ''; if (lm !== lastLm) { lastLm = lm; applyFaces(); } }, 250);   // 공부 자리: 동작 바뀌면 시온 얼굴도
   function deskSync(s) {
     const D = window.HOME_DESK; if (!D) return;
     const on = !!H && s.bg === 'desk' && !dressing;
     if (on !== D.on) { D.on = on; D.view = 'third'; D.zoom = 1; if (H) H.yaw = 0; deskBtn.innerHTML = DESK_ICON.third; }
     deskBtn.hidden = !on;
+    document.body.classList.toggle('st-deskview-on', on && D.view === 'desk');
     if (!on) return;
     const x = cfg.session || {};
     D.info.subj = (x.name || '공부').slice(0, 18);
@@ -648,6 +652,12 @@
   }
   let lastTouch = '';
   function touchSion() {
+    if (deskView() && H) {   // 책상 뷰: 미니 시온이 들렸다 내려놔지면서 직전 대사
+      const D = window.HOME_DESK; D.liftAt = H.clock ? H.clock() : null;
+      const m = siMain && siMain[1] && siMain[1] !== '…' ? siMain[1] : ((ai().sion || {}).line || '');
+      if (m) setTimeout(() => bubble(m), 1250);
+      return;
+    }
     const m = mood(), M = MOODS[m], list = ((moodCfg().touch || {})[m] || []).filter(Boolean);
     const pool = list.length ? list : TOUCH_FALLBACK;
     let line = pick(pool); if (pool.length > 1 && line === lastTouch) line = pick(pool.filter(x => x !== lastTouch));
@@ -722,7 +732,7 @@
     const track = () => {
       if (bub.hidden || !H || !v3) return;
       const r = gl.getBoundingClientRect();
-      H.chars[SI].root.getWorldPosition(v3); v3.y += 2.55; v3.project(H.camera);
+      H.chars[SI].root.getWorldPosition(v3); v3.y += H.chars[SI].mini ? 0.4 : 2.55; v3.project(H.camera);   // 책상 뷰 미니 시온이면 머리 바로 위
       bub.style.left = (r.left + (v3.x + 1) / 2 * r.width) + 'px';
       bub.style.top = (r.top + (1 - v3.y) / 2 * r.height) + 'px';
       bubRaf = requestAnimationFrame(track);
