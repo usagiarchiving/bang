@@ -1607,7 +1607,7 @@
     el.classList.toggle('custom', !!(th && th.bubbles));
     const st = el.style;
     TH_VARS.forEach(k => ['', '-pad', '-mw', '-mh'].forEach(x => st.removeProperty('--kt-' + k + x)));
-    ['--kt-bg', '--kt-bgc', '--kt-send-fg', '--kt-recv-fg', '--kt-head-fg', '--kt-input', '--kt-sbtn', '--kt-sbtn-fg'].forEach(v => st.removeProperty(v));
+    ['--kt-bg', '--kt-bgc', '--kt-send-fg', '--kt-recv-fg', '--kt-head-fg', '--kt-input', '--kt-sbtn', '--kt-sbtn-fg', '--kt-act-bd', '--kt-act-fg'].forEach(v => st.removeProperty(v));
     if (!th || !th.bubbles) return;
     const paths = [].concat(Object.values(th.bubbles).map(b => b && b.path), Object.values(th.img || {})).filter(Boolean);
     const miss = paths.filter(p => !themeUrl[p]);
@@ -1626,6 +1626,9 @@
     if (th.img && th.img.bg && themeUrl[th.img.bg]) st.setProperty('--kt-bg', `url("${themeUrl[th.img.bg]}")`);
     st.setProperty('--kt-send-fg', c.sendText || '#3a3235'); st.setProperty('--kt-recv-fg', c.recvText || '#3a3235');
     if (c.head) st.setProperty('--kt-head-fg', c.head);   // 위 이름·버튼 글자색 (메시지처럼)
+    // 행동 줄: 안쪽(핑크·민트)은 그대로, 테두리·글자는 테마 글자색에 맞춤 (글자 = 테마색 · 테두리 = 그보다 옅게)
+    const tone = /^#[0-9a-f]{6}$/i.test(c.head || '') ? c.head : /^#[0-9a-f]{6}$/i.test(c.sub || '') ? c.sub : '';
+    if (tone) { const [h, sa, l] = hex2hsl(tone); st.setProperty('--kt-act-fg', hsl2hex(h, sa, Math.min(l, 45))); st.setProperty('--kt-act-bd', hsl2hex(h, Math.max(sa, 15), Math.min(80, Math.max(l, 30) + 25))); }
     if (c.input) st.setProperty('--kt-input', c.input);
     if (c.sendBtn) { st.setProperty('--kt-sbtn', c.sendBtn); st.setProperty('--kt-sbtn-fg', c.sendBtnFg || '#fff'); }
   }
