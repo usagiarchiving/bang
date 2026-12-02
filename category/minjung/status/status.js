@@ -1195,7 +1195,7 @@
       const b = e.target.closest('[data-loc]');
       if (b && b.getAttribute('aria-pressed') !== 'true') logTalk('place', '📍 ' + (b.dataset.loc === 'auto' ? '집' : b.dataset.loc), 'Status: 민정 위치');
       if (b) { const v = b.dataset.loc, home = v === 'auto' || v === '집'; setCfg(Object.assign(v === 'auto' ? { me: undefined, meAt: undefined } : { me: v, meAt: new Date().toISOString() }, home && cfg.mode === 'together' ? { mode: undefined } : {}), 'Status: 민정 ' + v); apply(); return drawExtra(); }
-      if (e.target.closest('[data-with]')) { const on = withOn(); toggleWith(); logTalk('with', on ? '시온이랑 함께 끝' : '시온이랑 함께', 'Status: 함께'); return drawExtra(); }
+      if (e.target.closest('[data-with]')) { toggleWith(); return drawExtra(); }   // 대화엔 안 남김 (같이 하는 일 줄과 겹쳐서)
       // 목록 고치기는 초안에서 → '저장'을 눌러야 반영 (닫으면 그대로)
       if (e.target.closest('[data-pedit]')) { card.edit = true; card.pdraft = places().map(v => ({ o: v, v })); return drawExtra(); }
       if (e.target.closest('[data-pdefault]')) { card.pdraft = PLACES_DEF.map(v => ({ o: places().includes(v) ? v : null, v })); return drawExtra(); }
