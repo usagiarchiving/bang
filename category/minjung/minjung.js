@@ -2972,10 +2972,10 @@ export function init() {
         ['letter', '편지', '밤 편지', 'letter'], ['reply', '편지 답글', '', 'light'], ['call', '전화', '', 'both'],
         ['status', 'Status', '같이 있을 때 옆에서 말 걸기 포함', 'both'], ['etc', '기타', '기억 정리 · 운세 번역 · 영수증 한 줄', 'light']];
     // 고를 수 있는 Gemini 모델 (id = API에 보내는 이름 · 틀리면 그 모델은 건너뛰고 다음 순위로)
-    // 확인된 이름만 · 그 밖의 모델은 '직접 입력…' · 3.5 Flash 는 유료 키를 안 씀 (letter.py FREE_ONLY)
+    // 확인된 이름만 · 그 밖의 모델은 '직접 입력…' · Flash·Flash Lite 는 유료 키를 안 씀 (letter.py FREE_ONLY)
     const GEMINI_MODELS = [['gemini-2.5-pro', 'Gemini 2.5 Pro (메인)'],
         ['gemini-4-argon', 'Gemini 4 Argon'], ['gemini-4-neon', 'Gemini 4 Neon'], ['gemini-4-carbon', 'Gemini 4 Carbon'], ['gemini-4-hydrogen', 'Gemini 4 Hydrogen'],
-        ['gemini-3.5-flash', 'Gemini 3.5 Flash (무료 키만)'], ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash Lite']];
+        ['gemini-3.5-flash', 'Gemini 3.5 Flash (무료 키만)'], ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash Lite (무료 키만)']];
     // 유저 노트를 쓸 수 있는 모델: 목록 + 설정에 들어 있는 다른 이름(직접 넣은 모델)
     const noteModels = () => {
         const ids = GEMINI_MODELS.map(m => m[0]), c = sion.cfg || {};
@@ -3027,7 +3027,7 @@ export function init() {
             <div class="mj-sec">가벼운 모델</div>${modelPicks(st, 'light', 3, '— 없음 —')}
             <div class="bg-group">카테고리별 키·생각·모델</div>
             <p class="bg-info">키: 고른 키를 먼저 쓰고, 한도가 차거나 막히면 다른 키로 넘어가요. '자동'은 유료 키(GEMINI_API_KEY_PAID) → 1~4번 순서예요.<br>
-                생각(추론): 높을수록 말이 깊어지지만 답이 늦고 토큰(크레딧)을 더 써요.<br>3.5 Flash 는 유료 키를 쓰지 않고 1~4번 무료 키로만 불러요. 모델이 '기본'이면 위 기본 모델을 써요.</p>
+                생각(추론): 높을수록 말이 깊어지지만 답이 늦고 토큰(크레딧)을 더 써요.<br>Flash · Flash Lite 모델은 유료 키를 쓰지 않고 1~4번 무료 키로만 불러요. 모델이 '기본'이면 위 기본 모델을 써요.</p>
             ${AI_CATS.map(([k, l, sub, def]) => `<div class="mj-sec">${l}${sub ? ` <em class="bg-sub">${sub}</em>` : ''}</div>
             <div class="bg-pf bg-ai">${row('메인 키', sel('key_' + k, KEY_OPTS))}${row('생각 단계', think('think_' + k))}</div>
             ${modelPicks(st, 'by_' + k, 2, '기본 (' + (def === 'letter' ? '편지용' : def === 'both' ? '가벼운 → 편지용' : '가벼운 모델') + ')')}`).join('')}
