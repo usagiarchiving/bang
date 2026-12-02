@@ -768,3 +768,10 @@ body.st-clean .st-view { opacity: 0; pointer-events: none; transition: opacity .
 .st-dots.one i { animation-duration: .9s; }
 /* 생각 주머니 안 점 세 개가 꼬리 동그라미 스타일(absolute)을 받아 하나로 겹쳐 보이던 것 */
 .st-think .st-dots i { position: static; width: 6px; height: 6px; border: 0; background: currentColor; }
+
+/* 공부 자리: 3인칭 ↔ 책상 뷰 (시점 아이콘 자리) */
+.st-deskview { position: fixed; z-index: 10; right: 10px; top: calc(66px + env(safe-area-inset-top)); width: 30px; height: 24px; padding: 0; border: 0; border-radius: 12px; background: rgba(255, 253, 253, .6); color: #6f6266; display: grid; place-items: center; cursor: pointer; }
+.st-deskview[hidden] { display: none; }
+@media (min-width: 760px) { .st-deskview { right: 16px; top: calc(70px + env(safe-area-inset-top)); } }
+body.loading .st-deskview, .home-mode.sheet-open .st-deskview { visibility: hidden; }
+body.st-clean .st-deskview { opacity: .35; }

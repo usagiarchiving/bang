@@ -44,12 +44,12 @@
 
   /* ---------------- 설정 ---------------- */
   const BG = [
-    ['living', '거실'], ['bedroom', '침실'], ['kitchen', '부엌'], ['study', '서재'], ['street', '동네 길'], ['town', '외출 거리'],
+    ['living', '거실'], ['bedroom', '침실'], ['kitchen', '부엌'], ['study', '서재'], ['street', '동네 길'], ['town', '외출 거리'], ['desk', '공부 자리'],
     ['berry', '분홍 방'], ['cozy', '벽난로 거실'], ['room', '밤 거실'],
     ['grass', '숲 잔디밭'], ['meadow', '초원'], ['night', '밤 캠핑'],
     ['snowday', '맑은 눈밭'], ['snow', '눈 오는 숲'], ['xmas', '크리스마스 마을'], ['pond', '얼음 호수'], ['cabin', '모닥불 오두막']
   ];
-  const OUR_ROOMS = new Set(['living', 'bedroom', 'kitchen', 'study', 'room', 'street', 'town']);
+  const OUR_ROOMS = new Set(['living', 'bedroom', 'kitchen', 'study', 'room', 'street', 'town', 'desk']);
   const frameRoom = () => H.GS.bg === 'room' ? 'living' : H.GS.bg;   // 밤 거실 액자 = 거실 액자
   const SITS = [
     ['home_day', '집 · 낮'], ['home_eve', '집 · 저녁'], ['home_night', '집 · 밤'], ['sleep', '잠'],
@@ -251,7 +251,8 @@
       const b = v === 'mj' ? bgMj : bgSi;
       return { me, si, ph, mode, key, inSi, inMj, apart, view: v, showSi: v === 'si', showMj: v === 'mj', bg: now || b, auto: b, my, ms };
     }
-    return { me, si, ph, mode, key, inSi, inMj, apart: false, view: '', showSi: inSi, showMj: inMj, bg: now || shop || room || map[key], auto: shop || room || map[key], my, ms };
+    const desk = mode === 'home' && inSi && inMj && my.acts.includes('공부') && !(hmNow >= 23 * 60 + 30 || hmNow < 5 * 60) ? 'desk' : '';   // 공부 → 공부 자리
+    return { me, si, ph, mode, key, inSi, inMj, apart: false, view: '', showSi: inSi, showMj: inMj, bg: now || shop || desk || room || map[key], auto: shop || desk || room || map[key], my, ms };
   }
   function apply(force) {
     const s = situation();
@@ -265,6 +266,7 @@
       viewBtn.hidden = !s.apart; if (s.apart) viewBtn.innerHTML = VIEW_ICON[s.view === 'si' ? 1 : 2];
     }
     lastPh = s.ph;
+    deskSync(s);
     applyFrames();
     applyFaces();
     if (working(s) !== workOn) setTimeout(workTick, 300);
@@ -333,8 +335,12 @@
       if (hideAll || !c.root.visible || document.body.classList.contains('loading')) { d.style.visibility = 'hidden'; return; }
       d.style.visibility = '';
       // 주머니는 캐릭터 옆(시온 왼쪽 위 · 민정 오른쪽 위)에서 시작, 꼬리(동그라미 둘)는 주머니 아래 가운데
+      const D = window.HOME_DESK, deskView = D && D.on && D.view === 'desk';
+      if (deskView && i === MJ) { d.style.visibility = 'hidden'; return; }
       const nar = !wide(), w = d.offsetWidth, h = d.offsetHeight;
-      c.root.getWorldPosition(tv); tv.y += nar ? 2.75 : 2.3; tv.x += i === SI ? (nar ? -0.5 : -0.9) : (nar ? 0.5 : 0.9); tv.project(H.camera);
+      c.root.getWorldPosition(tv);
+      if (c.mini) tv.y += 0.42; else { tv.y += nar ? 2.75 : 2.3; tv.x += i === SI ? (nar ? -0.5 : -0.9) : (nar ? 0.5 : 0.9); }
+      tv.project(H.camera);
       const ax = r.left + (tv.x + 1) / 2 * r.width, ay = r.top + (1 - tv.y) / 2 * r.height;
       d.style.left = Math.max(8, Math.min(innerWidth - w - 8, i === SI ? ax - w : ax)) + 'px';
       d.style.top = Math.max(56, ay - h) + 'px';
@@ -446,7 +452,7 @@
   const v3 = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
   function placeDialog() {
     const box = $('.hm-bottom'); if (!box) return;
-    if (!H || !v3 || document.body.classList.contains('sheet-open')) { box.style.top = ''; box.style.bottom = ''; return; }
+    if (!H || !v3 || document.body.classList.contains('sheet-open') || (window.HOME_DESK && window.HOME_DESK.on)) { box.style.top = ''; box.style.bottom = ''; return; }
     const r = gl.getBoundingClientRect(); let y = 0;
     H.chars.forEach(c => { if (!c.root.visible) return; c.root.getWorldPosition(v3); v3.y = 0; v3.project(H.camera); y = Math.max(y, r.top + (1 - v3.y) / 2 * r.height); });
     if (!y) { box.style.top = ''; box.style.bottom = ''; return; }
@@ -488,16 +494,19 @@
     if (!base[SI]) base = [pickF(H.CS[SI]), pickF(H.CS[MJ])];
     const s = situation();
     // 원래 모습 위에 (리액션 표정이 있으면 그걸) 얹음
-    const si = Object.assign({}, base[SI], { eye: sleepyNow(s) ? 'sleepy' : MOODS[mood()].eye }, faceTemp[SI] || {});
+    const lm = window.HOME_DESK && window.HOME_DESK.on && H.chars[SI].lifeMode;
+    const deskEye = !lm ? '' : ['sleep', 'lie', 'doze'].includes(lm) ? 'sleepy' : lm === 'peek' ? 'round' : lm === 'cheer' ? 'smile' : 'half';
+    const si = Object.assign({}, base[SI], { eye: deskEye || (sleepyNow(s) ? 'sleepy' : MOODS[mood()].eye) }, faceTemp[SI] || {});
     si.browCol = (H.CS[SI] && H.CS[SI].eyeCol) || '#405446'; si.blushCol = '#f2b6c2';   // 시온 볼터치: 민트 몸에 어울리는 분홍
     H.face(SI, si);
-    const wk = working(s), e = mjManual() || (sleepyNow(s) ? 'sleepy' : wk ? (workSmile ? 'smile' : 'bean') : mjEye);
+    const wk = working(s) || studying(s), e = mjManual() || (sleepyNow(s) ? 'sleepy' : wk ? (workSmile ? 'smile' : 'bean') : mjEye);
     const mj = Object.assign({}, base[MJ], { eye: e, mouth: wk && !workSmile ? 'arch' : e === 'flat' || e === 'dot' ? 'arch' : base[MJ].mouth }, faceTemp[MJ] || {});
     mj.browCol = (H.CS[MJ] && H.CS[MJ].eyeCol) || '#272626'; mj.blushCol = '#f3b3c5';
     H.face(MJ, mj);
   }
   /* ---------------- 같이 하기: 민정이 집안일 중이면 앞치마 + 빗자루로 계속 쓸기 (중간 리액션), 시온은 섞어서 (구경 · 가끔 같이 쓸기 · 방해) ---------------- */
   const working = s => !!(s && s.inMj && s.mode !== 'sleep' && s.my.acts.includes('집안일'));
+  const studying = s => !!(s && s.inMj && s.inSi && s.mode === 'home' && s.my.acts.includes('공부'));   // 공부 자리 (둘 다 집)
   let workOn = false, workT = 0, workSmile = false, siJoin = 0;
   function workTick() {
     clearTimeout(workT);
@@ -518,6 +527,24 @@
     else if (q < 0.1) {                                                     // 방해: 쓴 자리에 뛰어들기 → 민정 부르르
       H.act('jump', c[SI]); setTimeout(() => { if (workOn) { H.act('shake', c[MJ]); faceTemp[MJ] = { eye: 'dot', mouth: 'o' }; applyFaces(); setTimeout(() => { faceTemp[MJ] = null; applyFaces(); }, 1600); } }, 700);
     }
+  }
+  /* ---------------- 공부 자리: 배경이 desk 면 공부 모드 (민정 책상에서 공부 · 시온 소파/기웃/잠 · 책상 뷰엔 미니 시온) ---------------- */
+  const deskBtn = document.createElement('button');
+  deskBtn.type = 'button'; deskBtn.className = 'st-deskview'; deskBtn.hidden = true; deskBtn.setAttribute('aria-label', '3인칭 ↔ 책상 뷰');
+  const DESK_ICON = { third: '<svg viewBox="0 0 20 16" width="18" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M2 10h16M5 10v4M15 10v4"/><rect x="6" y="3" width="8" height="5" rx="1"/></svg>',
+    desk: '<svg viewBox="0 0 20 16" width="18" height="15" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="10" cy="8" r="5.5"/><path d="M10 2.5v2M10 11.5v2M4.5 8h2M13.5 8h2"/></svg>' };
+  deskBtn.addEventListener('click', () => { const D = window.HOME_DESK; if (!D) return; D.view = D.view === 'desk' ? 'third' : 'desk'; deskBtn.innerHTML = DESK_ICON[D.view]; if (H) H.yaw = 0; });
+  document.body.appendChild(deskBtn);
+  function deskSync(s) {
+    const D = window.HOME_DESK; if (!D) return;
+    const on = !!H && s.bg === 'desk' && !dressing;
+    if (on !== D.on) { D.on = on; D.view = 'third'; D.zoom = 1; if (H) H.yaw = 0; deskBtn.innerHTML = DESK_ICON.third; }
+    deskBtn.hidden = !on;
+    if (!on) return;
+    const me = ai().me || {}, my = s.my;
+    D.info.subj = (my.memo || (my.acts.filter(a => a !== '공부' && a !== 'etc.').concat(my.etc ? [my.etc] : []).join(' · ')) || '공부').slice(0, 18);
+    const st = me.at && (me.acts || []).includes('공부') ? Date.parse(me.at) : (D.info.startMs || Date.now());
+    D.info.startMs = st; const d = new Date(st); D.info.start = pad(d.getHours()) + ':' + pad(d.getMinutes());
   }
   function mjBlinkLoop() {
     clearTimeout(mjT);
@@ -607,7 +634,7 @@
     if (!H || (openSheet && (!wide() || openSheet === 'dress')) || !$('#stPop').hidden || document.hidden) return;
     const s = situation();
     if (s.mode === 'sleep') { if (s.inSi && Math.random() < 0.3) react(SI, '쿨쿨', 1, true); return; }
-    if (workOn) return;
+    if (workOn || (window.HOME_DESK && window.HOME_DESK.on)) return;
     if (cfg.autoReact !== false) {
       const both = s.inSi && s.inMj;
       const first = cfg.reactFirst;   // 누가 먼저: 없으면 랜덤
