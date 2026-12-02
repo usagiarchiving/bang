@@ -44,12 +44,12 @@
 
   /* ---------------- 설정 ---------------- */
   const BG = [
-    ['living', '거실'], ['bedroom', '침실'], ['kitchen', '부엌'], ['study', '서재'], ['street', '동네 길'], ['town', '외출 거리'], ['desk', '공부 자리'],
+    ['living', '거실'], ['bedroom', '침실'], ['kitchen', '부엌'], ['study', '서재'], ['street', '동네 길'], ['town', '외출 거리'], ['desk', '공부 자리'], ['cookroom', '요리'],
     ['berry', '분홍 방'], ['cozy', '벽난로 거실'], ['room', '밤 거실'],
     ['grass', '숲 잔디밭'], ['meadow', '초원'], ['night', '밤 캠핑'],
     ['snowday', '맑은 눈밭'], ['snow', '눈 오는 숲'], ['xmas', '크리스마스 마을'], ['pond', '얼음 호수'], ['cabin', '모닥불 오두막']
   ];
-  const OUR_ROOMS = new Set(['living', 'bedroom', 'kitchen', 'study', 'room', 'street', 'town', 'desk']);
+  const OUR_ROOMS = new Set(['living', 'bedroom', 'kitchen', 'study', 'room', 'street', 'town', 'desk', 'cookroom']);
   const frameRoom = () => H.GS.bg === 'room' ? 'living' : H.GS.bg;   // 밤 거실 액자 = 거실 액자
   const SITS = [
     ['home_day', '집 · 낮'], ['home_eve', '집 · 저녁'], ['home_night', '집 · 밤'], ['sleep', '잠'],
@@ -260,7 +260,9 @@
       return { me, si, ph, mode, key, inSi, inMj, apart, view: v, showSi: v === 'si', showMj: v === 'mj', bg: now || b, auto: b, my, ms };
     }
     const desk = mode === 'home' && inSi && inMj && sessAct() === '공부' ? 'desk' : '';   // 공부 → 공부 자리
-    return { me, si, ph, mode, key, inSi, inMj, apart: false, view: '', showSi: inSi, showMj: inMj, bg: now || shop || desk || room || map[key], auto: shop || desk || room || map[key], my, ms };
+    const sioC = ai().sion || {}, siCook = mode === 'home' && inSi && !sessAct() && fresh(sioC.at, 1.5) && COOK_RE.test(sioC.act || '');
+    const cook = mode === 'home' && inMj && sessAct() === '요리' ? 'mj' : siCook ? 'si' : '';   // 요리: 같이 하기 요리면 민정이, 시온이 요리를 시작하면 시온이
+    return { me, si, ph, mode, key, inSi, inMj, apart: false, view: '', showSi: inSi, showMj: inMj, cook, bg: now || shop || desk || (cook ? 'cookroom' : '') || room || map[key], auto: shop || desk || (cook ? 'cookroom' : '') || room || map[key], my, ms };
   }
   function apply(force) {
     const s = situation();
@@ -275,6 +277,7 @@
     }
     lastPh = s.ph;
     deskSync(s);
+    { const K = window.HOME_COOK; if (K) { const on = !!H && s.bg === 'cookroom' && !dressing; if (on !== K.on) { K.on = on; if (window.HOME_DESK) window.HOME_DESK.zoom = window.HOME_DESK.zoomNow = 1; if (H) H.yaw = 0; } K.who = s.cook || 'mj'; } }
     applyFrames();
     applyFaces();
     if (working(s) !== workOn) setTimeout(workTick, 300);
@@ -504,13 +507,16 @@
     if (!base[SI]) base = [pickF(H.CS[SI]), pickF(H.CS[MJ])];
     const s = situation();
     // 원래 모습 위에 (리액션 표정이 있으면 그걸) 얹음
+    const K = window.HOME_COOK, ck = K && K.on;
+    const CF = { chop: ['bean','arch'], stir: ['bean','arch'], walk: ['bean','arch'], taste: ['smile','smile'], notice: ['dot','o'], sit: ['bean','smile'], swing: ['smile','smile'], look: ['round','cat'], tap: ['bean','arch'], clap: ['smile','smile'] };
+    const cookFace = i => { if (!ck) return null; const m = H.chars[i].lifeMode; if (i === SI && H.chars[SI].action === 'nibble') return { eye: ({ peek: 'round', nibble: 'smile', startle: 'dot' })[m] || 'half' }; const f = CF[m]; return f ? (i === SI ? { eye: f[0] === 'bean' ? 'half' : f[0] } : { eye: f[0], mouth: f[1] }) : null; };
     const lm = window.HOME_DESK && window.HOME_DESK.on && H.chars[SI].lifeMode;
     const deskEye = !lm ? '' : ['sleep', 'lie', 'doze'].includes(lm) ? 'sleepy' : lm === 'peek' || lm === 'lift' ? 'round' : lm === 'cheer' || lm === 'react' ? 'smile' : 'half';
-    const si = Object.assign({}, base[SI], { eye: deskEye || (sleepyNow(s) ? 'sleepy' : MOODS[mood()].eye) }, faceTemp[SI] || {});
+    const si = Object.assign({}, base[SI], { eye: deskEye || (sleepyNow(s) ? 'sleepy' : MOODS[mood()].eye) }, cookFace(SI) || {}, faceTemp[SI] || {});
     si.browCol = (H.CS[SI] && H.CS[SI].eyeCol) || '#405446'; si.blushCol = '#f2b6c2';   // 시온 볼터치: 민트 몸에 어울리는 분홍
     H.face(SI, si);
     const wk = working(s) || studying(s), e = mjManual() || (sleepyNow(s) ? 'sleepy' : wk ? (workSmile ? 'smile' : 'bean') : mjEye);
-    const mj = Object.assign({}, base[MJ], { eye: e, mouth: wk && !workSmile ? 'arch' : e === 'flat' || e === 'dot' ? 'arch' : base[MJ].mouth }, faceTemp[MJ] || {});
+    const mj = Object.assign({}, base[MJ], { eye: e, mouth: wk && !workSmile ? 'arch' : e === 'flat' || e === 'dot' ? 'arch' : base[MJ].mouth }, cookFace(MJ) || {}, faceTemp[MJ] || {});
     mj.browCol = (H.CS[MJ] && H.CS[MJ].eyeCol) || '#272626'; mj.blushCol = '#f3b3c5';
     H.face(MJ, mj);
   }
@@ -604,7 +610,8 @@
     }
   });
   setInterval(() => { const D = window.HOME_DESK; if (D && D.on) D.info.startMs = Date.now() - sessMs(); }, 1000);
-  let lastLm = ''; setInterval(() => { const D = window.HOME_DESK; if (!D || !D.on || !H) return; const lm = H.chars[SI].lifeMode || ''; if (lm !== lastLm) { lastLm = lm; applyFaces(); } }, 250);   // 공부 자리: 동작 바뀌면 시온 얼굴도
+  let lastLm = ''; setInterval(() => { const D = window.HOME_DESK, K = window.HOME_COOK; if (!H || !((D && D.on) || (K && K.on))) return; const lm = (H.chars[SI].lifeMode || '') + '|' + (H.chars[MJ].lifeMode || ''); if (lm !== lastLm) { lastLm = lm; applyFaces(); } }, 250);   // 공부 자리: 동작 바뀌면 시온 얼굴도
+  const COOK_RE = /요리|저녁 (준비|해|하)|아침 (준비|해|하)|점심 (준비|해|하)|밥 (짓|하|해)|볶|끓이|굽는|부치|썰|국 (끓|하)|반찬/;
   const doingTxt = (acts, etc) => { const a = acts.filter(x => x !== 'etc.'); if (a.includes('숙면')) return '자는 중'; const t = a.concat(etc ? [etc] : []).join(' · '); return t ? t + ' 하는 중' : ''; };
   function deskSync(s) {
     const D = window.HOME_DESK; if (!D) return;
@@ -711,7 +718,7 @@
     if (!H || (openSheet && (!wide() || openSheet === 'dress')) || !$('#stPop').hidden || document.hidden) return;
     const s = situation();
     if (s.mode === 'sleep') { if (s.inSi && Math.random() < 0.3) react(SI, '쿨쿨', 1, true); return; }
-    if (workOn || (window.HOME_DESK && window.HOME_DESK.on)) return;
+    if (workOn || (window.HOME_DESK && window.HOME_DESK.on) || (window.HOME_COOK && window.HOME_COOK.on)) return;
     if (cfg.autoReact !== false) {
       const both = s.inSi && s.inMj;
       const first = cfg.reactFirst;   // 누가 먼저: 없으면 랜덤
@@ -1024,7 +1031,7 @@
     if (card.kind === 'together') {
       const b = e.target.closest('[data-tact]');
       if (b) { card.act = b.dataset.tact; card.name = ($('#stTname') || {}).value || ''; return drawExtra(); }
-      if (e.target.closest('[data-tstart]')) { const name = (($('#stTname') || {}).value || '').trim(); closeCard(); sessStart(card ? card.act : '공부', name); }
+      if (e.target.closest('[data-tstart]')) { const name = (($('#stTname') || {}).value || '').trim(), act = card.act || '공부'; closeCard(); sessStart(act, name); }   // 고른 일로 (닫기 전에 읽음)
       return;
     }
     if (card.kind === 'now') {

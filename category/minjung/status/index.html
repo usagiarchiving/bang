@@ -186,7 +186,7 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
 .resrow a.key{text-decoration:none}
 @media (prefers-reduced-motion:reduce){.boot i,#garlandLights,.lights i{animation:none}.boot{transition:none}}
 </style>
-<link rel="stylesheet" href="status.css?v=680e6fcd">
+<link rel="stylesheet" href="status.css?v=a082bb51">
 </head>
 <body class="home-mode loading">
 <div class="app">
@@ -2508,6 +2508,42 @@ function pose(ch, t, dt, calm){
       if (D.liftAt && t - D.liftAt < 1.3){ const lq = (t - D.liftAt)/1.3, up = Math.sin(Math.min(1, lq*1.25)*Math.PI);
         o.y = Math.max(o.y, 2.2*up); o.aL = o.aR = R + 1.1*up; o.rz = 0.12*Math.sin(T*14)*up; o.sq = -0.06*up; ch.lifeMode = 'lift'; }
       break; }
+    case 'wait': {   // 식탁에서 기다림 (시온이 요리할 때 민정): 앉아 있다 · 다리 흔들 · 부엌 쪽 보기 · 식탁 톡톡 · 박수
+      if (ch.lifeT0 == null) ch.lifeT0 = t;
+      const SEG = [['sit',6],['swing',4],['look',4],['tap',3],['sit',4],['look',3],['clap',2],['swing',4]];
+      const tot = SEG.reduce((a, s) => a + s[1], 0); let u = (t - ch.lifeT0) % tot, k = 0; while (u > SEG[k][1]) { u -= SEG[k][1]; k++; }
+      const [kind, d] = SEG[k], q = u / d, sn = Math.sin(q*Math.PI); ch.lifeMode = kind;
+      o.dz = -0.75; o.y = 0.55; o.sq = 0.02*Math.sin(T*1.5);
+      if (kind === 'swing'){ o.rz = 0.07*Math.sin(T*3); o.y += 0.03*Math.abs(Math.sin(T*3)); }
+      if (kind === 'look'){ o.yaw = 0.9*Math.sin(Math.min(1, q*3)*Math.PI/2)*(1 - Math.max(0, (q-0.8)*5)); o.rz = 0.12*sn; }
+      if (kind === 'tap'){ const c2 = Math.abs(Math.sin(T*9)); o.fx = -1.1; o.aL = R - 0.3 - 0.25*c2; o.aR = R - 0.3 - 0.25*Math.abs(Math.cos(T*9)); }
+      if (kind === 'clap'){ const c2 = Math.abs(Math.sin(T*Math.PI*4)); o.fx = -1.2*sn; o.aL = o.aR = R - sn*(0.55 + 0.5*(1-c2)); o.y += 0.12*sn; }
+      break; }
+    case 'cook': case 'nibble': {   // 요리: 민정 썰기 → 냄비로 → 젓기 → 맛보기 → 젓기 → (시온 들켜서) 돌아봄 → 젓기 → 도마로 · 시온: 식탁 → 몰래 와서 기웃 → 한 입 → 들켜서 깜짝 → 식탁
+      if (ch.lifeT0 == null) ch.lifeT0 = t;
+      const mj = ch.action === 'cook';
+      const P0 = mj ? { B:{dx:-0.6,dz:0.05,y:0,yaw:0}, S:{dx:0.45,dz:0.05,y:0,yaw:0} }
+                    : { SIT:{dx:0,dz:-0.75,y:0.55,yaw:0}, FL:{dx:1.0,dz:-1.4,y:0,yaw:0.6}, FR:{dx:5.4,dz:-1.6,y:0,yaw:1.2}, BS:{dx:6.5,dz:-0.75,y:0,yaw:-1.2} };
+      const SEG = mj ? [['chop',8,'B','B'],['walk',1.2,'B','S'],['stir',5.8,'S','S'],['taste',2.5,'S','S'],['stir',4,'S','S'],['notice',2,'S','S'],['stir',3.5,'S','S'],['walk',1.2,'S','B'],['chop',1.8,'B','B']]
+                     : [['sit',12,'SIT','SIT'],['down',1,'SIT','FL'],['walk',2,'FL','FR'],['walk',1.5,'FR','BS'],['peek',2.5,'BS','BS'],['nibble',2.5,'BS','BS'],['startle',1,'BS','BS'],['walk',1.5,'BS','FR'],['walk',2,'FR','FL'],['up',1,'FL','SIT'],['sit',3,'SIT','SIT']];
+      const tot = SEG.reduce((a, s) => a + s[1], 0); let u = (t - ch.lifeT0) % tot, k = 0; while (u > SEG[k][1]) { u -= SEG[k][1]; k++; }
+      const [kind, d, A, Bk] = SEG[k], q = u / d, e2 = ease(q), a = P0[A], b = P0[Bk];
+      ['dx','dz','y','yaw'].forEach(key => o[key] = a[key] + (b[key] - a[key]) * e2);
+      ch.lifeMode = kind; const sn = Math.sin(q*Math.PI);
+      const wrap = v => { while (v > Math.PI) v -= Math.PI*2; while (v < -Math.PI) v += Math.PI*2; return v; };
+      if (kind === 'walk'){ const dir = Math.atan2(b.dx - a.dx, b.dz - a.dz) - ch.baseYaw, tr = Math.min(1, q*5)*Math.min(1, (1-q)*5); o.yaw = o.yaw + wrap(dir - o.yaw)*tr;
+        const st = Math.abs(Math.sin(q*d*Math.PI*2.2)); o.y += 0.07*st; o.rz = 0.07*Math.sin(q*d*Math.PI*2.2); o.aL = R + 0.22*Math.sin(q*d*Math.PI*2.2); o.aR = R - 0.22*Math.sin(q*d*Math.PI*2.2); }
+      if (kind === 'chop'){ const c = Math.abs(Math.sin(T*13)); o.fx = -1.0; o.aL = R - 0.25; o.aR = R - 0.45 + 0.4*c; o.rx = 0.06; o.y = 0.015*c; o.sq = 0.012*c; }
+      if (kind === 'stir'){ o.fx = -0.85; o.aL = R - 0.2; o.aR = R + 0.15 + 0.22*Math.sin(T*5); o.rz = 0.035*Math.sin(T*5); o.yaw += 0.06*Math.cos(T*5);
+        const kk = Math.floor(T/0.9); if (kk !== ch.stK){ ch.stK = kk; const pz = window.__pot; if (pz){ const v = new THREE.Vector3(); pz.getWorldPosition(v); puff(v.x + (Math.random()-0.5)*0.1, v.y + 0.38, v.z, 3, 0.35); } } }
+      if (kind === 'taste'){ o.fx = -0.5*sn; o.aR = R + 1.25*sn; o.aL = R - 0.1; o.rx = -0.14*sn; o.yaw = -0.3*sn; if (q > 0.75) o.y = 0.18*Math.sin((q-0.75)/0.25*Math.PI); }
+      if (kind === 'notice'){ const s2 = Math.sin(Math.min(1, q*2.5)*Math.PI/2)*(1 - Math.max(0, (q-0.8)*5)); o.yaw = (ch.cookTurn || 1)*1.35*s2; o.rz = 0.06*Math.sin(T*22)*s2; o.aL = o.aR = R + 0.5*s2; }
+      if (kind === 'sit'){ o.sq = 0.02*Math.sin(T*1.5); o.rz = 0.03*Math.sin(T*0.7); o.aL = R + 0.15; }
+      if (kind === 'down' || kind === 'up'){ o.y += 0.45*sn; o.sq = q < 0.15 || q > 0.85 ? 0.1 : -0.04; }
+      if (kind === 'peek'){ const lean = Math.sin(Math.min(1, q*3)*Math.PI/2)*(1 - Math.max(0, (q-0.8)*5)); o.rz = 0.24*lean; o.y = 0.04*Math.abs(Math.sin(q*Math.PI*3)); }
+      if (kind === 'nibble'){ o.aR = R + 1.1*sn; o.fx = -0.6*sn; o.rz = -0.1; o.sq = 0.04*Math.abs(Math.sin(T*9))*sn; o.yaw += 0.15*sn; }
+      if (kind === 'startle'){ o.y = 0.55*sn; o.aL = o.aR = R + 1.5*sn; o.dx += 0.35*e2; o.sq = q < 0.15 ? 0.12 : -0.06; }
+      break; }
     case 'sweep': {   // 쓸기: 빗자루로 좌우로 쓱쓱, 조금씩 옆걸음, 끝날 때마다 먼지 퐁
       const s = env(p, 0.06), w = Math.sin(p*Math.PI*4);
       o.fx = -0.75*s; o.aL = o.aR = R - 0.25*s; if (ch.i === 1) o.aL = R + 0.55*s; else o.aR = R + 0.55*s;   /* 빗자루 쥔 바깥 팔은 들고 */ o.yaw = 0.38*w*s; o.rz = -0.07*w*s; o.y = 0.025*Math.abs(Math.cos(p*Math.PI*4))*s; o.dx = 0.18*Math.sin(p*Math.PI*2)*s;
@@ -2567,12 +2603,12 @@ function animate(now){
     use(ch);
     if (window.HOME_POSE) window.HOME_POSE(ch);
     const o = pose(ch, t, dt, calm);
-    ch.yawG.rotation.y = (window.HOME_DESK && window.HOME_DESK.on ? 0 : yaw) + ch.baseYaw + o.yaw;
+    ch.yawG.rotation.y = ((window.HOME_DESK && window.HOME_DESK.on) || (window.HOME_COOK && window.HOME_COOK.on) ? 0 : yaw) + ch.baseYaw + o.yaw;
     ch.root.position.x = ch.baseX + o.dx; ch.root.position.y = o.y; ch.root.position.z = o.dz; ch.root.rotation.z = o.rz; ch.root.rotation.x = o.rx; ch.shadow.position.z = o.dz;
     ch.root.scale.set(1+o.sq*0.6, 1-o.sq, 1+o.sq*0.6);
     const sw = 1-Math.min(o.y,1.2)*0.35; ch.shadow.scale.set((B.slime?1.45:1.25)*sw, (B.slime?1.05:0.85)*sw, 1); ch.shadow.position.x = ch.root.position.x;
     ch.A.arms.forEach(g => { const s = g.userData.s; g.rotation.z = s * (s>0 ? o.aL : o.aR); g.rotation.x = o.fx + (s>0 && (ch.action==='throw' || ch.action==='snowfight') ? (ch.throwFx||0) : 0); });
-    propsStep(ch, o); if (ch.mini){ ch.root.scale.multiplyScalar(ch.mini); ch.root.position.set(ch.miniX + o.dx, ch.miniY + o.y*ch.mini, ch.miniZ + o.dz); ch.shadow.visible = false; }
+    propsStep(ch, o); cookProps(ch); if (ch.mini){ ch.root.scale.multiplyScalar(ch.mini); ch.root.position.set(ch.miniX + o.dx, ch.miniY + o.y*ch.mini, ch.miniZ + o.dz); ch.shadow.visible = false; }
     if (ch.action==='duck') tongsStep(ch, Math.min(ch.actT/DUR.duck,1)); else if (ch.tongs) ch.tongs.visible = false;
     if (ch.action==='snowman') rollStep(ch, Math.min(ch.actT/DUR.snowman,1)); else if (ch.roll) ch.roll.visible = false;
     ch.A.wings.forEach(g => g.rotation.y = g.scale.x*Math.sin(t*3+ch.i)*0.14*calm*(o.y>0.05?2.2:1));
@@ -3246,13 +3282,99 @@ window.HOME_CAM = c => {
 setInterval(() => { const D = HOME_DESK; if (!D.on || !window.__deskTime) return; window.__deskInfo = { subj: D.info.subj, start: D.info.start }; window.__deskTime(Math.max(0, Math.floor((Date.now() - D.info.startMs) / 1000))); }, 1000);
 // 줌: 휠 · 두 손가락
 { const pts = new Map(); let d0 = 0, z0 = 1;
-  canvas.addEventListener('wheel', e => { if (!HOME_DESK.on || HOME_DESK.view !== 'third') return; e.preventDefault(); HOME_DESK.zoom = Math.max(0.55, Math.min(1.5, HOME_DESK.zoom * (e.deltaY > 0 ? 1.08 : 0.93))); }, { passive: false });
+  canvas.addEventListener('wheel', e => { if (!((HOME_DESK.on && HOME_DESK.view === 'third') || (window.HOME_COOK || {}).on)) return; e.preventDefault(); HOME_DESK.zoom = Math.max(0.55, Math.min(1.5, HOME_DESK.zoom * (e.deltaY > 0 ? 1.08 : 0.93))); }, { passive: false });
   let yHold = 0;
   canvas.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2){ const [a, b] = [...pts.values()]; d0 = Math.hypot(a[0]-b[0], a[1]-b[1]); z0 = HOME_DESK.zoom; yHold = HOME.yaw; } });
   canvas.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
-    if (pts.size >= 2 && HOME_DESK.on) HOME.yaw = yHold;   // 두 손가락(줌)일 땐 안 돌아감 (버벅임)
-    if (pts.size === 2 && d0 && HOME_DESK.on && HOME_DESK.view === 'third'){ const [a, b] = [...pts.values()]; HOME_DESK.zoom = Math.max(0.55, Math.min(1.5, z0 * d0 / Math.max(20, Math.hypot(a[0]-b[0], a[1]-b[1])))); } });
+    if (pts.size >= 2 && (HOME_DESK.on || (window.HOME_COOK || {}).on)) HOME.yaw = yHold;   // 두 손가락(줌)일 땐 안 돌아감 (버벅임)
+    if (pts.size === 2 && d0 && ((HOME_DESK.on && HOME_DESK.view === 'third') || (window.HOME_COOK || {}).on)){ const [a, b] = [...pts.values()]; HOME_DESK.zoom = Math.max(0.55, Math.min(1.5, z0 * d0 / Math.max(20, Math.hypot(a[0]-b[0], a[1]-b[1])))); } });
   ['pointerup','pointercancel'].forEach(ev => canvas.addEventListener(ev, e => { pts.delete(e.pointerId); if (pts.size < 2) d0 = 0; })); }
+
+/* ================= Status: 요리 (부엌 아일랜드 · 칼·국자 · 냄비 김) ================= */
+DUR.cook = 1e9; DUR.nibble = 1e9; DUR.wait = 1e9;
+BGS.cookroom = Object.assign({}, BGS.kitchen, { top:'#eef0ee', bot:'#eef0ee', wall:'#eef0ee', low:'#d5d9d6', fog:'#f0f2f0' });
+HROOM.cookroom = function(W){
+  // 뒷벽: 흰 타일 (가는 줄눈)
+  put(W, new THREE.BoxGeometry(30, 8, 0.2), '#f4f5f3', [0, 4, -2.25]);
+  for (let y = 1.0; y < 2.6; y += 0.32) put(W, new THREE.BoxGeometry(6.4, 0.015, 0.02), '#dfe3e0', [0.2, y, -2.13]);
+  for (let x = -2.9; x < 3.3; x += 0.32) put(W, new THREE.BoxGeometry(0.015, 1.6, 0.02), '#dfe3e0', [x, 1.8, -2.13]);
+  // 조리대: 원목 하부장 + 흰 상판 (뒷벽에 붙음)
+  const ct = grp(W, [0.2, 0, -1.55]);
+  put(ct, new THREE.BoxGeometry(6.4, 0.9, 1.1), '#b08a64', [0, 0.45, 0]);
+  for (let i = 0; i < 6; i++) { put(ct, new THREE.BoxGeometry(1.02, 0.78, 0.02), '#a57f59', [-2.65 + i*1.06, 0.45, 0.56]); put(ct, new THREE.BoxGeometry(0.22, 0.04, 0.04), '#d8d4cc', [-2.65 + i*1.06, 0.78, 0.59]); }
+  put(ct, new THREE.BoxGeometry(6.5, 0.08, 1.18), '#f6f4ef', [0, 0.94, 0.02]);
+  // 상부 선반 + 그릇
+  put(W, new THREE.BoxGeometry(3.2, 0.08, 0.5), '#b08a64', [-1.2, 3.0, -1.95]);
+  [['#e9e2d6', -2.3], ['#c9dbd6', -1.85], ['#f2d3da', -1.4]].forEach(([c, x]) => put(W, new THREE.CylinderGeometry(0.16, 0.11, 0.12, 14), c, [x, 3.1, -1.95]));
+  [['#d9c4a8', -0.7], ['#b9cfd9', -0.35]].forEach(([c, x]) => put(W, new THREE.CylinderGeometry(0.09, 0.09, 0.3, 12), c, [x, 3.19, -1.95]));
+  // 아일랜드 조리대 (민정 앞, 낮게 — 얼굴 보이게): 원목 + 흰 상판
+  { const is = grp(W, [0, 0, 1.35]); put(is, new THREE.BoxGeometry(3.4, 0.55, 0.85), '#b08a64', [0, 0.275, 0]); put(is, new THREE.BoxGeometry(3.5, 0.06, 0.95), '#f6f4ef', [0, 0.58, 0]);
+    for (let i = 0; i < 3; i++) put(is, new THREE.BoxGeometry(1.05, 0.55, 0.02), '#a57f59', [-1.12 + i*1.12, 0.27, 0.43]); }
+  // 싱크대 (뒤 조리대)
+  put(W, new THREE.BoxGeometry(0.9, 0.04, 0.55), '#cfd5d8', [-1.4, 0.985, -1.5]); put(W, new THREE.CylinderGeometry(0.025, 0.025, 0.35, 8), '#c9cdd0', [-1.4, 1.15, -1.82]); put(W, new THREE.BoxGeometry(0.04, 0.04, 0.22), '#c9cdd0', [-1.4, 1.32, -1.72]);
+  // 도마 + 당근 + 대파
+  { const b = grp(W, [-0.6, 0.615, 1.12]); put(b, new THREE.BoxGeometry(0.9, 0.05, 0.55), '#d9b78a', [0, 0.025, 0]);
+    put(b, new THREE.ConeGeometry(0.06, 0.42, 8), '#f08a3c', [0.18, 0.09, -0.08], null, [0, 0, Math.PI/2]); put(b, new THREE.ConeGeometry(0.05, 0.12, 6), '#6fae5c', [0.42, 0.09, -0.08], null, [0, 0, Math.PI/2]);
+    for (let i = 0; i < 6; i++) put(b, new THREE.CylinderGeometry(0.055, 0.055, 0.02, 10), '#f08a3c', [-0.3 + (i%3)*0.09, 0.06, 0.08 + Math.floor(i/3)*0.09]);
+    put(b, new THREE.CylinderGeometry(0.025, 0.025, 0.5, 6), '#e9f2df', [0.05, 0.08, 0.2], null, [0, 0.4, Math.PI/2]); put(b, new THREE.CylinderGeometry(0.027, 0.027, 0.22, 6), '#7fb56a', [0.3, 0.08, 0.29], null, [0, 0.4, Math.PI/2]); }
+  // 인덕션 + 냄비 (뚜껑 살짝 열림)
+  { const st = grp(W, [0.62, 0.615, 1.15]); put(st, new THREE.BoxGeometry(0.95, 0.03, 0.7), '#2b2c2f', [0, 0.015, 0]);
+    [[-0.22, 0.12], [0.22, -0.12]].forEach(([x, z]) => put(st, new THREE.TorusGeometry(0.15, 0.008, 6, 24), '#ff7a4a', [x, 0.035, z], null, [Math.PI/2, 0, 0], {unlit:true}));
+    const pot = grp(st, [-0.22, 0.03, 0.12]); window.__pot = pot;
+    put(pot, new THREE.CylinderGeometry(0.26, 0.23, 0.18, 18), '#d9dee2', [0, 0.09, 0]); put(pot, new THREE.CylinderGeometry(0.235, 0.235, 0.01, 18), '#e8a25a', [0, 0.17, 0]);
+    [-1, 1].forEach(s => put(pot, new THREE.BoxGeometry(0.1, 0.03, 0.04), '#3a3b3e', [s*0.31, 0.14, 0]));
+    put(pot, new THREE.CylinderGeometry(0.265, 0.265, 0.025, 18), '#d9dee2', [0.33, 0.06, 0.12], null, [0, 0, 0]); put(pot, new THREE.SphereGeometry(0.035, 8, 6), '#3a3b3e', [0.33, 0.09, 0.12]); }
+  // 소금통 · 접시 두 개 · 행주
+  put(W, new THREE.CylinderGeometry(0.06, 0.07, 0.16, 10), '#f6f4ef', [1.55, 1.06, -1.45]); put(W, new THREE.CylinderGeometry(0.03, 0.03, 0.03, 8), '#c9c9c9', [1.55, 1.15, -1.45]);
+  [0, 0.05].forEach(y => put(W, new THREE.CylinderGeometry(0.22, 0.16, 0.03, 18), '#f6f4ef', [1.95, 0.995 + y, -1.2]));
+  put(W, new THREE.BoxGeometry(0.4, 0.02, 0.3), '#f4c6cf', [1.4, 0.625, 1.4], null, [0, 0.2, 0]);
+  // 냉장고 (오른쪽)
+  { const f = grp(W, [3.95, 0, -1.4]); put(f, rbox(1.1, 2.9, 1.0, 0.06), '#eef0f1', [0, 1.45, 0]); put(f, new THREE.BoxGeometry(1.08, 0.02, 0.02), '#cfd3d6', [0, 1.95, 0.51]);
+    [1.5, 2.4].forEach(y => put(f, new THREE.BoxGeometry(0.04, 0.4, 0.05), '#c9cdd0', [-0.42, y, 0.53])); put(f, new THREE.BoxGeometry(0.2, 0.2, 0.01), '#f6e27a', [0.15, 2.5, 0.51]); }
+  // 식탁 + 의자 두 개 (왼쪽 앞)
+  { const t = grp(W, [-3.6, 0, 0.45]); put(t, new THREE.CylinderGeometry(0.9, 0.9, 0.07, 28), '#c79f78', [0, 0.95, 0]); put(t, new THREE.CylinderGeometry(0.07, 0.09, 0.92, 10), '#8a6a4a', [0, 0.47, 0]); put(t, new THREE.CylinderGeometry(0.45, 0.45, 0.04, 16), '#8a6a4a', [0, 0.02, 0]);
+    put(t, new THREE.CylinderGeometry(0.08, 0.07, 0.14, 12), '#f6f4ef', [0.3, 1.05, -0.2]); put(t, new THREE.SphereGeometry(0.11, 8, 6), '#f4b8c8', [-0.25, 1.05, 0.1]); }
+  [[-3.6, -0.7, Math.PI], [-3.6, 1.6, 0]].forEach(([x, z, r]) => { const c = grp(W, [x, 0, z], 1, r);
+    put(c, rbox(0.75, 0.1, 0.7, 0.04), '#e8dccb', [0, 0.55, 0]); put(c, rbox(0.75, 0.8, 0.1, 0.04), '#e8dccb', [0, 0.95, 0.32]);
+    [[-0.3,-0.28],[0.3,-0.28],[-0.3,0.28],[0.3,0.28]].forEach(([a, b2]) => put(c, new THREE.BoxGeometry(0.05, 0.53, 0.05), '#8a6a4a', [a, 0.27, b2])); });
+  // 펜던트 등
+  put(W, new THREE.CylinderGeometry(0.01, 0.01, 2.2, 4), '#3e3d3c', [0.2, 4.9, 1.35]); put(W, new THREE.ConeGeometry(0.35, 0.3, 16, 1, true), '#f2efe8', [0.2, 3.9, 1.35], null, null, {side:THREE.DoubleSide});
+  homeLamp(W, [0.2, 3.4, 0.6], 0.9); homeLamp(W, [0, 4.5, 1.5], 0.6);
+};
+// 손에 든 소품: 칼(썰 때) · 국자(저을 때·맛볼 때)
+function cookProps(ch){
+  if (!ch.A.arms.length) return;
+  if (!ch.pKnife){ const arm = ch.A.arms.find(a => a.userData.s === (ch.i === 1 ? 1 : -1)) || ch.A.arms[0], hy = B.mochi ? -0.3 : B.snow ? -0.66 : -0.42;
+    const k = new THREE.Group(); k.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.05), mat('#6a4a3a')), {})); const bl = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.3, 0.09), mat('#d9dde0')); bl.position.y = -0.22; k.add(bl);
+    k.position.set(0, hy, 0.1); k.rotation.x = 1.2; arm.add(k); ch.pKnife = k;
+    const l = new THREE.Group(); const h2 = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.42, 6), mat('#b48a62')); h2.position.y = -0.18; l.add(h2);
+    const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 6, 0, Math.PI*2, Math.PI/2, Math.PI/2), mat('#b48a62')); bowl.position.y = -0.4; l.add(bowl);
+    l.position.set(0, hy, 0.1); l.rotation.x = 1.0; arm.add(l); ch.pLadle = l; }
+  const m = ch.action === 'cook' ? ch.lifeMode : ''; ch.pKnife.visible = m === 'chop'; ch.pLadle.visible = m === 'stir' || m === 'taste';
+}
+
+// 요리 모드: status.js 가 HOME_COOK = { on, who: 'mj'(민정 요리 · 시온 몰래 한 입) | 'si'(시온 요리 · 민정 식탁에서 기다림) }
+const HOME_COOK = window.HOME_COOK = { on: false, who: 'mj', saved: null };
+function cookPose(ch){
+  const K = HOME_COOK;
+  if (!K.on){
+    if (K.saved){ chars.forEach((c, i) => { c.baseX = K.saved[i][0]; c.baseYaw = K.saved[i][1]; c.lifeT0 = null; c.cookTurn = null; if (['cook','nibble','wait'].includes(c.action)) c.action = null; }); K.saved = null; if (window.HOME_WORK) window.HOME_WORK.apron[1] = false; }
+    return; }
+  if (!K.saved) K.saved = chars.map(c => [c.baseX, c.baseYaw]);
+  const cook = (K.who === 'si') === (ch.i === 0);
+  const want = cook ? 'cook' : (ch.i === 0 ? 'nibble' : 'wait');
+  ch.baseX = cook ? 0 : -3.6; ch.baseYaw = 0; ch.cookTurn = ch.i === 0 ? -1 : 1;
+  if (ch.i === 1 && window.HOME_WORK) window.HOME_WORK.apron[1] = cook;
+  if (ch.action !== want){ ch.action = want; ch.actT = 0; ch.wait = 0; ch.lifeT0 = null; }
+}
+{ const prev = window.HOME_POSE; window.HOME_POSE = ch => { if (prev) prev(ch); cookPose(ch); }; }
+{ const prev = window.HOME_CAM; window.HOME_CAM = c => {
+    if (prev) prev(c);
+    if (!HOME_COOK.on) return;
+    const D = window.HOME_DESK; D.zoomNow += (D.zoom - D.zoomNow) * 0.18;
+    const a = HOME.yaw, r = (W/H < 1 ? 15 : 10.5) * D.zoomNow;   // 끌어서 360도 · 두 손가락/휠로 줌
+    c.position.set(Math.sin(a)*r - 0.6, 3.4 + 1.6*D.zoomNow, Math.cos(a)*r + 0.3); c.lookAt(-0.6, 1.0, 0.3);
+  }; }
 
 /* ================= home: 상황에 따라 누가 보일지 ================= */
 function presence(a, b){
@@ -3273,5 +3395,5 @@ requestAnimationFrame(animate);
 window.HOME_BOOT_DONE = () => { $('#boot').classList.add('gone'); document.body.classList.remove('loading'); }; setTimeout(window.HOME_BOOT_DONE, 8000);
 })();
 </script>
-<script src="status.js?v=680e6fcd"></script>
+<script src="status.js?v=a082bb51"></script>
 </body></html>
