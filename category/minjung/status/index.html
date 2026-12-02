@@ -186,7 +186,7 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
 .resrow a.key{text-decoration:none}
 @media (prefers-reduced-motion:reduce){.boot i,#garlandLights,.lights i{animation:none}.boot{transition:none}}
 </style>
-<link rel="stylesheet" href="status.css?v=942d7d8e">
+<link rel="stylesheet" href="status.css?v=bfacad6d">
 </head>
 <body class="home-mode loading">
 <div class="app">
@@ -293,6 +293,7 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
 <section class="st-status" id="stStatus" aria-label="상태"></section>
 <nav class="hm-side" aria-label="메뉴">
   <div class="hm-menu-list" id="hmMenuList" hidden>
+    <button type="button" data-open="together">같이 하기</button>
     <button type="button" data-open="talk">대화</button>
     <button type="button" data-open="sit">상황</button>
     <button type="button" data-open="play">놀이</button>
@@ -3239,5 +3240,5 @@ requestAnimationFrame(animate);
 window.HOME_BOOT_DONE = () => { $('#boot').classList.add('gone'); document.body.classList.remove('loading'); }; setTimeout(window.HOME_BOOT_DONE, 8000);
 })();
 </script>
-<script src="status.js?v=942d7d8e"></script>
+<script src="status.js?v=bfacad6d"></script>
 </body></html>
