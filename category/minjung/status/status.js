@@ -1083,9 +1083,9 @@
         <div class="st-f col"><span>표정 (고르면 1시간 유지${fCur !== 'auto' ? ' · ' + hm(Date.parse(cfg.mjFaceAt) + FACE_HOLD) + '까지' : ''})</span>${seg('face', MJ_FACES, fCur)}</div>
         <div class="st-f col"><span class="st-fh">하는 일 (여러 개)<button type="button" class="st-mini" data-aedit>목록 고치기</button></span><div class="st-chips st-achips">${actChips(actList(), 'data-act', a => card.acts.has(a))}</div>
           <p class="st-hint">${s.my.auto ? (calNow.length ? `캘린더에서 지금: ${esc(calNow.join(', '))} → 자동으로 골라 뒀어요` : '캘린더에 지금 진행 중인 일이 없어요') : '직접 고른 게 3시간 동안 먼저 보여요'} · ATracker Sleep은 숙면</p></div>
+        <div class="st-seg st-with-seg"><button type="button" data-together aria-pressed="${!!card.together}">같이 하기${cfg.session ? ' · 하는 중' : ''}</button></div>
         <label class="st-f col"${card.acts.has('etc.') ? '' : ' hidden'} id="stEtcBox"><span>etc. — 직접 쓰기 (시온이 읽고 알아서 판단해요)</span><textarea class="st-in" id="stEtc" rows="2" maxlength="200" placeholder="${esc(card.etcPrev || '예: 과제 마감이라 예민함')}"></textarea></label>
         <label class="st-f col"><span>메모</span><textarea class="st-in" id="stMemo" rows="2" maxlength="300" placeholder="${esc(card.memoPrev || '')}"></textarea></label>
-        <div class="st-seg st-with-seg"><button type="button" data-together aria-pressed="${!!card.together}">같이 하기${cfg.session ? ' · 하는 중' : ''}</button></div>
         <div class="st-btns"><button class="st-btn ghost" type="button" data-save-me data-quiet>저장</button><button class="st-btn main" type="button" data-save-me>저장♡</button></div>`;
     } else {
       const sio = st.sion || {}, m = mood();
