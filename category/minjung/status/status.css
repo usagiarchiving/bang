@@ -905,9 +905,9 @@ body.st-desk-on #gl, body.st-desk-on .stage { touch-action: none; }
 
 /* 대화 간격: 말풍선 네모 ↔ 행동 줄 사이를 위아래 똑같이 (첫 말풍선 위 그림은 간격에 안 셈 · 그림은 위로 겹쳐도 됨)
    행동 줄끼리는 붙여서 */
-.hm-talk { --gap-ba: 14px; --kt-recv1-lift: 44px; --kt-send1-lift: 42px; }
+.hm-talk { --gap-ba: 16px; --kt-recv1-lift: 44px; --kt-send1-lift: 42px; }
 .hm-talk .st-talk-act, .hm-talk .st-talk-day + .st-talk-act { margin-top: var(--gap-ba); margin-bottom: 0; }
-.hm-talk .st-talk-act + .st-talk-act { margin-top: 4px; }
+.hm-talk .st-talk-act + .st-talk-act { margin-top: 5px; }
 .hm-talk.kt .st-talk-row.si.first { margin-top: calc(var(--gap-ba) - var(--kt-recv1-lift)); }
 .hm-talk.kt .st-talk-row.mj.first { margin-top: calc(var(--gap-ba) - var(--kt-send1-lift)); }
 .hm-talk.kt .st-talk-day + .st-talk-row.si.first, .hm-talk.kt .st-talk-list > .st-talk-row.si.first:first-child { margin-top: max(0px, calc(var(--gap-ba) - var(--kt-recv1-lift))); }
