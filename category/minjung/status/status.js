@@ -855,7 +855,18 @@
       if (openSheet === 'talk') drawTalk(true);   // 내 말·생각 중 … 은 바로
       await wp;
       if (openSheet === 'talk') drawTalk();
-      await P.ai.run();
+      // 새 답이 오면 바로 보여 줌: Actions 가 다 끝나길 기다리지 않고, 알림이 와서 새로 받았거나(1초마다 확인)
+      // 15초 뒤부터는 4초마다 직접 새로 받아 봄 → 둘 중 먼저 온 쪽
+      let live = true;
+      const watch = (async () => {
+        for (let i = 0; i < 300 && live; i++) {
+          await new Promise(r => setTimeout(r, 1000));
+          const a = ai().sion; if (a && a.at && a.at !== before) return;
+          if (i >= 15 && i % 4 === 3 && P.ai.reload) { try { await P.ai.reload(); } catch (er) {} }
+        }
+      })();
+      await Promise.race([P.ai.run(), watch]);
+      live = false;
     } catch (e) { console.error(e); }
     thinking = false;
     const st = ai();

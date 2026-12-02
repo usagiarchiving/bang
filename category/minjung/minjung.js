@@ -3789,8 +3789,8 @@ export function init() {
             await sion.last;                                    // 내 글이 먼저 저장된 뒤에 실행
             const since = Date.now() - 5000;
             await repo.api(SION_WF + '/dispatches', { method: 'POST', body: { ref: 'main', inputs: Object.assign({ mode, date: date || '' }, slot ? { slot } : {}, id ? { id } : {}) } });
-            for (let i = 0; i < 36; i++) {
-                await new Promise(r => setTimeout(r, i < 3 ? 6000 : 10000));
+            for (let i = 0; i < 90; i++) {   // 4초마다 끝났는지 확인 (6분까지)
+                await new Promise(r => setTimeout(r, 4000));
                 if (!root.isConnected) return;
                 let run = null;
                 try { const j = await repo.api(SION_WF + '/runs?event=workflow_dispatch&per_page=5'); run = (j.workflow_runs || []).find(x => new Date(x.created_at).getTime() >= since); } catch (e) {}
