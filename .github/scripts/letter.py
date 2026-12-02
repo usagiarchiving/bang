@@ -221,8 +221,12 @@ def api_keys(first=None, paid_first=True):
 
 def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=False, think='high', key_first=None, fast=False, images=None, cat=None, cfg=None):
     """좋은 모델부터, 키를 차례로 써 봄. 한도가 차면(429) 다음 키로, 그 모델을 모든 키가 못 쓰면 다음 모델로"""
-    if cat and cfg is not None:   # 카테고리별 키·모델 (BANG → AI)
+    note_of = lambda m: ''
+    if cat and cfg is not None:   # 카테고리별 키·모델·생각 단계·유저 노트 (BANG → AI)
         models = MODELS(cfg, cat, models)
+        think = TH(cfg, cat)
+        if cat != 'etc':
+            note_of = lambda m: NOTE(cfg, m)
         key_first, paid_first = KEY_OF(cfg, cat, key_first)
         keys = api_keys(key_first, paid_first)
     else:
@@ -245,8 +249,17 @@ def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=
             print('[다시] 한 바퀴 더')
         skip_model = False
         body['generationConfig'].pop('thinkingConfig', None)
+        body['generationConfig']['maxOutputTokens'] = max_tokens
+        body['systemInstruction'] = {'parts': [{'text': system + note_of(model)}]}
         if think and model not in NO_THINK:
-            body['generationConfig']['thinkingConfig'] = {'thinkingLevel': think}
+            if model.startswith('gemini-2'):   # 2.x 모델은 단계 대신 생각 토큰 수 (생각도 출력 한도에 들어가서 그만큼 늘려 줌)
+                budget = THINK_BUDGET[think]
+                if 'pro' in model:
+                    budget = max(budget, 128)   # 2.5 Pro 는 생각을 끌 수 없음
+                body['generationConfig']['thinkingConfig'] = {'thinkingBudget': budget}
+                body['generationConfig']['maxOutputTokens'] = max_tokens + budget
+            else:
+                body['generationConfig']['thinkingConfig'] = {'thinkingLevel': think}
         for name, key in keys:
             if skip_model:
                 break
@@ -308,7 +321,9 @@ def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=
 
 
 # BANG → AI 칸에서 고치는 설정 (minjung/sion.json 의 ai)
-THINK_DEFAULT = {'chat': 'high', 'proactive': 'high', 'letter': 'high', 'call': 'medium', 'status': 'medium'}
+THINK_DEFAULT = {'chat': 'high', 'proactive': 'high', 'letter': 'high', 'reply': 'high', 'call': 'medium', 'status': 'medium', 'etc': 'medium'}
+THINK_LEVELS = ('minimal', 'low', 'medium', 'high')
+THINK_BUDGET = {'minimal': 0, 'low': 1024, 'medium': 8192, 'high': 24576}   # gemini-2.x 용
 
 
 def AI(cfg, k, d=None):
@@ -317,8 +332,21 @@ def AI(cfg, k, d=None):
 
 
 def TH(cfg, kind):
-    v = str(AI(cfg, 'think_' + kind, THINK_DEFAULT[kind])).lower()
-    return v if v in ('low', 'medium', 'high') else THINK_DEFAULT[kind]
+    d = TH(cfg, 'letter') if kind == 'reply' and AI(cfg, 'think_reply') is None else THINK_DEFAULT[kind]   # 편지 답글: 따로 안 정했으면 편지와 같게
+    v = str(AI(cfg, 'think_' + kind, d)).lower()
+    return v if v in THINK_LEVELS else d
+
+
+def NOTE(cfg, model):
+    """BANG → AI → 유저 노트: 공통 + 이 모델 전용 (모델마다 문체를 다듬는 지시사항). sion.json notes"""
+    n = cfg.get('notes') or {}
+    common, own = str(n.get('common') or '').strip(), str(n.get(model) or '').strip()
+    out = ''
+    if common:
+        out += '\n\n# 유저 노트 (지시사항 · 꼭 따를 것)\n' + common
+    if own:
+        out += f'\n\n# 유저 노트 · {model} 전용 (지시사항 · 꼭 따를 것)\n' + own
+    return out
 
 
 def num(v, d):

@@ -794,6 +794,9 @@
 .bg-ai input[type=number] { flex: none; width: 70px; }
 .bg-ai label span { width: 92px !important; }
 .bg-ai em { font-style: normal; font-size: 11px; color: var(--mj-sub); }
+.bg-note { margin: 4px 0; }
+.bg-note summary { cursor: pointer; font-family: 'Galmuri9', sans-serif; font-size: 11px; color: var(--mj-sub); padding: 4px 0; }
+.bg-note[open] summary { color: var(--mj-ink); }
 .mj-sec .bg-sub { font-style: normal; font-size: 10px; color: var(--mj-sub); margin-left: 4px; }
 .bg-group { margin: 16px 0 2px; padding-bottom: 4px; border-bottom: 1px solid var(--mj-line); font-weight: 700; color: var(--mj-deep); letter-spacing: 1px; }
 .mj-win-bang .mj-form textarea { min-height: 0; line-height: 1.65; font-size: 11.5px; }

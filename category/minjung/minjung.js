@@ -2903,7 +2903,7 @@ export function init() {
         return `<p class="bg-info">김민정 → 새집 스티커 → Status. 시온이 지금 뭘 하는지·한마디·기분은 AI가 정하고, 기분마다 눈·몸짓·만졌을 때 대사는 여기 적은 대로 바로 나와요(AI를 부르지 않아 빨라요).</p>
             <div class="bg-group">AI</div>
             <div class="bg-pf bg-ai">
-                <label><span>생각 단계</span>${sel('think_status', [['low', '낮음 · 빠름'], ['medium', '보통'], ['high', '높음 · 느림']])}</label>
+                <label><span>생각 단계</span>${sel('think_status', THINK_OPTS)}</label>
                 <label><span>메인 키</span>${sel('key_status', KEY_OPTS)}</label>
             </div>
             <div class="mj-sec">Status 대사 예시 (말투 참고)</div>
@@ -2959,8 +2959,18 @@ export function init() {
         ['letter', '편지', '밤 편지', 'letter'], ['reply', '편지 답글', '', 'light'], ['call', '전화', '', 'both'],
         ['status', 'Status', '같이 있을 때 옆에서 말 걸기 포함', 'both'], ['etc', '기타', '기억 정리 · 운세 번역 · 영수증 한 줄', 'light']];
     // 고를 수 있는 Gemini 모델 (id = API에 보내는 이름 · 틀리면 그 모델은 건너뛰고 다음 순위로)
-    const GEMINI_MODELS = [['gemini-4-argon', 'Gemini 4 Argon'], ['gemini-4-neon', 'Gemini 4 Neon'], ['gemini-4-carbon', 'Gemini 4 Carbon'], ['gemini-4-hydrogen', 'Gemini 4 Hydrogen'],
-        ['gemini-3.8-flash', 'Gemini 3.8 Flash'], ['gemini-3.7-flash', 'Gemini 3.7 Flash'], ['gemini-3.5-flash', 'Gemini 3.5 Flash'], ['gemini-2.5-pro', 'Gemini 2.5 Pro']];
+    const GEMINI_MODELS = [['gemini-2.5-pro', 'Gemini 2.5 Pro (메인)'],
+        ['gemini-4-argon', 'Gemini 4 Argon'], ['gemini-4-neon', 'Gemini 4 Neon'], ['gemini-4-carbon', 'Gemini 4 Carbon'], ['gemini-4-hydrogen', 'Gemini 4 Hydrogen'],
+        ['gemini-3.8-flash', 'Gemini 3.8 Flash'], ['gemini-3.7-flash', 'Gemini 3.7 Flash'], ['gemini-3.6-flash', 'Gemini 3.6 Flash'], ['gemini-3.5-flash', 'Gemini 3.5 Flash'],
+        ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash Lite'], ['gemini-3.1-flash-lite', 'Gemini 3.1 Flash Lite']];
+    // 유저 노트를 쓸 수 있는 모델: 목록 + 설정에 들어 있는 다른 이름(직접 넣은 모델)
+    const noteModels = () => {
+        const ids = GEMINI_MODELS.map(m => m[0]), c = sion.cfg || {};
+        Object.values(c.models || {}).forEach(l => (Array.isArray(l) ? l : []).forEach(m => { if (m && !ids.includes(m)) ids.push(m); }));
+        Object.keys(c.notes || {}).forEach(m => { if (m !== 'common' && !ids.includes(m)) ids.push(m); });
+        return ids.map(id => [id, (GEMINI_MODELS.find(m => m[0] === id) || [id, id])[1]]);
+    };
+    const nval = (st, k) => st.pd && st.pd['!' + k] != null ? st.pd['!' + k] : ((sion.cfg || {}).notes || {})[k] || '';
     // 모델 고르기: n칸(1순위·2순위…) · 비운 칸은 건너뜀 · 목록에 없는 이름은 그대로 보여 줌 · '직접 입력…'
     function modelPicks(st, name, n, emptyLabel) {
         const cur = mval(st, name).split(/\s*\n\s*/).filter(Boolean);
@@ -2972,24 +2982,20 @@ export function init() {
         };
         return `<div class="bg-pf bg-ai">${Array.from({ length: n }, (_, i) => one(i, cur[i] || '')).join('')}</div>`;
     }
+    const THINK_OPTS = [['minimal', '최소 · 제일 빠름'], ['low', '낮음 · 빠름'], ['medium', '보통'], ['high', '높음 · 느림']];
     const KEY_OPTS = [['', '자동 · 유료 먼저'], ['paid', '유료 키'], ['1', '1번'], ['2', '2번'], ['3', '3번'], ['4', '4번']];
-    const AI_DEF = { think_chat: 'high', think_proactive: 'high', think_letter: 'high', think_call: 'medium', call_key: '4', think_status: 'medium', status_key: '3',
+    const AI_DEF = { think_chat: 'high', think_proactive: 'high', think_letter: 'high', think_reply: '', think_call: 'medium', call_key: '4', think_status: 'medium', status_key: '3', think_etc: 'medium',
         ...Object.fromEntries(AI_CATS.map(([k]) => ['key_' + k, ''])),
         slot_lunch: 'on', slot_evening: 'on', slot_night: 'on', slot_dawn: 'on', slot_trip: 'on', slot_remind: 'on', dawn_chance: '25', remind_min: '5' };
     const aval = (st, k) => st.pd && st.pd['%' + k] != null ? st.pd['%' + k] : String(((sion.cfg || {}).ai || {})[k] ?? AI_DEF[k]);
     const mval = (st, k) => st.pd && st.pd['#' + k] != null ? st.pd['#' + k] : (((sion.cfg || {}).models || {})[k] || []).join('\n');
     function bangAiView(st) {
         const sel = (k, opts) => `<select data-bf="%${k}">${opts.map(([v, l]) => `<option value="${v}"${aval(st, k) === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
-        const think = k => sel(k, [['low', '낮음 · 빠름'], ['medium', '보통'], ['high', '높음 · 느림']]);
+        const think = k => sel(k, (k === 'think_reply' ? [['', '편지와 같게']] : []).concat(THINK_OPTS));
         const onoff = k => sel(k, [['on', '켜기'], ['off', '끄기']]);
         const numIn = (k, src, min, max) => `<input type="number" inputmode="numeric" min="${min}" max="${max}" data-bf="${src}${k}" value="${esc(src === '%' ? aval(st, k) : fval(st, k) || '')}">`;
         const row = (l, c, sub) => `<label><span>${l}</span>${c}${sub ? `<em>${sub}</em>` : ''}</label>`;
-        return `<div class="bg-group">생각 단계</div>
-            <p class="bg-info">높을수록 말이 깊어지지만 답이 늦게 오고 무료 한도도 빨리 써요.</p>
-            <div class="bg-pf bg-ai">
-                ${row('메시지 답장', think('think_chat'))}${row('선톡·아침·일정', think('think_proactive'))}${row('편지·답글', think('think_letter'))}${row('전화', think('think_call'))}
-            </div>
-            <div class="bg-group">한도</div>
+        return `<div class="bg-group">한도</div>
             <div class="bg-pf bg-ai">
                 ${row('하루 답장', numIn('max_chat_replies_per_day', '@', 1, 500), '번')}
                 ${row('편지 답글', numIn('max_letter_replies', '@', 0, 50), '번')}
@@ -3006,11 +3012,17 @@ export function init() {
             <p class="bg-info">1순위부터 써 보고 안 되면 다음 순위. 아래 카테고리별 모델을 '기본'으로 두면 이걸 써요 (편지는 편지용, 나머지는 가벼운 모델 · 전화·Status는 둘 다).</p>
             <div class="mj-sec">편지용</div>${modelPicks(st, 'letter', 3, '— 없음 —')}
             <div class="mj-sec">가벼운 모델</div>${modelPicks(st, 'light', 3, '— 없음 —')}
-            <div class="bg-group">카테고리별 키·모델</div>
-            <p class="bg-info">키: 고른 키를 먼저 쓰고, 한도가 차거나 막히면 다른 키로 넘어가요. '자동'은 유료 키(GEMINI_API_KEY_PAID) → 1~4번 순서예요. 모델이 '기본'이면 위 기본 모델을 써요.</p>
+            <div class="bg-group">카테고리별 키·생각·모델</div>
+            <p class="bg-info">키: 고른 키를 먼저 쓰고, 한도가 차거나 막히면 다른 키로 넘어가요. '자동'은 유료 키(GEMINI_API_KEY_PAID) → 1~4번 순서예요.<br>
+                생각(추론): 높을수록 말이 깊어지지만 답이 늦고 토큰(크레딧)을 더 써요. 2.5 Pro는 생각을 끌 수 없어서 '최소'도 조금은 생각해요.<br>모델이 '기본'이면 위 기본 모델을 써요.</p>
             ${AI_CATS.map(([k, l, sub, def]) => `<div class="mj-sec">${l}${sub ? ` <em class="bg-sub">${sub}</em>` : ''}</div>
-            <div class="bg-pf bg-ai">${row('메인 키', sel('key_' + k, KEY_OPTS))}</div>
-            ${modelPicks(st, 'by_' + k, 2, '기본 (' + (def === 'letter' ? '편지용' : def === 'both' ? '가벼운 → 편지용' : '가벼운 모델') + ')')}`).join('')}`;
+            <div class="bg-pf bg-ai">${row('메인 키', sel('key_' + k, KEY_OPTS))}${row('생각 단계', think('think_' + k))}</div>
+            ${modelPicks(st, 'by_' + k, 2, '기본 (' + (def === 'letter' ? '편지용' : def === 'both' ? '가벼운 → 편지용' : '가벼운 모델') + ')')}`).join('')}
+            <div class="bg-group">유저 노트 (지시사항)</div>
+            <p class="bg-info">시온 프롬프트 뒤에 붙는 지시사항이에요. 공통은 모든 모델에, 모델별은 그 모델이 답할 때만 붙어요 (모델마다 문체 다듬기). 기타(기억 정리·번역·영수증)에는 안 붙어요.</p>
+            <div class="mj-sec">공통</div><div class="mj-form"><textarea data-bf="!common" rows="4" placeholder="예: 이모티콘은 쓰지 말 것">${esc(nval(st, 'common'))}</textarea></div>
+            ${noteModels().map(([id, l]) => { const v = nval(st, id);
+                return `<details class="bg-note"${v ? ' open' : ''}><summary>${esc(l)}${v ? ' ·' : ''}</summary><div class="mj-form"><textarea data-bf="!${esc(id)}" rows="4" placeholder="${esc(l)}이 답할 때만 붙는 지시사항">${esc(v)}</textarea></div></details>`; }).join('')}`;
     }
     // 시온 설정(minjung/sion.json) 저장: 고친 칸만 (files = 사진 올리기·지우기)
     function bangPromptSave(st, files, extra) {
@@ -3027,6 +3039,7 @@ export function init() {
                     else if (name.startsWith('by_') && c.models) delete c.models[name];
                 }
                 else if (k[0] === '@') c[k.slice(1)] = /^\d+$/.test(v) ? Number(v) : v;
+                else if (k[0] === '!') { const n = k.slice(1); c.notes = c.notes || {}; if (v) c.notes[n] = v; else delete c.notes[n]; }   // 유저 노트: 공통 · 모델별
                 else if (k[0] === '~') {   // Status: 시간대 대사 · 기분별 만졌을 때 대사
                     c.status = c.status || {};
                     if (k === '~time') c.status.time = v;
