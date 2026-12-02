@@ -62,6 +62,7 @@
   blBox.append(locBtn); document.body.appendChild(blBox);
 
   /* ---------------- 설정 ---------------- */
+  let playDraft = null, drawPlay = null;   // 놀이 → 상호작용: 저장 전 초안 (시작할 때 놀이 창이 먼저 쓰므로 맨 위에)
   const BG = [
     ['living', '거실'], ['bedroom', '침실'], ['kitchen', '부엌'], ['study', '서재'], ['street', '동네 길'], ['town', '외출 거리'], ['desk', '공부 자리'], ['cookroom', '요리'],
     ['berry', '분홍 방'], ['cozy', '벽난로 거실'], ['room', '밤 거실'],
@@ -1521,7 +1522,6 @@
     document.querySelectorAll('.hm-side button').forEach(b => b.classList.toggle('on', b.dataset.open === id));
     placeDialog();
   }
-  let playDraft = null, drawPlay = null;   // 놀이 → 상호작용: 저장 전 초안
   function closeSheets(quiet) {
     if (playDraft) { playDraft = null; if (drawPlay) drawPlay(); }
     Object.values(SHEETS).forEach(el => el && el.classList.remove('open'));
