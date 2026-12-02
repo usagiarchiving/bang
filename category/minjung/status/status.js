@@ -572,7 +572,7 @@
   document.body.appendChild(sessBar);
   function drawSess() {
     const x = cfg.session; sessBar.hidden = !x; if (!x) return;
-    sessBar.querySelector('.n').textContent = x.name || x.act;
+    sessBar.querySelector('.n').textContent = x.name || (x.act === '숙면' ? '자는 중' : x.act);
     const sec = Math.floor(sessMs() / 1000), h = Math.floor(sec / 3600);
     sessBar.querySelector('.tm').textContent = (h ? h + ':' : '') + pad(Math.floor(sec / 60) % 60) + ':' + pad(sec % 60);
     sessBar.querySelector('[data-sp]').textContent = x.paused ? 'Resume' : 'Pause';
@@ -585,7 +585,7 @@
     if (P && P.ai) {
       const me = Object.assign({ acts: [act], etc: '', at }, name ? { memo: name } : {});
       P.ai.local(st => { st.me = me; });
-      askSion('같이 하기 시작', st => { st.me = me; st.talk = (st.talk || []).concat([{ id: 'a' + Date.now().toString(36), from: 'me', kind: 'act', src: 'record', text: '▶ ' + (name ? name + ' (' + act + ')' : act) + ' 시작', at }]).slice(-200); });
+      askSion('같이 하기 시작', st => { st.me = me; st.talk = (st.talk || []).concat([{ id: 'a' + Date.now().toString(36), from: 'me', kind: 'act', src: 'record', text: act === '숙면' ? '▶ 잠들기' + (name ? ' (' + name + ')' : '') : '▶ ' + (name ? name + ' (' + act + ')' : act) + ' 시작', at }]).slice(-200); });
     }
     apply(); drawSess();
   }
@@ -596,7 +596,7 @@
     if (P && P.ai) {
       P.ai.local(st => { st.me = { acts: [], etc: '', at }; });
       askSion('같이 하기 끝', st => { st.me = { acts: [], etc: '', at };
-        st.talk = (st.talk || []).concat([{ id: 'a' + Date.now().toString(36), from: 'me', kind: 'act', src: 'record', text: '■ ' + (x.name || x.act) + ' ' + durTxt(ms) + ' 끝', act: x.act, name: x.name || '', mins: Math.round(ms / 60000), start: x.at, at }]).slice(-200); });
+        st.talk = (st.talk || []).concat([{ id: 'a' + Date.now().toString(36), from: 'me', kind: 'act', src: 'record', text: x.act === '숙면' ? '■ ' + durTxt(ms) + ' 잠 · 일어남' : '■ ' + (x.name || x.act) + ' ' + durTxt(ms) + ' 끝', act: x.act, name: x.name || '', mins: Math.round(ms / 60000), start: x.at, at }]).slice(-200); });
     }
     apply(); drawSess();
   }
@@ -823,11 +823,11 @@
   }
 
   /* ---------------- 시온 AI: 지금 뭐 하는지 · 한마디 · 기분 ---------------- */
-  async function askSion(why, pre) {
+  async function askSion(why, pre, quiet) {
     if (!P || !P.ai || thinking) return;
     if (!P.ai.hasToken()) { say('', 'GitHub 토큰이 있어야 시온한테 물어볼 수 있어요.', -1); return; }
     const s = situation(), n = names(), before = (ai().sion || {}).at || '';
-    thinking = true; drawTop(s); say(n.si, '…', SI);
+    thinking = true; drawTop(s); if (!quiet) say(n.si, '…', SI);
     try {
       const wp = P.ai.write('Status: ' + (why || '시온 상태'), st => {
         st.ctx = { gapH: Math.round(gapH), mode: s.mode, me: s.inMj ? 'home' : 'out', place: s.ms.place, si: s.inSi ? 'home' : 'out', ph: s.ph, bg: (BG.find(b => b[0] === s.bg) || [0, ''])[1], weather: wx ? `${wx.d} ${wx.t}°` : '', at: new Date().toISOString() };
@@ -841,9 +841,11 @@
     } catch (e) { console.error(e); }
     thinking = false;
     const st = ai();
-    if (st.sion && st.sion.at && st.sion.at !== before) { apply(); say(n.si, st.sion.line || '…', SI); onNewSion(); }
-    else { apply(); say('', '시온이 대답을 못 했어요. 잠시 뒤 다시 해 주세요.', -1); }
+    const ok = !!(st.sion && st.sion.at && st.sion.at !== before);
+    if (ok) { apply(); say(n.si, st.sion.line || '…', SI); onNewSion(); }
+    else { apply(); if (!quiet) say('', '시온이 대답을 못 했어요. 잠시 뒤 다시 해 주세요.', -1); }
     if (openSheet === 'talk') drawTalk();
+    return ok;
   }
 
   /* ---------------- 꾹 누르면 상태 카드 ---------------- */
@@ -1557,16 +1559,26 @@
     const tip = $('#stLoadTip'), bar = $('#stLoadBar'), msg = $('#stLoadMsg');
     if (tip) tip.textContent = 'TIP · ' + pick(TIPS);
     const steps = ['문 여는 중…', '불 켜는 중…', short(names().si) + ' 깨우는 중…'];
-    let k = 0; const iv = setInterval(() => { k++; if (msg) msg.textContent = steps[Math.min(k, steps.length - 1)]; if (bar) bar.style.width = Math.min(92, 30 + k * 28) + '%'; }, 420);
+    let k = 0; const iv = setInterval(() => { k++; const w = window.__bootWait;   // 시온 첫 대사 기다리는 동안은 천천히
+      if (msg) msg.textContent = w && k > 2 ? short(names().si) + (k % 2 ? '이 생각하는 중…' : '이 할 말 고르는 중…') : steps[Math.min(k, steps.length - 1)];
+      if (bar) bar.style.width = (w ? Math.min(94, 30 + 64 * (1 - Math.exp(-k / 40))) : Math.min(92, 30 + k * 28)) + '%'; }, 420);
     if (bar) requestAnimationFrame(() => { bar.style.width = '30%'; });
     return () => { clearInterval(iv); if (bar) bar.style.width = '100%'; setTimeout(() => { if (window.HOME_BOOT_DONE) window.HOME_BOOT_DONE(); }, 260); };
   }
   function start() {
+    // 오래간만이면(시온 상태 1시간 넘음) 시온 첫 대사가 나올 때까지 로딩 화면 → 배경 + 새 대사 한 번에 (대사 두 번 안 뜨게)
+    const sio0 = ai().sion || {}, s0 = situation();
+    const needAI = !!(s0.inSi && P && P.ai && P.ai.hasToken() && !(sio0.at && Date.now() - Date.parse(sio0.at) < 3600000));
+    window.__bootWait = needAI;
     const done = bootScreen();
-    setTimeout(done, 1500);
     if (!cfg.seen || Date.now() - Date.parse(cfg.seen) > 30 * 60000) setCfg({ seen: new Date().toISOString() }, 'Status: 들어옴');
     apply(true);
-    say(...openLine(situation(), true));      // 들어오자마자: 시간대 대사 → 최근 시온 대사 → 기본
+    if (!needAI) { setTimeout(done, 1500); say(...openLine(situation(), true)); }      // 들어오자마자: 시간대 대사 → 최근 시온 대사 → 기본
+    else {
+      let fin = false; const finish = () => { if (fin) return; fin = true; window.__bootWait = false; done(); };
+      setTimeout(() => { if (!fin) { say(...openLine(situation(), true)); finish(); } }, 150000);   // 너무 오래 걸리면 그냥 들어감
+      askSion('시온 상태', null, true).then(ok => { if (!ok) say(...openLine(situation(), true)); finish(); });
+    }
     applyWide();
     mjBlinkLoop();
     if (window.__lookMigrated && P && P.look) { setCfg({ lookV: 6 }, 'Status: 화질 480p · 시온 모습 되돌림'); P.look(lookOf()); }
@@ -1574,7 +1586,7 @@
     Promise.all([loadWeather(), loadCal()]).then(() => {
       apply();
       const s = situation(), sio = ai().sion || {};
-      if (s.inSi && P && P.ai && P.ai.hasToken() && !(sio.at && Date.now() - Date.parse(sio.at) < 3600000)) askSion('시온 상태');
+      if (!needAI && s.inSi && P && P.ai && P.ai.hasToken() && !(sio.at && Date.now() - Date.parse(sio.at) < 3600000)) askSion('시온 상태');
     });
     idleT = setTimeout(idleLoop, 20000);
     if (ABSENT) setTimeout(() => react(SI, '한숨'), 1900);
