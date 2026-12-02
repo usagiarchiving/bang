@@ -303,7 +303,7 @@
     // 왼쪽 위: 카오모지 + 시온 상태만 (카드 없이)
     $('#stStatus').innerHTML = !s.inSi && s.si === 'out' ? `<button class="pp-ret" type="button" data-sireturn>${esc(short(n.si))} 외출 중 · 돌아오기</button>` : '';
     setThink(SI, s.inSi ? (thinking ? '<span class="st-dots"><i></i><i></i><i></i></span>' : esc(siAct)) : '');   // 기분(삐짐 등)은 꾹 눌러 카드에서
-    setThink(MJ, !s.inMj ? '' : s.my.memo ? esc(s.my.memo) : mjAct ? esc(s.my.acts.concat(s.my.etc ? [s.my.etc] : []).join(' · ')) + ' 하는 중' : '');   // 메모가 있으면 메모 그대로
+    setThink(MJ, !s.inMj ? '' : s.my.memo ? esc(s.my.memo) : mjAct ? esc(doingTxt(s.my.acts, s.my.etc)) : '');   // 메모가 있으면 메모 그대로
     refreshTags();
     // 날짜 밑 작은 줄: 둘 다 집 · 낮 · 서재
     sumEl.textContent = `${sumText(s)} · ${PH[s.ph]}${room}${s.ms.manual ? '' : ' · 자동'}`;
@@ -597,6 +597,7 @@
   });
   setInterval(() => { const D = window.HOME_DESK; if (D && D.on) D.info.startMs = Date.now() - sessMs(); }, 1000);
   let lastLm = ''; setInterval(() => { const D = window.HOME_DESK; if (!D || !D.on || !H) return; const lm = H.chars[SI].lifeMode || ''; if (lm !== lastLm) { lastLm = lm; applyFaces(); } }, 250);   // 공부 자리: 동작 바뀌면 시온 얼굴도
+  const doingTxt = (acts, etc) => { const a = acts.filter(x => x !== 'etc.'); if (a.includes('숙면')) return '자는 중'; const t = a.concat(etc ? [etc] : []).join(' · '); return t ? t + ' 하는 중' : ''; };
   function deskSync(s) {
     const D = window.HOME_DESK; if (!D) return;
     const on = !!H && s.bg === 'desk' && !dressing;
@@ -890,8 +891,8 @@
   function openCard(who) {
     closeSheets(true);
     const st = ai(), s = situation(), me = st.me || {};
-    card = { who, together: !!cfg.session, tab: 'state', acts: new Set(s.my.auto ? s.my.acts : (me.acts || [])), etc: s.my.auto ? '' : (me.etc || ''), memo: s.my.auto ? '' : (me.memo || ''), note: st.sion_note || '' };
-    if (card.etc) card.acts.add('etc.');
+    card = { who, together: !!cfg.session, tab: 'state', acts: new Set(s.my.auto ? s.my.acts : (me.acts || [])), etc: '', memo: '', etcPrev: s.my.auto ? '' : (me.etc || ''), memoPrev: s.my.auto ? '' : (me.memo || ''), note: st.sion_note || '' };
+    if (card.etcPrev && !s.my.auto) card.acts.add('etc.');
     drawCard();
     $('#stPop').hidden = false;
   }
@@ -980,8 +981,8 @@
         <div class="st-f col"><span>표정 (고르면 1시간 유지${fCur !== 'auto' ? ' · ' + hm(Date.parse(cfg.mjFaceAt) + FACE_HOLD) + '까지' : ''})</span>${seg('face', MJ_FACES, fCur)}</div>
         <div class="st-f col"><span class="st-fh">하는 일 (여러 개)<button type="button" class="st-mini" data-aedit>목록 고치기</button></span><div class="st-chips">${actList().map(a => `<button type="button" data-act="${esc(a)}" aria-pressed="${card.acts.has(a)}">${esc(a)}</button>`).join('')}</div>
           <p class="st-hint">${s.my.auto ? (calNow.length ? `캘린더에서 지금: ${esc(calNow.join(', '))} → 자동으로 골라 뒀어요` : '캘린더에 지금 진행 중인 일이 없어요') : '직접 고른 게 3시간 동안 먼저 보여요'} · ATracker Sleep은 숙면</p></div>
-        <label class="st-f col"${card.acts.has('etc.') ? '' : ' hidden'} id="stEtcBox"><span>etc. — 직접 쓰기 (시온이 읽고 알아서 판단해요)</span><textarea class="st-in" id="stEtc" rows="2" maxlength="200" placeholder="예: 과제 마감이라 예민함, 말 걸면 짧게 대답할 듯">${esc(card.etc)}</textarea></label>
-        <label class="st-f col"><span>메모</span><textarea class="st-in" id="stMemo" rows="2" maxlength="300">${esc(card.memo || '')}</textarea></label>
+        <label class="st-f col"${card.acts.has('etc.') ? '' : ' hidden'} id="stEtcBox"><span>etc. — 직접 쓰기 (시온이 읽고 알아서 판단해요)</span><textarea class="st-in" id="stEtc" rows="2" maxlength="200" placeholder="${esc(card.etcPrev || '예: 과제 마감이라 예민함')}"></textarea></label>
+        <label class="st-f col"><span>메모</span><textarea class="st-in" id="stMemo" rows="2" maxlength="300" placeholder="${esc(card.memoPrev || '')}"></textarea></label>
         <div class="st-seg st-with-seg"><button type="button" data-together aria-pressed="${!!card.together}">같이 하기${cfg.session ? ' · 하는 중' : ''}</button></div>
         <div class="st-btns"><button class="st-btn ghost" type="button" data-save-me data-quiet>저장</button><button class="st-btn main" type="button" data-save-me>저장♡</button></div>`;
     } else {
@@ -1124,7 +1125,7 @@
     }
     const sm = e.target.closest('[data-save-me]');
     if (sm) {
-      const acts = [...card.acts], etc = acts.includes('etc.') ? ($('#stEtc').value || '').trim() : '', memo = (($('#stMemo') || {}).value || '').trim();
+      const acts = [...card.acts], etc = acts.includes('etc.') ? (($('#stEtc').value || '').trim() || card.etcPrev || '') : '', memo = (($('#stMemo') || {}).value || '').trim();
       const tg = card.together, tAct = (card.lastAct && acts.includes(card.lastAct) && card.lastAct !== 'etc.' ? card.lastAct : acts.find(a => a !== 'etc.')) || etc;   // 같이 하기는 마지막에 고른 일로
       if (tg && tAct && (!cfg.session || cfg.session.act !== tAct)) { closeCard(); if (cfg.session) sessEnd(); return sessStart(tAct, memo); }   // 같이 하기 켜고 저장 → 시작
       if (!tg && cfg.session) { closeCard(); return sessEnd(); }
@@ -1135,7 +1136,7 @@
       P.ai.local(st => { st.me = me; });
       apply();
       const now = acts.filter(a => a !== 'etc.'), done = was.filter(a => !now.includes(a));
-      const what = (memo || ((now.concat(etc ? [etc] : []).join(' · ') || '쉬는 중') + (now.length || etc ? ' 하는 중' : ''))) + (done.length ? ` (${done.join(' · ')} 끝)` : '');
+      const what = (memo || doingTxt(now, etc) || '쉬는 중') + (done.length ? ` (${done.join(' · ')} 끝)` : '');
       const row = st => { st.me = me; st.talk = (st.talk || []).concat([{ id: 'a' + Date.now().toString(36), from: 'me', kind: 'act', text: what, at: new Date().toISOString() }]).slice(-200); };
       // '저장': 시온한테 안 알림 (대화 기록엔 남김) · '저장♡': 시온한테 알림
       if (sm.hasAttribute('data-quiet')) { if (P.ai.hasToken()) P.ai.write('Status: 민정 하는 일', row).catch(er => console.warn(er)); else P.ai.local(row); if (openSheet === 'talk') drawTalk(true); return; }
