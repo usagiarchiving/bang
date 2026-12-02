@@ -497,7 +497,7 @@
     const s = situation();
     // 원래 모습 위에 (리액션 표정이 있으면 그걸) 얹음
     const lm = window.HOME_DESK && window.HOME_DESK.on && H.chars[SI].lifeMode;
-    const deskEye = !lm ? '' : ['sleep', 'lie', 'doze'].includes(lm) ? 'sleepy' : lm === 'peek' ? 'round' : lm === 'cheer' ? 'smile' : 'half';
+    const deskEye = !lm ? '' : ['sleep', 'lie', 'doze'].includes(lm) ? 'sleepy' : lm === 'peek' || lm === 'lift' ? 'round' : lm === 'cheer' || lm === 'react' ? 'smile' : 'half';
     const si = Object.assign({}, base[SI], { eye: deskEye || (sleepyNow(s) ? 'sleepy' : MOODS[mood()].eye) }, faceTemp[SI] || {});
     si.browCol = (H.CS[SI] && H.CS[SI].eyeCol) || '#405446'; si.blushCol = '#f2b6c2';   // 시온 볼터치: 민트 몸에 어울리는 분홍
     H.face(SI, si);
@@ -596,6 +596,7 @@
     }
   });
   setInterval(() => { const D = window.HOME_DESK; if (D && D.on) D.info.startMs = Date.now() - sessMs(); }, 1000);
+  let lastLm = ''; setInterval(() => { const D = window.HOME_DESK; if (!D || !D.on || !H) return; const lm = H.chars[SI].lifeMode || ''; if (lm !== lastLm) { lastLm = lm; applyFaces(); } }, 250);   // 공부 자리: 동작 바뀌면 시온 얼굴도
   function deskSync(s) {
     const D = window.HOME_DESK; if (!D) return;
     const on = !!H && s.bg === 'desk' && !dressing;
@@ -651,6 +652,12 @@
   }
   let lastTouch = '';
   function touchSion() {
+    if (deskView() && H) {   // 책상 뷰: 미니 시온이 들렸다 내려놔지면서 직전 대사
+      const D = window.HOME_DESK; D.liftAt = H.clock ? H.clock() : null;
+      const m = siMain && siMain[1] && siMain[1] !== '…' ? siMain[1] : ((ai().sion || {}).line || '');
+      if (m) setTimeout(() => bubble(m), 1250);
+      return;
+    }
     const m = mood(), M = MOODS[m], list = ((moodCfg().touch || {})[m] || []).filter(Boolean);
     const pool = list.length ? list : TOUCH_FALLBACK;
     let line = pick(pool); if (pool.length > 1 && line === lastTouch) line = pick(pool.filter(x => x !== lastTouch));

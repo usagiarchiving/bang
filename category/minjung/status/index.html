@@ -186,7 +186,7 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
 .resrow a.key{text-decoration:none}
 @media (prefers-reduced-motion:reduce){.boot i,#garlandLights,.lights i{animation:none}.boot{transition:none}}
 </style>
-<link rel="stylesheet" href="status.css?v=0ad348da">
+<link rel="stylesheet" href="status.css?v=a437259f">
 </head>
 <body class="home-mode loading">
 <div class="app">
@@ -2475,19 +2475,38 @@ function pose(ch, t, dt, calm){
       if (kind === 'stretch') { const s2 = Math.sin(q*Math.PI); o.aL = o.aR = R + 1.9*s2; o.sq = -0.12*s2; }
       if (kind === 'sleep') { o.sq = 0.035*Math.sin(T*1.6); }
       break; }
-    case 'mini': {   // 책상 위 미니 시온: 노트북 옆에 앉아 있다 → 노트 쪽으로 아장아장 → 노트 들여다봄 → 돌아와 응원(박수) → 앉음 → 꾸벅꾸벅 졸다 깸
-      const P0 = { SIT:{dx:0,dz:0,yaw:-0.3}, NOTE:{dx:-0.22,dz:0.6,yaw:-1.0}, MID:{dx:0.12,dz:0.35,yaw:0} };
-      const SEG = [['sit',3,'SIT','SIT'],['walk',2.2,'SIT','NOTE'],['peek',3,'NOTE','NOTE'],['walk',2.2,'NOTE','MID'],['cheer',2,'MID','MID'],['walk',1.6,'MID','SIT'],['sit',2.5,'SIT','SIT'],['doze',4,'SIT','SIT'],['wake',1.2,'SIT','SIT']];
-      if (ch.lifeT0 == null) ch.lifeT0 = t; const tot = SEG.reduce((a,s) => a + s[1], 0); let u = ((t - ch.lifeT0) / (window.HOME_DESK ? window.HOME_DESK.slow : 1)) % tot, k = 0; while (u > SEG[k][1]) { u -= SEG[k][1]; k++; }
-      const [kind, d, A, Bk] = SEG[k], q = u / d, e2 = ease(q), a = P0[A], b = P0[Bk];
-      o.dx = a.dx + (b.dx - a.dx)*e2; o.dz = a.dz + (b.dz - a.dz)*e2; o.yaw = a.yaw + (b.yaw - a.yaw)*e2; ch.lifeMode = kind;
-      if (kind === 'walk') { const dir2 = Math.atan2(b.dx - a.dx, b.dz - a.dz), turn = Math.min(1, q*5)*Math.min(1, (1-q)*5); o.yaw += (dir2 - o.yaw)*turn;
-        const st = Math.abs(Math.sin(q*Math.PI*6)); o.y = 0.08*st; o.rz = 0.08*Math.sin(q*Math.PI*6); o.aL = R + 0.25*Math.sin(q*Math.PI*6); o.aR = R - 0.25*Math.sin(q*Math.PI*6); }
-      if (kind === 'sit') { o.sq = 0.08 + 0.02*Math.sin(T*1.5); o.rz = 0.03*Math.sin(T*0.7); }
-      if (kind === 'peek') { const lean = Math.sin(Math.min(1, q*3)*Math.PI/2)*(1 - Math.max(0, (q-0.8)*5)); o.rx = 0.35*lean; o.rz = 0.15*Math.sin(q*Math.PI*2)*lean; }
-      if (kind === 'cheer') { const c = Math.abs(Math.sin(T*Math.PI*4)); o.fx = -1.2; o.aL = o.aR = R - 0.55 - 0.5*(1-c); o.y = 0.15*Math.abs(Math.sin(q*Math.PI*2)); }
-      if (kind === 'doze') { o.sq = 0.08; o.rx = 0.18 + 0.12*Math.sin(T*1.2); o.rz = 0.05*Math.sin(T*0.6); }
-      if (kind === 'wake') { const s2 = Math.sin(q*Math.PI); o.aL = o.aR = R + 1.6*s2; o.sq = 0.08 - 0.12*s2; }
+    case 'mini': {   // 책상 위 미니 시온: 자유롭게 돌아다님 · 앉기 · 노트 들여다보기 · 졸기 · 여러 리액션 · 톡 치면 들렸다 내려놔짐
+      const D = window.HOME_DESK || {}, nar = W/H < 1.2;
+      const BX = nar ? [-0.28, 0.22] : [-0.5, 0.28], BZ = nar ? [-0.05, 0.5] : [-0.1, 0.72];
+      const rnd = (a, b) => a + Math.random()*(b - a);
+      let S = ch.mS;
+      const next = (from) => { const r = Math.random(), K = ['hop','spin','wave','clap','tilt','stretch'];
+        const k = r < 0.32 ? 'walk' : r < 0.5 ? 'sit' : r < 0.6 ? 'peek' : r < 0.68 ? 'doze' : 'react';
+        const to = k === 'walk' ? { dx: rnd(BX[0], BX[1]), dz: rnd(BZ[0], BZ[1]) } : k === 'peek' ? { dx: BX[0] + 0.05, dz: BZ[1] - 0.1 } : from;
+        const dur = (k === 'walk' || k === 'peek' ? Math.hypot(to.dx - from.dx, to.dz - from.dz) / 0.12 + 0.4 : k === 'sit' ? rnd(3, 6) : k === 'doze' ? rnd(5, 9) : 2.2) * (k === 'react' ? 1 : (D.slow || 1) / 2);
+        return { k: k === 'peek' ? 'walkpeek' : k, r: K[Math.floor(Math.random()*K.length)], from, to, t0: t, dur: Math.max(0.6, dur), yaw: S ? S.yaw : -0.3 }; };
+      if (!S){ S = ch.mS = { k: 'sit', from: { dx: 0, dz: 0 }, to: { dx: 0, dz: 0 }, t0: t, dur: 3, yaw: -0.3 }; }
+      let q = (t - S.t0) / S.dur;
+      if (q >= 1){ const at = S.to; S = ch.mS = S.k === 'walkpeek' ? { k: 'peek', from: at, to: at, t0: t, dur: 3, yaw: -1.0 } : next(at); q = 0; }
+      const e2 = ease(Math.min(1, q));
+      o.dx = S.from.dx + (S.to.dx - S.from.dx)*e2; o.dz = S.from.dz + (S.to.dz - S.from.dz)*e2;
+      ch.lifeMode = S.k === 'walkpeek' ? 'walk' : S.k === 'react' ? (S.r === 'clap' ? 'cheer' : 'walk') : S.k;
+      if (S.k === 'walk' || S.k === 'walkpeek'){ const dir2 = Math.atan2(S.to.dx - S.from.dx, S.to.dz - S.from.dz); S.yaw += (dir2 - S.yaw) * Math.min(1, dt*6); o.yaw = S.yaw;
+        const st = Math.abs(Math.sin(q*S.dur*Math.PI*2.4)); o.y = 0.08*st; o.rz = 0.08*Math.sin(q*S.dur*Math.PI*2.4); o.aL = R + 0.25*Math.sin(q*S.dur*Math.PI*2.4); o.aR = R - 0.25*Math.sin(q*S.dur*Math.PI*2.4); }
+      else { S.yaw += ((S.k === 'peek' ? -1.0 : -0.25) - S.yaw) * Math.min(1, dt*3); o.yaw = S.yaw; }
+      if (S.k === 'sit'){ o.sq = 0.08 + 0.02*Math.sin(T*1.5); o.rz = 0.03*Math.sin(T*0.7); }
+      if (S.k === 'peek'){ const lean = Math.sin(Math.min(1, q*3)*Math.PI/2)*(1 - Math.max(0, (q-0.8)*5)); o.rx = 0.35*lean; o.rz = 0.15*Math.sin(q*Math.PI*2)*lean; }
+      if (S.k === 'doze'){ o.sq = 0.08; o.rx = 0.18 + 0.12*Math.sin(T*1.2); o.rz = 0.05*Math.sin(T*0.6); }
+      if (S.k === 'react'){ const s2 = Math.sin(q*Math.PI);
+        if (S.r === 'hop'){ const h = (q*3)%1; o.y = 0.5*4*h*(1-h); o.sq = h < 0.12 ? 0.1 : -0.05; }
+        if (S.r === 'spin'){ o.yaw = S.yaw + Math.PI*2*ease(q); o.y = 0.3*s2; }
+        if (S.r === 'wave'){ o.aR = R + s2*(1.5 - R + 0.28*Math.sin(T*10)); o.rz = -0.12*s2; }
+        if (S.r === 'clap'){ const c = Math.abs(Math.sin(T*Math.PI*4)); o.fx = -1.2*s2; o.aL = o.aR = R - s2*(0.55 + 0.5*(1-c)); }
+        if (S.r === 'tilt'){ o.rz = 0.28*s2; }
+        if (S.r === 'stretch'){ o.aL = o.aR = R + 1.9*s2; o.sq = -0.12*s2; } }
+      // 톡: 위로 들렸다가 (발 동동) 내려놔짐
+      if (D.liftAt && t - D.liftAt < 1.3){ const lq = (t - D.liftAt)/1.3, up = Math.sin(Math.min(1, lq*1.25)*Math.PI);
+        o.y = Math.max(o.y, 2.2*up); o.aL = o.aR = R + 1.1*up; o.rz = 0.12*Math.sin(T*14)*up; o.sq = -0.06*up; ch.lifeMode = 'lift'; }
       break; }
     case 'sweep': {   // 쓸기: 빗자루로 좌우로 쓱쓱, 조금씩 옆걸음, 끝날 때마다 먼지 퐁
       const s = env(p, 0.06), w = Math.sin(p*Math.PI*4);
@@ -3242,7 +3261,7 @@ function presence(a, b){
   chars.forEach(c => { c.root.position.x = c.baseX; c.shadow.position.x = c.baseX; });
   placeCamera(); syncPanel();
 }
-window.HOME = { get yaw(){ return yaw; }, set yaw(v){ yaw = v; yawVel = 0; }, set, act, presence, chars, syncPanel, camera, scene, world, placeCamera, face: homeFace, rebuild: () => { applyBg(); applyLight(); }, reset: homeReset, get GS(){ return GS; }, get CS(){ return CS; }, resetYaw: () => { yaw = 0; yawVel = 0; } };
+window.HOME = { clock: () => clock.elapsedTime, get yaw(){ return yaw; }, set yaw(v){ yaw = v; yawVel = 0; }, set, act, presence, chars, syncPanel, camera, scene, world, placeCamera, face: homeFace, rebuild: () => { applyBg(); applyLight(); }, reset: homeReset, get GS(){ return GS; }, get CS(){ return CS; }, resetYaw: () => { yaw = 0; yawVel = 0; } };
 
 /* ================= start ================= */
 build(chars[0]); applyBg(); layoutChars(); syncPanel(); resize(); try { window.HOME_READY && window.HOME_READY(); } catch(e){ console.error(e); }
@@ -3250,5 +3269,5 @@ requestAnimationFrame(animate);
 window.HOME_BOOT_DONE = () => { $('#boot').classList.add('gone'); document.body.classList.remove('loading'); }; setTimeout(window.HOME_BOOT_DONE, 8000);
 })();
 </script>
-<script src="status.js?v=0ad348da"></script>
+<script src="status.js?v=a437259f"></script>
 </body></html>
