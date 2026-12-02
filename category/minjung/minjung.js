@@ -551,7 +551,8 @@ export function init() {
     window.__mjStatus = {
         cfg: () => clone(S().status || {}),
         // 빠른 AI 설정 (Status → 대화 메뉴 → AI 설정)
-        aiQuick: { html: cats => aiQuickHtml(cats, true), change: t => aiQuickChange(t) },
+        aiQuick: { html: cats => aiQuickHtml(cats, true), change: t => aiQuickChange(t), pick: t => modelPicked(t),
+            save: pd => { if (sionNeedToken() || !sion.cfg) return Promise.resolve(false); return bangPromptSave({ pd }).then(() => true); } },
         // Status 대화창 테마 (.ktheme · .apk) — 그림은 minjung/theme-status/ , 모양은 theme.json
         talkTheme: {
             build: f => ktBuild(f, 'minjung/theme-status/'),
@@ -1258,6 +1259,7 @@ export function init() {
                 case 'dl-back': st.dday = null; fresh(); break;
                 case 'dl-del': dailyDelete(v); break;
                 case 'sn-back': if (st.view === 'kset' && KT.saved) { mjConfirm('저장하지 않은 채팅방 설정이 있어요.\n저장하지 않고 나갈까요?', '나가기').then(ok => { if (ok) { ktCancelDraft(); st.view = 'chat'; fresh(); } }); break; }
+                    if (st.view === 'cedit' && st.ced) { mjConfirm('저장하지 않은 프사·전화 화면 설정이 있어요.\n저장하지 않고 나갈까요?', '나가기').then(ok => { if (ok) { st.ced = null; st.view = st.from === 'kset' ? 'kset' : 'contact'; fresh(); } }); break; }
                     if (st.view === 'cedit') { st.view = st.from === 'kset' ? 'kset' : 'contact'; fresh(); } else if (st.view === 'calllog') { st.view = st.logFrom === 'chat' ? 'chat' : 'contact'; fresh(); } else if (st.view && st.view !== 'chat') { st.view = 'chat'; fresh(); } else closeWin(id); break;
                 case 'sn-contact': st.view = 'contact'; fresh(); break;
                 case 'sn-menu': showPick(b, [
@@ -1287,14 +1289,24 @@ export function init() {
                         repo.commit('김민정: 시온 이름', {}, { [SION_CFG]: { fallback: {}, mutate: c => { c.contact = t; return c; } } }).catch(e => mjAlert('저장하지 못했어요.\n' + (e.message || e)));
                     })(); break;
                 case 'call-edit': st.from = st.view; st.view = 'cedit'; fresh(); break;
-                case 'ce-photo': pickFile(f => callCfgSave('call_photo', f)); break;
-                case 'ce-photo-del': callCfgSave('call_photo', null); break;
-                case 'ce-ring': pickFile(f => callCfgSave('ring_bg', f)); break;
-                case 'ce-ring-del': callCfgSave('ring_bg', null); break;
+                // 프사·전화 화면: 고르면 미리보기만 → Save 를 눌러야 저장
+                case 'ce-photo': pickFile(f => { st.ced = Object.assign(st.ced || {}, { call_photo: f, call_photo_url: URL.createObjectURL(f) }); fresh(); }); break;
+                case 'ce-photo-del': st.ced = Object.assign(st.ced || {}, { call_photo: null }); fresh(); break;
+                case 'ce-ring': pickFile(f => { st.ced = Object.assign(st.ced || {}, { ring_bg: f, ring_bg_url: URL.createObjectURL(f) }); fresh(); }); break;
+                case 'ce-ring-del': st.ced = Object.assign(st.ced || {}, { ring_bg: null }); fresh(); break;
+                case 'ce-cancel': st.ced = null; fresh(); break;
+                case 'ce-save': (async () => {
+                        const ced = st.ced; if (!ced || sionNeedToken()) return;
+                        st.ced = null; fresh();
+                        for (const k of ['call_photo', 'ring_bg']) if (ced[k] !== undefined) await callCfgSave(k, ced[k]);
+                        if (ced.call_emoji && ced.call_emoji !== (sion.cfg.call_emoji || '🐱')) {
+                            const t = ced.call_emoji; sion.cfg.call_emoji = t; fresh();
+                            await repo.commit('김민정: 시온 전화 이모티콘', {}, { [SION_CFG]: { fallback: {}, mutate: c => { c.call_emoji = t; return c; } } }).then(() => toast('저장했어요'), e => mjAlert('저장하지 못했어요.\n' + (e.message || e)));
+                        }
+                    })(); break;
                 case 'ce-emoji': (() => {
-                        const i = el.querySelector('[data-ce=emoji]'); const t = (i && i.value.trim()) || '🐱'; if (sionNeedToken()) return;
-                        sion.cfg.call_emoji = t; fresh();
-                        repo.commit('김민정: 시온 전화 이모티콘', {}, { [SION_CFG]: { fallback: {}, mutate: c => { c.call_emoji = t; return c; } } }).then(() => toast('저장했어요'), e => mjAlert('저장하지 못했어요.\n' + (e.message || e)));
+                        const i = el.querySelector('[data-ce=emoji]'); const t = (i && i.value.trim()) || '🐱';
+                        st.ced = Object.assign(st.ced || {}, { call_emoji: t }); fresh();
                     })(); break;
                 case 'call-start': startCall(); break;
                 case 'call-del': callDelete(v); break;
@@ -3475,9 +3487,16 @@ export function init() {
     }
     // 전화 프로필 편집: 이모티콘 / 사진, 걸려 올 때 배경
     function callEditView() {
-        const c = sion.cfg || {};
+        const c0 = sion.cfg || {}, ced = (wins.sion && wins.sion.st.ced) || null;
+        // 초안(저장 전)이 있으면 그걸로 보여 줌: 사진은 고른 그림 바로, 지운 건 없는 것처럼
+        const c = Object.assign({}, c0);
+        if (ced) ['call_photo', 'ring_bg'].forEach(k => { if (ced[k] === null) delete c[k]; else if (ced[k]) c[k] = ced[k + '_url']; });
+        if (ced && ced.call_emoji) c.call_emoji = ced.call_emoji;
+        const av = ced && ced.call_photo ? `<img src="${ced.call_photo_url}" alt="">` : ced && ced.call_photo === null ? (KT.profileUrl ? `<img src="${KT.profileUrl}" alt="">` : `<span class="kk-emoji">${esc(c.call_emoji || '🐱')}</span>`) : kkAvatar();
+        const ring = ced && ced.ring_bg ? `<img src="${ced.ring_bg_url}" alt="">` : c.ring_bg ? imgTag(c.ring_bg, '') : '<span>기본 배경</span>';
         return `<div class="kk-set">
-            <div class="kk-contact"><div class="kk-bigav">${kkAvatar()}</div></div>
+            ${ced ? `<div class="kk-savebar"><span>바꾼 게 있어요</span><button class="mj-btn ghost" data-act="ce-cancel">Cancel</button><button class="mj-btn" data-act="ce-save">Save</button></div>` : ''}
+            <div class="kk-contact"><div class="kk-bigav">${av}</div></div>
             <div class="kk-sec">프사</div>
             <div class="kk-card">
                 <label class="kk-opt"><span>이모티콘</span><input class="kk-emo" data-ce="emoji" value="${esc(c.call_emoji || '🐱')}" maxlength="4"></label>
@@ -3485,7 +3504,7 @@ export function init() {
             </div>
             <div class="kk-sec">전화 올 때 배경</div>
             <div class="kk-card">
-                <div class="kk-ringprev">${c.ring_bg ? imgTag(c.ring_bg, '') : '<span>기본 배경</span>'}</div>
+                <div class="kk-ringprev">${ring}</div>
                 <div class="kk-btns"><button class="mj-btn" data-act="ce-ring">${c.ring_bg ? '배경 바꾸기' : '배경 넣기'}</button>${c.ring_bg ? '<button class="mj-btn ghost" data-act="ce-ring-del">배경 빼기</button>' : ''}</div>
             </div>
         </div>`;

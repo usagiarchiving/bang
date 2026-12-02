@@ -1015,7 +1015,9 @@
     }
     if (card.kind === 'ai') {
       el.innerHTML = head('AI', 'Status · 시온') + (P && P.aiQuick ? `<div class="st-qai">${P.aiQuick.html(['status'])}</div>
-        <p class="st-hint">고르면 바로 저장돼요 · 나머지는 BANG → AI</p>` : '<p class="st-hint">김민정 화면에서 열어야 바꿀 수 있어요.</p>');
+        <p class="st-hint">${card.pd && Object.keys(card.pd).length ? '저장을 눌러야 바뀌어요' : '나머지는 BANG → AI'}</p>
+        <div class="st-btns"><button class="st-btn ghost" type="button" data-x>취소</button><button class="st-btn main" type="button" data-aisave${card.pd && Object.keys(card.pd).length ? '' : ' disabled'}>저장</button></div>` : '<p class="st-hint">김민정 화면에서 열어야 바꿀 수 있어요.</p>');
+      if (card.pd) Object.entries(card.pd).forEach(([k, v]) => { const sel = el.querySelector(k[0] === '#' ? `[data-qm="${k.slice(1)}"]` : `[data-qai="${k.slice(1)}"]`); if (sel) { if (![...sel.options].some(o => o.value === v)) sel.add(new Option(v + ' (직접)', v), sel.options.length - 1); sel.value = v; } });
       return;
     }
     if (card.kind === 'tedit') {
@@ -1031,11 +1033,14 @@
       return;
     }
     if (card.kind === 'frame') {
-      const p = ((cfg.frames || {})[frameRoom()] || [])[card.i];
+      const p0 = ((cfg.frames || {})[frameRoom()] || [])[card.i], dr = card.fdraft;   // dr: undefined = 그대로 · null = 기본으로 · { file, url } = 새 사진
+      const src = dr ? dr.url : dr === null ? '' : p0 ? P.img(p0) : '';
       el.innerHTML = head(card.i === 2 && H.GS.bg === 'study' ? '모니터' : '액자 ' + (card.i + 1), (BG.find(b => b[0] === H.GS.bg) || [0, ''])[1]) + `
         ${card.err ? `<p class="st-hint" style="color:#d77f9c">${esc(card.err)}</p>` : ''}
-        <div class="st-photo">${card.busy ? '<p class="st-wait">올리는 중…</p>' : p ? `<img src="${esc(P.img(p))}" alt="">` : '<p class="st-wait">아직 사진이 없어요</p>'}</div>
-        <div class="st-btns">${p ? '<button class="st-btn ghost" type="button" data-fdel>기본으로</button>' : ''}<button class="st-btn main" type="button" data-fpick${card.busy ? ' disabled' : ''}>${p ? '사진 바꾸기' : '사진 넣기'}</button></div>`;
+        <div class="st-photo">${card.busy ? '<p class="st-wait">올리는 중…</p>' : src ? `<img src="${esc(src)}" alt="">` : '<p class="st-wait">' + (dr === null ? '기본으로 돌아가요' : '아직 사진이 없어요') + '</p>'}</div>
+        ${dr !== undefined ? '<p class="st-hint">저장을 눌러야 바뀌어요</p>' : ''}
+        <div class="st-btns">${src ? '<button class="st-btn ghost" type="button" data-fdel>기본으로</button>' : ''}<button class="st-btn ghost" type="button" data-fpick${card.busy ? ' disabled' : ''}>${src ? '사진 바꾸기' : '사진 넣기'}</button>
+          <button class="st-btn main" type="button" data-fsave${dr === undefined || card.busy ? ' disabled' : ''}>저장</button></div>`;
     }
   }
   function seg(k, opts, cur) {
@@ -1091,6 +1096,12 @@
   $('#stPop').addEventListener('click', async e => {
     if (e.target.id === 'stPop' || e.target.closest('[data-x]')) return closeCard();
     if (!card) return;
+    if (card.kind === 'ai' && e.target.closest('[data-aisave]')) {
+      const pd = card.pd; if (!pd || !P || !P.aiQuick) return;
+      closeCard();
+      P.aiQuick.save(pd).then(ok => say('', ok ? 'AI 설정을 저장했어요.' : 'AI 설정을 저장하지 못했어요.', -1), () => say('', 'AI 설정을 저장하지 못했어요.', -1));
+      return;
+    }
     if (card.kind === 'tset') {
       const d = card.draft; if (!d || card.busy) return;
       const b = e.target.closest('[data-tset]');
@@ -1210,23 +1221,23 @@
         const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
         inp.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
         document.body.appendChild(inp);   // 아이폰은 화면에 붙은 칸이어야 고른 사진이 들어옴
-        const room = frameRoom(), i = card.i;
-        inp.onchange = async () => {
+        inp.onchange = () => {
           const f = inp.files && inp.files[0]; inp.remove();
-          if (!f || !P || !P.setFrame) return;
-          if (card) { card.busy = true; card.err = ''; drawExtra(); }
-          let path = null, err = '';
-          try { path = await P.setFrame(room, i, f); if (!path) err = 'GitHub 토큰이 있어야 사진을 저장할 수 있어요.'; } catch (er) { console.error(er); err = '사진을 올리지 못했어요. ' + (er && er.message || ''); }
-          if (path) setFrameLocal(room, i, path);
-          if (card) { card.busy = false; card.err = err; drawExtra(); }
-          applyFrames(true);
+          if (!f || !card || card.kind !== 'frame') return;
+          card.fdraft = { file: f, url: URL.createObjectURL(f) }; card.err = ''; drawExtra();   // 미리보기만 → 저장
         };
         inp.click();
       }
-      if (e.target.closest('[data-fdel]')) {
+      if (e.target.closest('[data-fdel]')) { card.fdraft = null; card.err = ''; return drawExtra(); }
+      if (e.target.closest('[data-fsave]')) {
+        const dr = card.fdraft; if (dr === undefined || !P || !P.setFrame) return;
         const room = frameRoom(), i = card.i;
-        if (P && P.setFrame) { await P.setFrame(room, i, null); setFrameLocal(room, i, null); }
-        closeCard(); applyFrames(true);
+        card.busy = true; card.err = ''; drawExtra();
+        let path = null, err = '';
+        try { path = await P.setFrame(room, i, dr ? dr.file : null); if (dr && !path) err = 'GitHub 토큰이 있어야 사진을 저장할 수 있어요.'; } catch (er) { console.error(er); err = '사진을 저장하지 못했어요. ' + (er && er.message || ''); }
+        if (!err) setFrameLocal(room, i, path);
+        applyFrames(true);
+        if (err) { if (card) { card.busy = false; card.err = err; drawExtra(); } } else closeCard();
       }
       return;
     }
@@ -1297,11 +1308,11 @@
     }
   });
   $('#stPop').addEventListener('change', e => {
-    if (card && card.kind === 'ai' && e.target.matches('[data-qai], [data-qm]') && P && P.aiQuick) {
-      const hint = () => $('#stCard .st-hint'), set = t => { const h = hint(); if (h && card && card.kind === 'ai') h.textContent = t; };
-      set('저장하는 중…');
-      P.aiQuick.change(e.target).then(ok => set(ok ? '저장했어요 ♡' : '저장하지 못했어요'), () => set('저장하지 못했어요'));
-      return;
+    if (card && card.kind === 'ai' && e.target.matches('[data-qai], [data-qm]') && P && P.aiQuick) {   // 고르면 초안에만 → 저장
+      const t = e.target, v = t.dataset.qm != null ? P.aiQuick.pick(t) : t.value;
+      if (t.dataset.qm != null && !v) return;
+      card.pd = Object.assign(card.pd || {}, { [(t.dataset.qm != null ? '#' + t.dataset.qm : '%' + t.dataset.qai)]: v });
+      drawExtra(); return;
     }
     if (card && card.who === MJ && card.aedit && e.target.dataset.ai != null) {
       const list = card.adraft, i = +e.target.dataset.ai, v = e.target.value.trim(), old = list[i].v;
@@ -1418,34 +1429,42 @@
     const box = document.createElement('section');
     box.className = 'st-inter';
     SHEETS.play.querySelector('.hm-sheet-h').after(box);
+    // 고르면 초안(playDraft)에만 → '저장'을 눌러야 반영 (닫으면 그대로)
+    const cur = k => playDraft && k in playDraft ? playDraft[k] : cfg[k];
     const draw = () => {
-      const [a, b] = gapOf(), on = cfg.autoReact !== false;
+      const [a, b] = playDraft && playDraft.reactGap ? playDraft.reactGap : gapOf(), on = cur('autoReact') !== false;
+      const c = { reactFirst: cur('reactFirst'), reactChain: cur('reactChain'), reactTag: cur('reactTag') };
       box.innerHTML = `<p class="hm-h">상호작용</p>
         <div class="hm-row"><span>자동</span><div>${chips('autoReact', [['on', '켜기'], ['off', '끄기']], on ? 'on' : 'off')}</div></div>
-        <div class="hm-row"><span>먼저</span><div>${chips('reactFirst', [['rand', '랜덤'], ['si', '시온'], ['mj', '민정']], cfg.reactFirst || 'rand')}</div></div>
-        <div class="hm-row"><span>받아치기</span><div>${chips('reactChain', [['on', '세 번 (시온→민정→시온)'], ['off', '두 번']], cfg.reactChain === false ? 'off' : 'on')}</div></div>
-        <div class="hm-row"><span>태그</span><div>${chips('reactTag', [['off', '숨기기'], ['on', '보이기']], cfg.reactTag ? 'on' : 'off')}</div></div>
+        <div class="hm-row"><span>먼저</span><div>${chips('reactFirst', [['rand', '랜덤'], ['si', '시온'], ['mj', '민정']], c.reactFirst || 'rand')}</div></div>
+        <div class="hm-row"><span>받아치기</span><div>${chips('reactChain', [['on', '세 번 (시온→민정→시온)'], ['off', '두 번']], c.reactChain === false ? 'off' : 'on')}</div></div>
+        <div class="hm-row"><span>태그</span><div>${chips('reactTag', [['off', '숨기기'], ['on', '보이기']], c.reactTag ? 'on' : 'off')}</div></div>
         <div class="hm-row"><span>간격</span><div class="st-gap"><input type="number" inputmode="numeric" min="10" max="600" step="5" data-gap="0" value="${a}"><i>~</i><input type="number" inputmode="numeric" min="10" max="600" step="5" data-gap="1" value="${b}"><i>초</i></div></div>
-        <div class="hm-row"><span></span><div><button type="button" class="st-btn main st-try" data-try>지금 해 보기</button></div></div>`;
+        <div class="hm-row"><span></span><div><button type="button" class="st-btn main st-try" data-try>지금 해 보기</button></div></div>
+        ${playDraft ? `<div class="st-btns"><button type="button" class="st-btn ghost" data-pcancel>취소</button><button type="button" class="st-btn main" data-psave>저장</button></div>` : ''}`;
     };
+    drawPlay = draw;
     draw();
     box.addEventListener('click', e => {
+      if (e.target.closest('[data-pcancel]')) { playDraft = null; return draw(); }
+      if (e.target.closest('[data-psave]')) { if (playDraft) { setCfg(playDraft, 'Status: 상호작용 설정'); playDraft = null; idleLoop(); } return draw(); }
       if (e.target.closest('[data-try]')) { const keep = cfg.autoReact; cfg.autoReact = true; const o = openSheet; openSheet = null; idleLoop(); openSheet = o; cfg.autoReact = keep; return; }
       const c = e.target.closest('.hm-chips button'); if (!c) return;
       const k = c.closest('[data-k]').dataset.k, v = c.dataset.v;
-      if (k === 'autoReact') setCfg({ autoReact: v === 'off' ? false : undefined }, 'Status: 자동 리액션 ' + c.textContent);
-      if (k === 'reactFirst') setCfg({ reactFirst: v === 'rand' ? undefined : v }, 'Status: 리액션 먼저 ' + c.textContent);
-      if (k === 'reactChain') setCfg({ reactChain: v === 'off' ? false : undefined }, 'Status: 받아치기 ' + c.textContent);
-      if (k === 'reactTag') setCfg({ reactTag: v === 'on' ? true : undefined }, 'Status: 리액션 태그 ' + c.textContent);
+      playDraft = playDraft || {};
+      if (k === 'autoReact') playDraft.autoReact = v === 'off' ? false : undefined;
+      if (k === 'reactFirst') playDraft.reactFirst = v === 'rand' ? undefined : v;
+      if (k === 'reactChain') playDraft.reactChain = v === 'off' ? false : undefined;
+      if (k === 'reactTag') playDraft.reactTag = v === 'on' ? true : undefined;
       draw();
     });
     box.addEventListener('change', e => {
       if (!e.target.dataset.gap) return;
-      const g = gapOf().slice(), i = +e.target.dataset.gap; let v = Math.round(+e.target.value);
+      const g = (playDraft && playDraft.reactGap ? playDraft.reactGap : gapOf()).slice(), i = +e.target.dataset.gap; let v = Math.round(+e.target.value);
       if (!(v >= 10)) v = GAP_DEF[i]; v = Math.min(600, v); g[i] = v;
       if (g[0] > g[1]) { if (i === 0) g[1] = g[0]; else g[0] = g[1]; }
-      setCfg({ reactGap: g[0] === GAP_DEF[0] && g[1] === GAP_DEF[1] ? undefined : g }, 'Status: 상호작용 간격 ' + g.join('~') + '초');
-      draw(); idleLoop();
+      playDraft = Object.assign(playDraft || {}, { reactGap: g[0] === GAP_DEF[0] && g[1] === GAP_DEF[1] ? undefined : g });
+      draw();
     });
   }
   if (SHEETS.dress) {
@@ -1477,7 +1496,9 @@
     document.querySelectorAll('.hm-side button').forEach(b => b.classList.toggle('on', b.dataset.open === id));
     placeDialog();
   }
+  let playDraft = null, drawPlay = null;   // 놀이 → 상호작용: 저장 전 초안
   function closeSheets(quiet) {
+    if (playDraft) { playDraft = null; if (drawPlay) drawPlay(); }
     Object.values(SHEETS).forEach(el => el && el.classList.remove('open'));
     document.body.classList.remove('sheet-open');
     document.querySelectorAll('.hm-side button').forEach(b => b.classList.remove('on'));
