@@ -798,3 +798,13 @@ body.st-deskview-on .hm-bottom { display: none !important; }
 
 /* 공부 자리: 두 손가락 줌이 화면 확대로 안 가게 */
 body.st-desk-on #gl, body.st-desk-on .stage { touch-action: none; }
+
+/* 하는 일 칩: 카테고리 색 (ATracker 참고) · 같은 색끼리 한 줄 */
+.st-achips { display: flex; flex-direction: column; gap: 5px; }
+.st-agroup { display: flex; flex-wrap: wrap; gap: 5px; }
+.st-achips button { --ac: #9aa3ad; border-color: color-mix(in srgb, var(--ac) 55%, #fff) !important; color: color-mix(in srgb, var(--ac) 80%, #3a2f33) !important; background: #fff !important; text-shadow: none !important; }
+.st-achips button[aria-pressed="true"] { background: var(--ac) !important; border-color: var(--ac) !important; color: #fff !important; }
+.st-achips .ac-sleep { --ac: #4b4f8f; } .st-achips .ac-study { --ac: #d9534f; } .st-achips .ac-work { --ac: #8e99a6; }
+.st-achips .ac-mind { --ac: #6aae5c; } .st-achips .ac-body { --ac: #4a7fc1; } .st-achips .ac-life { --ac: #e0b628; }
+.st-achips .ac-fun { --ac: #e58fb0; } .st-achips .ac-etc { --ac: #a39aa0; }
+.st-achips .ac-work { --ac: #34407a; } .st-achips .ac-sleep { --ac: #5b4a86; } .st-achips .ac-etc { --ac: #9aa0a6; }
