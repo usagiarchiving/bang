@@ -921,9 +921,19 @@ body.st-desk-on #gl, body.st-desk-on .stage { touch-action: none; }
 .st-pick.st-talk-pick button { font-size: 13px; padding: 8px 14px; -webkit-font-smoothing: antialiased; }
 
 /* 테마를 쓸 때 입력창: 카톡처럼 (메시지 창과 같은 모양) — 하얀 알약 안에 [* 동그라미] 글 칸 [보내기 동그라미] */
-.hm-talk.kt.custom .st-talk-in { align-items: center; gap: 0; margin: 0 -4px 10px; padding: 6px; border: 0; border-radius: 26px; background: rgba(255, 255, 255, .94); box-shadow: 0 2px 14px rgba(0, 0, 0, .1); }
+.hm-talk.kt.custom .st-talk-in { align-items: center; gap: 0; margin: 0 -4px 10px; padding: 6px; border: 0; border-radius: 26px; background: var(--kt-input, #fff); box-shadow: 0 2px 14px rgba(0, 0, 0, .1); }
 .hm-talk.kt.custom .st-talk-in textarea { order: 1; flex: 1; min-height: 36px; padding: 8px 8px 8px 10px; border: 0; border-radius: 0; background: transparent; color: var(--kt-in-fg, #3a3235); outline: none; box-shadow: none; }
-.hm-talk.kt.custom .st-act-btn { order: 0; flex: none; width: 36px !important; height: 36px; border-radius: 50%; background: rgba(0, 0, 0, .04) !important; color: var(--kt-btn-fg, #3a3235) !important; font-size: 20px; line-height: 36px; padding: 0; display: grid; place-items: center; }
+.hm-talk.kt.custom .st-act-btn { order: 0; flex: none; width: 36px !important; height: 36px; border-radius: 50%; background: var(--kt-btn, rgba(0, 0, 0, .05)) !important; color: var(--kt-btn-fg, #3a3235) !important; font-size: 22px; font-weight: 700; line-height: 1; padding: 0; display: grid; place-items: center; }
 .hm-talk.kt.custom .st-talk-in .st-send { order: 2; flex: none; width: 36px; height: 36px; margin-left: 6px; padding: 0; border: 0; border-radius: 50%; background: var(--kt-sbtn, #f3b3c5); color: var(--kt-sbtn-fg, #fff); box-shadow: none; text-shadow: none; }
 .hm-talk.kt.custom .st-talk-in .st-send svg { width: 16px; height: 16px; }
 @media (min-width: 760px) { .hm-talk.kt.custom .st-talk-in { margin-bottom: 12px; } }
+
+/* 대화 전체화면: 메시지 창처럼 화면 가득 (방은 뒤에 그대로) */
+.hm-talk.hm-sit.full.open { position: fixed; inset: 0; top: 0; left: 0; right: 0; bottom: 0; width: auto; max-width: none; height: auto; max-height: none; margin: 0; border-radius: 0; border: 0; box-shadow: none; transform: none; z-index: 45; padding-top: env(safe-area-inset-top); }
+.hm-talk.hm-sit.full.open .st-talk-list { flex: 1; max-height: none; }
+body.talk-full .hm-side, body.talk-full .hm-top, body.talk-full .hm-bottom, body.talk-full .st-status, body.talk-full .st-loc { visibility: hidden; }
+
+/* 날짜 줄 · 시간: 테마 색을 따라감 · 날짜 글자색을 직접 고르면 그게 먼저 */
+.hm-talk.kt.custom .st-talk-day { color: var(--kt-day-fg, #897164); }
+.hm-talk.kt.custom .st-talk-t, .hm-talk.kt.custom .st-talk-act span { color: var(--kt-time-fg, #a58a7c); }
+.hm-talk.day-c .st-talk-day { color: var(--day-fg) !important; }

@@ -1148,3 +1148,7 @@ html.mj-status-open, html.mj-status-open body { overflow: hidden; }
 .kk-sec em { font-style: normal; font-size: 11px; color: #e0708f; }
 .kk-savebar { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; padding: 10px 12px; border-radius: 12px; background: var(--mj-card); border: 1px solid #e0708f; box-shadow: 0 4px 14px rgba(0,0,0,.08); }
 .kk-savebar span { flex: 1; font-size: 13px; color: #e0708f; font-weight: 600; }
+
+/* 테마 입력창: 카톡 테마의 입력창 배경·글자색 그대로 */
+.mj-win-sion.kk-themed .kk-bar { background: var(--kk-input, #fff) !important; }
+.mj-win-sion.kk-themed .kk-bar .sn-field textarea { color: var(--kk-input-fg, #3a3235); }

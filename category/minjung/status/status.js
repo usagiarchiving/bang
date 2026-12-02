@@ -506,7 +506,7 @@
   // 대화창은 위쪽 끝이 캐릭터 발밑까지 (폰)
   function placeTalk() {
     const box = SHEETS.talk; if (!box) return;
-    if (openSheet !== 'talk' || innerWidth >= 760 || !H || !v3) { box.style.height = ''; return; }
+    if (openSheet !== 'talk' || innerWidth >= 760 || !H || !v3 || talkFull) { box.style.height = ''; return; }   // 전체화면이면 높이 그대로 (화면 가득)
     const r = gl.getBoundingClientRect(); let y = 0;
     H.chars.forEach(c => { if (!c.root.visible) return; c.root.getWorldPosition(v3); v3.y = 0; v3.project(H.camera); y = Math.max(y, r.top + (1 - v3.y) / 2 * r.height); });
     if (y) box.style.height = Math.round(innerHeight - Math.max(y + 8, 90)) + 'px';
@@ -1005,6 +1005,8 @@
         <div class="st-f col"><span>🐱🐰 행동 줄</span>${segB('act', [['true', '보이기'], ['false', '숨기기']])}</div>
         <div class="st-f col"><span>테마</span>${segB('theme', [['msg', '메시지와 같게'], ['mint', '민트초코'], ['own', '따로 넣기']].map(x => x))}
           ${themeMode(o, d.theme) === 'own' ? `<div class="st-seg"><button type="button" data-tth="file">${card.busy ? '읽는 중…' : d.theme && d.theme.bubbles ? '바꾸기 · ' + esc(d.theme.name || '카톡 테마') : '테마 파일 넣기'}</button>${d.theme && d.theme.bubbles ? '<button type="button" data-tth="reset">빼기</button>' : ''}</div>` : ''}</div>
+        <div class="st-f col"><span>날짜 글자색 (자동 = 테마 색)</span>
+          <div class="st-actc"><label class="st-acol"><i>날짜</i><input type="color" data-dc value="${o.dayColor || '#897164'}"><button type="button" data-dcauto aria-pressed="${!o.dayColor}">자동</button></label></div></div>
         <div class="st-f col"><span>🐱🐰 행동 줄 색 (안쪽만 고르면 테두리·글자는 자동)</span>
           ${[['si', '시온'], ['mj', '민정']].map(([w, l]) => { const c = actColors(o, w) || Object.assign({ bg: ACT_DEF[w], bdAuto: true, fgAuto: true }, actAuto(ACT_DEF[w]));
             const one = (k, lab, auto) => `<label class="st-acol"><i>${lab}</i><input type="color" data-ac="${w}.${k}" value="${c[k]}">${k === 'bg' ? '' : `<button type="button" data-acauto="${w}.${k}" aria-pressed="${auto}">자동</button>`}</label>`;
@@ -1116,6 +1118,7 @@
       if (b) { const k = b.dataset.tset; d.opt = Object.assign({}, d.opt, { [k]: b.dataset.v === 'true' ? true : b.dataset.v === 'false' ? false : b.dataset.v }); d.dirty = true; return drawExtra(); }
       // 예전 테마 그림 지우기 (저장 안 한 그림이면 그냥 빼기)
       const dropOld = () => { if (!d.theme) return; [].concat(Object.values(d.theme.bubbles || {}).map(x => x && x.path), Object.values(d.theme.img || {})).filter(Boolean).forEach(p => { if (typeof d.files[p] === 'string') delete d.files[p]; else d.files[p] = null; }); };
+      if (e.target.closest('[data-dcauto]')) { const o2 = Object.assign({}, d.opt); if (o2.dayColor) delete o2.dayColor; else o2.dayColor = '#897164'; d.opt = o2; d.dirty = true; return drawExtra(); }
       const aa = e.target.closest('[data-acauto]'), ar = e.target.closest('[data-acreset]');
       if (aa || ar) {
         const [w, k] = (aa ? aa.dataset.acauto : ar.dataset.acreset + '.').split('.'), ac = Object.assign({}, d.opt.actColor || {});
@@ -1324,6 +1327,13 @@
   });
   // 행동 줄 색 고르기: 움직이는 동안은 미리보기만, 다 고르면 초안에 넣고 다시 그림 (자동 칸은 손대면 수동으로)
   const acSet = (t, redraw) => {
+    if (card && card.kind === 'tset' && card.draft && t.dataset.dc != null) {   // 날짜 글자색: 다시 그리지 않고 미리보기만
+      const d = card.draft; d.opt = Object.assign({}, d.opt, { dayColor: t.value }); d.dirty = true;
+      const c0 = $('#stCard'), pv = c0.querySelector('.st-tprev'); if (pv) lookOn(pv, d.opt, effTheme(d.opt, d.theme));
+      const b = c0.querySelector('[data-dcauto]'); if (b) b.setAttribute('aria-pressed', 'false');
+      const sv = c0.querySelector('[data-tsave]'); if (sv) sv.disabled = false;
+      return true;
+    }
     if (!card || card.kind !== 'tset' || !card.draft || !t.dataset.ac) return false;
     const d = card.draft, [w, k] = t.dataset.ac.split('.'), ac = Object.assign({}, d.opt.actColor || {});
     ac[w] = Object.assign({ bg: ACT_DEF[w] }, ac[w] || {}, { [k]: t.value });
@@ -1531,6 +1541,7 @@
     placeDialog();
   }
   function closeSheets(quiet) {
+    document.body.classList.remove('talk-full');
     if (playDraft) { playDraft = null; if (drawPlay) drawPlay(); }
     Object.values(SHEETS).forEach(el => el && el.classList.remove('open'));
     document.body.classList.remove('sheet-open');
@@ -1557,6 +1568,16 @@
     const ta = SHEETS.talk.querySelector('textarea') || SHEETS.talk;
     box.style.fontFamily = getComputedStyle(ta).fontFamily; box.classList.add('st-talk-pick');
   }
+  // 대화 전체화면 (메시지 창처럼 화면 가득) · 이 기기에서 기억
+  let talkFull = false;
+  try { talkFull = localStorage.getItem('st-talk-full') === '1'; } catch (e) {}
+  function setTalkFull(on) {
+    talkFull = !!on; try { localStorage.setItem('st-talk-full', talkFull ? '1' : '0'); } catch (e) {}
+    if (SHEETS.talk) SHEETS.talk.classList.toggle('full', talkFull);
+    if (typeof placeTalk === 'function') placeTalk();
+    document.body.classList.toggle('talk-full', talkFull && openSheet === 'talk');
+    if (openSheet === 'talk') drawTalk(true);
+  }
   let talkQ = null, talkFav = false;   // 검색어 (null = 검색 안 함) · 하트 모아 보기
   // 채팅방 설정 (Status 설정 cfg.talk): 글꼴 · 글씨 크기 · 프사 · 행동 줄 보이기
   const TALK_DEF = { font: 'pretendard', size: 'm', pic: true, name: true, act: true };
@@ -1568,6 +1589,7 @@
     ['s', 'm', 'l'].forEach(z => el.classList.toggle('tz-' + z, o.size === z));
     el.classList.toggle('show-pic', !!o.pic); el.classList.toggle('show-name', !!o.name); el.classList.toggle('no-act', !o.act);
     if (mine) fontOn(th.font.path);
+    el.classList.toggle('day-c', !!o.dayColor); if (o.dayColor) el.style.setProperty('--day-fg', o.dayColor);   // 날짜 글자색 (직접 고른 것)
     ['si', 'mj'].forEach(w => { const c = actColors(o, w); el.classList.toggle('act-' + w, !!c);
       if (c) { el.style.setProperty('--act-' + w + '-bg', c.bg); el.style.setProperty('--act-' + w + '-bd', c.bd); el.style.setProperty('--act-' + w + '-fg', c.fg); } });
     themeOn(el, th);
@@ -1621,7 +1643,7 @@
     el.classList.toggle('custom', !!(th && th.bubbles));
     const st = el.style;
     TH_VARS.forEach(k => ['', '-pad', '-mw', '-mh', '-lift'].forEach(x => st.removeProperty('--kt-' + k + x)));
-    ['--kt-bg', '--kt-bgc', '--kt-send-fg', '--kt-recv-fg', '--kt-head-fg', '--kt-input', '--kt-sbtn', '--kt-sbtn-fg', '--kt-act-bd', '--kt-act-fg', '--kt-btn-fg', '--kt-in-fg'].forEach(v => st.removeProperty(v));
+    ['--kt-bg', '--kt-bgc', '--kt-send-fg', '--kt-recv-fg', '--kt-head-fg', '--kt-input', '--kt-sbtn', '--kt-sbtn-fg', '--kt-act-bd', '--kt-act-fg', '--kt-btn-fg', '--kt-in-fg', '--kt-btn', '--kt-day-fg', '--kt-time-fg'].forEach(v => st.removeProperty(v));
     if (!th || !th.bubbles) return;
     const paths = [].concat(Object.values(th.bubbles).map(b => b && b.path), Object.values(th.img || {})).filter(Boolean);
     const miss = paths.filter(p => !themeUrl[p]);
@@ -1644,16 +1666,20 @@
     if (c.head) st.setProperty('--kt-head-fg', c.head);   // 위 이름·버튼 글자색 (메시지처럼)
     // 행동 줄: 안쪽(핑크·민트)은 그대로, 테두리·글자는 테마 글자색에 맞춤 (글자 = 테마색 · 테두리 = 그보다 옅게)
     const tone = /^#[0-9a-f]{6}$/i.test(c.head || '') ? c.head : /^#[0-9a-f]{6}$/i.test(c.sub || '') ? c.sub : '';
-    if (tone) { const [h, sa, l] = hex2hsl(tone); st.setProperty('--kt-act-fg', hsl2hex(h, sa, Math.min(l, 45))); st.setProperty('--kt-act-bd', hsl2hex(h, Math.max(sa, 15), Math.min(80, Math.max(l, 30) + 25))); }
+    if (tone) { const [h, sa, l] = hex2hsl(tone); st.setProperty('--kt-act-fg', hsl2hex(h, sa, Math.min(l, 45))); st.setProperty('--kt-act-bd', hsl2hex(h, Math.max(sa, 15), Math.min(80, Math.max(l, 30) + 25)));
+      st.setProperty('--kt-day-fg', hsl2hex(h, sa, Math.min(l, 45))); st.setProperty('--kt-time-fg', hsl2hex(h, Math.max(sa - 10, 0), Math.min(70, Math.max(l, 30) + 22))); }   // 날짜 줄 · 시간도 테마 색
     if (c.input) st.setProperty('--kt-input', c.input);
     if (c.sendBtn) { st.setProperty('--kt-sbtn', c.sendBtn); st.setProperty('--kt-sbtn-fg', c.sendBtnFg || '#fff'); }
-    if (c.btnFg && /^#?[0-9a-f]{6}$/i.test(c.btnFg)) st.setProperty('--kt-btn-fg', c.btnFg[0] === '#' ? c.btnFg : '#' + c.btnFg);   // 입력창 왼쪽 버튼 색
-    st.setProperty('--kt-in-fg', c.head || c.recvText || '#3a3235');
+    // 입력창: 메시지 창과 같은 카톡 테마 입력창 색 (배경 · 글자 · * 버튼 · 보내기)
+    const ic = P && P.inputColors ? P.inputColors(c) : { input: c.input || '#fff', text: c.head || '#3a3235', btn: 'rgba(0,0,0,.05)', btnFg: c.btnFg || c.head || '#3a3235', send: c.sendBtn || '#f3b3c5', sendFg: c.sendBtnFg || '#fff' };
+    st.setProperty('--kt-input', ic.input); st.setProperty('--kt-in-fg', ic.text); st.setProperty('--kt-btn', ic.btn); st.setProperty('--kt-btn-fg', ic.btnFg);
+    st.setProperty('--kt-sbtn', ic.send); st.setProperty('--kt-sbtn-fg', ic.sendFg);
   }
   if (P && P.talkTheme) Promise.resolve().then(() => P.talkTheme.load()).then(th => { talkTheme = th && (th.bubbles || th.font) ? th : null; talkLook(); }).catch(er => console.warn('talk theme', er));
   // 대화 메뉴 (오른쪽 위 ⋮): AI 설정 · 여러 개 골라서 지우기
   function talkHeadMenu(btn) {
     const items = [
+      [talkFull ? '전체화면 끄기' : '전체화면', () => setTalkFull(!talkFull)],
       ['검색', () => { talkQ = talkQ == null ? '' : null; talkFav = false; talkSel = null; drawTalk(); const i = SHEETS.talk.querySelector('.st-talk-find input'); if (i) i.focus(); }],
       [talkFav ? '하트 모아 보기 닫기' : '♥ 하트 모아 보기', () => { talkFav = !talkFav; talkQ = null; talkSel = null; drawTalk(true); }],
       [talkSel ? '삭제 그만' : '메시지 삭제', () => { talkSel = talkSel ? null : new Set(); talkQ = null; talkFav = false; drawTalk(); }],
@@ -1736,6 +1762,7 @@
     });
     nl.addEventListener('dblclick', e => e.preventDefault());
     }
+    box.classList.toggle('full', talkFull); document.body.classList.toggle('talk-full', talkFull);
     const nl = box.querySelector('.st-talk-list'), sb = box.querySelector('.st-talk-selbar');
     nl.innerHTML = items;
     nl.classList.toggle('selecting', !!talkSel);

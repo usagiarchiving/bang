@@ -562,6 +562,7 @@ export function init() {
         },
         // 메시지 채팅방 테마 (Status 대화창 '메시지와 같게')
         msgTheme: () => KT.data && KT.data.bubbles ? JSON.parse(JSON.stringify(KT.data)) : null,
+        inputColors: c => ktInputColors(c),
         // 시온 프사·이름 (메시지·전화와 같은 것) · 대화에서도 바꿀 수 있게
         sionProfile: {
             get: () => ({ photo: sion.cfg && sion.cfg.call_photo || '', emoji: (sion.cfg && sion.cfg.call_emoji) || '🐱', name: contact() }),
@@ -3257,7 +3258,7 @@ export function init() {
             return null;
         };
         const g = (blk, k) => (css[blk] || {})[k];
-        const col = (blk, k) => { const v = g(blk, k); return v && /^#[0-9a-f]{3,8}$/i.test(v) ? v : null; };
+        const col = (blk, k) => { let v = g(blk, k); if (v && /^[0-9a-f]{6}$/i.test(v)) v = '#' + v; return v && /^#[0-9a-f]{3,8}$/i.test(v) ? v : null; };   // '#' 빠진 것도
         const bubble = async (blk, key, insKey) => {   // 'x.png' 20px 50px  (늘어나는 점: 왼쪽, 위)
             const v = g(blk, key); if (!v) return null;
             const m = /'([^']+)'\s+(\d+)px\s+(\d+)px/.exec(v); if (!m) return null;
@@ -3275,7 +3276,9 @@ export function init() {
                 sendText: col('MessageCellStyle-Send', '-ios-text-color'), recvText: col('MessageCellStyle-Receive', '-ios-text-color'),
                 input: col('InputBarStyle-Chat', 'background-color'), sendBtn: col('InputBarStyle-Chat', '-ios-send-normal-background-color'),
                 sendBtnFg: col('InputBarStyle-Chat', '-ios-send-normal-foreground-color'), btn: col('InputBarStyle-Chat', '-ios-button-normal-background-color'),
-                btnFg: col('InputBarStyle-Chat', '-ios-button-normal-foreground-color'), sub: col('MainViewStyle-Primary', '-ios-description-text-color')
+                btnFg: col('InputBarStyle-Chat', '-ios-button-normal-foreground-color'), sub: col('MainViewStyle-Primary', '-ios-description-text-color'),
+                btnAlpha: parseFloat(g('InputBarStyle-Chat', '-ios-button-normal-background-alpha')) >= 0 ? parseFloat(g('InputBarStyle-Chat', '-ios-button-normal-background-alpha')) : null,   // 입력창 왼쪽 버튼 배경 투명도
+                inputText: col('InputBarStyle-Chat', '-ios-button-text-color')   // 입력창 글자색
             },
             img: { bg: bg && bg.blob, profile: prof && prof.blob },
             bubbles: {
@@ -3405,6 +3408,15 @@ export function init() {
         KT.opt.font = 'mine';
         ktStage('채팅방 글꼴', files, Object.assign({}, KT.data || {}, { font: { path: p, name: f.name }, opt: Object.assign({}, KT.opt) }));
     }
+    // 입력창 색 (카톡 테마 InputBarStyle-Chat): 배경 · 글자 · 왼쪽 버튼(배경은 투명도 같이) · 보내기 버튼
+    //   예전에 넣은 테마는 투명도가 없어서 검정·흰 버튼 배경이면 아주 옅게
+    function ktInputColors(c) {
+        c = c || {};
+        const rgba = (hex, a) => { const h = hex.replace('#', ''), f = h.length === 3 ? h.split('').map(x => x + x).join('') : h.slice(0, 6), n = parseInt(f, 16); return `rgba(${n >> 16}, ${n >> 8 & 255}, ${n & 255}, ${a})`; };
+        const a = c.btnAlpha != null ? c.btnAlpha : /^#(000|000000|fff|ffffff)$/i.test(c.btn || '') ? .05 : 1;
+        return { input: c.input || '#ffffff', text: c.inputText || c.head || '#3a3235', btn: c.btn ? rgba(c.btn, a) : 'rgba(0, 0, 0, .05)', btnFg: c.btnFg || c.head || '#3a3235',
+            send: c.sendBtn || '#f3b3c5', sendFg: c.sendBtnFg || '#ffffff' };
+    }
     // 테마 → CSS (말풍선은 이미지를 늘려 쓰는 border-image, 첫 말풍선은 01 · 이어지는 말풍선은 02)
     async function ktApply() {
         // 사진 푸는 일꾼이 없으면 테마 그림·글꼴을 화면에서 직접 풀어 둠 (안 그러면 말풍선·프로필이 다 빠짐)
@@ -3425,8 +3437,9 @@ export function init() {
         css += `.mj-win-sion { --kk-font: ${fam}, -apple-system, sans-serif; }\n`;
         if (th) {
             const c = th.colors || {}, S = '.mj-win-sion.kk-themed';
-            css += `${S} { --mj-paper: ${c.bg || '#fbf7fa'}; --kk-bg: ${c.bg || '#fbf7fa'}; --kk-head: ${c.head || '#3a3235'}; --kk-input: ${c.input || '#ffffff'};
-                --kk-send: ${c.sendBtn || '#f3b3c5'}; --kk-send-fg: ${c.sendBtnFg || '#ffffff'}; --kk-btn: ${c.btn || '#f5f5f5'}; --kk-btn-fg: ${c.btnFg || c.head || '#3a3235'};
+            const ic = ktInputColors(c);
+            css += `${S} { --mj-paper: ${c.bg || '#fbf7fa'}; --kk-bg: ${c.bg || '#fbf7fa'}; --kk-head: ${c.head || '#3a3235'}; --kk-input: ${ic.input}; --kk-input-fg: ${ic.text};
+                --kk-send: ${ic.send}; --kk-send-fg: ${ic.sendFg}; --kk-btn: ${ic.btn}; --kk-btn-fg: ${ic.btnFg};
                 --kk-sub: ${c.sub || c.head || '#8f8188'}; --mj-ink: ${c.head || '#3a3235'}; --mj-sub: ${c.sub || c.head || '#8f8188'}; --mj-line: rgba(0,0,0,.08); --mj-card: #ffffff; color-scheme: light; }\n`;
             css += `${S} { background: var(--kk-bg)${th.img && th.img.bg ? ` url(${url(th.img.bg)}) top center / cover no-repeat` : ''}; }
                 ${S} .kk-head, ${S} .mj-win-body, ${S} .sn-bar { background: transparent; }
