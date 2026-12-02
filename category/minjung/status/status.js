@@ -1328,7 +1328,15 @@
     const d = card.draft, [w, k] = t.dataset.ac.split('.'), ac = Object.assign({}, d.opt.actColor || {});
     ac[w] = Object.assign({ bg: ACT_DEF[w] }, ac[w] || {}, { [k]: t.value });
     d.opt = Object.assign({}, d.opt, { actColor: ac }); d.dirty = true;
-    if (redraw) drawExtra(); else { const pv = $('#stCard .st-tprev'); if (pv) lookOn(pv, d.opt, effTheme(d.opt, d.theme)); }
+    // 다시 그리지 않음 (다시 그리면 폰의 색 고르기 창이 닫혀 버림) → 미리보기 · 자동 칸 · 저장 버튼만 그 자리에서 바꿈
+    const card0 = $('#stCard'), pv = card0.querySelector('.st-tprev'); if (pv) lookOn(pv, d.opt, effTheme(d.opt, d.theme));
+    const c = actColors(d.opt, w);
+    if (c) ['bd', 'fg'].forEach(x => {
+      const inp = card0.querySelector(`[data-ac="${w}.${x}"]`), btn = card0.querySelector(`[data-acauto="${w}.${x}"]`), auto = c[x + 'Auto'];
+      if (inp && inp !== t) inp.value = c[x];
+      if (btn) btn.setAttribute('aria-pressed', String(auto));
+    });
+    const sv = card0.querySelector('[data-tsave]'); if (sv) sv.disabled = false;
     return true;
   };
   $('#stPop').addEventListener('input', e => { acSet(e.target, false); });
