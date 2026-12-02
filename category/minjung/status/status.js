@@ -1401,7 +1401,7 @@
   let talkSel = null;   // 여러 개 골라서 지우기: 고른 대화 id (null = 안 고르는 중)
   // 대화 메뉴 (오른쪽 위 ⋮): AI 설정 · 여러 개 골라서 지우기
   function talkHeadMenu(btn) {
-    const items = [['AI 설정', () => openExtra('ai')], [talkSel ? '고르기 끝' : '여러 개 골라서 지우기', () => { talkSel = talkSel ? null : new Set(); drawTalk(); }]];
+    const items = [['AI 설정', () => openExtra('ai')], [talkSel ? '삭제 그만' : '메시지 삭제', () => { talkSel = talkSel ? null : new Set(); drawTalk(); }]];
     closePick();
     pickEl = document.createElement('div');
     pickEl.className = 'st-pick-bg';
@@ -1474,7 +1474,7 @@
     nl.classList.toggle('selecting', !!talkSel);
     if (talkSel) nl.querySelectorAll('[data-tid]').forEach(x => x.classList.toggle('sel', talkSel.has(x.dataset.tid)));
     sb.hidden = !talkSel;
-    if (talkSel) sb.innerHTML = `<button type="button" class="st-btn ghost" data-sel-x>취소</button><span>${talkSel.size}개 선택</span><span class="hm-sp"></span><button type="button" class="st-btn ghost" data-sel-all>전체</button><button type="button" class="st-btn main danger" data-sel-del${talkSel.size ? '' : ' disabled'}>삭제</button>`;
+    if (talkSel) sb.innerHTML = `<button type="button" class="st-btn ghost" data-sel-x>취소</button><span>${talkSel.size ? talkSel.size + '개 골랐어요' : '지울 메시지를 눌러요'}</span><span class="hm-sp"></span><button type="button" class="st-btn ghost" data-sel-all>전체</button><button type="button" class="st-btn main danger" data-sel-del${talkSel.size ? '' : ' disabled'}>삭제</button>`;
     box.querySelector('.st-send').disabled = thinking;
     if (jump || keep) nl.scrollTop = nl.scrollHeight;
   }

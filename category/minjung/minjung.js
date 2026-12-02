@@ -2972,7 +2972,8 @@ export function init() {
     // 고를 수 있는 Gemini 모델 (확인된 이름만 · 그 밖은 '직접 입력…') · Flash·Flash Lite 는 무료 키로만 (letter.py FREE_ONLY)
     const GEMINI_MODELS = [['gemini-2.5-pro', 'Gemini 2.5 Pro'],
         ['gemini-4-argon', 'Gemini 4 Argon'], ['gemini-4-neon', 'Gemini 4 Neon'], ['gemini-4-carbon', 'Gemini 4 Carbon'], ['gemini-4-hydrogen', 'Gemini 4 Hydrogen'],
-        ['gemini-3.5-flash', 'Gemini 3.5 Flash (무료)'], ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash Lite (무료)']];
+        ['gemini-3.6-flash', 'Gemini 3.6 Flash (무료)'], ['gemini-3.5-flash', 'Gemini 3.5 Flash (무료)'],
+        ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash Lite (무료)'], ['gemini-3.1-flash-lite', 'Gemini 3.1 Flash Lite (무료)']];
     // 유저 노트를 쓸 수 있는 모델: 목록 + 설정에 들어 있는 다른 이름(직접 넣은 모델)
     const noteModels = () => {
         const ids = GEMINI_MODELS.map(m => m[0]), c = sion.cfg || {};
