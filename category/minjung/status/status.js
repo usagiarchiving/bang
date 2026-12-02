@@ -58,6 +58,14 @@
   // 민정이 하는 일 (아이폰 캘린더 이름과 같게) — 캘린더에서 자동으로 고르고, 꾹 눌러 직접 고를 수도
   const ACTS_DEF = ['숙면', '공부', '독서', '마음', '운동', '작업', '취미', '집안일', '요리', '식사', '장보기'];
   // 하는 일 목록 (민정 카드 '목록 고치기'로 추가·이름 바꾸기·지우기 → settings.status.acts). 숙면·etc.는 고정
+  // 하는 일 색 (ATracker 카테고리 색): 숙면 남색 · 공부 빨강 · 독서·마음 초록 · 운동·자기계발 파랑 · 작업 회색 · 일상(집안일·요리·식사·장보기) 노랑 · 취미 분홍
+  const ACT_GROUP = { 숙면: 'sleep', 공부: 'study', 작업: 'work', 독서: 'mind', 마음: 'mind', 운동: 'body', 집안일: 'life', 요리: 'life', 식사: 'life', 장보기: 'life', 취미: 'fun' };
+  const GROUP_ORDER = ['sleep', 'study', 'work', 'mind', 'body', 'life', 'fun', 'etc'];
+  const actGroup = a => ACT_GROUP[a] || (a === 'etc.' ? 'etc' : 'etc');
+  const actChips = (list, attr, on) => {   // 색깔 묶음별로 (같은 색끼리 한 줄)
+    const by = {}; list.forEach(a => { (by[actGroup(a)] = by[actGroup(a)] || []).push(a); });
+    return GROUP_ORDER.filter(g => by[g]).map(g => `<div class="st-agroup">${by[g].map(a => `<button type="button" class="ac-${g}" ${attr}="${esc(a)}" aria-pressed="${on(a)}">${esc(a)}</button>`).join('')}</div>`).join('');
+  };
   const actList = () => { let l = (Array.isArray(cfg.acts) && cfg.acts.length ? cfg.acts : ACTS_DEF).filter(a => a && a !== 'etc.');
     if (Array.isArray(cfg.acts) && (cfg.actsV || 0) < 3) ['요리', '식사', '장보기'].forEach(a => { if (!l.includes(a)) l = l.concat(a); });   /* 새로 생긴 '장보기'는 고친 목록에도 (목록을 다시 저장하면 그대로) */ return (l.includes('숙면') ? l : ['숙면'].concat(l)).concat('etc.'); };
   const winter = () => { const m = new Date().getMonth(); return m === 11 || m <= 1; };
@@ -540,9 +548,9 @@
   /* ---------------- 방 불 켜기·끄기 + 밝기 (집 공통, settings.status.light = { off, k }) ---------------- */
   const lightOf = () => { const l = cfg.light || {}; return { off: !!l.off, k: l.k >= 0.5 && l.k <= 1.5 ? l.k : 1 }; };
   window.HOME_LIGHT = lightOf();
-  function setLight(patch) {
+  function setLight(patch) {   // 미리보기만 (NOW 카드 '저장'에서 등록)
     const l = Object.assign(lightOf(), patch);
-    setCfg({ light: !l.off && l.k === 1 ? undefined : l }, 'Status: 방 불 ' + (l.off ? '끔' : '켬') + ' ' + Math.round(l.k * 100) + '%');
+    if (!l.off && l.k === 1) delete cfg.light; else cfg.light = l;
     window.HOME_LIGHT = lightOf();
     if (H) H.rebuild();
   }
@@ -896,8 +904,14 @@
     drawCard();
     $('#stPop').hidden = false;
   }
-  function closeCard() { $('#stPop').hidden = true; card = null; }
-  function openExtra(kind, extra) { if (kind !== 'tedit') closeSheets(true);   /* 보낸 말 고치기는 대화창 위에 */ card = Object.assign({ kind, edit: false }, extra || {}); drawExtra(); $('#stPop').hidden = false; }
+  function closeCard(saved) {
+    if (card && card.kind === 'now' && card.prev && !saved) {   // 저장 안 하고 닫으면 되돌림
+      const pv = card.prev; if (pv.nowBg === undefined) delete cfg.nowBg; else cfg.nowBg = pv.nowBg; if (pv.light === undefined) delete cfg.light; else cfg.light = pv.light;
+      window.HOME_LIGHT = lightOf(); if (H) H.rebuild(); apply();
+    }
+    $('#stPop').hidden = true; card = null; }
+  function openExtra(kind, extra) {
+    if (kind === 'now') extra = Object.assign({ prev: { nowBg: cfg.nowBg, light: cfg.light ? Object.assign({}, cfg.light) : undefined } }, extra || {}); if (kind !== 'tedit') closeSheets(true);   /* 보낸 말 고치기는 대화창 위에 */ card = Object.assign({ kind, edit: false }, extra || {}); drawExtra(); $('#stPop').hidden = false; }
   function drawExtra() {
     const el = $('#stCard'), n = names(), s = situation();
     const head = (title, sub, cls) => `<div class="st-card-h"><span class="st-tag">${esc(title)}</span><span class="st-sub">${esc(sub)}</span><button class="hm-x" type="button" data-x aria-label="닫기">${X_ICON}</button></div>`;
@@ -918,7 +932,7 @@
     if (card.kind === 'together') {
       const list = actList().filter(a => a !== 'etc.');
       el.innerHTML = head('같이 하기', '시온이랑') + `
-        <div class="st-f col"><div class="st-seg st-locs">${list.map(a => `<button type="button" data-tact="${esc(a)}" aria-pressed="${a === card.act}">${esc(a)}</button>`).join('')}</div></div>
+        <div class="st-f col"><div class="st-chips st-achips">${actChips(list, 'data-tact', a => a === card.act)}</div></div>
         <label class="st-f col"><span>이름 (예: 영어 독해 · 안 써도 돼요)</span><input class="st-in" id="stTname" maxlength="24" value="${esc(card.name || '')}"></label>
         <div class="st-btns"><button class="st-btn main" type="button" data-tstart>Start</button></div>`;
       return;
@@ -931,7 +945,7 @@
         <div class="st-f col st-light"><span>방 불 (집 공통)</span>
           <div class="st-lrow"><div class="st-seg"><button type="button" data-light="on" aria-pressed="${!lightOf().off}">켜기</button><button type="button" data-light="off" aria-pressed="${!!lightOf().off}">끄기</button></div>
           <input type="range" min="50" max="150" step="5" data-lightk value="${Math.round(lightOf().k * 100)}"><b>${Math.round(lightOf().k * 100)}%</b></div></div>
-        <div class="st-btns"><button class="st-btn ghost st-full-btn" type="button" data-full><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg> 전체화면</button></div>`;
+        <div class="st-btns"><button class="st-btn ghost st-full-btn" type="button" data-full><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg> 전체화면</button><button class="st-btn main" type="button" data-nowsave>저장</button></div>`;
       return;
     }
     if (card.kind === 'tedit') {
@@ -979,7 +993,7 @@
       const fCur = mjManual() || 'auto';
       el.innerHTML = head(short(n.mj), '지금 뭐 해?') + `
         <div class="st-f col"><span>표정 (고르면 1시간 유지${fCur !== 'auto' ? ' · ' + hm(Date.parse(cfg.mjFaceAt) + FACE_HOLD) + '까지' : ''})</span>${seg('face', MJ_FACES, fCur)}</div>
-        <div class="st-f col"><span class="st-fh">하는 일 (여러 개)<button type="button" class="st-mini" data-aedit>목록 고치기</button></span><div class="st-chips">${actList().map(a => `<button type="button" data-act="${esc(a)}" aria-pressed="${card.acts.has(a)}">${esc(a)}</button>`).join('')}</div>
+        <div class="st-f col"><span class="st-fh">하는 일 (여러 개)<button type="button" class="st-mini" data-aedit>목록 고치기</button></span><div class="st-chips st-achips">${actChips(actList(), 'data-act', a => card.acts.has(a))}</div>
           <p class="st-hint">${s.my.auto ? (calNow.length ? `캘린더에서 지금: ${esc(calNow.join(', '))} → 자동으로 골라 뒀어요` : '캘린더에 지금 진행 중인 일이 없어요') : '직접 고른 게 3시간 동안 먼저 보여요'} · ATracker Sleep은 숙면</p></div>
         <label class="st-f col"${card.acts.has('etc.') ? '' : ' hidden'} id="stEtcBox"><span>etc. — 직접 쓰기 (시온이 읽고 알아서 판단해요)</span><textarea class="st-in" id="stEtc" rows="2" maxlength="200" placeholder="${esc(card.etcPrev || '예: 과제 마감이라 예민함')}"></textarea></label>
         <label class="st-f col"><span>메모</span><textarea class="st-in" id="stMemo" rows="2" maxlength="300" placeholder="${esc(card.memoPrev || '')}"></textarea></label>
@@ -1018,7 +1032,8 @@
       const lb = e.target.closest('[data-light]');
       if (lb) { setLight({ off: lb.dataset.light === 'off' }); return drawExtra(); }
       const b = e.target.closest('[data-now]');
-      if (b) { const v = b.dataset.now; setCfg({ nowBg: v === 'auto' ? undefined : v }, 'Status: NOW 배경 ' + b.textContent); closeCard(); apply(); }
+      if (b) { const v = b.dataset.now; if (v === 'auto') delete cfg.nowBg; else cfg.nowBg = v; apply(); return drawExtra(); }   // 미리보기만
+      if (e.target.closest('[data-nowsave]')) { setCfg({ nowBg: cfg.nowBg, light: cfg.light }, 'Status: NOW 배경 · 방 불'); closeCard(true); }
       return;
     }
     if (card.kind === 'loc') {
