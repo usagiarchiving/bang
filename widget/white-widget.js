@@ -385,7 +385,7 @@ async function todoWidget(family, key) {
     w.setPadding(16, 16, 14, 16);
     txt(main, dateTitle(now), 12.5, 'semibold', INK);
     main.addSpacer(7);
-    let budget = H - 30 - 17 - 7;
+    let budget = H - 30 - 15 - 7;
     const evs = events.slice(0, 3);
     evs.forEach((e, i) => { if (i) main.addSpacer(4); eventPill(main, e, inner); budget -= 22 + (i ? 4 : 0); });
     if (evs.length) { main.addSpacer(10); budget -= 10; }
@@ -393,7 +393,7 @@ async function todoWidget(family, key) {
     const groups = Object.keys(TODO_COLORS).map(c => [c, open.filter(t => (t.category || 'gray') === c)]).filter(g => g[1].length);
     if (done.length) groups.push(['done', done]);
     for (const [c, items] of groups) {
-        if (budget < 19 + 20) break;
+        if (budget < 18 + 20) break;
         const g = main.addStack(); g.layoutVertically();
         const pill = g.addStack(); pill.layoutHorizontally(); pill.centerAlignContent(); pill.cornerRadius = 8; pill.setPadding(1.5, 8, 1.5, 8);
         if (c === 'done') { pill.backgroundColor = SOFT; txt(pill, '한 일', 10.5, 'semibold', SUB); }
@@ -404,7 +404,7 @@ async function todoWidget(family, key) {
             pill.addSpacer(5);
             txt(pill, TODO_CAT[c], 10.5, 'semibold', C(penInk(col, 0.38, 0.45), penInk(col, 0.78, 0.6)));
         }
-        g.addSpacer(2); budget -= 19;
+        g.addSpacer(2); budget -= 18;
         for (const t of items) { if (budget < 20) break; todoRow(g, t, inner, today); budget -= 20; }
         main.addSpacer(5); budget -= 5;
     }
