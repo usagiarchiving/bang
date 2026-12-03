@@ -62,7 +62,7 @@
   blBox.append(locBtn); document.body.appendChild(blBox);
 
   /* ---------------- 설정 ---------------- */
-  let playDraft = null, drawPlay = null, eatBar = null;   // eatBar: 식사 중 · 그만 (apply 가 먼저 불릴 수 있어 맨 위에)
+  let playDraft = null, drawPlay = null, eatBar = null, askLater = '';   // askLater: 시온이 생각 중일 때 들어온 기록 → 끝나면 한 번 더 물어봄   // eatBar: 식사 중 · 그만 (apply 가 먼저 불릴 수 있어 맨 위에)
   let talkFull = false;   // 대화 전체화면 (위에서 쓰는 곳이 있어 맨 위에)
   try { talkFull = localStorage.getItem('st-talk-full') === '1'; } catch (e) {}   // 놀이 → 상호작용: 저장 전 초안 (시작할 때 놀이 창이 먼저 쓰므로 맨 위에)
   const BG = [
@@ -626,7 +626,7 @@
       const prev = snapMe(), rid = 'a' + Date.now().toString(36);
       const me = Object.assign({ acts: [act], etc: '', at, row: rid }, name ? { memo: name } : {});
       P.ai.local(st => { st.me = me; });
-      askSion('같이 하기 시작', st => { st.me = me; st.talk = (st.talk || []).concat([{ id: rid, prevMe: prev, sess: at, from: 'me', kind: 'act', src: 'record', text: act === '숙면' ? '▶ 잠들기' + (name ? ' (' + name + ')' : '') : '▶ ' + (name ? name + ' (' + act + ')' : act) + ' 시작', at }]).slice(-200); });
+      tellSion('같이 하기 시작', st => { st.me = me; st.talk = (st.talk || []).concat([{ id: rid, prevMe: prev, sess: at, from: 'me', kind: 'act', src: 'record', text: act === '숙면' ? '▶ 잠들기' + (name ? ' (' + name + ')' : '') : '▶ ' + (name ? name + ' (' + act + ')' : act) + ' 시작', at }]).slice(-200); });
     }
     apply(); drawSess();
   }
@@ -637,7 +637,7 @@
     if (P && P.ai) {
       const prev = snapMe(), rid = 'a' + Date.now().toString(36);
       P.ai.local(st => { st.me = { acts: [], etc: '', at, row: rid }; });
-      askSion('같이 하기 끝', st => { st.me = { acts: [], etc: '', at, row: rid };
+      tellSion('같이 하기 끝', st => { st.me = { acts: [], etc: '', at, row: rid };
         st.talk = (st.talk || []).concat([{ id: rid, prevMe: prev, prevSess: x, from: 'me', kind: 'act', src: 'record', text: x.act === '숙면' ? '■ ' + durTxt(ms) + ' 잠 · 일어남' : '■ ' + (x.name || x.act) + ' ' + durTxt(ms) + ' 끝', act: x.act, name: x.name || '', mins: Math.round(ms / 60000), start: x.at, at }]).slice(-200); });
     }
     apply(); drawSess();
@@ -865,6 +865,15 @@
   }
 
   /* ---------------- 시온 AI: 지금 뭐 하는지 · 한마디 · 기분 ---------------- */
+  // 기록(행동 줄 등)은 꼭 남기고 시온한테 물어봄 — 시온이 이미 생각 중이면 기록만 먼저 저장하고, 끝나면 이어서 물어봄
+  //   (예전엔 생각 중이면 기록까지 통째로 버려져서 '■ 잠 · 일어남' 같은 줄이 안 남았음)
+  function tellSion(why, fn) {
+    if (!P || !P.ai) return;
+    if (!thinking && P.ai.hasToken()) { askSion(why, fn); return; }
+    if (P.ai.hasToken()) P.ai.write('Status: ' + why, fn).catch(er => console.warn(er)); else P.ai.local(fn);
+    if (openSheet === 'talk') drawTalk(true);
+    if (thinking && P.ai.hasToken()) askLater = why;
+  }
   async function askSion(why, pre, quiet) {
     if (!P || !P.ai || thinking) return;
     if (!P.ai.hasToken()) { say('', 'GitHub 토큰이 있어야 시온한테 물어볼 수 있어요.', -1); return; }
@@ -893,6 +902,7 @@
       live = false;
     } catch (e) { console.error(e); }
     thinking = false;
+    if (askLater) { const w = askLater; askLater = ''; setTimeout(() => askSion(w), 400); }   // 생각하는 동안 들어온 기록에도 반응
     const st = ai();
     const ok = !!(st.sion && st.sion.at && st.sion.at !== before);
     if (ok) { apply(); say(n.si, st.sion.line || '…', SI); onNewSion(); }
@@ -1250,7 +1260,7 @@
         sayLine = P && P.myLineObj ? P.myLineObj() : { id: card.id, text: t };
         closeCard(); say(names().mj, t, MJ, true);
         // 한 줄 바뀐 것도 대화 기록에 → 시온이 그걸 보고 대답
-        askSion('민정 한 줄', st => { st.talk = (st.talk || []).concat([{ id: 'l' + Date.now().toString(36), from: 'me', kind: 'line', text: t, at: new Date().toISOString() }]).slice(-200); });
+        tellSion('민정 한 줄', st => { st.talk = (st.talk || []).concat([{ id: 'l' + Date.now().toString(36), from: 'me', kind: 'line', text: t, at: new Date().toISOString() }]).slice(-200); });
       }
       return;
     }
@@ -1335,7 +1345,7 @@
       const row = st => { st.me = me; st.talk = (st.talk || []).concat([withPrev({ id: rid, from: 'me', kind: 'act', text: what, at: new Date().toISOString() }, prev)]).slice(-200); };
       // '저장': 시온한테 안 알림 (대화 기록엔 남김) · '저장♡': 시온한테 알림
       if (sm.hasAttribute('data-quiet')) { if (P.ai.hasToken()) P.ai.write('Status: 민정 하는 일', row).catch(er => console.warn(er)); else P.ai.local(row); if (openSheet === 'talk') drawTalk(true); return; }
-      askSion('민정 하는 일', row);
+      tellSion('민정 하는 일', row);
       return;
     }
     if (e.target.closest('[data-ask]')) {
