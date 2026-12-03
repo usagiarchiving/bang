@@ -283,7 +283,13 @@
     }
     const desk = mode === 'home' && inSi && inMj && sessAct() === '공부' ? 'desk' : '';   // 공부 → 공부 자리
     const sioC = ai().sion || {}, siCook = mode === 'home' && inSi && !sessAct() && fresh(sioC.at, 1.5) && COOK_RE.test(sioC.act || '');
-    const cook = mode === 'home' && inMj && sessAct() === '요리' ? 'mj' : siCook ? 'si' : '';   // 요리: 같이 하기 요리면 민정이, 시온이 요리를 시작하면 시온이
+    // 밥 먹기: 같이 하기 '식사' · 하는 일에 식사 · 방금(40분 안) 남긴 식사 기록 · 시온이 밥 먹는 중 → 둘이 식탁에서 (요리 중이면 요리가 먼저)
+    const eatTxt = /식사|밥 ?먹|먹는 ?중|먹어|점심 ?먹|저녁 ?먹|아침 ?먹|야식|간식|디저트|냠/;
+    const recentMeal = (ai().talk || []).some(r => r.from === 'me' && r.src === 'record' && /^🍽️/.test(r.text || '') && Date.now() - Date.parse(r.at) < 40 * 60000);
+    const mjEat = sessAct() === '식사' || my.acts.includes('식사') || eatTxt.test((my.memo || '') + ' ' + (my.etc || '')) || recentMeal;
+    const siEat = fresh(sioC.at, 1.5) && eatTxt.test(sioC.act || '') && !COOK_RE.test(sioC.act || '');
+    const eat = mode === 'home' && inSi && inMj && sessAct() !== '요리' && !siCook && (mjEat || siEat);
+    const cook = mode === 'home' && inMj && sessAct() === '요리' ? 'mj' : siCook ? 'si' : eat ? 'eat' : '';   // 요리: 같이 하기 요리면 민정이, 시온이 요리를 시작하면 시온이 · 밥 먹기
     return { me, si, ph, mode, key, inSi, inMj, apart: false, view: '', showSi: inSi, showMj: inMj, cook, bg: now || shop || desk || (cook ? 'cookroom' : '') || room || map[key], auto: shop || desk || (cook ? 'cookroom' : '') || room || map[key], my, ms };
   }
   function apply(force) {
@@ -531,7 +537,7 @@
     const s = situation();
     // 원래 모습 위에 (리액션 표정이 있으면 그걸) 얹음
     const K = window.HOME_COOK, ck = K && K.on;
-    const CF = { chop: ['bean','arch'], stir: ['bean','arch'], walk: ['bean','arch'], taste: ['smile','smile'], notice: ['dot','o'], sit: ['bean','smile'], swing: ['smile','smile'], look: ['round','cat'], tap: ['bean','arch'], clap: ['smile','smile'] };
+    const CF = { scoop: ['bean','arch'], bite: ['bean','o'], chew: ['smile','cat'], yum: ['smile','open'], sip: ['half','arch'], gaze: ['smile','smile'], chop: ['bean','arch'], stir: ['bean','arch'], walk: ['bean','arch'], taste: ['smile','smile'], notice: ['dot','o'], sit: ['bean','smile'], swing: ['smile','smile'], look: ['round','cat'], tap: ['bean','arch'], clap: ['smile','smile'] };
     const cookFace = i => { if (!ck) return null; const m = H.chars[i].lifeMode; if (i === SI && H.chars[SI].action === 'nibble') return { eye: ({ peek: 'round', nibble: 'smile', startle: 'dot' })[m] || 'half' }; const f = CF[m]; return f ? (i === SI ? { eye: f[0] === 'bean' ? 'half' : f[0] } : { eye: f[0], mouth: f[1] }) : null; };
     const lm = window.HOME_DESK && window.HOME_DESK.on && H.chars[SI].lifeMode;
     const deskEye = !lm ? '' : ['sleep', 'lie', 'doze'].includes(lm) ? 'sleepy' : lm === 'peek' || lm === 'lift' ? 'round' : lm === 'cheer' || lm === 'react' ? 'smile' : 'half';
