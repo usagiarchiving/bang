@@ -305,7 +305,9 @@
     }
     lastPh = s.ph;
     deskSync(s);
-    { const K = window.HOME_COOK; if (K) { const on = !!H && s.bg === 'cookroom' && !dressing; if (on !== K.on) { K.on = on; if (window.HOME_DESK) window.HOME_DESK.zoom = window.HOME_DESK.zoomNow = 1; if (H) H.yaw = 0; } K.who = s.cook || 'mj'; } }
+    { const K = window.HOME_COOK; if (K) { const on = !!H && s.bg === 'cookroom' && !dressing, who = s.cook || 'mj';
+      if (on !== K.on || (on && (who === 'eat') !== (K.who === 'eat'))) { K.on = on; if (window.HOME_DESK) window.HOME_DESK.zoom = window.HOME_DESK.zoomNow = 1; if (H) H.yaw = on && who === 'eat' ? -1.15 : 0; }   // 밥 먹을 땐 옆에서 (마주 앉은 둘이 다 보이게)
+      K.who = who; } }
     applyFrames();
     applyFaces();
     if (working(s) !== workOn) setTimeout(workTick, 300);
