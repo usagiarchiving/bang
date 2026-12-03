@@ -1302,14 +1302,14 @@ export function init() {
                 '<b class="rp-title">' + esc(S.title) + '</b>' +
                 (S.sub ? '<div class="rp-sub">✦ ' + esc(S.sub) + ' ✦</div>' : '') +
                 '<div class="rp-rule"></div>' +
-                '<div class="rp-kv"><span>Date</span><b>: ' + dateDots + '</b><em>Done <i class="bx on">✓</i></em></div>' +
-                '<div class="rp-kv"><span>Items</span><b>: ' + lines.length + '</b><em>Left ' + left + ' <i class="bx' + (left ? '' : ' on') + '">' + (left ? '' : '✓') + '</i></em></div>' +
-                (S.day === '1' ? '<div class="rp-kv"><span>Day</span><b>:</b><em class="days">' + EN_DAY.map((n, i) => i === d.getDay() ? '<u>' + n + '</u>' : n).join(' ') + '</em></div>' : '') +
-                '<div class="rp-rule"></div><div class="rp-ln rp-h"><span class="n">No.</span><span class="x">Item</span><span class="p">Time</span></div><div class="rp-rule"></div>' +
-                (lines.length ? lines.map((l, i) => '<div class="rp-ln"><span class="n">' + (i + 1) + '</span><span class="x"><i class="dot" style="background:' + (l.c || TODO_COLORS.gray) + '"></i>' + esc(noEmoji(l.x)) + '</span><span class="p">' + esc(l.p) + '</span></div>').join('')
+                '<div class="rp-kv"><span>Date</span><b><i class="cl">:</i>' + dateDots + '</b><em>Done <i class="bx on">✓</i></em></div>' +
+                '<div class="rp-kv"><span>Items</span><b><i class="cl">:</i>' + lines.length + '</b><em>Left ' + left + ' <i class="bx' + (left ? '' : ' on') + '">' + (left ? '' : '✓') + '</i></em></div>' +
+                (S.day === '1' ? '<div class="rp-kv"><span>Day</span><b><i class="cl">:</i></b><em class="days">' + EN_DAY.map((n, i) => i === d.getDay() ? '<u>' + n + '</u>' : n).join(' ') + '</em></div>' : '') +
+                '<div class="rp-rule"></div><div class="rp-ln rp-h"><span class="n">No</span><span class="x">Item</span><span class="p">Time</span></div><div class="rp-rule"></div>' +
+                (lines.length ? lines.map((l, i) => '<div class="rp-ln" style="--c:' + (l.c || TODO_COLORS.gray) + '"><span class="n">' + (i + 1) + '</span><span class="x">' + esc(noEmoji(l.x)) + '</span><span class="p">' + esc(l.p) + '</span></div>').join('')
                     : '<div class="rp-empty">— nothing yet —</div>') +
                 '<div class="rp-rule"></div>' +
-                '<div class="rp-tot"><span>TOTAL</span><b>: ' + lines.length + ' ' + esc(S.total) + '</b></div>' +
+                '<div class="rp-tot"><span>TOTAL</span><b><i class="cl">:</i>' + lines.length + ' ' + esc(S.total) + '</b></div>' +
                 '<div class="rp-rule"></div>' +
                 (note ? '<div class="rp-note">' + esc(note) + '</div>' : '') +
                 (S.thx ? '<div class="rp-thx">' + esc(S.thx) + '</div>' : '') +
