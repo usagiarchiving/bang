@@ -1071,15 +1071,43 @@ def make_weather(store, cfg):
     return {'brief': nb, 'alert': alert}
 
 
-def parse_json(text, kind):
+JSON_STR = re.compile(r'"?([A-Za-z_]\w*)"?\s*:\s*"((?:[^"\\]|\\.)*)("|$)', re.S)
+JSON_ARR = re.compile(r'"?([A-Za-z_]\w*)"?\s*:\s*\[(.*?)(\]|$)', re.S)
+
+
+def unescape(s):
+    """JSON 문자열 안의 \\n·\\"·\\uXXXX 를 진짜 글자로"""
     try:
-        v = json.loads(text)
+        return json.loads('"' + s + '"')
     except Exception:
-        m = re.search(r'[\[{].*[\]}]', text or '', re.S)
+        return re.sub(r'\\([nt"\\/])', lambda m: {'n': '\n', 't': ' '}.get(m.group(1), m.group(1)), s)
+
+
+def loose_dict(text):
+    """깨진 JSON(따옴표 빠짐·잘림·앞뒤 군말)에서도 "키": "값" 들을 건져 냄. 못 건지면 None"""
+    out = {}
+    for m in JSON_ARR.finditer(text or ''):
+        items = [unescape(x) for x in re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(2))]
+        if items:
+            out[m.group(1)] = items
+    for m in JSON_STR.finditer(text or ''):
+        if m.group(1) not in out:
+            out[m.group(1)] = unescape(m.group(2))
+    return out or None
+
+
+def parse_json(text, kind):
+    t = re.sub(r'^\s*```(?:json)?|```\s*$', '', text or '').strip()
+    try:
+        v = json.loads(t)
+    except Exception:
+        m = re.search(r'[\[{].*[\]}]', t, re.S)
         try:
             v = json.loads(m.group(0)) if m else None
         except Exception:
             v = None
+        if v is None and kind is dict:
+            v = loose_dict(t)
     return v if isinstance(v, kind) else None
 
 
@@ -1227,13 +1255,12 @@ def make_status(store, cfg):
     models = list(dict.fromkeys(cfg['models']['light'] + cfg['models']['letter']))
     text, model = gemini(models, system_prompt(cfg), prompt, max_tokens=2048, json_mode=True, think=TH(cfg, 'status'),
                          key_first='GEMINI_API_KEY' + ('' if kn == '1' else '_' + kn), fast=True, cat='status', cfg=cfg)
-    try:
-        j = json.loads(re.sub(r'^```(?:json)?|```$', '', text.strip()).strip())
-    except Exception:
-        j = {'act': '', 'line': text}
+    j = parse_json(text, dict)
+    if j is None:   # JSON 이 아예 아니면 그냥 한 말로 (JSON 조각·키 이름은 절대 대사로 안 나가게)
+        j = {'act': '', 'line': '' if re.search(r'"\s*:|[{}]', text) else text}
     act = clip(re.sub(r'\s+', ' ', str(j.get('act') or '')).strip(), 40)
     rec = bool(said and said.get('src') in ('myhome', 'record'))
-    raw = re.sub(r'[(（][^)）]*[)）]', '', clean(str(j.get('line') or '')))
+    raw = re.sub(r'[(（][^)）]*[)）]', '', clean(str(j.get('line') or '').replace('\\n', '\n')))
     parts = bubbles(raw, 3) if rec else []   # 기록 반응: 메시지처럼 말풍선 1~3개
     line = re.sub(r'\s{2,}', ' ', raw.replace('\n', ' ')).strip()
     if not act and not line:
