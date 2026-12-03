@@ -928,3 +928,97 @@ textarea.dy-in { font-size: 11px; }
 .dy-yt .yt-p .yt-fx svg { width: 14px; height: 14px; }
 html.dy-ytfull #header, html.dy-ytfull .dy-bar, html.dy-ytfull .dy-sticker, html.dy-ytfull .dy-stk { display: none !important; }
 html.dy-ytfull .dy-win:has(.yt-full) { z-index: 99999 !important; }
+
+/* ==========================================================================
+   정돈 + 모션 (2026-12)
+   - 굵은 검은 테두리 → 얇고 옅은 선 + 부드러운 그림자 (달력은 그대로)
+   - 창/카드/메뉴 열릴 때, 버튼 누를 때 짧은 움직임
+   - 움직임 줄이기 설정이면 위치 이동 없이 살짝 나타나기만
+   ========================================================================== */
+.dy-wrap {
+    --dy-edge: color-mix(in srgb, var(--dy-line) 14%, transparent);
+    --dy-edge2: color-mix(in srgb, var(--dy-line) 22%, transparent);
+    --dy-shadow: 0 1px 2px rgba(59,53,56,.05), 0 10px 30px -12px rgba(59,53,56,.16);
+    --dy-shadow-hi: 0 1px 2px rgba(59,53,56,.06), 0 18px 44px -14px rgba(59,53,56,.24);
+    --dy-ease: cubic-bezier(.23, 1, .32, 1);
+}
+
+/* 창 */
+.dy-win { border: 1px solid var(--dy-edge2); border-radius: 20px; box-shadow: var(--dy-shadow);
+    transition: box-shadow 200ms ease; animation: dy-pop 240ms var(--dy-ease); transform-origin: 50% 40%; }
+.dy-win.front { box-shadow: var(--dy-shadow-hi); }
+.dy-tb { border-bottom: 1px solid var(--dy-edge); }
+.dy-rb { border: 1px solid var(--dy-edge2); }
+.dy-rb.on { border-color: transparent; }
+
+/* 위젯 (프로필, 목표, D-day …) */
+.dy-w { border: 1px solid var(--dy-edge); border-radius: 16px; box-shadow: 0 1px 2px rgba(59,53,56,.04); }
+.dy-w > .h { border-bottom: 1px solid var(--dy-edge); }
+.dy-in { border: 1px solid var(--dy-edge); transition: border-color 160ms ease, box-shadow 160ms ease; }
+.dy-in:focus { border-color: var(--dy-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dy-accent) 28%, transparent); }
+.dy-li { border: 1px solid var(--dy-edge); }
+.dy-chk { border-width: 1.4px; }
+.dy-quick { border: 1px solid var(--dy-edge); }
+
+/* 바탕 아이콘: 이름표 테두리 없이 */
+.dy-icon span { border: 0; background: color-mix(in srgb, var(--dy-paper) 88%, transparent); box-shadow: 0 1px 3px rgba(59,53,56,.08); }
+.dy-icon { transition: transform 180ms var(--dy-ease); }
+.dy-icon:hover { transform: none; }
+@media (hover: hover) and (pointer: fine) {
+    .dy-icon:hover { transform: translateY(-3px); }
+    .dy-icon img { transition: transform 220ms var(--dy-ease); }
+    .dy-icon:hover img { transform: rotate(-4deg); }
+}
+.dy-icons .dy-icon { animation: dy-rise 360ms var(--dy-ease) backwards; }
+.dy-icons .dy-icon:nth-child(2) { animation-delay: 40ms; }
+.dy-icons .dy-icon:nth-child(3) { animation-delay: 75ms; }
+.dy-icons .dy-icon:nth-child(4) { animation-delay: 105ms; }
+.dy-icons .dy-icon:nth-child(5) { animation-delay: 130ms; }
+.dy-icons .dy-icon:nth-child(n+6) { animation-delay: 150ms; }
+
+/* 작업표시줄 */
+.dy-bar { border-top: 1px solid var(--dy-edge); background: color-mix(in srgb, var(--dy-paper) 86%, transparent);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.dy-start { border: 1px solid var(--dy-edge2); }
+.dy-app { border: 0; transition: background-color 160ms ease; }
+.dy-app.on { background: var(--dy-head); }
+.dy-app::after { content: ''; position: absolute; left: 50%; bottom: 2px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%;
+    background: var(--dy-accent); opacity: 0; transform: scale(.4); transition: opacity 180ms ease, transform 220ms var(--dy-ease); }
+.dy-app.on::after { opacity: 1; transform: none; }
+
+/* 시작 메뉴: 버튼 쪽(왼쪽 아래)에서 펼쳐짐 */
+.dy-menu { border: 1px solid var(--dy-edge2); box-shadow: var(--dy-shadow-hi); transform-origin: 0 100%; }
+.dy-menu.open { animation: dy-pop 200ms var(--dy-ease); }
+
+/* 카드(날짜 기록, 꾸미기 …) */
+.dy-modal.on { animation: dy-fade 200ms ease; }
+.dy-card { border: 1px solid var(--dy-edge2); box-shadow: var(--dy-shadow-hi); }
+.dy-modal.on .dy-card { animation: dy-pop 260ms var(--dy-ease); }
+.dy-x { border: 1px solid var(--dy-edge2); }
+
+/* 누를 때 살짝 들어감 */
+.dy-rb, .dy-start, .dy-app, .dy-x, .dy-chk, .dy-del, .dy-menu button { transition: transform 140ms var(--dy-ease), background-color 160ms ease; }
+.dy-rb:active, .dy-start:active, .dy-app:active, .dy-x:active, .dy-chk:active, .dy-del:active, .dy-menu button:active, .dy-icon:active { transform: scale(.96); }
+
+@keyframes dy-pop  { from { opacity: 0; transform: scale(.96); } }
+@keyframes dy-rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes dy-fade { from { opacity: 0; } }
+
+/* 휴대폰: 창이 화면 가득이라 테두리 없이, 바꿀 때 살짝 올라오며 */
+@media (max-width: 760px) {
+    .dy-win { border: 0; border-radius: 0; box-shadow: none; animation: dy-rise 220ms var(--dy-ease); }
+    .dy-win.front { box-shadow: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dy-win, .dy-icons .dy-icon, .dy-menu.open, .dy-modal.on .dy-card { animation: dy-fade 160ms ease; }
+    .dy-icon:hover, .dy-icon:hover img, .dy-wrap :active { transform: none !important; }
+}
+
+/* 나머지 칸들도 같은 얇은 선으로 (달력·월 이름·탭은 그대로) */
+.dy-prof .nm, .dy-disc, .dy-cd .scr, .dy-oha .rk, .dy-stk-tools, .dy-deco-tip, .dy-week button, .dy-prog, .dy-todo .mascot span,
+.dy-memo textarea, .dy-pick button .rm, .dy-swatch button, .dy-card .q, .dy-pf, .rp-sum div, .rp-heat, .rp-bars, .rp-chart, .rp-list,
+.dy-ask-card, .dy-yt .yt-p, .dy-yt .yt-btns .dy-ibtn.big, .rp-habit, .rp-rows, .dy-memo2 .mtabs, .dy-memo2 .mbase, .dy-memo2 .mbase.open .hd,
+.dy-memo2 .mi, .dy-card .rte-bar, .dy-card .dy-rte, .dv-photo, .dy-card .pv.has, .tt-grid {
+    border-width: 1px; border-color: var(--dy-edge2);
+}
