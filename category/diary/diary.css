@@ -1050,3 +1050,75 @@ html.dy-ytfull .dy-win:has(.yt-full) { z-index: 99999 !important; }
     .t-box svg.ic, .t-pop, .dy-ask-card { animation: dy-fade 160ms ease; }
 }
 .dy-toast { border-width: 1px; box-shadow: var(--dy-shadow); }
+
+/* ==========================================================================
+   영수증 2가지 모양 (위 버튼으로 바꿈)
+   paper: 타자기 영수증 · card: 하루 타임라인 카드
+   ========================================================================== */
+.rc-switch { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: color-mix(in srgb, var(--dy-head) 70%, transparent); }
+.rc-switch button { border: 0; background: none; border-radius: 999px; padding: 4px 14px; font-family: var(--dy-title); font-size: 11.5px; color: var(--dy-sub);
+    transition: background-color 180ms ease, color 180ms ease, transform 140ms var(--dy-ease); }
+.rc-switch button.on { background: var(--dy-paper); color: var(--dy-text); box-shadow: 0 1px 3px rgba(59,53,56,.12); }
+.rc-switch button:active { transform: scale(.95); }
+.dy-rcpt-wrap > .dy-rcpt { animation: dy-pop 240ms var(--dy-ease); }
+
+/* ---------- 타자기 영수증 ---------- */
+.dy-rcpt.rc-paper { --ink: #6f6a66; --ink2: #9a948f; width: min(100%, 330px); padding: 14px 20px 18px; background: #fff; color: var(--ink);
+    -webkit-mask: none; mask: none; filter: none; box-shadow: 0 1px 2px rgba(59,53,56,.05), 0 12px 30px -14px rgba(59,53,56,.22); border-radius: 2px; }
+.dy-rcpt.rc-paper, .dy-rcpt.rc-paper * { font-family: 'Special Elite', 'Gowun Batang', serif; font-variant-numeric: normal; }
+.rc-paper .rp-plus { text-align: center; letter-spacing: .5em; color: var(--ink2); font-size: 12px; margin: 2px 0 6px; padding-left: .5em; }
+.rc-paper .rimg { display: block; margin: 2px auto 4px; padding: 0; border: 0; background: none; cursor: pointer; width: 64px; height: 64px; }
+.rc-paper .rimg img { width: 100%; height: 100%; object-fit: contain; }
+.rc-paper .rimg.photo img { object-fit: cover; border-radius: 50%; }
+.rc-paper .rp-title { display: block; text-align: center; font-weight: 400; font-size: 34px; line-height: 1.1; letter-spacing: .06em; color: #5f5a56; }
+.rc-paper .rp-sub { text-align: center; font-size: 10.5px; letter-spacing: .14em; margin-top: 6px; }
+.rc-paper .rp-rule { border-top: 1px dashed #c9c3bf; margin: 9px 0; }
+.rc-paper .rp-kv { display: flex; align-items: center; font-size: 11.5px; line-height: 2; }
+.rc-paper .rp-kv span { width: 46px; flex: none; }
+.rc-paper .rp-kv b { font-weight: 400; }
+.rc-paper .rp-kv em { margin-left: auto; font-style: normal; display: inline-flex; align-items: center; gap: 6px; }
+.rc-paper .bx { width: 13px; height: 13px; border: 1px solid var(--ink2); display: inline-grid; place-items: center; font-style: normal; font-size: 10px; line-height: 1; }
+.rc-paper .days { font-size: 10px; letter-spacing: .02em; gap: 5px !important; color: var(--ink2); }
+.rc-paper .days u { text-decoration: none; color: var(--ink); border: 1px solid var(--ink); border-radius: 999px; padding: 0 4px; margin: 0 -2px; }
+.rc-paper .rp-ln { display: flex; gap: 8px; font-size: 11.5px; line-height: 1.85; }
+.rc-paper .rp-ln .n { width: 22px; flex: none; color: var(--ink2); }
+.rc-paper .rp-ln .x { flex: 1; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.rc-paper .rp-ln .p { flex: none; color: var(--ink2); }
+.rc-paper .rp-ln .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin: 0 6px 1px 0; vertical-align: middle; }
+.rc-paper .rp-h { font-size: 11px; color: var(--ink); }
+.rc-paper .rp-h .n, .rc-paper .rp-h .p { color: var(--ink); }
+.rc-paper .rp-empty { text-align: center; color: var(--ink2); font-size: 11px; padding: 6px 0; }
+.rc-paper .rp-tot { display: flex; gap: 8px; align-items: baseline; font-size: 20px; color: #5f5a56; }
+.rc-paper .rp-tot b { font-weight: 400; }
+.rc-paper .rp-note { font-size: 11.5px; margin-top: 6px; line-height: 1.6; word-break: keep-all; }
+.rc-paper .rp-thx { text-align: center; font-size: 15px; margin: 4px 0 10px; }
+.rc-paper .rc-bc { display: flex; justify-content: center; height: 44px; overflow: hidden; }
+.rc-paper .rc-bc i { display: block; height: 100%; background: #8e8884; flex: none; }
+.rc-paper .rc-bc i:last-child { margin-right: 0 !important; }
+.rc-paper .rp-plus:last-child { margin: 10px 0 0; }
+
+/* ---------- 하루 타임라인 카드 ---------- */
+.dy-rcpt.rc-card { width: min(100%, 330px); padding: 20px; background: var(--dy-paper); color: var(--dy-text); -webkit-mask: none; mask: none; filter: none;
+    border-radius: 22px; box-shadow: 0 1px 2px rgba(59,53,56,.05), 0 14px 32px -16px rgba(59,53,56,.25); }
+.rc-card .cd-d { font-size: 10.5px; color: var(--dy-sub); letter-spacing: .04em; }
+.rc-card .cd-hero { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 14px; }
+.rc-card .cd-hero b { display: block; font-family: var(--dy-title); font-weight: 400; font-size: 20px; }
+.rc-card .cd-hero small { font-size: 11px; color: var(--dy-sub); }
+.rc-card .cd-ring { position: relative; width: 58px; height: 58px; flex: none; }
+.rc-card .cd-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.rc-card .cd-ring circle { fill: none; stroke: color-mix(in srgb, var(--dy-head) 70%, #fff); stroke-width: 4; }
+.rc-card .cd-ring circle.on { stroke: var(--dy-accent); stroke-linecap: round; }
+.rc-card .cd-ring span { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--dy-title); font-size: 13px; }
+.rc-card .cd-tl { position: relative; padding-left: 16px; display: flex; flex-direction: column; gap: 9px; }
+.rc-card .cd-tl::before { content: ''; position: absolute; left: 4px; top: 6px; bottom: 6px; width: 1.5px; background: var(--dy-thin); }
+.rc-card .cd-it { position: relative; display: flex; gap: 10px; font-size: 11.5px; line-height: 1.45; }
+.rc-card .cd-it::before { content: ''; position: absolute; left: -15px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px var(--dy-paper); }
+.rc-card .cd-it time { width: 36px; flex: none; color: var(--dy-sub); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.rc-card .cd-it span { word-break: keep-all; overflow-wrap: anywhere; }
+.rc-card .cd-left { margin-top: 14px; padding: 9px 12px; border-radius: 14px; background: var(--dy-bg); font-size: 11px; display: flex; justify-content: space-between; gap: 10px; }
+.rc-card .cd-left span:last-child { text-align: right; color: var(--dy-sub); }
+.rc-card .cd-note { margin-top: 12px; display: flex; gap: 8px; align-items: flex-end; }
+.rc-card .rimg { flex: none; width: 42px; height: 42px; padding: 0; border: 0; background: none; cursor: pointer; }
+.rc-card .rimg img { width: 100%; height: 100%; object-fit: contain; }
+.rc-card .rimg.photo img { object-fit: cover; border-radius: 50%; }
+.rc-card .cd-note span { background: var(--dy-accent2); border-radius: 14px 14px 14px 4px; padding: 7px 11px; font-size: 11px; line-height: 1.5; }

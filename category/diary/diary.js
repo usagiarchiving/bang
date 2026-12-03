@@ -1220,47 +1220,89 @@ export function init() {
     function receiptLines(k) {
         const L = [], mj = ext.mj;
         ext.todos.filter(t => !t.parent_id && t.is_completed && (t.completed_date || t.target_date) === k)
-            .forEach(t => L.push({ x: t.content, p: hhmm(t.completed_at), s: 1 }));
+            .forEach(t => L.push({ x: t.content, p: hhmm(t.completed_at), s: 1, c: TODO_COLORS[t.category] || TODO_COLORS.gray }));
         const ql = mj.quest_log[k] || {};
-        Object.keys(ql).forEach(id => { const q = mj.quests.find(x => x.id === id); if (q) L.push({ x: '☘️ ' + q.title, p: String(ql[id] || '').slice(0, 5) }); });
-        Object.keys(ext.mh.log).forEach(id => { const r = (ext.mh.log[id] || {})[k]; if (r && r.done) L.push({ x: (MYHOME_ACTS[id] || id) + (r.count > 1 ? ' ×' + r.count : ''), p: hhmm(r.at) }); });
+        Object.keys(ql).forEach(id => { const q = mj.quests.find(x => x.id === id); if (q) L.push({ x: '☘️ ' + q.title, p: String(ql[id] || '').slice(0, 5), c: TODO_COLORS.mint }); });
+        Object.keys(ext.mh.log).forEach(id => { const r = (ext.mh.log[id] || {})[k]; if (r && r.done) L.push({ x: (MYHOME_ACTS[id] || id) + (r.count > 1 ? ' ×' + r.count : ''), p: hhmm(r.at), c: TODO_COLORS.yellow }); });
         mj.condition.filter(c => c.date === k).forEach(c => {
-            if (c.type === 'meal') L.push({ x: '🍽️ ' + (MEAL_KO[c.slot] || '') + (c.memo ? ': ' + c.memo : ''), p: c.time || '' });
-            if (c.type === 'medicine') L.push({ x: '💊 ' + (c.name || '') + (c.memo ? ': ' + c.memo : ''), p: c.time || '' });
+            if (c.type === 'meal') L.push({ x: '🍽️ ' + (MEAL_KO[c.slot] || '') + (c.memo ? ': ' + c.memo : ''), p: c.time || '', c: TODO_COLORS.orange });
+            if (c.type === 'medicine') L.push({ x: '💊 ' + (c.name || '') + (c.memo ? ': ' + c.memo : ''), p: c.time || '', c: TODO_COLORS.blue });
         });
-        mj.beauty.filter(b => b.date === k).forEach(b => L.push({ x: '💅 ' + (BEAUTY_KO[b.slot] || b.slot || '') + ((b.steps || []).length ? ': ' + b.steps.join(', ') : ''), p: b.time || '' }));
-        Object.values(db.goals).forEach(arr => (arr || []).forEach(g => { if (g.done && g.at && g.at.slice(0, 10) === k) L.push({ x: '🔫 ' + g.text, p: hhmm(g.at) }); }));
-        db.bucket.forEach(b => { if (b.done && b.at && b.at.slice(0, 10) === k) L.push({ x: '🐰 ' + b.text, p: hhmm(b.at) }); });
+        mj.beauty.filter(b => b.date === k).forEach(b => L.push({ x: '💅 ' + (BEAUTY_KO[b.slot] || b.slot || '') + ((b.steps || []).length ? ': ' + b.steps.join(', ') : ''), p: b.time || '', c: TODO_COLORS.pink }));
+        Object.values(db.goals).forEach(arr => (arr || []).forEach(g => { if (g.done && g.at && g.at.slice(0, 10) === k) L.push({ x: '🔫 ' + g.text, p: hhmm(g.at), c: TODO_COLORS.red }); }));
+        db.bucket.forEach(b => { if (b.done && b.at && b.at.slice(0, 10) === k) L.push({ x: '🐰 ' + b.text, p: hhmm(b.at), c: TODO_COLORS.pink }); });
         // Status 같이 하기 (시온이랑 공부·집안일·운동… 한 시간) — 시작한 날 기준
         const dayOf = t => { const d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
         const dur = m => m >= 60 ? Math.floor(m / 60) + '시간' + (m % 60 ? ' ' + (m % 60) + '분' : '') : m + '분';
-        SESS.filter(r => dayOf(r.start || r.at) === k).forEach(r => L.push({ x: (r.act === '숙면' ? '😴 잠 ' : '⏱️ ' + (r.name ? r.name + ' (' + r.act + ')' : r.act) + ' ') + dur(r.mins) + ' · 시온이랑', p: hhmm(r.start || r.at) }));
+        SESS.filter(r => dayOf(r.start || r.at) === k).forEach(r => L.push({ x: (r.act === '숙면' ? '😴 잠 ' : '⏱️ ' + (r.name ? r.name + ' (' + r.act + ')' : r.act) + ' ') + dur(r.mins) + ' · 시온이랑', p: hhmm(r.start || r.at), c: TODO_COLORS.navy }));
         // Library: 그날 남긴 책·영화·영상…
         const LIB_EMO = { book: '📖', youtube: '▶️', movie: '🎬', drama: '📺', anime: '🌸', webtoon: '📱', game: '🎮', song: '🎵', show: '🎤' };
-        (mj.library || []).filter(b => b.date === k && b.title).forEach(b => L.push({ x: (LIB_EMO[b.type] || '📚') + ' ' + b.title + (b.ep ? ' ' + b.ep + '회' : ''), p: b.time || '' }));
+        (mj.library || []).filter(b => b.date === k && b.title).forEach(b => L.push({ x: (LIB_EMO[b.type] || '📚') + ' ' + b.title + (b.ep ? ' ' + b.ep + '회' : ''), p: b.time || '', c: TODO_COLORS.purple }));
         return L.sort((a, b) => (a.p || '99') < (b.p || '99') ? -1 : 1).map(l => Object.assign(l, { p: l.p || '✓' }));
     }
+    // 영수증 모양: 'paper'(타자기 영수증) / 'card'(하루 타임라인 카드) — 이 기기에만 기억
+    const RC_KEY = 'dy-rc-style';
+    let rcStyle = (() => { try { return localStorage.getItem(RC_KEY) === 'card' ? 'card' : 'paper'; } catch (e) { return 'paper'; } })();
+    // 날짜로 정해지는 바코드 (같은 날은 늘 같은 모양)
+    function barcodeHtml(seed) {
+        let h = 2166136261; for (const ch of seed) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+        const rnd = () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return (h >>> 0) % 1000 / 1000; };
+        let out = '';
+        for (let i = 0; i < 46; i++) out += '<i style="width:' + (1 + Math.floor(rnd() * 3)) + 'px;margin-right:' + (2 + Math.floor(rnd() * 2)) + 'px"></i>';
+        return '<div class="rc-bc">' + out + '</div>';
+    }
+    const noEmoji = x => String(x || '').replace(/^\p{Extended_Pictographic}️?\s*/u, '');
+    const EN_DAY = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
     RENDER.done = (body, tools) => {
         tools.innerHTML = '';
         const k = V.rDate, d = parseKey(k);
         const lines = receiptLines(k);
-        const left = todosFor(k).filter(t => !t.is_completed).length;
+        const leftList = todosFor(k).filter(t => !t.is_completed);
+        const left = leftList.length;
         const rc = (db.receipt && db.receipt.img) || 'c-white';
         const isPhoto = !CHAR[rc];
+        const note = (RCN[k] || {}).text || '';
+        const dateDots = d.getFullYear() + ' / ' + pad(d.getMonth() + 1) + ' / ' + pad(d.getDate());
+        const img = '<button class="rimg' + (isPhoto ? ' photo' : '') + '" data-a="r-img" title="그림 바꾸기"><img src="' + esc(src(rc)) + '" alt=""></button>';
+        let paper;
+        if (rcStyle === 'card') {
+            const all = lines.length + left, pct = all ? Math.round(lines.length / all * 100) : 0;
+            const C = 2 * Math.PI * 15;
+            paper = '<div class="dy-rcpt rc-card">' +
+                '<div class="cd-d">' + dateDots.replace(/ \/ /g, '. ') + ' ' + EN_DAY[d.getDay()] + '</div>' +
+                '<div class="cd-hero"><div><b>' + (lines.length ? lines.length + '개 해냈어요' : '아직 기록이 없어요') + '</b><small>' + (left ? '남은 할 일 ' + left + '개' : '남은 할 일 없음') + '</small></div>' +
+                    '<div class="cd-ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15"/><circle class="on" cx="18" cy="18" r="15" stroke-dasharray="' + (C * pct / 100).toFixed(1) + ' ' + C.toFixed(1) + '"/></svg><span>' + pct + '%</span></div></div>' +
+                (lines.length ? '<div class="cd-tl">' + lines.map(l => '<div class="cd-it" style="--c:' + (l.c || TODO_COLORS.gray) + '"><time>' + esc(l.p === '✓' ? '' : l.p) + '</time><span>' + esc(noEmoji(l.x)) + '</span></div>').join('') + '</div>' : '') +
+                (left ? '<div class="cd-left"><span>못 한 일</span><span>' + leftList.slice(0, 4).map(t => esc(t.content)).join(' · ') + (left > 4 ? ' 외 ' + (left - 4) : '') + '</span></div>' : '') +
+                '<div class="cd-note">' + img + (note ? '<span>' + esc(note) + '</span>' : '') + '</div>' +
+            '</div>';
+        } else {
+            paper = '<div class="dy-rcpt rc-paper">' +
+                '<div class="rp-plus">+ + +</div>' + img +
+                '<b class="rp-title">RECEIPT</b>' +
+                '<div class="rp-sub">✦ HAVE A SWEET LITTLE DAY ✦</div>' +
+                '<div class="rp-rule"></div>' +
+                '<div class="rp-kv"><span>Date</span><b>: ' + dateDots + '</b><em>Done <i class="bx on">✓</i></em></div>' +
+                '<div class="rp-kv"><span>Items</span><b>: ' + lines.length + '</b><em>Left ' + left + ' <i class="bx' + (left ? '' : ' on') + '">' + (left ? '' : '✓') + '</i></em></div>' +
+                '<div class="rp-kv"><span>Day</span><b>:</b><em class="days">' + EN_DAY.map((n, i) => i === d.getDay() ? '<u>' + n + '</u>' : n).join(' ') + '</em></div>' +
+                '<div class="rp-rule"></div><div class="rp-ln rp-h"><span class="n">No.</span><span class="x">Item</span><span class="p">Time</span></div><div class="rp-rule"></div>' +
+                (lines.length ? lines.map((l, i) => '<div class="rp-ln"><span class="n">' + (i + 1) + '</span><span class="x"><i class="dot" style="background:' + (l.c || TODO_COLORS.gray) + '"></i>' + esc(noEmoji(l.x)) + '</span><span class="p">' + esc(l.p) + '</span></div>').join('')
+                    : '<div class="rp-empty">— nothing yet —</div>') +
+                '<div class="rp-rule"></div>' +
+                '<div class="rp-tot"><span>TOTAL</span><b>: ' + lines.length + ' done</b></div>' +
+                (note ? '<div class="rp-note">“ ' + esc(note) + ' ”</div>' : '') +
+                '<div class="rp-rule"></div>' +
+                '<div class="rp-thx">+ Thank you for today ! +</div>' +
+                barcodeHtml(k) +
+                '<div class="rp-plus">+ + +</div>' +
+            '</div>';
+        }
         body.innerHTML =
             '<div class="dy-rcpt-wrap">' +
+                '<div class="rc-switch" role="tablist"><button data-a="rc-style" data-k="paper" class="' + (rcStyle === 'paper' ? 'on' : '') + '">영수증</button><button data-a="rc-style" data-k="card" class="' + (rcStyle === 'card' ? 'on' : '') + '">카드</button></div>' +
                 '<div class="dy-dnav" style="width:min(100%,330px)"><button class="dy-rb round" data-a="r-prev">' + ic('left') + '</button><div class="d">' + k.replace(/-/g, '. ') + '</div>' +
                 '<button class="dy-rb round" data-a="r-next">' + ic('right') + '</button><button class="dy-rb" data-a="r-today">오늘</button></div>' +
-                '<div class="dy-rcpt">' +
-                    '<div class="top"><button class="rimg' + (isPhoto ? ' photo' : '') + '" data-a="r-img" title="그림 바꾸기"><img src="' + esc(src(rc)) + '" alt=""></button>' +
-                    '<b>TODAY\'S RECEIPT</b><small>' + d.getFullYear() + '/' + pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + ' (' + WEEK_KO[d.getDay()] + ')</small></div>' +
-                    '<hr><div class="ln"><span class="q">QTY</span><span class="x">ITEM</span><span class="p">TIME</span></div><hr>' +
-                    lines.map(l => '<div class="ln"><span class="q">1</span><span class="x">' + (l.s ? '<s>' + esc(l.x) + '</s>' : esc(l.x)) + '</span><span class="p">' + esc(l.p) + '</span></div>').join('') +
-                    '<hr><div class="tot"><span>TOTAL</span><span>' + lines.length + '</span></div>' +
-                    (left ? '<div class="ln"><span class="x">남은 할 일</span><span class="p">' + left + '</span></div>' : '') +
-                    '<hr>' + ((RCN[k] || {}).text ? '<div class="msg">' + esc(RCN[k].text) + '</div>' : '') +
-                    '<div class="bc"></div>' +
-                '</div>' +
+                paper +
                 '<div class="rc-tools"><button data-a="rc-save" title="사진으로 저장">' + ic('down') + '저장</button><button data-a="rc-copy" title="사진으로 복사">' + ic('copy') + '복사</button></div>' +
             '</div>';
     };
@@ -2139,6 +2181,7 @@ export function init() {
             case 'r-prev': V.rDate = addDays(V.rDate, -1); return render('done');
             case 'r-next': V.rDate = addDays(V.rDate, 1); return render('done');
             case 'r-today': V.rDate = todayKey(); return render('done');
+            case 'rc-style': rcStyle = t.dataset.k === 'card' ? 'card' : 'paper'; try { localStorage.setItem(RC_KEY, rcStyle); } catch (e) {} return render('done');
             case 'r-img': return openReceiptImgCard();
             /* 타임테이블 */
             case 'tt-prev': V.ttDate = addDays(V.ttDate || todayKey(), -1); return render('tt');
