@@ -17,6 +17,7 @@
 const SITE = 'https://usagiarchiving.github.io/white/';
 const RAW = 'https://raw.githubusercontent.com/usagiarchiving/white/main/';
 const KEY_NAME = 'white-vault-key';
+const ONLY = '';   // '' = Parameter 로 고름 (할일 / 퀘스트) · 'quest' = 해빗트래커만
 
 /* ---------------- 색 (사이트와 같게) ---------------- */
 const C = (l, d) => Color.dynamic(new Color(l), new Color(d));
@@ -146,17 +147,11 @@ function qDue(q, date, log) {               // minjung.js qDue
     const last = lastDone(log, q.id, date);
     return !last || dayDiff(last, date) >= (q.every || 1);
 }
-// 칸 모양: on 함 · due 오늘 할 차례 · miss 못 함 · off 쉬는 날 · fut 아직 안 온 날(할 차례)
+// 칸 모양: on 함 · due 오늘 할 차례 · miss 안 함(쉬는 날도 같게 빈 동그라미) · fut 아직 안 온 날
 function questCell(q, d, today, log) {
-    if (d > today) {
-        if (q.kind !== 'repeat') return 'fut';
-        if (q.mode === 'week') return (q.days || []).includes(parseKey(d).getDay()) ? 'fut' : 'off';
-        const last = lastDone(log, q.id, today, true);
-        return !last || dayDiff(last, d) >= (q.every || 1) ? 'fut' : 'off';
-    }
+    if (d > today) return 'fut';
     if ((log[d] || {})[q.id]) return 'on';
-    if (!qDue(q, d, log)) return 'off';
-    return d === today ? 'due' : 'miss';
+    return d === today && qDue(q, d, log) ? 'due' : 'miss';
 }
 const qRule = q => q.mode === 'week' ? (q.days || []).slice().sort().map(d => DOW[d]).join('·') : (q.every || 1) + '일마다';
 function questRows(mj) {
@@ -190,7 +185,7 @@ function penInk(h, L, S0) {
 
 async function main() {
     const param = String(args.widgetParameter || '').trim();
-    let kind = /퀘스트|quest|habit|해빗/i.test(param) ? 'quest' : 'todo';
+    let kind = ONLY || (/퀘스트|quest|habit|해빗/i.test(param) ? 'quest' : 'todo');
     let family = config.widgetFamily || 'medium';
     let key = loadKey();
 
@@ -199,14 +194,15 @@ async function main() {
         if (!key) return Script.complete();
         const a = new Alert();
         a.title = 'white 위젯';
-        a.message = '미리 볼 위젯을 골라요.\n홈 화면 위젯은 Parameter 에 할일 또는 퀘스트를 적어요.';
-        ['할 일 · 중간', '할 일 · 큰', '퀘스트 · 중간', '퀘스트 · 큰', '복구 키 다시 넣기'].forEach(t => a.addAction(t));
+        a.message = ONLY ? '미리 볼 크기를 골라요.' : '미리 볼 위젯을 골라요.\n홈 화면 위젯은 Parameter 에 할일 또는 퀘스트를 적어요.';
+        const opts = (ONLY === 'quest' ? [['quest', 'medium'], ['quest', 'large']] : [['todo', 'medium'], ['todo', 'large'], ['quest', 'medium'], ['quest', 'large']]);
+        opts.forEach(([k, f]) => a.addAction((k === 'quest' ? '해빗 · ' : '할 일 · ') + (f === 'large' ? '큰' : '중간')));
+        a.addAction('복구 키 다시 넣기');
         a.addCancelAction('닫기');
         const i = await a.presentSheet();
         if (i < 0) return Script.complete();
-        if (i === 4) { await askKey(true); return Script.complete(); }
-        kind = i < 2 ? 'todo' : 'quest';
-        family = i % 2 === 0 ? 'medium' : 'large';
+        if (i === opts.length) { await askKey(true); return Script.complete(); }
+        [kind, family] = opts[i];
     }
 
     let w;

@@ -15,6 +15,9 @@
    - When Interacting: `Open URL` (누르면 사이트가 열려요)
    - Parameter: `할일` 또는 `퀘스트`
 
+## 해빗 위젯만 따로
+`widget/white-habit.js` 를 같은 방법으로 넣으면 Parameter 없이 해빗트래커만 나와요.
+
 ## 알아 둘 것
 - 새로고침은 아이폰이 정해요. 보통 15분~1시간.
 - 위젯 안에서 체크는 못 해요. 누르면 사이트(다이어리 / 김민정)가 Safari로 열려요.
