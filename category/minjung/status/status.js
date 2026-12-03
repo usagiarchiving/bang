@@ -62,7 +62,7 @@
   blBox.append(locBtn); document.body.appendChild(blBox);
 
   /* ---------------- 설정 ---------------- */
-  let playDraft = null, drawPlay = null;
+  let playDraft = null, drawPlay = null, eatBar = null;   // eatBar: 식사 중 · 그만 (apply 가 먼저 불릴 수 있어 맨 위에)
   let talkFull = false;   // 대화 전체화면 (위에서 쓰는 곳이 있어 맨 위에)
   try { talkFull = localStorage.getItem('st-talk-full') === '1'; } catch (e) {}   // 놀이 → 상호작용: 저장 전 초안 (시작할 때 놀이 창이 먼저 쓰므로 맨 위에)
   const BG = [
@@ -285,9 +285,11 @@
     const sioC = ai().sion || {}, siCook = mode === 'home' && inSi && !sessAct() && fresh(sioC.at, 1.5) && COOK_RE.test(sioC.act || '');
     // 밥 먹기: 같이 하기 '식사' · 하는 일에 식사 · 방금(40분 안) 남긴 식사 기록 · 시온이 밥 먹는 중 → 둘이 식탁에서 (요리 중이면 요리가 먼저)
     const eatTxt = /식사|밥 ?먹|먹는 ?중|먹어|점심 ?먹|저녁 ?먹|아침 ?먹|야식|간식|디저트|냠/;
-    const recentMeal = (ai().talk || []).some(r => r.from === 'me' && r.src === 'record' && /^🍽️/.test(r.text || '') && Date.now() - Date.parse(r.at) < 40 * 60000);
-    const mjEat = sessAct() === '식사' || my.acts.includes('식사') || eatTxt.test((my.memo || '') + ' ' + (my.etc || '')) || recentMeal;
-    const siEat = fresh(sioC.at, 1.5) && eatTxt.test(sioC.act || '') && !COOK_RE.test(sioC.act || '');
+    // '그만'(cfg.eatStop)을 누른 뒤에 새로 생긴 것만 (같이 하기 '식사'는 끝내기 전까지)
+    const after = t => !cfg.eatStop || (t && t > cfg.eatStop), meAt = (ai().me || {}).at;
+    const recentMeal = (ai().talk || []).some(r => r.from === 'me' && r.src === 'record' && /^🍽️/.test(r.text || '') && Date.now() - Date.parse(r.at) < 40 * 60000 && after(r.at));
+    const mjEat = sessAct() === '식사' || ((my.acts.includes('식사') || eatTxt.test((my.memo || '') + ' ' + (my.etc || ''))) && after(meAt)) || recentMeal;
+    const siEat = fresh(sioC.at, 1.5) && eatTxt.test(sioC.act || '') && !COOK_RE.test(sioC.act || '') && after(sioC.at);
     const eat = mode === 'home' && inSi && inMj && sessAct() !== '요리' && !siCook && (mjEat || siEat);
     const cook = mode === 'home' && inMj && sessAct() === '요리' ? 'mj' : siCook ? 'si' : eat ? 'eat' : '';   // 요리: 같이 하기 요리면 민정이, 시온이 요리를 시작하면 시온이 · 밥 먹기
     return { me, si, ph, mode, key, inSi, inMj, apart: false, view: '', showSi: inSi, showMj: inMj, cook, bg: now || shop || desk || (cook ? 'cookroom' : '') || room || map[key], auto: shop || desk || (cook ? 'cookroom' : '') || room || map[key], my, ms };
@@ -310,6 +312,7 @@
       K.who = who; } }
     applyFrames();
     applyFaces();
+    if (eatBar) eatBar.hidden = !(s.cook === 'eat' && !cfg.session);   // 같이 하기 '식사'면 위 같이 하기 줄의 End 로
     if (working(s) !== workOn) setTimeout(workTick, 300);
     drawTop(s);
     const k = s.key + s.inSi + s.inMj;
@@ -601,6 +604,12 @@
   sessBar.className = 'st-sess'; sessBar.hidden = true;
   sessBar.innerHTML = '<span class="n"></span><b class="tm"></b><button type="button" data-sp>Pause</button><button type="button" data-se>End</button>';
   document.body.appendChild(sessBar);
+  // 밥 먹는 중 (같이 하기가 아닐 때): 위에 '🍚 식사 중 · 그만' → 누르면 그때까지의 식사 신호는 무시 (새로 먹으면 다시)
+  eatBar = document.createElement('div');
+  eatBar.className = 'st-sess st-eatbar'; eatBar.hidden = true;
+  eatBar.innerHTML = '<span class="n">🍚 식사 중</span><button type="button" data-eat-end>그만</button>';
+  document.body.appendChild(eatBar);
+  eatBar.addEventListener('click', e => { if (!e.target.closest('[data-eat-end]')) return; setCfg({ eatStop: new Date().toISOString() }, 'Status: 식사 그만'); apply(); });
   function drawSess() {
     const x = cfg.session; sessBar.hidden = !x; if (!x) return;
     sessBar.querySelector('.n').textContent = x.name || (x.act === '숙면' ? '자는 중' : x.act);

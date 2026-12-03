@@ -2513,7 +2513,7 @@ function pose(ch, t, dt, calm){
       const SEG = [['sit',6],['swing',4],['look',4],['tap',3],['sit',4],['look',3],['clap',2],['swing',4]];
       const tot = SEG.reduce((a, s) => a + s[1], 0); let u = (t - ch.lifeT0) % tot, k = 0; while (u > SEG[k][1]) { u -= SEG[k][1]; k++; }
       const [kind, d] = SEG[k], q = u / d, sn = Math.sin(q*Math.PI); ch.lifeMode = kind;
-      o.dz = -0.75; o.y = 0.55; o.sq = 0.02*Math.sin(T*1.5);
+      o.dz = -1.1; o.y = 0.55; o.sq = 0.02*Math.sin(T*1.5);
       if (kind === 'swing'){ o.rz = 0.07*Math.sin(T*3); o.y += 0.03*Math.abs(Math.sin(T*3)); }
       if (kind === 'look'){ o.yaw = 0.9*Math.sin(Math.min(1, q*3)*Math.PI/2)*(1 - Math.max(0, (q-0.8)*5)); o.rz = 0.12*sn; }
       if (kind === 'tap'){ const c2 = Math.abs(Math.sin(T*9)); o.fx = -1.1; o.aL = R - 0.3 - 0.25*c2; o.aR = R - 0.3 - 0.25*Math.abs(Math.cos(T*9)); }
@@ -2524,7 +2524,7 @@ function pose(ch, t, dt, calm){
       const SEG = [['sit',1.6],['scoop',1.1],['bite',0.9],['chew',2.4],['scoop',1.1],['bite',0.9],['chew',2],['yum',1.5],['scoop',1.1],['bite',0.9],['chew',2.2],['sip',2.2],['gaze',2.6],['scoop',1.1],['bite',0.9],['chew',2.4]];
       const tot = SEG.reduce((a, s) => a + s[1], 0); let u = (t - ch.lifeT0) % tot, k = 0; while (u > SEG[k][1]) { u -= SEG[k][1]; k++; }
       const [kind, d] = SEG[k], q = u / d, sn = Math.sin(q*Math.PI); ch.lifeMode = kind;
-      const far = ch.i === 0; o.dz = far ? 1.6 : -0.75; o.y = 0.55; o.sq = 0.02*Math.sin(T*1.5); o.aL = R - 0.15;   // 시온: 건너편 의자
+      const far = ch.i === 0; o.dz = far ? 1.95 : -1.1; o.y = 0.55; o.sq = 0.02*Math.sin(T*1.5); o.aL = R - 0.15;   // 시온: 건너편 의자
       if (kind === 'scoop'){ o.fx = -0.9*sn; o.aR = R - 0.35*sn; o.rx = 0.1*sn; }
       if (kind === 'bite'){ o.aR = R + 1.15*sn; o.rx = -0.08*sn; o.fx = -0.25*sn; o.sq = 0.03*sn; }
       if (kind === 'chew'){ const c2 = Math.abs(Math.sin(T*8)); o.sq = 0.04*c2; o.y += 0.012*c2; o.rz = 0.035*Math.sin(T*4); }
@@ -2537,7 +2537,7 @@ function pose(ch, t, dt, calm){
       if (ch.lifeT0 == null) ch.lifeT0 = t;
       const mj = ch.action === 'cook';
       const P0 = mj ? { B:{dx:-0.6,dz:0.05,y:0,yaw:0}, S:{dx:0.45,dz:0.05,y:0,yaw:0} }
-                    : { SIT:{dx:0,dz:-0.75,y:0.55,yaw:0}, FL:{dx:1.0,dz:-1.4,y:0,yaw:0.6}, FR:{dx:5.4,dz:-1.6,y:0,yaw:1.2}, BS:{dx:6.5,dz:-0.75,y:0,yaw:-1.2} };
+                    : { SIT:{dx:0,dz:-1.1,y:0.55,yaw:0}, FL:{dx:1.0,dz:-1.5,y:0,yaw:0.6}, FR:{dx:5.4,dz:-1.6,y:0,yaw:1.2}, BS:{dx:6.5,dz:-0.75,y:0,yaw:-1.2} };
       const SEG = mj ? [['chop',8,'B','B'],['walk',1.2,'B','S'],['stir',5.8,'S','S'],['taste',2.5,'S','S'],['stir',4,'S','S'],['notice',2,'S','S'],['stir',3.5,'S','S'],['walk',1.2,'S','B'],['chop',1.8,'B','B']]
                      : [['sit',12,'SIT','SIT'],['down',1,'SIT','FL'],['walk',2,'FL','FR'],['walk',1.5,'FR','BS'],['peek',2.5,'BS','BS'],['nibble',2.5,'BS','BS'],['startle',1,'BS','BS'],['walk',1.5,'BS','FR'],['walk',2,'FR','FL'],['up',1,'FL','SIT'],['sit',3,'SIT','SIT']];
       const tot = SEG.reduce((a, s) => a + s[1], 0); let u = (t - ch.lifeT0) % tot, k = 0; while (u > SEG[k][1]) { u -= SEG[k][1]; k++; }
@@ -3347,15 +3347,15 @@ HROOM.cookroom = function(W){
   { const f = grp(W, [3.95, 0, -1.4]); put(f, rbox(1.1, 2.9, 1.0, 0.06), '#eef0f1', [0, 1.45, 0]); put(f, new THREE.BoxGeometry(1.08, 0.02, 0.02), '#cfd3d6', [0, 1.95, 0.51]);
     [1.5, 2.4].forEach(y => put(f, new THREE.BoxGeometry(0.04, 0.4, 0.05), '#c9cdd0', [-0.42, y, 0.53])); put(f, new THREE.BoxGeometry(0.2, 0.2, 0.01), '#f6e27a', [0.15, 2.5, 0.51]); }
   // 식탁 + 의자 두 개 (왼쪽 앞)
-  { const t = grp(W, [-3.6, 0, 0.45]); put(t, new THREE.CylinderGeometry(0.9, 0.9, 0.07, 28), '#c79f78', [0, 0.95, 0]); put(t, new THREE.CylinderGeometry(0.07, 0.09, 0.92, 10), '#8a6a4a', [0, 0.47, 0]); put(t, new THREE.CylinderGeometry(0.45, 0.45, 0.04, 16), '#8a6a4a', [0, 0.02, 0]);
+  { const t = grp(W, [-3.6, 0, 0.45]); put(t, new THREE.CylinderGeometry(1.25, 1.25, 0.07, 32), '#f7f5f0', [0, 0.95, 0]);   // 식탁: 크게 · 흰색 put(t, new THREE.CylinderGeometry(0.07, 0.09, 0.92, 10), '#8a6a4a', [0, 0.47, 0]); put(t, new THREE.CylinderGeometry(0.45, 0.45, 0.04, 16), '#8a6a4a', [0, 0.02, 0]);
     put(t, new THREE.CylinderGeometry(0.08, 0.07, 0.14, 12), '#f6f4ef', [0.3, 1.05, -0.2]); put(t, new THREE.SphereGeometry(0.11, 8, 6), '#f4b8c8', [-0.25, 1.05, 0.1]); }
   const chair = (par, x, z, r) => { const c = grp(par, [x, 0, z], 1, r);
     put(c, rbox(0.75, 0.1, 0.7, 0.04), '#e8dccb', [0, 0.55, 0]); put(c, rbox(0.75, 0.8, 0.1, 0.04), '#e8dccb', [0, 0.95, 0.32]);
     [[-0.3,-0.28],[0.3,-0.28],[-0.3,0.28],[0.3,0.28]].forEach(([a, b2]) => put(c, new THREE.BoxGeometry(0.05, 0.53, 0.05), '#8a6a4a', [a, 0.27, b2])); return c; };
-  window.__frontChair = chair(W, -3.6, -0.7, Math.PI); chair(W, -3.6, 1.6, 0);
+  window.__frontChair = chair(W, -3.6, -1.05, Math.PI); chair(W, -3.6, 1.95, 0);   // 식탁이 커져서 의자도 멀리
   // 같이 밥 먹기 (status.js 가 HOME_COOK.who = 'eat'): 마주 앉아서 (민정 앞 의자 · 시온 건너편 의자) 밥그릇 · 국그릇 · 컵 · 가운데 반찬 — 평소엔 숨김
   { const es = grp(W, [0, 0, 0]); es.visible = false; window.__eatSet = es;
-    [[-0.12, 1], [1.02, -1]].forEach(([z, s2]) => {   // s2: 민정 쪽 1 · 시온 쪽 -1 (오른손 쪽에 국)
+    [[-0.45, 1], [1.35, -1]].forEach(([z, s2]) => {   // s2: 민정 쪽 1 · 시온 쪽 -1 (오른손 쪽에 국)
       put(es, new THREE.CylinderGeometry(0.17, 0.11, 0.15, 14), '#fbf7f0', [-3.6, 1.06, z]); put(es, new THREE.SphereGeometry(0.15, 10, 6, 0, Math.PI*2, 0, Math.PI/2), '#ffffff', [-3.6, 1.12, z]);   // 밥
       put(es, new THREE.CylinderGeometry(0.15, 0.1, 0.12, 14), '#e8a9b6', [-3.6 + 0.36*s2, 1.05, z + 0.05*s2]); put(es, new THREE.CylinderGeometry(0.13, 0.13, 0.01, 14), '#e9a35e', [-3.6 + 0.36*s2, 1.1, z + 0.05*s2]);   // 국
       put(es, new THREE.CylinderGeometry(0.07, 0.06, 0.18, 10), '#cfe8f2', [-3.6 - 0.38*s2, 1.08, z + 0.08*s2]);   // 컵
@@ -3440,5 +3440,5 @@ requestAnimationFrame(animate);
 window.HOME_BOOT_DONE = () => { $('#boot').classList.add('gone'); document.body.classList.remove('loading'); }; setTimeout(window.HOME_BOOT_DONE, 8000);
 })();
 </script>
-<script src="status.js?v=ai23"></script>
+<script src="status.js?v=ai24"></script>
 </body></html>
