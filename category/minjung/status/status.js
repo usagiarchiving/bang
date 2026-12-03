@@ -307,6 +307,7 @@
     }
     lastPh = s.ph;
     deskSync(s);
+    { const Z = window.HOME_SLEEP; if (Z) Z.on = !!H && s.mode === 'sleep' && s.bg === 'bedroom' && !dressing; }   // 쿨쿨: 잠 + 침실이면 침대에서
     { const K = window.HOME_COOK; if (K) { const on = !!H && s.bg === 'cookroom' && !dressing, who = s.cook || 'mj';
       if (on !== K.on || (on && (who === 'eat') !== (K.who === 'eat'))) { K.on = on; if (window.HOME_DESK) window.HOME_DESK.zoom = window.HOME_DESK.zoomNow = 1; if (H) H.yaw = on && who === 'eat' ? -1.15 : 0; }   // 밥 먹을 땐 옆에서 (마주 앉은 둘이 다 보이게)
       K.who = who; } }
@@ -346,8 +347,9 @@
     const m = mood(), room = OUR_ROOMS.has(s.bg) ? ' · ' + (BG.find(b => b[0] === s.bg) || [0, ''])[1] : '';
     // 왼쪽 위: 카오모지 + 시온 상태만 (카드 없이)
     $('#stStatus').innerHTML = !s.inSi && s.si === 'out' ? `<button class="pp-ret" type="button" data-sireturn>${esc(short(n.si))} 외출 중 · 돌아오기</button>` : '';
-    setThink(SI, s.inSi ? (thinking ? '<span class="st-dots"><i></i><i></i><i></i></span>' : esc(siAct)) : '');   // 기분(삐짐 등)은 꾹 눌러 카드에서
-    setThink(MJ, !s.inMj ? '' : s.my.memo ? esc(s.my.memo) : mjAct ? esc(doingTxt(s.my.acts, s.my.etc)) : '');   // 메모가 있으면 메모 그대로
+    const zzz = window.HOME_SLEEP && window.HOME_SLEEP.on && !thinking;   // 쿨쿨 자는 중엔 생각 주머니에 Zzz
+    setThink(SI, s.inSi ? (thinking ? '<span class="st-dots"><i></i><i></i><i></i></span>' : zzz ? 'Zzz…' : esc(siAct)) : '');   // 기분(삐짐 등)은 꾹 눌러 카드에서
+    setThink(MJ, !s.inMj ? '' : zzz ? 'Zzz…' : s.my.memo ? esc(s.my.memo) : mjAct ? esc(doingTxt(s.my.acts, s.my.etc)) : '');   // 메모가 있으면 메모 그대로
     refreshTags();
     // 날짜 밑 작은 줄: 둘 다 집 · 낮 · 서재
     sumEl.textContent = `${sumText(s)} · ${PH[s.ph]}${room}${s.ms.manual ? '' : ' · 자동'}`;
@@ -546,11 +548,12 @@
     const cookFace = i => { if (!ck) return null; const m = H.chars[i].lifeMode; if (i === SI && H.chars[SI].action === 'nibble') return { eye: ({ peek: 'round', nibble: 'smile', startle: 'dot' })[m] || 'half' }; const f = CF[m]; return f ? (i === SI ? { eye: f[0] === 'bean' ? 'half' : f[0] } : { eye: f[0], mouth: f[1] }) : null; };
     const lm = window.HOME_DESK && window.HOME_DESK.on && H.chars[SI].lifeMode;
     const deskEye = !lm ? '' : ['sleep', 'lie', 'doze'].includes(lm) ? 'sleepy' : lm === 'peek' || lm === 'lift' ? 'round' : lm === 'cheer' || lm === 'react' ? 'smile' : 'half';
-    const si = Object.assign({}, base[SI], { eye: deskEye || (sleepyNow(s) ? 'sleepy' : MOODS[mood()].eye) }, cookFace(SI) || {}, faceTemp[SI] || {});
+    const zz = window.HOME_SLEEP && window.HOME_SLEEP.on;   // 쿨쿨: 둘 다 감은 눈 (뒤척일 땐 반쯤)
+    const si = Object.assign({}, base[SI], { eye: deskEye || (sleepyNow(s) ? 'sleepy' : MOODS[mood()].eye) }, cookFace(SI) || {}, zz ? { eye: H.chars[SI].lifeMode === 'stir' ? 'half' : 'sleepy' } : {}, faceTemp[SI] || {});
     si.browCol = (H.CS[SI] && H.CS[SI].eyeCol) || '#405446'; si.blushCol = '#f2b6c2';   // 시온 볼터치: 민트 몸에 어울리는 분홍
     H.face(SI, si);
     const wk = working(s) || studying(s), e = mjManual() || (sleepyNow(s) ? 'sleepy' : wk ? (workSmile ? 'smile' : 'bean') : mjEye);
-    const mj = Object.assign({}, base[MJ], { eye: e, mouth: wk && !workSmile ? 'arch' : e === 'flat' || e === 'dot' ? 'arch' : base[MJ].mouth }, cookFace(MJ) || {}, faceTemp[MJ] || {});
+    const mj = Object.assign({}, base[MJ], { eye: e, mouth: wk && !workSmile ? 'arch' : e === 'flat' || e === 'dot' ? 'arch' : base[MJ].mouth }, cookFace(MJ) || {}, zz ? { eye: H.chars[MJ].lifeMode === 'stir' ? 'half' : 'sleepy', mouth: 'cat' } : {}, faceTemp[MJ] || {});
     mj.browCol = (H.CS[MJ] && H.CS[MJ].eyeCol) || '#272626'; mj.blushCol = '#f3b3c5';
     H.face(MJ, mj);
   }
@@ -652,7 +655,7 @@
     }
   });
   setInterval(() => { const D = window.HOME_DESK; if (D && D.on) D.info.startMs = Date.now() - sessMs(); }, 1000);
-  let lastLm = ''; setInterval(() => { const D = window.HOME_DESK, K = window.HOME_COOK; if (!H || !((D && D.on) || (K && K.on))) return; const lm = (H.chars[SI].lifeMode || '') + '|' + (H.chars[MJ].lifeMode || ''); if (lm !== lastLm) { lastLm = lm; applyFaces(); } }, 250);   // 공부 자리: 동작 바뀌면 시온 얼굴도
+  let lastLm = ''; setInterval(() => { const D = window.HOME_DESK, K = window.HOME_COOK, Z = window.HOME_SLEEP; if (!H || !((D && D.on) || (K && K.on) || (Z && Z.on))) return; const lm = (H.chars[SI].lifeMode || '') + '|' + (H.chars[MJ].lifeMode || ''); if (lm !== lastLm) { lastLm = lm; applyFaces(); } }, 250);   // 공부 자리: 동작 바뀌면 시온 얼굴도
   const COOK_RE = /요리|저녁 (준비|해|하)|아침 (준비|해|하)|점심 (준비|해|하)|밥 (짓|하|해)|볶|끓이|굽는|부치|썰|국 (끓|하)|반찬/;
   const doingTxt = (acts, etc) => { const a = acts.filter(x => x !== 'etc.'); if (a.includes('숙면')) return '자는 중'; const t = a.concat(etc ? [etc] : []).join(' · '); return t ? t + ' 하는 중' : ''; };
   function deskSync(s) {
