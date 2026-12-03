@@ -15,6 +15,9 @@
    - When Interacting: `Open URL` (누르면 사이트가 열려요)
    - Parameter: `할일` 또는 `퀘스트`
 
+## 오늘의 알림 위젯 (큰)
+`widget/white-today.js` 를 같은 방법으로 넣고 큰 위젯에 고르면 돼요. 말풍선 색은 맨 위 `BUBBLE` 한 줄에서 바꿔요.
+
 ## 해빗 위젯만 따로
 `widget/white-habit.js` 를 같은 방법으로 넣으면 Parameter 없이 해빗트래커만 나와요.
 

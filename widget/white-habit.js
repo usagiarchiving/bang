@@ -17,7 +17,10 @@
 const SITE = 'https://usagiarchiving.github.io/white/';
 const RAW = 'https://raw.githubusercontent.com/usagiarchiving/white/main/';
 const KEY_NAME = 'white-vault-key';
-const ONLY = 'quest';   // '' = Parameter 로 고름 (할일 / 퀘스트) · 'quest' = 해빗트래커만
+const ONLY = 'quest';   // '' = Parameter 로 고름 (할일 / 퀘스트 / 알림) · 'quest' = 해빗만 · 'today' = 오늘의 알림만
+// 오늘의 알림 속 시온 말풍선 색 [밝을 때, 어두울 때] · 테두리 색 [밝을 때, 어두울 때] (없으면 '')
+const BUBBLE = ['#f3eef0', '#2c2729'];
+const BUBBLE_LINE = '';
 
 /* ---------------- 색 (사이트와 같게) ---------------- */
 const C = (l, d) => Color.dynamic(new Color(l), new Color(d));
@@ -185,7 +188,7 @@ function penInk(h, L, S0) {
 
 async function main() {
     const param = String(args.widgetParameter || '').trim();
-    let kind = ONLY || (/퀘스트|quest|habit|해빗/i.test(param) ? 'quest' : 'todo');
+    let kind = ONLY || (/퀘스트|quest|habit|해빗/i.test(param) ? 'quest' : /알림|today|오늘|운세/i.test(param) ? 'today' : 'todo');
     let family = config.widgetFamily || 'medium';
     let key = loadKey();
 
@@ -195,8 +198,9 @@ async function main() {
         const a = new Alert();
         a.title = 'white 위젯';
         a.message = ONLY ? '미리 볼 크기를 골라요.' : '미리 볼 위젯을 골라요.\n홈 화면 위젯은 Parameter 에 할일 또는 퀘스트를 적어요.';
-        const opts = (ONLY === 'quest' ? [['quest', 'medium'], ['quest', 'large']] : [['todo', 'medium'], ['todo', 'large'], ['quest', 'medium'], ['quest', 'large']]);
-        opts.forEach(([k, f]) => a.addAction((k === 'quest' ? '해빗 · ' : '할 일 · ') + (f === 'large' ? '큰' : '중간')));
+        const opts = ONLY === 'quest' ? [['quest', 'medium'], ['quest', 'large']] : ONLY === 'today' ? [['today', 'large'], ['today', 'medium']]
+            : [['todo', 'medium'], ['todo', 'large'], ['quest', 'medium'], ['quest', 'large'], ['today', 'large']];
+        opts.forEach(([k, f]) => a.addAction(({ quest: '해빗 · ', today: '오늘의 알림 · ', todo: '할 일 · ' })[k] + (f === 'large' ? '큰' : '중간')));
         a.addAction('복구 키 다시 넣기');
         a.addCancelAction('닫기');
         const i = await a.presentSheet();
@@ -207,14 +211,14 @@ async function main() {
 
     let w;
     try {
-        w = kind === 'quest' ? await questWidget(family, key) : await todoWidget(family, key);
+        w = kind === 'quest' ? await questWidget(family, key) : kind === 'today' ? await todayWidget(family, key) : await todoWidget(family, key);
     } catch (e) {
         w = messageWidget(e.message === 'nokey' ? 'Scriptable 앱에서 이 스크립트를\n한 번 실행해서 복구 키를 넣어 주세요.'
             : e.message === 'badkey' ? '복구 키가 맞지 않아요.\nScriptable 앱에서 다시 넣어 주세요.'
             : '불러오지 못했어요.\n' + String(e.message || e).slice(0, 80));
     }
     w.backgroundColor = BG;
-    w.url = SITE + (kind === 'quest' ? '#minjung' : '#diary');
+    w.url = SITE + (kind === 'todo' ? '#diary' : '#minjung');
     w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
     if (config.runsInWidget) Script.setWidget(w);
     else if (family === 'large') await w.presentLarge();
@@ -448,6 +452,84 @@ async function questWidget(family, key) {
         });
     });
     return w;
+}
+
+/* ---------------- 오늘의 알림 위젯 (김민정 → 알림 · 매일 아침 바뀜) ---------------- */
+const DEEP = C('#d68ea3', '#e9a5b7');          // 섹션 이름 · 럭키 아이템 · 일정 시각
+const LINE = C('#efe6e9', '#3a3436');
+const sItem = x => typeof x === 'string' ? { text: x } : (x || { text: '' });
+const estLines = (t, perLine) => Math.max(1, Math.ceil(String(t).length / perLine));   // 대충 몇 줄인지 (자리 계산용)
+function section(parent, label) {
+    txt(parent, label, 10, 'semibold', DEEP);
+    parent.addSpacer(5);
+}
+async function todayWidget(family, key) {
+    const store = await loadJSON('minjung/letters.json', key);
+    const now = new Date(), today = ymd(now), b = (store.briefs || {})[today];
+    const { w: W, h: H } = widgetSize(family), inner = W - 32, large = family === 'large';
+    const w = new ListWidget();
+    w.setPadding(16, 16, 14, 16);
+    const main = w.addStack(); main.layoutVertically(); main.size = new Size(inner, 0);
+    let budget = H - 30;
+
+    // 머리: 날짜 · 날씨
+    const head = main.addStack(); head.layoutHorizontally(); head.bottomAlignContent(); head.size = new Size(inner, 0);
+    txt(head, dateTitle(now), 12.5, 'semibold', INK);
+    head.addSpacer();
+    const wx = b && b.weather;
+    if (wx && wx.desc) txt(head, wx.desc + ' ' + wx.now + '° · ' + wx.min + '°/' + wx.max + '°' + (wx.rain ? ' · 비 ' + wx.rain + '%' : ''), 10.5, 'medium', SUB);
+    main.addSpacer(9); budget -= 15 + 9;
+    if (!b) { txt(main, '아직 오늘의 알림이 없어요', 12, 'medium', SUB); w.addSpacer(); return w; }
+
+    // 시온 말풍선 (메시지 창처럼 왼쪽에 쌓임)
+    const bubbleBg = C(BUBBLE[0], BUBBLE[1]);
+    const lines = (b.sion || []).map(x => sItem(x).text).filter(Boolean).slice(0, large ? 3 : 2);
+    lines.forEach((t, i) => {
+        if (i) main.addSpacer(4);
+        const row = main.addStack(); row.layoutHorizontally();
+        const bb = row.addStack(); bb.setPadding(6, 11, 6, 11); bb.cornerRadius = 13; bb.backgroundColor = bubbleBg;
+        if (BUBBLE_LINE) { bb.borderColor = C(BUBBLE_LINE[0], BUBBLE_LINE[1]); bb.borderWidth = 1; }
+        txt(bb, t, 12.5, 'medium', INK, 2);
+        row.addSpacer();
+        budget -= 28 + (estLines(t, 26) > 1 ? 15 : 0) + (i ? 4 : 0);
+    });
+    if (lines.length) { main.addSpacer(13); budget -= 13; }
+
+    // 운세
+    const f = b.fortune;
+    if (f && f.rank) {
+        section(main, 'FORTUNE'); budget -= 17;
+        const ko = (f.ko && f.ko.length ? f.ko : f.jp) || [];
+        const lucky = ko.length > 1 ? ko[ko.length - 1] : '', body = lucky ? ko.slice(0, -1) : ko;
+        const card = main.addStack(); card.layoutHorizontally(); card.topAlignContent(); card.size = new Size(inner, 0);
+        card.setPadding(10, 10, 10, 10); card.cornerRadius = 8; card.borderColor = LINE; card.borderWidth = 1;
+        const rk = card.addStack(); rk.size = new Size(36, 36); rk.cornerRadius = 18; rk.backgroundColor = new Color(QUEST); rk.centerAlignContent();
+        rk.addSpacer(); txt(rk, String(f.rank), 15, 'bold', Color.white()); txt(rk, '위', 9.5, 'semibold', Color.white()); rk.addSpacer();
+        card.addSpacer(10);
+        const tx = card.addStack(); tx.layoutVertically();
+        txt(tx, (f.sign || '') + ' · おは朝', 10, 'medium', SUB); tx.addSpacer(3);
+        let h = 13 + 3;
+        const maxBody = large ? 3 : 1;
+        body.slice(0, maxBody).forEach(t => { txt(tx, t, 12, 'medium', INK, large ? 2 : 1); h += 16 * Math.min(large ? 2 : 1, estLines(t, 25)); });
+        if (lucky) { tx.addSpacer(3); txt(tx, '♡ 럭키 아이템 · ' + lucky, 11, 'medium', DEEP, 1); h += 17; }
+        budget -= Math.max(36, h) + 20 + 13;
+        main.addSpacer(13);
+    }
+
+    // 오늘 (일정 · D-day)
+    if (large && budget >= 17 + 20) {
+        section(main, 'TODAY'); budget -= 17;
+        const rows = (b.schedule || []).map(e => [e.time || '', e.title || '']).concat((b.ddays || []).map(d => ['D-' + (d.left || 'DAY'), d.title || '']));
+        if (!rows.length) txt(main, '오늘 일정이 없어요', 12, 'medium', SUB);
+        rows.forEach(([a, t]) => {
+            if (budget < 20) return;
+            const r = main.addStack(); r.layoutHorizontally(); r.centerAlignContent(); r.size = new Size(inner, 20);
+            const tm = r.addStack(); tm.size = new Size(58, 20); tm.centerAlignContent(); txt(tm, a, 10.5, 'semibold', DEEP); tm.addSpacer();
+            txt(r, t, 12, 'medium', INK); r.addSpacer();
+            budget -= 20;
+        });
+    }
+    return w;   // 위아래 여백 같게 (세로 가운데)
 }
 
 // 시작: 위의 const 들이 다 준비된 뒤에
