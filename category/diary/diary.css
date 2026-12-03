@@ -1022,3 +1022,31 @@ html.dy-ytfull .dy-win:has(.yt-full) { z-index: 99999 !important; }
 .dy-memo2 .mi, .dy-card .rte-bar, .dy-card .dy-rte, .dv-photo, .dy-card .pv.has, .tt-grid {
     border-width: 1px; border-color: var(--dy-edge2);
 }
+
+/* 달력도 같은 얇은 선으로 */
+.dy-month, .dy-mood, .dy-year, .dy-quick { border-width: 1px; border-color: var(--dy-edge2); }
+.dy-tabs button { border-width: 1px; border-color: var(--dy-edge2); transition: background-color 160ms ease; }
+.dy-cal { border-width: 1px; border-color: var(--dy-edge2); box-shadow: 0 1px 2px rgba(59,53,56,.04); }
+.dy-cal .wk div { border-bottom: 1px solid var(--dy-edge); }
+.dy-cell { transition: background-color 140ms ease; }
+
+/* 창 안쪽 (할 일 · 리포트 · 메모 · 타임테이블 · 알림) 남은 굵은 선 */
+.dy-ask-card, .dy-toast, .dy-yt .yt-p .pl, .dy-memo2 .mtabs > button.on, .dy-memo2 .mtags button.on,
+.td-cats button.on, .t-pop button.on, .tt-dot, .dy-wrap .emb-yt { border-color: var(--dy-edge2); }
+.dy-memo2 .mtabs > button:not(.dy-ibtn) { border-width: 1px; margin-bottom: -1px; transition: background-color 160ms ease, color 160ms ease; }
+.dy-ask-card { border-width: 1px; box-shadow: var(--dy-shadow-hi); animation: dy-pop 200ms var(--dy-ease); }
+
+/* 창 안쪽 모션: 체크, 진행 막대, 목록 */
+.t-box { transition: transform 140ms var(--dy-ease), background-color 180ms ease, border-color 180ms ease; }
+.t-box:active { transform: scale(.88); }
+.t-box svg.ic { animation: dy-pop 220ms var(--dy-ease); }
+.t-row .t { transition: color 200ms ease; }
+.dy-prog i { transition: width 420ms var(--dy-ease); }
+.dy-week button, .dy-tabs button, .rp-tabs button, .td-cats button, .t-pop button, .dy-memo2 .mtags button { transition: transform 140ms var(--dy-ease), background-color 160ms ease; }
+.dy-week button:active, .rp-tabs button:active, .td-cats button:active, .t-pop button:active, .dy-memo2 .mtags button:active { transform: scale(.95); }
+.t-pop { animation: dy-pop 180ms var(--dy-ease); transform-origin: 0 0; }
+
+@media (prefers-reduced-motion: reduce) {
+    .t-box svg.ic, .t-pop, .dy-ask-card { animation: dy-fade 160ms ease; }
+}
+.dy-toast { border-width: 1px; box-shadow: var(--dy-shadow); }
