@@ -186,8 +186,7 @@ function penInk(h, L, S0) {
     return hex([a, bb, cc].map(v => (v + m) * 255));
 }
 
-/* ---------------- 이 아래부터 Scriptable 에서만 ---------------- */
-await main();
+/* ---------------- 이 아래부터 Scriptable 에서만 (시작은 파일 맨 끝) ---------------- */
 
 async function main() {
     const param = String(args.widgetParameter || '').trim();
@@ -454,3 +453,6 @@ async function questWidget(family, key) {
     });
     return w;
 }
+
+// 시작: 위의 const 들이 다 준비된 뒤에
+await main();
