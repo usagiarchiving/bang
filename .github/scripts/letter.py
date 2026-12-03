@@ -1249,7 +1249,7 @@ def make_status(store, cfg):
               f"그리고 지금 시온의 기분을 하나 골라 (시온은 차분한 편이라 대부분 calm, happy는 정말 행복할 때만): {', '.join(f'{k}={v}' for k, v in STATUS_MOODS.items())}\n"
               '마지막으로 지금 민정(토끼)의 상태·기분에 어울리는 카오모지를 하나 골라 (민정이 하는 일·메모·한 줄·최근 말을 보고, 예: (｡•ᴗ•｡) ( ˘ω˘ ) (ง •̀_•́)ง (｡>﹏<｡)). 15자 이내, 글자 없이 기호만.\n'
               '둘이 집에 같이 있으면 지금 있을 방도 하나 골라 (민정·시온이 하는 일, 메모, 방금 한 말을 보고 판단): living=거실(기본·쉬기·놀기), kitchen=부엌(요리·밥·저녁 준비·간식), study=서재(공부·작업·독서·과제), bedroom=침실(잘 자·자러 감·누워 쉬기·숙면). 애매하면 living.\n'
-              '아래 JSON만 출력: {"act": "시온이 지금 하는 일 (20자 안팎, 예: 소파에서 책 읽는 중)", "line": "민정에게 하는 말 (한두 문장, 괄호·행동 묘사 없이)", "mood": "기분 이름 하나", "mj_kao": "민정 카오모지", "room": "living|kitchen|study|bedroom 중 하나"}')
+              '아래 JSON만 출력: {"act": "시온이 지금 하는 일 (20자 안팎, 예: 소파에서 책 읽는 중)", "line": "민정에게 하는 말 (괄호·행동 묘사 없이, 메신저처럼 말풍선 1~3개를 줄바꿈으로 나눠서. 말풍선 하나에 최대 두 문장)", "mood": "기분 이름 하나", "mj_kao": "민정 카오모지", "room": "living|kitchen|study|bedroom 중 하나"}')
     # Status: 3번 키부터 (BANG → AI 의 status_key 로 바꿀 수 있음), 막히면 기다리지 않고 바로 다른 모델로
     kn = str(AI(cfg, 'status_key', '3'))
     models = list(dict.fromkeys(cfg['models']['light'] + cfg['models']['letter']))
@@ -1261,7 +1261,7 @@ def make_status(store, cfg):
     act = clip(re.sub(r'\s+', ' ', str(j.get('act') or '')).strip(), 40)
     rec = bool(said and said.get('src') in ('myhome', 'record'))
     raw = re.sub(r'[(（][^)）]*[)）]', '', clean(str(j.get('line') or '').replace('\\n', '\n')))
-    parts = bubbles(raw, 3) if rec else []   # 기록 반응: 메시지처럼 말풍선 1~3개
+    parts = [b for b in bubbles(raw, 3) if b.strip() and b != '…'] if raw.strip() else []   # 메시지처럼 말풍선 1~3개 (한 칸에 최대 두 문장)
     line = re.sub(r'\s{2,}', ' ', raw.replace('\n', ' ')).strip()
     if not act and not line:
         print('비어 있는 답이에요.')
@@ -1275,11 +1275,9 @@ def make_status(store, cfg):
     rows = []
     if out['act'] and out['act'] != (st.get('sion') or {}).get('act'):   # 하는 일이 바뀌면 대화 기록에도
         rows.append({'id': new_id('a'), 'from': 'ai', 'kind': 'act', 'text': out['act'], 'at': out['at']})
-    if rec and parts:   # 말풍선마다 한 줄 (알림도 하나씩)
-        rows += [dict({'id': new_id('t'), 'from': 'ai', 'text': b, 'at': out['at'], 'model': model, 're': said.get('id')}) for b in parts if b.strip()]
-        out['line'] = parts[-1]
-    elif out['line'] and out['line'] != '…':   # 시온이 한 말은 늘 대화 기록에 (대화창에서 말 걸었으면 그 답으로)
-        rows.append(dict({'id': new_id('t'), 'from': 'ai', 'text': out['line'], 'at': out['at'], 'model': model}, **({'re': said.get('id')} if said else {})))
+    if parts:   # 시온이 한 말은 늘 대화 기록에, 말풍선마다 한 줄 (알림도 하나씩 · 대화창에서 말 걸었으면 그 답으로)
+        rows += [dict({'id': new_id('t'), 'from': 'ai', 'text': b, 'at': out['at'], 'model': model}, **({'re': said.get('id')} if said else {})) for b in parts]
+        out['line'] = ' '.join(parts)   # 대사창에는 전체를 한 번에
     return {'status': out, 'status_talk': rows} if rows else {'status': out}
 
 
