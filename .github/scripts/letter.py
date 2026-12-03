@@ -418,7 +418,12 @@ PROMPT_DEFAULTS = {'msgex': '[기상 시간 / 08:00] 일어났어요, 여보? �
                             '[식사 시간 / 12:00] 배고프다……. 뭐 맛있는 거 없어요? 당신이 직접 먹여주는 걸로.\n'
                             '[임무 복귀 시간 / 18:00] 이제 왔네요. 늦었잖아. ……오늘 하루 종일, 당신 생각만 했는데.\n'
                             '[취침 시간 / 23:00] 졸리다. ……이리 와요.\n'
-                            '[연락을 안 볼 때] 보고 싶은데. / 그만하고 나랑 놀아줘요.'}
+                            '[연락을 안 볼 때] 보고 싶은데. / 그만하고 나랑 놀아줘요.',
+                   'status_bubble': '메신저처럼 말풍선을 나눠서 말해. 말풍선 하나에 한 문장씩 줄을 바꿔.\n'
+                                    '한문장.\n한문장.\n'
+                                    '한 말풍선에 두 문장을 넣어도 되지만 최대 두 문장까지:\n'
+                                    '한문장. 한문장.\n'
+                                    '말풍선은 1~3개.'}
 
 
 def P(cfg, key, default=''):
@@ -471,6 +476,15 @@ def bubbles(text, limit=4):
 
 
 SENT_END = re.compile(r'(?<=[.!?…~])\s+(?=\S)')
+
+
+def status_bubbles(text, limit=4):
+    """Status 대사: 시온이 줄 바꾼 대로 말풍선. 한 줄에 세 문장 이상이면 두 문장씩 끊음"""
+    out = []
+    for l in re.split(r'\n+', text or ''):
+        sents = [x.strip() for x in SENT_END.split(l.strip().strip('"“”').strip()) if x.strip()]
+        out += [' '.join(sents[i:i + 2]) for i in range(0, len(sents), 2)]
+    return [b for b in out if b and b != '…'][:limit]
 
 
 def enforce_bubbles(parts, limit=4):
@@ -1071,15 +1085,43 @@ def make_weather(store, cfg):
     return {'brief': nb, 'alert': alert}
 
 
-def parse_json(text, kind):
+JSON_STR = re.compile(r'"?([A-Za-z_]\w*)"?\s*:\s*"((?:[^"\\]|\\.)*)("|$)', re.S)
+JSON_ARR = re.compile(r'"?([A-Za-z_]\w*)"?\s*:\s*\[(.*?)(\]|$)', re.S)
+
+
+def unescape(s):
+    """JSON 문자열 안의 \\n·\\"·\\uXXXX 를 진짜 글자로"""
     try:
-        v = json.loads(text)
+        return json.loads('"' + s + '"')
     except Exception:
-        m = re.search(r'[\[{].*[\]}]', text or '', re.S)
+        return re.sub(r'\\([nt"\\/])', lambda m: {'n': '\n', 't': ' '}.get(m.group(1), m.group(1)), s)
+
+
+def loose_dict(text):
+    """깨진 JSON(따옴표 빠짐·잘림·앞뒤 군말)에서도 "키": "값" 들을 건져 냄. 못 건지면 None"""
+    out = {}
+    for m in JSON_ARR.finditer(text or ''):
+        items = [unescape(x) for x in re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(2))]
+        if items:
+            out[m.group(1)] = items
+    for m in JSON_STR.finditer(text or ''):
+        if m.group(1) not in out:
+            out[m.group(1)] = unescape(m.group(2))
+    return out or None
+
+
+def parse_json(text, kind):
+    t = re.sub(r'^\s*```(?:json)?|```\s*$', '', text or '').strip()
+    try:
+        v = json.loads(t)
+    except Exception:
+        m = re.search(r'[\[{].*[\]}]', t, re.S)
         try:
             v = json.loads(m.group(0)) if m else None
         except Exception:
             v = None
+        if v is None and kind is dict:
+            v = loose_dict(t)
     return v if isinstance(v, kind) else None
 
 
@@ -1215,26 +1257,26 @@ def make_status(store, cfg):
               f"# 최근 메시지\n{chat_history(store, 8, days=1) or '(없음)'}\n\n"
               f"# 최근 Status (같은 걸 반복하지 말 것)\n{log}\n\n"
               f"{('# Status 대사 예시 (말투 참고)' + chr(10) + clip(ex, 1200) + chr(10) + chr(10)) if ex else ''}"
-              f"{(('# 민정이 방금 자기 한 줄(상태 메시지)을 바꿨어 (이걸 보고 반응해)' if said.get('kind') == 'line' else '# 민정이 방금 집안일·요리·식사 기록을 남겼어 (이걸 보고 메시지처럼 칭찬하거나 장난치거나 챙겨 줘 · line 은 줄바꿈으로 나눠 말풍선 1~3개)' if said.get('src') in ('myhome', 'record') else '# 민정이 방금 옆에서 한 말 (여기에 대답해)') + chr(10) + said['text'] + chr(10) + chr(10)) if said else ''}"
+              f"{(('# 민정이 방금 자기 한 줄(상태 메시지)을 바꿨어 (이걸 보고 반응해)' if said.get('kind') == 'line' else '# 민정이 방금 집안일·요리·식사 기록을 남겼어 (이걸 보고 메시지처럼 칭찬하거나 장난치거나 챙겨 줘)' if said.get('src') in ('myhome', 'record') else '# 민정이 방금 옆에서 한 말 (여기에 대답해)') + chr(10) + said['text'] + chr(10) + chr(10)) if said else ''}"
+              f"# 말풍선 나누기 (line)\n{P(cfg, 'status_bubble', PROMPT_DEFAULTS['status_bubble'])}\n\n"
               "# 할 일\n시온이 지금 뭘 하고 있는지 자연스럽게 정하고, 민정에게 지금 건넬 말을 해. "
               "민정이 하는 일에 맞춰 옆에서 같이 하거나 챙겨 줘도 되고, 자기 일을 하고 있어도 돼. 행동은 자유롭게 정해. 지시사항이 있으면 따라.\n"
               f"그리고 지금 시온의 기분을 하나 골라 (시온은 차분한 편이라 대부분 calm, happy는 정말 행복할 때만): {', '.join(f'{k}={v}' for k, v in STATUS_MOODS.items())}\n"
               '마지막으로 지금 민정(토끼)의 상태·기분에 어울리는 카오모지를 하나 골라 (민정이 하는 일·메모·한 줄·최근 말을 보고, 예: (｡•ᴗ•｡) ( ˘ω˘ ) (ง •̀_•́)ง (｡>﹏<｡)). 15자 이내, 글자 없이 기호만.\n'
               '둘이 집에 같이 있으면 지금 있을 방도 하나 골라 (민정·시온이 하는 일, 메모, 방금 한 말을 보고 판단): living=거실(기본·쉬기·놀기), kitchen=부엌(요리·밥·저녁 준비·간식), study=서재(공부·작업·독서·과제), bedroom=침실(잘 자·자러 감·누워 쉬기·숙면). 애매하면 living.\n'
-              '아래 JSON만 출력: {"act": "시온이 지금 하는 일 (20자 안팎, 예: 소파에서 책 읽는 중)", "line": "민정에게 하는 말 (한두 문장, 괄호·행동 묘사 없이)", "mood": "기분 이름 하나", "mj_kao": "민정 카오모지", "room": "living|kitchen|study|bedroom 중 하나"}')
+              '아래 JSON만 출력: {"act": "시온이 지금 하는 일 (20자 안팎, 예: 소파에서 책 읽는 중)", "line": "민정에게 하는 말 (괄호·행동 묘사 없이, 위 말풍선 나누기대로 줄바꿈으로 나눠서)", "mood": "기분 이름 하나", "mj_kao": "민정 카오모지", "room": "living|kitchen|study|bedroom 중 하나"}')
     # Status: 3번 키부터 (BANG → AI 의 status_key 로 바꿀 수 있음), 막히면 기다리지 않고 바로 다른 모델로
     kn = str(AI(cfg, 'status_key', '3'))
     models = list(dict.fromkeys(cfg['models']['light'] + cfg['models']['letter']))
     text, model = gemini(models, system_prompt(cfg), prompt, max_tokens=2048, json_mode=True, think=TH(cfg, 'status'),
                          key_first='GEMINI_API_KEY' + ('' if kn == '1' else '_' + kn), fast=True, cat='status', cfg=cfg)
-    try:
-        j = json.loads(re.sub(r'^```(?:json)?|```$', '', text.strip()).strip())
-    except Exception:
-        j = {'act': '', 'line': text}
+    j = parse_json(text, dict)
+    if j is None:   # JSON 이 아예 아니면 그냥 한 말로 (JSON 조각·키 이름은 절대 대사로 안 나가게)
+        j = {'act': '', 'line': '' if re.search(r'"\s*:|[{}]', text) else text}
     act = clip(re.sub(r'\s+', ' ', str(j.get('act') or '')).strip(), 40)
     rec = bool(said and said.get('src') in ('myhome', 'record'))
-    raw = re.sub(r'[(（][^)）]*[)）]', '', clean(str(j.get('line') or '')))
-    parts = bubbles(raw, 3) if rec else []   # 기록 반응: 메시지처럼 말풍선 1~3개
+    raw = re.sub(r'[(（][^)）]*[)）]', '', clean(str(j.get('line') or '').replace('\\n', '\n')))
+    parts = status_bubbles(raw)   # 시온이 줄 바꾼 대로 말풍선 (한 칸에 최대 두 문장)
     line = re.sub(r'\s{2,}', ' ', raw.replace('\n', ' ')).strip()
     if not act and not line:
         print('비어 있는 답이에요.')
@@ -1248,11 +1290,9 @@ def make_status(store, cfg):
     rows = []
     if out['act'] and out['act'] != (st.get('sion') or {}).get('act'):   # 하는 일이 바뀌면 대화 기록에도
         rows.append({'id': new_id('a'), 'from': 'ai', 'kind': 'act', 'text': out['act'], 'at': out['at']})
-    if rec and parts:   # 말풍선마다 한 줄 (알림도 하나씩)
-        rows += [dict({'id': new_id('t'), 'from': 'ai', 'text': b, 'at': out['at'], 'model': model, 're': said.get('id')}) for b in parts if b.strip()]
-        out['line'] = parts[-1]
-    elif out['line'] and out['line'] != '…':   # 시온이 한 말은 늘 대화 기록에 (대화창에서 말 걸었으면 그 답으로)
-        rows.append(dict({'id': new_id('t'), 'from': 'ai', 'text': out['line'], 'at': out['at'], 'model': model}, **({'re': said.get('id')} if said else {})))
+    if parts:   # 시온이 한 말은 늘 대화 기록에, 말풍선마다 한 줄 (알림도 하나씩 · 대화창에서 말 걸었으면 그 답으로)
+        rows += [dict({'id': new_id('t'), 'from': 'ai', 'text': b, 'at': out['at'], 'model': model}, **({'re': said.get('id')} if said else {})) for b in parts]
+        out['line'] = ' '.join(parts)   # 대사창에는 전체를 한 번에
     return {'status': out, 'status_talk': rows} if rows else {'status': out}
 
 

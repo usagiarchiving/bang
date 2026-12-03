@@ -65,7 +65,8 @@ self.addEventListener('push', e => {
     let d = {};
     try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
     e.waitUntil(Promise.all([
-        self.registration.showNotification(d.title || '내 여보♡', {
+        // 제목은 비움: 아이폰이 늘 붙이는 'from 내 여보♡' 줄만 남게
+        self.registration.showNotification('', {
             body: d.body || '', tag: d.tag || 'sion', renotify: true, icon: d.icon || ICON, badge: ICON, data: { tab: d.tab || 'Message' }
         }),
         // 열려 있는 화면에도 알려서 대화창을 바로 새로 불러오게
