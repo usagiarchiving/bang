@@ -1147,3 +1147,14 @@ html.dy-ytfull .dy-win:has(.yt-full) { z-index: 99999 !important; }
     padding: 0 2px; margin: 0 -2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .rc-paper .rp-ln .p { font-size: 9.5px; padding-top: 1px; }
 .rc-card .cd-it time { font-size: 9.5px; padding-top: 1px; }
+
+/* 영수증: 한글 줄은 고운바탕 (타자기 글꼴의 굵은 : . 가 섞이지 않게) · 번호에 카테고리 색 */
+.rc-paper .rp-ln .x, .rc-paper .rp-note { font-family: 'Gowun Batang', serif; }
+.rc-paper .rp-ln .x { font-size: 11.5px; letter-spacing: -.01em; }
+.rc-paper .rp-ln .n { color: color-mix(in srgb, var(--c, #9a948f) 62%, #8a847f); font-weight: 400; }
+.rc-paper .rp-h .n { color: var(--ink); }
+.rc-paper .cl { font-family: 'Gowun Batang', serif; font-style: normal; color: var(--ink2); margin: 0 6px 0 2px; }
+.rc-paper .rp-kv b .cl { margin-left: 0; }
+.rc-paper .rp-ln { align-items: baseline; }
+.rc-paper .rp-ln .p { font-family: 'Gowun Batang', serif; font-size: 10px; }
+.rc-paper .rp-h .x, .rc-paper .rp-h .p { font-family: 'Special Elite', serif; font-size: 10.5px; letter-spacing: 0; }
