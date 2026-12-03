@@ -19,7 +19,7 @@ const RAW = 'https://raw.githubusercontent.com/usagiarchiving/white/main/';
 const KEY_NAME = 'white-vault-key';
 const ONLY = '';   // '' = Parameter 로 고름 (할일 / 퀘스트 / 알림) · 'quest' = 해빗만 · 'today' = 오늘의 알림만
 // 오늘의 알림 속 시온 말풍선 색 [밝을 때, 어두울 때] · 테두리 색 [밝을 때, 어두울 때] (없으면 '')
-const BUBBLE = ['#f3eef0', '#2c2729'];
+const BUBBLE = ['#fbeef2', '#33272b'];   // 연핑크
 const BUBBLE_LINE = '';
 
 /* ---------------- 색 (사이트와 같게) ---------------- */
@@ -468,9 +468,9 @@ async function todayWidget(family, key) {
     const now = new Date(), today = ymd(now), b = (store.briefs || {})[today];
     const { w: W, h: H } = widgetSize(family), inner = W - 32, large = family === 'large';
     const w = new ListWidget();
-    w.setPadding(16, 16, 14, 16);
+    w.setPadding(12, 16, 12, 16);   // 위아래 여백 줄임
     const main = w.addStack(); main.layoutVertically(); main.size = new Size(inner, 0);
-    let budget = H - 30;
+    let budget = H - 24;
 
     // 머리: 날짜 · 날씨
     const head = main.addStack(); head.layoutHorizontally(); head.bottomAlignContent(); head.size = new Size(inner, 0);
@@ -478,22 +478,22 @@ async function todayWidget(family, key) {
     head.addSpacer();
     const wx = b && b.weather;
     if (wx && wx.desc) txt(head, wx.desc + ' ' + wx.now + '° · ' + wx.min + '°/' + wx.max + '°' + (wx.rain ? ' · 비 ' + wx.rain + '%' : ''), 10.5, 'medium', SUB);
-    main.addSpacer(9); budget -= 15 + 9;
+    main.addSpacer(12); budget -= 15 + 12;
     if (!b) { txt(main, '아직 오늘의 알림이 없어요', 12, 'medium', SUB); w.addSpacer(); return w; }
 
     // 시온 말풍선 (메시지 창처럼 왼쪽에 쌓임)
     const bubbleBg = C(BUBBLE[0], BUBBLE[1]);
     const lines = (b.sion || []).map(x => sItem(x).text).filter(Boolean).slice(0, large ? 3 : 2);
     lines.forEach((t, i) => {
-        if (i) main.addSpacer(4);
+        if (i) main.addSpacer(5);
         const row = main.addStack(); row.layoutHorizontally();
         const bb = row.addStack(); bb.setPadding(6, 11, 6, 11); bb.cornerRadius = 13; bb.backgroundColor = bubbleBg;
         if (BUBBLE_LINE) { bb.borderColor = C(BUBBLE_LINE[0], BUBBLE_LINE[1]); bb.borderWidth = 1; }
         txt(bb, t, 12.5, 'medium', INK, 2);
         row.addSpacer();
-        budget -= 28 + (estLines(t, 26) > 1 ? 15 : 0) + (i ? 4 : 0);
+        budget -= 28 + (estLines(t, 26) > 1 ? 15 : 0) + (i ? 5 : 0);
     });
-    if (lines.length) { main.addSpacer(13); budget -= 13; }
+    if (lines.length) { main.addSpacer(17); budget -= 17; }
 
     // 운세
     const f = b.fortune;
@@ -502,7 +502,7 @@ async function todayWidget(family, key) {
         const ko = (f.ko && f.ko.length ? f.ko : f.jp) || [];
         const lucky = ko.length > 1 ? ko[ko.length - 1] : '', body = lucky ? ko.slice(0, -1) : ko;
         const card = main.addStack(); card.layoutHorizontally(); card.topAlignContent(); card.size = new Size(inner, 0);
-        card.setPadding(10, 10, 10, 10); card.cornerRadius = 8; card.borderColor = LINE; card.borderWidth = 1;
+        card.setPadding(12, 11, 12, 11); card.cornerRadius = 8; card.borderColor = LINE; card.borderWidth = 1;
         const rk = card.addStack(); rk.size = new Size(36, 36); rk.cornerRadius = 18; rk.backgroundColor = new Color(QUEST); rk.centerAlignContent();
         rk.addSpacer(); txt(rk, String(f.rank), 15, 'bold', Color.white()); txt(rk, '위', 9.5, 'semibold', Color.white()); rk.addSpacer();
         card.addSpacer(10);
@@ -512,21 +512,21 @@ async function todayWidget(family, key) {
         const maxBody = large ? 3 : 1;
         body.slice(0, maxBody).forEach(t => { txt(tx, t, 12, 'medium', INK, large ? 2 : 1); h += 16 * Math.min(large ? 2 : 1, estLines(t, 25)); });
         if (lucky) { tx.addSpacer(3); txt(tx, '♡ 럭키 아이템 · ' + lucky, 11, 'medium', DEEP, 1); h += 17; }
-        budget -= Math.max(36, h) + 20 + 13;
-        main.addSpacer(13);
+        budget -= Math.max(36, h) + 24 + 17;
+        main.addSpacer(17);
     }
 
     // 오늘 (일정 · D-day)
-    if (large && budget >= 17 + 20) {
+    if (large && budget >= 17 + 22) {
         section(main, 'TODAY'); budget -= 17;
         const rows = (b.schedule || []).map(e => [e.time || '', e.title || '']).concat((b.ddays || []).map(d => ['D-' + (d.left || 'DAY'), d.title || '']));
         if (!rows.length) txt(main, '오늘 일정이 없어요', 12, 'medium', SUB);
         rows.forEach(([a, t]) => {
-            if (budget < 20) return;
-            const r = main.addStack(); r.layoutHorizontally(); r.centerAlignContent(); r.size = new Size(inner, 20);
-            const tm = r.addStack(); tm.size = new Size(58, 20); tm.centerAlignContent(); txt(tm, a, 10.5, 'semibold', DEEP); tm.addSpacer();
+            if (budget < 22) return;
+            const r = main.addStack(); r.layoutHorizontally(); r.centerAlignContent(); r.size = new Size(inner, 22);
+            const tm = r.addStack(); tm.size = new Size(58, 22); tm.centerAlignContent(); txt(tm, a, 10.5, 'semibold', DEEP); tm.addSpacer();
             txt(r, t, 12, 'medium', INK); r.addSpacer();
-            budget -= 20;
+            budget -= 22;
         });
     }
     return w;   // 위아래 여백 같게 (세로 가운데)
