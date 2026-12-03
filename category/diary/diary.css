@@ -1141,3 +1141,9 @@ html.dy-ytfull .dy-win:has(.yt-full) { z-index: 99999 !important; }
 .rc-paper .rp-thx { font-size: 11px; margin: 4px 0 10px; color: var(--ink2); }
 .rc-paper .rc-bc { height: 32px; }
 .rc-card .cd-hero b { font-size: 17px; }
+
+/* 영수증 항목: 색 동그라미 대신 반쯤 올라간 형광펜 · 시간은 작게 */
+.rc-paper .rp-ln .hl { background: linear-gradient(transparent 45%, color-mix(in srgb, var(--c) 40%, transparent) 45%, color-mix(in srgb, var(--c) 40%, transparent) 90%, transparent 90%);
+    padding: 0 2px; margin: 0 -2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.rc-paper .rp-ln .p { font-size: 9.5px; padding-top: 1px; }
+.rc-card .cd-it time { font-size: 9.5px; padding-top: 1px; }
