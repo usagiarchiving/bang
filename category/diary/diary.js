@@ -317,8 +317,11 @@ export function init() {
     });
     // 영수증 밑 한 줄: 김민정 하시온이 밤 11시에 남김 (.github/workflows/letter.yml → diary/receipt.json)
     let RCN = {};
+    // Status '같이 하기' 기록 (minjung/letters.json status.talk 의 ■ 끝 줄: act · name · mins · start) → 영수증에 몇 분 했는지
+    let SESS = [];
     async function loadRcNote() {
         try { RCN = ((await repo.readJSON('diary/receipt.json', {})) || {}).notes || {}; } catch (e) { console.error(e); }
+        try { const L = (await repo.readJSON('minjung/letters.json', {})) || {}; SESS = ((L.status || {}).talk || []).filter(r => r && r.kind === 'act' && r.act && r.mins >= 1); } catch (e) { console.error(e); }
         render('done');
     }
     const OHA = { data: null, loading: false };
@@ -1228,6 +1231,13 @@ export function init() {
         mj.beauty.filter(b => b.date === k).forEach(b => L.push({ x: '💅 ' + (BEAUTY_KO[b.slot] || b.slot || '') + ((b.steps || []).length ? ': ' + b.steps.join(', ') : ''), p: b.time || '' }));
         Object.values(db.goals).forEach(arr => (arr || []).forEach(g => { if (g.done && g.at && g.at.slice(0, 10) === k) L.push({ x: '🔫 ' + g.text, p: hhmm(g.at) }); }));
         db.bucket.forEach(b => { if (b.done && b.at && b.at.slice(0, 10) === k) L.push({ x: '🐰 ' + b.text, p: hhmm(b.at) }); });
+        // Status 같이 하기 (시온이랑 공부·집안일·운동… 한 시간) — 시작한 날 기준
+        const dayOf = t => { const d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+        const dur = m => m >= 60 ? Math.floor(m / 60) + '시간' + (m % 60 ? ' ' + (m % 60) + '분' : '') : m + '분';
+        SESS.filter(r => dayOf(r.start || r.at) === k).forEach(r => L.push({ x: (r.act === '숙면' ? '😴 잠 ' : '⏱️ ' + (r.name ? r.name + ' (' + r.act + ')' : r.act) + ' ') + dur(r.mins) + ' · 시온이랑', p: hhmm(r.start || r.at) }));
+        // Library: 그날 남긴 책·영화·영상…
+        const LIB_EMO = { book: '📖', youtube: '▶️', movie: '🎬', drama: '📺', anime: '🌸', webtoon: '📱', game: '🎮', song: '🎵', show: '🎤' };
+        (mj.library || []).filter(b => b.date === k && b.title).forEach(b => L.push({ x: (LIB_EMO[b.type] || '📚') + ' ' + b.title + (b.ep ? ' ' + b.ep + '회' : ''), p: b.time || '' }));
         return L.sort((a, b) => (a.p || '99') < (b.p || '99') ? -1 : 1).map(l => Object.assign(l, { p: l.p || '✓' }));
     }
     RENDER.done = (body, tools) => {

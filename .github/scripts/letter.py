@@ -192,6 +192,26 @@ def gather(day, upto=None):
             o = objs.get(oid) or {}
             hl.append(f"- {o.get('name', oid)} {o.get('act','')} {r['count']}번" + (f" — {r['memo']}" if r.get('memo') else ''))
     add('집안일', hl)
+
+    # Status: 같이 한 일(■ 끝 줄의 시간) · 민정이 직접 남긴 하는 일 기록
+    st = (load(STORE, {}) or {}).get('status') or {}
+    kst = lambda t: (datetime.fromisoformat(str(t).replace('Z', '+00:00')).astimezone(timezone(timedelta(hours=9))) if t else None)
+    sl, al = [], []
+    for r in st.get('talk') or []:
+        if not isinstance(r, dict) or r.get('kind') != 'act' or r.get('from') != 'me':
+            continue
+        try:
+            t = kst(r.get('start') or r.get('at'))
+        except ValueError:
+            continue
+        if not t or t.strftime('%Y-%m-%d') != day or not ok_time(t.strftime('%H:%M')):
+            continue
+        if r.get('mins') and r.get('act'):
+            sl.append(f"- {t.strftime('%H:%M')}부터 {r.get('name') or r['act']} ({r['act']}) {r['mins']}분 — 시온이랑 같이")
+        elif r.get('src') not in ('record', 'myhome'):
+            al.append(f"- {t.strftime('%H:%M')} {clip(r.get('text'), 80)}")
+    add('Status 같이 한 일', sl)
+    add('Status 하는 일 기록', al)
     return '\n\n'.join(out)
 
 
