@@ -1122,3 +1122,22 @@ html.dy-ytfull .dy-win:has(.yt-full) { z-index: 99999 !important; }
 .rc-card .rimg img { width: 100%; height: 100%; object-fit: contain; }
 .rc-card .rimg.photo img { object-fit: cover; border-radius: 50%; }
 .rc-card .cd-note span { background: var(--dy-accent2); border-radius: 14px 14px 14px 4px; padding: 7px 11px; font-size: 11px; line-height: 1.5; }
+
+/* 영수증 글자 크기: 원래 영수증 기준으로 (제목 16 · 본문 11 · 합계 12.5) */
+.rc-switch .set { padding: 4px 9px; display: inline-grid; place-items: center; }
+.rc-switch .set svg.ic { width: 13px; height: 13px; }
+.dy-rcpt.rc-paper { padding: 20px 18px 22px; }
+.rc-paper .rimg { width: 56px; height: 56px; margin-bottom: 4px; }
+.rc-paper .rp-title { font-size: 17px; letter-spacing: .14em; padding-left: .14em; }
+.rc-paper .rp-sub { font-size: 9px; letter-spacing: .12em; margin-top: 3px; }
+.rc-paper .rp-kv { font-size: 10.5px; line-height: 1.9; }
+.rc-paper .rp-kv span { width: 42px; }
+.rc-paper .bx { width: 11px; height: 11px; font-size: 9px; }
+.rc-paper .days { font-size: 9px; gap: 4px !important; }
+.rc-paper .rp-ln { font-size: 11px; line-height: 1.75; }
+.rc-paper .rp-h { font-size: 10.5px; }
+.rc-paper .rp-tot { font-size: 12.5px; }
+.rc-paper .rp-note { text-align: center; font-size: 11px; color: var(--ink); margin: 2px 0 6px; }
+.rc-paper .rp-thx { font-size: 11px; margin: 4px 0 10px; color: var(--ink2); }
+.rc-paper .rc-bc { height: 32px; }
+.rc-card .cd-hero b { font-size: 17px; }
