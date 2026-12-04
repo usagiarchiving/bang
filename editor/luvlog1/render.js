@@ -287,14 +287,14 @@ const CHARACTER_PRESETS = {
             bubbleTextColor: '#d96b27',
             bubbleBgColor: '#fff0e6',
             name: 'Javier Espinoza',
-            profileUrl: 'https://i.ibb.co/VYrHdHd8/IMG-6825.jpg'
+            profileUrl: 'https://raw.githubusercontent.com/usagiarchiving/white/main/data/images/petal/npc.jpg'
         },
         ines: {
             novelColor: '#9ec5fe',
             bubbleTextColor: '#5b8ce0',
             bubbleBgColor: '#eef4ff',
             name: 'Ines Hartmann',
-            profileUrl: 'https://i.ibb.co/Rkb6NzhF/IMG-0550.jpg'
+            profileUrl: 'https://raw.githubusercontent.com/usagiarchiving/white/main/data/images/petal/pc.jpg'
         }
     },
     preset4basic: {

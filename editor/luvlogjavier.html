@@ -85,9 +85,9 @@ const esc=s=>(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&g
 const DLG=/^\s*(?:\*\*(.+?)\*\*|(\p{L}[^|｜│"“”‘’*\n]{0,40}?))\s*[|｜│]\s*(.*)$/u;
 
 function parse(src){
-  // <Apogee ... /> = 상태창1, <Apogee2 ... /> = 상태창2, <Petalpink ... /> = 상태창3 (여러 개 가능)
+  // <Apogee ... /> = 상태창1, <Apogee2 ... /> = 상태창2, <Petalpink ... /> = 상태창3, <Petalglass ... /> = 상태창4 (여러 개 가능)
   const sts=[];
-  src=src.replace(/<(Apogee(\d*)|Petalpink)\b[\s\S]*?\/>/gi,(m,nm,n)=>{const d={};m.replace(/([A-Za-z][A-Za-z0-9]*)="([^"]*)"/g,(_,k,v)=>{d[k]=v});sts.push({v:+n||1,p:/^petalpink$/i.test(nm),d});return '\n@@STATUS'+(sts.length-1)+'@@\n'});
+  src=src.replace(/<(Apogee(\d*)|Petalpink|Petalglass)\b[\s\S]*?\/>/gi,(m,nm,n)=>{const d={};m.replace(/([A-Za-z][A-Za-z0-9]*)="([^"]*)"/g,(_,k,v)=>{d[k]=v});sts.push({v:+n||1,p:/^petalpink$/i.test(nm),g:/^petalglass$/i.test(nm),d});return '\n@@STATUS'+(sts.length-1)+'@@\n'});
   src=src.replace(/<br\s*\/?>\s*(?=\()/gi,'\n'); 
   const L=src.replace(/\r/g,'').split('\n'),out=[];
   for(let i=0;i<L.length;i++){
@@ -300,10 +300,30 @@ function statusHtmlP(s){
   return `[html]\n<style>.pp{font-size:11px}.pp *{font-size:inherit}.pp summary{list-style:none}.pp summary::-webkit-details-marker{display:none}</style><div class="pp"><details open style="max-width:420px;margin:0 auto;color:#6e4b58;font-family:Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;box-sizing:border-box">${head}${card}</details></div>\n[/html]`;
 }
 
+/* ───────── 상태창 4 (<Petalglass />) : JSX → JS 없이 동작하는 HTML ───────── */
+const PG_IMG='https://raw.githubusercontent.com/usagiarchiving/white/main/data/images/petal/';
+function statusHtmlG(s){
+  const nl=x=>String(x||'').replace(/&#10;|&#x0*a;/gi,'\n').replace(/<br\s*\/?>/gi,'\n').replace(/\\n/g,'\n');
+  const t=k=>E(nl(s[k]).trim()).replace(/\n/g,'<br>');
+  const im=(k,d)=>E((s[k]||'').trim()||PG_IMG+d+'.jpg');
+  const id=s._id||(s._id='pg'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+  const P='overflow-wrap:anywhere;',Q='margin-top:4px;padding-left:10px;border-left:2px solid #d1d1d6;color:#8e8e93;';
+  const T=(i,ic,l,c)=>`<details name="${id}" style="display:block"><summary style="position:absolute;top:5px;left:calc(5px + (100% - 10px)/4*${i});width:calc((100% - 10px)/4);height:28px;display:flex;align-items:center;justify-content:center;border-radius:8px;color:#8e8e93;font:7px monospace;cursor:pointer;list-style:none"><span style="margin-right:3px;opacity:.65">${ic}</span>${l}</summary><div style="margin-top:12px">${c}</div></details>`;
+  const B=(r,av,k,tx,bg,fg)=>`<div style="position:relative;display:flex;flex-direction:column;align-items:flex-${r?'end':'start'};min-height:40px;padding-${r?'right':'left'}:50px;margin-top:${r?16:0}px"><img src="${av}" alt="" style="position:absolute;${r?'right':'left'}:0;top:0;width:36px;height:36px;margin:0;border:2px solid ${bg};border-radius:50%;box-shadow:0 2px 5px #0002;object-fit:cover;background:#f0f0f0"><div style="margin:0 3px 4px;color:${fg};font:10px/1.3 monospace;white-space:nowrap">${t(k)}</div><div style="padding:9px 12px;border-radius:${r?'14px 3px':'3px 14px'} 14px 14px;background:${bg};color:${fg};font-size:9px;line-height:1.65;${P}">${t(tx)}</div></div>`;
+  const C=(r,c,k,bg,bd,fg)=>`<div style="display:flex;flex-direction:column;align-items:flex-${r?'end':'start'};max-width:48%"><div style="padding:7px 12px;border-radius:14px;background:${bg};color:${fg};font-size:10px;line-height:1.4">${t(c)}</div><div style="margin:0 14px;border:6px solid transparent;border-top:7px solid ${bg};border-bottom:0"></div><span style="margin-top:4px;padding:4px 11px;border:1px solid ${bd};border-radius:12px;color:${fg};font:11px/1.3 monospace;white-space:nowrap">${t(k)}</span></div>`;
+  const F=(l,k)=>`<div><b style="display:block;color:#aeaeb2;font:700 8px monospace">${l}</b><div style="${P}">${t(k)}</div></div>`;
+  const D=(l,k,f,x)=>`<div style="position:relative;margin-bottom:12px"><i style="position:absolute;left:-20px;top:5px;width:5px;height:5px;border:1px solid #8e8e93;border-radius:50%;background:${f?'#8e8e93':'#fff'}"></i><b style="color:#6e6e73">${l}</b><div style="${P}">${t(k)}</div>${x||''}</div>`;
+  const status=`<div style="display:flex;justify-content:space-between;align-items:center;padding:0 2px 10px;border-bottom:1px solid #e3e3e6"><b>${t('relation')}</b><b style="padding:2px 8px;border-radius:6px;background:#f3f3f6;color:#51515d;white-space:nowrap">♥ ${t('dday')}</b></div><div style="padding:16px 2px 4px">${B(0,im('npcAvatar','npc'),'npcKaomoji','npcThought','#fff1e6','#a0582c')}${B(1,im('pcAvatar','pc'),'pcKaomoji','pcThought','#eaf5fd','#3a7ca8')}</div>`;
+  const profile=`<div style="padding:4px 14px 12px"><div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0 10px;border-bottom:1px solid #efeff1">${C(0,'npcCall','npcKaomoji','#ffe9d8','#f6d6bd','#a0582c')}${C(1,'pcCall','pcKaomoji','#e1f0fb','#c9e3f5','#3a7ca8')}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;margin-top:10px;color:#636366;font-size:11px">${F('OUTFIT','npcOutfit')}${F('OUTFIT','pcOutfit')}${F('POSE','npcPose')}${F('POSE','pcPose')}</div></div>`;
+  const inter=`<div style="padding:2px 14px 0;${P}"><b>Q.</b> ${t('interviewQ')}<div style="${Q}margin-top:6px"><b>A.</b> ${t('interviewA')}</div></div>`;
+  const todo=`<div style="margin:8px 0 0 18px;padding-left:16px;border-left:1px solid #e3e3e6">${D('Schedule','scheduleNow',1,`<div style="${Q}font-size:9px;${P}">Next · ${t('scheduleNext')}</div>`)}${D('Promise','promises')}${D('Plan','plan')}</div>`;
+  return `[html]\n<style>.pg,.pg *{box-sizing:border-box;letter-spacing:0}.pg summary::-webkit-details-marker{display:none}.pg details details[open]>summary{background:#fff;color:#393941!important;box-shadow:0 1px 4px #0001}.pg details details[open]>summary span{opacity:1!important}</style><div class="pg"><details open style="max-width:420px;margin:auto;border:1px solid #e3e3e6;border-radius:22px;background:#fff;overflow:hidden;color:#3a3a3c;font-family:Pretendard,'Apple SD Gothic Neo',sans-serif;font-size:10px;line-height:1.6;text-align:left"><summary style="display:flex;gap:10px;align-items:center;height:42px;padding:0 18px;cursor:pointer;list-style:none;white-space:nowrap;font-size:12px"><b>${t('date')}</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:#8e8e93;font-size:11px">${t('location')}</span><b>${t('time')}</b></summary><div style="padding:10px;border-top:1px solid #e3e3e6"><div style="position:relative;border-radius:18px;overflow:hidden"><img src="${im('img','default')}" alt="" style="display:block;width:100%;height:auto;margin:0"><div style="position:absolute;left:0;right:0;bottom:0;height:60%;background:linear-gradient(#fff0,#fffe)"></div><div style="position:absolute;left:9px;right:9px;bottom:9px;padding:16px 13px 10px;border:1px solid #fffd;border-radius:15px;background:#fffc;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 5px 20px #0002;font-size:10px;line-height:1.7;font-weight:600;${P}"><b style="position:absolute;top:-11px;left:12px;padding:4px 12px;border:2px solid #fff;border-radius:30px;background:#ececf0;font-size:9px;line-height:normal">${t('npc')}</b>${t('npcMind')}</div></div><div style="position:relative;margin-top:10px;padding-top:38px"><div style="position:absolute;top:0;left:0;right:0;height:38px;border:1px solid #e7e7ec;border-radius:12px;background:#f1f1f4"></div>${T(0,'♥','Status',status)}${T(1,'♡','Profile',profile)}${T(2,'✎','Interview',inter)}${T(3,'✓','ToDo',todo)}</div><div style="margin-top:8px;text-align:right;color:#8e8e93;font-size:9px">${t('genreTags')}</div></div></details></div>\n[/html]`;
+}
+
 function render(){
   raw=blocks.map(b=>{
     if(b.t==='x')return b.s;
-    if(b.t==='st')return b.p?statusHtmlP(b.d):(b.v>=2?statusHtml2(b.d):statusHtml(b.d));
+    if(b.t==='st')return b.g?statusHtmlG(b.d):b.p?statusHtmlP(b.d):(b.v>=2?statusHtml2(b.d):statusHtml(b.d));
     if(b.t==='nd'){
       const c=chars.get('__NAMELESS__');
       return `${b.l}\n{{${c.size}:{{${c.color}:**${b.tr}**}}}}`;
