@@ -1719,19 +1719,25 @@ def vertex_check(cfg):
         used += [x.strip() for x in v.splitlines() if x.strip()] if isinstance(v, str) else [x for x in (v or []) if isinstance(x, str)]
     used = list(dict.fromkeys(used))
     print('설정에 있는 모델:', ', '.join(used) or '(없음)')
+    proj = os.environ.get('VERTEX_PROJECT', '').strip()
+    ways = [('지금 주소', api_url(VERTEX_KEY, '{m}'))]
+    if proj:
+        ways += [('global', f'https://aiplatform.googleapis.com/v1/projects/{proj}/locations/global/publishers/google/models/{{m}}:generateContent'),
+                 ('us-central1', f'https://us-central1-aiplatform.googleapis.com/v1/projects/{proj}/locations/us-central1/publishers/google/models/{{m}}:generateContent')]
     for model in list(dict.fromkeys(used + CHECK_MODELS)):
-        body = {'contents': [{'role': 'user', 'parts': [{'text': 'hi'}]}], 'generationConfig': {'maxOutputTokens': 16}}
-        req = urllib.request.Request(api_url(VERTEX_KEY, model), data=json.dumps(body).encode(), method='POST',
-                                     headers={'Content-Type': 'application/json', 'x-goog-api-key': key})
         tag = '설정' if model in used else '후보'
-        try:
-            with urllib.request.urlopen(req, timeout=60) as r:
-                r.read()
-            print(f'[OK]   {model} ({tag})')
-        except urllib.error.HTTPError as e:
-            print(f'[{e.code}]  {model} ({tag}) {e.read().decode(errors="replace")[:160]}')
-        except Exception as e:
-            print(f'[ERR]  {model} ({tag}) {e}')
+        for way, url in ways:
+            body = {'contents': [{'role': 'user', 'parts': [{'text': 'hi'}]}], 'generationConfig': {'maxOutputTokens': 16}}
+            req = urllib.request.Request(url.replace('{m}', model), data=json.dumps(body).encode(), method='POST',
+                                         headers={'Content-Type': 'application/json', 'x-goog-api-key': key})
+            try:
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    r.read()
+                print(f'[OK]   {model} ({tag}) · {way}')
+            except urllib.error.HTTPError as e:
+                print(f'[{e.code}]  {model} ({tag}) · {way} · ' + ' '.join(e.read().decode(errors="replace").split())[:200])
+            except Exception as e:
+                print(f'[ERR]  {model} ({tag}) · {way} · {e}')
 
 
 def main():

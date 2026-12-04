@@ -67,7 +67,7 @@ jobs:
         id: make
         env:
           VERTEX_API_KEY: ${{ secrets.VERTEX_API_KEY }}
-          VERTEX_PROJECT: ${{ secrets.VERTEX_PROJECT }}
+          VERTEX_PROJECT: ${{ secrets.VERTEX_PROJECT || 'website-998e0' }}
           VERTEX_LOCATION: ${{ secrets.VERTEX_LOCATION }}
           GEMINI_API_KEY_PAID: ${{ secrets.GEMINI_API_KEY_PAID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -139,7 +139,7 @@ jobs:
       - name: 기다렸다가 만들기
         env:
           VERTEX_API_KEY: ${{ secrets.VERTEX_API_KEY }}
-          VERTEX_PROJECT: ${{ secrets.VERTEX_PROJECT }}
+          VERTEX_PROJECT: ${{ secrets.VERTEX_PROJECT || 'website-998e0' }}
           VERTEX_LOCATION: ${{ secrets.VERTEX_LOCATION }}
           GEMINI_API_KEY_PAID: ${{ secrets.GEMINI_API_KEY_PAID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
