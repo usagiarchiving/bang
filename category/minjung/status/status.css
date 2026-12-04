@@ -937,3 +937,7 @@ body.talk-full .hm-side, body.talk-full .hm-top, body.talk-full .hm-bottom, body
 .hm-talk.kt.custom .st-talk-day { color: var(--kt-day-fg, #897164); }
 .hm-talk.kt.custom .st-talk-t, .hm-talk.kt.custom .st-talk-act span { color: var(--kt-time-fg, #a58a7c); }
 .hm-talk.day-c .st-talk-day { color: var(--day-fg) !important; }
+
+/* * 버튼: 글자 대신 그림 별표 → 동그라미 정가운데 */
+.hm-talk .st-act-btn { display: grid; place-items: center; padding: 0; line-height: 0; }
+.hm-talk .st-act-btn svg { display: block; }
