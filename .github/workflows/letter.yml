@@ -24,7 +24,7 @@ on:
         required: true
         default: chat
         type: choice
-        options: [chat, letter, reply, message, weather, tick, call, aftercall, remind, receipt, status, digest]
+        options: [chat, letter, reply, message, weather, tick, call, aftercall, remind, receipt, status, digest, vertexcheck]
       date:
         description: '날짜 (YYYY-MM-DD, 비우면 오늘)'
         required: false

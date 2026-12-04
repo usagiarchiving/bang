@@ -330,6 +330,7 @@ def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=
                         break
                     if name == VERTEX_KEY and e.code in (400, 401, 403, 404):   # Vertex에 없는 모델·막힌 키 → AI Studio 키로 계속
                         SPENT.add((name, model))
+                        print(f'[Vertex 못 씀] {model} · HTTP {e.code} → AI Studio 키로')
                         break
                     if e.code in (400, 404):    # 모델 이름이 틀렸거나 없음 → 키를 바꿔도 같음
                         skip_model = True
@@ -1705,7 +1706,7 @@ def notify(patch, cfg):
 # ----------------------------------------------------------------
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('mode', choices=['digest', 'letter', 'message', 'chat', 'reply', 'weather', 'tick', 'remind', 'call', 'aftercall', 'receipt', 'status', 'apply', 'notify', 'preview'])
+    ap.add_argument('mode', choices=['digest', 'letter', 'message', 'chat', 'reply', 'weather', 'tick', 'remind', 'call', 'aftercall', 'receipt', 'status', 'apply', 'notify', 'preview', 'vertexcheck'])
     ap.add_argument('patch', nargs='?')
     ap.add_argument('--date')
     ap.add_argument('--slot', choices=list(SLOTS) + [''], default='')
@@ -1731,6 +1732,9 @@ def main():
     cfg = load(CONFIG, None)
     if not cfg:
         sys.exit(f'{CONFIG}을 읽지 못했어요.')
+    if a.mode == 'vertexcheck':
+        vertex_check(cfg)
+        return
     if a.mode == 'notify':
         patch = load(a.patch, None)
         if patch:
