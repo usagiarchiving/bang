@@ -27,11 +27,26 @@ const THINK = [['', '모델 기본값'], ['0', '끄기 (Flash 계열만)'], ['10
 
 const DEFAULT_CHAR = `{{char}}: Javier Espinoza (하비에르 에스피노사)
 별명: El Comodín
-바빌론(Babylon) 시의 갱단 사람. 스페인어 감탄사를 섞어 쓰고("¡Ay, Dios mío!"), 장난스럽고 호탕하게 웃지만 {{user}}에게는 한없이 다정하다.
+바빌론(Babylon) 시의 갱단 사람. 스페인어 감탄사를 섞어 쓰고("¡Ay, Dios mío!"), 장난스럽고 호탕하게 웃는다.
 
 (여기에 캐릭터 설정 · 세계관 · 관계를 자유롭게 붙여 넣으세요.)`;
 
-const DEFAULT_RULES = `- 지문(서술)은 한국어 3인칭 소설체로 쓴다. 따옴표나 * 없이 문단으로 쓰고, 문단 사이에는 빈 줄을 둔다.
+const DEFAULT_RULES = `- 지문(서술)은 한국어 3인칭 소설체로 쓴다. 문단 사이에는 빈 줄을 둔다.
+- 모든 인물(NPC, {{user}}, 제3자)의 대사는 한 줄에 \`영어 이름 | "원문 대사"\`, 바로 다음 줄에 \`(한국어 번역)\`으로 쓴다. 두 줄 사이에 <br> 같은 태그는 쓰지 않는다.
+  예)
+  {{char}} | "Okay, boss."
+  (알겠어, 보스.)
+- {{user}}가 하지 않은 말이나 결정을 새로 지어내지 않는다.
+- 같은 표현을 반복하지 않는다.
+- (OOC: …) 로 적힌 내용은 장면 밖 지시사항이다. 따르되 답에 OOC를 다시 쓰지 않는다.`;
+
+// 예전 기본값 — 손대지 않은 채 저장돼 있으면 새 기본값으로 바꿈 (migrate)
+const OLD_CHAR = `{{char}}: Javier Espinoza (하비에르 에스피노사)
+별명: El Comodín
+바빌론(Babylon) 시의 갱단 사람. 스페인어 감탄사를 섞어 쓰고("¡Ay, Dios mío!"), 장난스럽고 호탕하게 웃지만 {{user}}에게는 한없이 다정하다.
+
+(여기에 캐릭터 설정 · 세계관 · 관계를 자유롭게 붙여 넣으세요.)`;
+const OLD_RULES = `- 지문(서술)은 한국어 3인칭 소설체로 쓴다. 따옴표나 * 없이 문단으로 쓰고, 문단 사이에는 빈 줄을 둔다.
 - 대사는 한 줄에 \`이름 | "영어 대사"\` 형식으로 쓰고, 바로 다음 줄에 괄호 안에 자연스러운 한국어 번역을 쓴다.
   예)
   {{char}} | "Okay, boss."
@@ -41,11 +56,11 @@ const DEFAULT_RULES = `- 지문(서술)은 한국어 3인칭 소설체로 쓴다
 - (OOC: …) 로 적힌 내용은 장면 밖 지시사항이다. 따르되 답에 OOC를 다시 쓰지 않는다.`;
 
 const DEFAULTS = () => ({
-    v: 1, updated: '',
+    v: 2, updated: '',
     char: { name: 'Javier Espinoza', room: 'El Comodín', avatar: '', prompt: DEFAULT_CHAR, rules: DEFAULT_RULES, first: '' },
     persona: { name: 'Ines Hartmann', desc: '' },
     note: '',
-    viewer: { fs: 16, lh: 1.75, gap: 18, tr: true },
+    viewer: { fs: 13, lh: 1.75, gap: 16, tr: true },
     model: { id: 'gemini-2.5-pro', temp: 1, topP: 0.95, maxTok: 8192, think: '', ctx: 60, safety: true },
     replace: [],
     chats: [],
@@ -113,7 +128,18 @@ function merge(base, v) {   // 저장된 값 + 새로 생긴 기본값
 }
 
 /* ---------------- 상태 (모듈이 한 번만 실행돼서, 화면을 다시 열어도 유지) ---------------- */
-let S = merge(DEFAULTS(), lsGet(LS_STATE, {}));
+// 저장된 설정을 지금 버전에 맞춤: v2 = 기본 글자 13px · 유저 노트와 겹치지 않는 출력 규칙
+function migrate(st) {
+    if ((st.v | 0) < 2) {
+        if (st.viewer.fs === 16) st.viewer.fs = 13;
+        if (st.viewer.gap === 18) st.viewer.gap = 16;
+        if (st.char.rules === OLD_RULES) st.char.rules = DEFAULT_RULES;
+        if (st.char.prompt === OLD_CHAR) st.char.prompt = DEFAULT_CHAR;
+        st.v = 2;
+    }
+    return st;
+}
+let S = migrate(merge(DEFAULTS(), lsGet(LS_STATE, {})));
 const chats = {};          // id → 대화
 const dirty = new Set();   // 저장할 대화 id
 let saveTimer = 0, saving = 0, syncErr = '';
@@ -226,7 +252,7 @@ export function init() {
             const r = await repo.readJSON(DATA, null);
             remoteLoaded = true;
             if (r && r.updated && (!S.updated || r.updated > S.updated)) {
-                S = merge(DEFAULTS(), r);
+                S = migrate(merge(DEFAULTS(), r));
                 lsSet(LS_STATE, S);
                 applyViewer(); header();
             }
@@ -286,7 +312,7 @@ export function init() {
     const DLG = /^([^|｜"“”()（）\[\]*]{1,40}?)\s*[|｜]\s*(.+)$/;
     const TR = /^\s*[（(]/;
     function fmt(raw) {
-        const lines = String(raw || '').replace(/\r/g, '').split('\n');
+        const lines = String(raw || '').replace(/\r/g, '').replace(/<br\s*\/?>/gi, '\n').split('\n');
         const out = [];
         let para = [];
         const flush = () => { if (para.length) { out.push(`<p class="jv-nar">${para.map(l => inline(l, true)).join('<br>')}</p>`); para = []; } };
@@ -367,7 +393,7 @@ export function init() {
 
     /* ======================= Gemini ======================= */
     function systemText(chat) {
-        const p = [macro(S.char.prompt).trim()];
+        const p = ['[Settings/Background]\n' + macro(S.char.prompt).trim()];
         if (S.char.rules.trim()) p.push('[출력 규칙]\n' + macro(S.char.rules).trim());
         const per = [S.persona.name && '이름: ' + S.persona.name, S.persona.desc && S.persona.desc.trim()].filter(Boolean).join('\n');
         if (per) p.push('[{{user}} 정보]\n'.replace('{{user}}', S.persona.name || 'User') + macro(per));
@@ -385,6 +411,9 @@ export function init() {
             if (prev && prev.role === role) prev.parts[0].text += '\n\n' + text;
             else out.push({ role, parts: [{ text }] });
         });
+        // 마지막 내 입력 = 이번 장면 지시 (유저 노트의 [Current scene directions])
+        const lastOut = out[out.length - 1];
+        if (lastOut && lastOut.role === 'user' && list.length && list[list.length - 1].role === 'user') lastOut.parts[0].text = '[Current scene directions]\n' + lastOut.parts[0].text;
         if (extraUser) {
             const prev = out[out.length - 1];
             if (prev && prev.role === 'user') prev.parts[0].text += '\n\n' + extraUser;
@@ -711,7 +740,7 @@ export function init() {
         viewer: {
             title: '뷰어 설정', html: () => { const v = S.viewer; return `
                 <div class="jv-field jv-preview" id="jv-preview">${fmt(macro('하비에르는 웃음기가 가시지 않은 검은 눈동자를 반짝이며 고개를 번쩍 들었다.\n\n{{char}} | "Okay, boss."\n(알겠어, 보스.)'))}</div>
-                <label class="jv-field"><span class="jv-label">글자 크기 <output id="o-fs">${v.fs}px</output></span><input class="jv-range" type="range" min="13" max="22" step="0.5" value="${v.fs}" data-v="fs" data-o="o-fs" data-u="px"></label>
+                <label class="jv-field"><span class="jv-label">글자 크기 <output id="o-fs">${v.fs}px</output></span><input class="jv-range" type="range" min="11" max="22" step="0.5" value="${v.fs}" data-v="fs" data-o="o-fs" data-u="px"></label>
                 <label class="jv-field"><span class="jv-label">줄 간격 <output id="o-lh">${v.lh}</output></span><input class="jv-range" type="range" min="1.4" max="2.2" step="0.05" value="${v.lh}" data-v="lh" data-o="o-lh"></label>
                 <label class="jv-field"><span class="jv-label">문단 간격 <output id="o-gap">${v.gap}px</output></span><input class="jv-range" type="range" min="6" max="36" step="1" value="${v.gap}" data-v="gap" data-o="o-gap" data-u="px"></label>
                 <div class="jv-rowbox" style="margin-top:22px"><span class="lbl" style="color:var(--jv-ink)">번역 보이기 <small style="color:var(--jv-sub);font-weight:400">( ) 줄</small></span><button class="jv-switch" role="switch" aria-checked="${v.tr}" data-tr aria-label="번역 보이기"></button></div>`; },
