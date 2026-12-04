@@ -224,6 +224,19 @@ SAFETY = [{'category': c, 'threshold': 'BLOCK_ONLY_HIGH'} for c in (
 FREE_ONLY = ('flash',)
 PAID_KEY = 'GEMINI_API_KEY_PAID'   # 유료(크레딧) 키: 있으면 언제나 맨 먼저 씀. 한도가 차거나 막히면 아래 기존 키로 넘어감
 KEY_NAMES = ['GEMINI_API_KEY', 'GEMINI_API_KEY_2', 'GEMINI_API_KEY_3', 'GEMINI_API_KEY_4']
+VERTEX_KEY = 'VERTEX_API_KEY'   # Vertex AI 키 (Google Cloud 무료 체험 크레딧으로 결제됨): 있으면 언제나 맨 먼저 씀. 막히면 아래 AI Studio 키들로 넘어감
+
+
+def api_url(name, model):
+    """Vertex 키면 Vertex AI 주소, 아니면 AI Studio(Gemini API) 주소"""
+    if name == VERTEX_KEY:
+        proj = os.environ.get('VERTEX_PROJECT', '').strip()
+        loc = os.environ.get('VERTEX_LOCATION', '').strip() or 'global'
+        host = 'aiplatform.googleapis.com' if loc == 'global' else f'{loc}-aiplatform.googleapis.com'
+        if proj:
+            return f'https://{host}/v1/projects/{proj}/locations/{loc}/publishers/google/models/{model}:generateContent'
+        return f'https://{host}/v1/publishers/google/models/{model}:generateContent'
+    return f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
 SPENT = set()   # 이번 실행에서 한도가 찬 (키, 모델) — 다음 호출 때 바로 건너뜀
 NO_THINK = set()   # thinkingLevel 을 모르는 모델
 
@@ -234,6 +247,7 @@ def api_keys(first=None, paid_first=True):
     out = []
     order = KEY_NAMES[KEY_NAMES.index(first):] + KEY_NAMES[:KEY_NAMES.index(first)] if first in KEY_NAMES else list(KEY_NAMES)
     names = [PAID_KEY] + order if paid_first or first == PAID_KEY else order[:1] + [PAID_KEY] + order[1:]
+    names = [VERTEX_KEY] + names
     for n in names:
         k = os.environ.get(n, '').strip()
         if k and k not in [x for _, x in out]:
@@ -290,7 +304,7 @@ def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=
                 continue
             for attempt in range(3):
                 req = urllib.request.Request(
-                    f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
+                    api_url(name, model),
                     data=json.dumps(body).encode(), method='POST',
                     headers={'Content-Type': 'application/json', 'x-goog-api-key': key})
                 try:
@@ -312,6 +326,9 @@ def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=
                         NO_THINK.add(model)
                         continue
                     if e.code == 400 and 'api key' in msg.lower():   # 키가 틀림 → 다음 키
+                        SPENT.add((name, model))
+                        break
+                    if name == VERTEX_KEY and e.code in (400, 401, 403, 404):   # Vertex에 없는 모델·막힌 키 → AI Studio 키로 계속
                         SPENT.add((name, model))
                         break
                     if e.code in (400, 404):    # 모델 이름이 틀렸거나 없음 → 키를 바꿔도 같음
