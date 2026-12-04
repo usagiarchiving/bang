@@ -154,7 +154,7 @@ export function init() {
     if (!root) return;
     const $ = id => document.getElementById(id);
     const scroller = $('jv-scroll'), log = $('jv-log'), input = $('jv-input'), sendBtn = $('jv-send');
-    const drawer = $('jv-drawer'), dim = $('jv-dim'), fileIn = $('jv-file');
+    const drawer = $('jv-drawer'), dim = $('jv-dim'), fileIn = $('jv-file'), presetIn = $('jv-preset');
     const repo = window.ghdb && window.ghdb.repo ? window.ghdb.repo() : null;
 
     /* ---- 그리기: 고정 아이콘 ---- */
@@ -665,7 +665,8 @@ export function init() {
             <div class="jv-sec"><h3 class="jv-sec-t">도구</h3><div class="jv-grid">
                 ${gi('bookmarks', 'bookmark', '북마크')}${gi('memo', 'memo', '메모장')}${gi('rename', 'pencil', '이름변경')}${gi('export', 'download', '내보내기')}
             </div></div>
-            <div class="jv-sec"><div class="jv-rowbox"><span class="lbl">테마</span><button class="jv-round" data-theme aria-label="테마 바꾸기">${isDark() ? I.moon : I.sun}</button></div></div>
+            <div class="jv-sec"><div class="jv-rowbox"><span class="lbl">테마</span><button class="jv-round" data-theme aria-label="테마 바꾸기">${isDark() ? I.moon : I.sun}</button></div>
+                <div class="jv-rowbox"><span class="lbl">설정 파일</span><span class="jv-row-btns"><button class="jv-btn sm" data-preset-in>불러오기</button><button class="jv-btn sm" data-preset-out>저장</button></span></div></div>
             ${c ? `<div class="jv-foot-note"><span>${esc(c.title)} · 메시지 ${c.messages.length}개</span><button class="jv-copy" data-copyid>채팅 ID ${esc(c.id)} ${I.copy}</button></div>` : ''}
         </div>` + footer();
     }
@@ -881,6 +882,15 @@ export function init() {
             b.disabled = false; b.innerHTML = I.spark + 'AI로 요약 만들기'; return;
         }
         if (q('[data-ava]')) { fileIn.value = ''; fileIn.click(); return; }
+        if (q('[data-preset-in]')) { presetIn.value = ''; presetIn.click(); return; }
+        if (q('[data-preset-out]')) {
+            const out = { javier_preset: 1, char: clone(S.char), persona: clone(S.persona), note: S.note, replace: clone(S.replace), viewer: clone(S.viewer), model: clone(S.model) };
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }));
+            a.download = 'javier-settings.json';
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(a.href), 5000); return;
+        }
         if (q('[data-ava-x]')) { S.char.avatar = ''; touch(null); header(); const a = $('jv-sheet-ava'); if (a) a.innerHTML = avatarHtml(); q('[data-ava-x]').remove(); return; }
         if (q('[data-rules-reset]')) { const ta = drawer.querySelector('.jv-sub [name=rules]'); if (ta) ta.value = DEFAULT_RULES; return; }
         if (q('[data-addpair]')) { $('jv-pairs').insertAdjacentHTML('beforeend', pairHtml({ from: '', to: '' })); return; }
@@ -932,6 +942,24 @@ export function init() {
         if (t.id === 'jv-key') toast(t.value.trim() ? 'API 키를 이 기기에 저장했어요' : 'API 키를 지웠어요');
     });
     // 프로필 사진: 작게 줄여서 설정에 같이 저장
+    // 설정 파일 불러오기: 파일에 들어 있는 칸만 바꿈 (API 키는 파일로 오가지 않음)
+    const PRESET_LABEL = { char: '캐릭터', persona: '페르소나', note: '유저 노트', replace: '단어 대체', viewer: '뷰어 설정', model: '모델 설정' };
+    presetIn.addEventListener('change', async () => {
+        const f = presetIn.files && presetIn.files[0]; if (!f) return;
+        let p;
+        try { p = JSON.parse(await f.text()); } catch (err) { return toast('설정 파일을 읽지 못했어요'); }
+        const keys = Object.keys(PRESET_LABEL).filter(k => p && p[k] != null);
+        if (!keys.length) return toast('Javier 설정 파일이 아니에요');
+        if (!(await ask('이 파일로 바꿀까요?\n' + keys.map(k => '· ' + PRESET_LABEL[k]).join('\n'), '바꾸기'))) return;
+        keys.forEach(k => {
+            if (k === 'note') S.note = String(p.note);
+            else if (k === 'replace') S.replace = Array.isArray(p.replace) ? p.replace : S.replace;
+            else if (typeof p[k] === 'object') Object.assign(S[k], p[k]);
+        });
+        if (p.model) delete S.model.key;
+        touch(null); applyViewer(); header(); render(); drawPanel();
+        toast('설정을 불러왔어요');
+    });
     fileIn.addEventListener('change', () => {
         const f = fileIn.files && fileIn.files[0]; if (!f) return;
         const img = new Image();
