@@ -627,7 +627,7 @@ export function init() {
                     if (mine.talk || mine.talkDel) {
                         const del = new Set(mine.talkDel || []), ids = new Set((st.talk || []).map(r => r.id));
                         const my = new Map((mine.talk || []).filter(r => r.edited).map(r => [r.id, r]));
-                        st.talk = (st.talk || []).map(r => { const m = my.get(r.id); return m && m.edited !== r.edited ? Object.assign({}, r, { text: m.text, fav: m.fav, edited: m.edited }) : r; })   // 고친 말·하트
+                        st.talk = (st.talk || []).map(r => { const m = my.get(r.id); return m && m.edited !== r.edited ? Object.assign({}, r, { text: m.text, fav: m.fav, edited: m.edited }, m.mins != null ? { mins: m.mins, start: m.start, at: m.at } : {}) : r; })   // 고친 말·하트 · 같이 하기 시간
                             .concat((mine.talk || []).filter(r => !ids.has(r.id))).filter(r => !del.has(r.id)).slice(-200);   // 지운 말은 빼고
                     }
                     ['sion_note', 'examples'].forEach(k => { if (mine[k]) st[k] = mine[k]; else delete st[k]; });

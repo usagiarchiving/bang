@@ -633,9 +633,10 @@
     }
     apply(); drawSess();
   }
-  function sessEnd() {
+  function sessEnd(endAt) {   // endAt: 끝난 시각을 직접 정할 때 (End 를 늦게 눌렀을 때)
     const x = cfg.session; if (!x) return;
-    const ms = sessMs(), at = new Date().toISOString();
+    const endT = endAt ? Math.min(Date.now(), Math.max(Date.parse(x.at), endAt)) : null;
+    const ms = endT ? Math.max(0, (x.paused ? Math.min(endT, Date.parse(x.paused)) : endT) - Date.parse(x.at) - (x.pausedMs || 0)) : sessMs(), at = new Date(endT || Date.now()).toISOString();
     setCfg({ session: undefined }, 'Status: 같이 하기 끝');
     if (P && P.ai) {
       const prev = snapMe(), rid = 'a' + Date.now().toString(36);
@@ -647,6 +648,7 @@
   }
   sessBar.addEventListener('click', e => {
     const x = cfg.session; if (!x) return;
+    if (e.target.closest('.n, .tm')) { openExtra('sfix', { live: true }); return; }   // 이름·시간을 누르면 시간 고치기
     if (e.target.closest('[data-se]')) { stConfirm('같이 하기를 끝낼까요?', '끝내기').then(ok => { if (ok) sessEnd(); }); return; }
     if (e.target.closest('[data-sp]')) {
       if (x.paused) setCfg({ session: Object.assign({}, x, { paused: undefined, pausedMs: (x.pausedMs || 0) + (Date.now() - Date.parse(x.paused)) }) }, 'Status: 같이 하기 다시');
@@ -986,7 +988,7 @@
     }
     $('#stPop').hidden = true; card = null; }
   function openExtra(kind, extra) {
-    if (kind === 'now') extra = Object.assign({ prev: { nowBg: cfg.nowBg, light: cfg.light ? Object.assign({}, cfg.light) : undefined } }, extra || {}); if (kind !== 'tedit' && kind !== 'ai' && kind !== 'tset') closeSheets(true);   /* 보낸 말 고치기는 대화창 위에 */ card = Object.assign({ kind, edit: false }, extra || {}); drawExtra(); $('#stPop').hidden = false; }
+    if (kind === 'now') extra = Object.assign({ prev: { nowBg: cfg.nowBg, light: cfg.light ? Object.assign({}, cfg.light) : undefined } }, extra || {}); if (kind !== 'tedit' && kind !== 'ai' && kind !== 'tset' && kind !== 'sfix') closeSheets(true);   /* 보낸 말 고치기는 대화창 위에 */ card = Object.assign({ kind, edit: false }, extra || {}); drawExtra(); $('#stPop').hidden = false; }
   function drawExtra() {
     const el = $('#stCard'), n = names(), s = situation();
     const head = (title, sub, cls) => `<div class="st-card-h"><span class="st-tag">${esc(title)}</span><span class="st-sub">${esc(sub)}</span><button class="hm-x" type="button" data-x aria-label="닫기">${X_ICON}</button></div>`;
@@ -1063,6 +1065,20 @@
       if (card.pd) Object.entries(card.pd).forEach(([k, v]) => { const sel = el.querySelector(k[0] === '#' ? `[data-qm="${k.slice(1)}"]` : `[data-qai="${k.slice(1)}"]`); if (sel) { if (![...sel.options].some(o => o.value === v)) sel.add(new Option(v + ' (직접)', v), sel.options.length - 1); sel.value = v; } });
       return;
     }
+    if (card.kind === 'sfix') {   // 같이 하기 시간 고치기: 지금 하는 중(시작 · 끝낼 시각) / 이미 끝난 기록(시작 · 끝)
+      const r = card.live ? null : (ai().talk || []).find(x => x.id === card.id), x = cfg.session;
+      if (!card.live && !r) { el.innerHTML = head('같이 하기', '시간 고치기') + '<p class="st-hint">기록을 찾지 못했어요.</p>'; return; }
+      const st0 = card.live ? Date.parse(x.at) : Date.parse(r.start || r.at), en0 = card.live ? Date.now() : Date.parse(r.at);
+      if (card.s == null) { card.s = dtLocal(st0); card.e = dtLocal(en0); }
+      const ms = Date.parse(card.e) - Date.parse(card.s) - (card.live ? (x.pausedMs || 0) : 0);
+      const what = card.live ? (x.name || x.act) : (r.name || r.act);
+      el.innerHTML = head('같이 하기', esc(what) + ' · 시간 고치기') + `
+        <label class="st-f col"><span>시작</span><input class="st-in" type="datetime-local" id="sfS" value="${card.s}"></label>
+        <label class="st-f col"><span>${card.live ? '끝난 시각 (End 를 늦게 눌렀으면 실제로 끝난 때로)' : '끝'}</span><input class="st-in" type="datetime-local" id="sfE" value="${card.e}"${card.live ? ` max="${dtLocal(Date.now())}"` : ''}></label>
+        <p class="st-hint" id="sfD">${ms > 0 ? '= ' + durTxt(ms) : '끝이 시작보다 늦어야 해요'}</p>
+        <div class="st-btns">${card.live ? '<button class="st-btn ghost" type="button" data-sf-start>시작만 고치기</button><button class="st-btn main" type="button" data-sf-end>이 시각에 끝내기</button>' : '<button class="st-btn ghost" type="button" data-x>취소</button><button class="st-btn main" type="button" data-sf-save>저장</button>'}</div>`;
+      return;
+    }
     if (card.kind === 'tedit') {
       el.innerHTML = head('대화', '고치기') + `
         <label class="st-f col"><span>*OOC: …* 는 여기서만 보여요</span><textarea class="st-in" id="stTedit" rows="4" maxlength="600">${esc(card.text || '')}</textarea></label>
@@ -1086,6 +1102,7 @@
           <button class="st-btn main" type="button" data-fsave${dr === undefined || card.busy ? ' disabled' : ''}>저장</button></div>`;
     }
   }
+  const dtLocal = t => { const d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
   function seg(k, opts, cur) {
     return `<div class="st-seg" data-k="${k}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v === cur}">${esc(l)}</button>`).join('')}</div>`;
   }
@@ -1139,6 +1156,21 @@
   $('#stPop').addEventListener('click', async e => {
     if (e.target.id === 'stPop' || e.target.closest('[data-x]')) return closeCard();
     if (!card) return;
+    if (card.kind === 'sfix') {
+      const S = Date.parse(card.s), E = Date.parse(card.e);
+      if (!(E > S)) return;
+      if (e.target.closest('[data-sf-start]')) { setCfg({ session: Object.assign({}, cfg.session, { at: new Date(S).toISOString() }) }, 'Status: 같이 하기 시작 시간 고침'); closeCard(); apply(); drawSess(); return; }
+      if (e.target.closest('[data-sf-end]')) { if (S !== Date.parse(cfg.session.at)) setCfg({ session: Object.assign({}, cfg.session, { at: new Date(S).toISOString() }) }); closeCard(); sessEnd(E); return; }
+      if (e.target.closest('[data-sf-save]')) {
+        const id = card.id, ms = E - S; closeCard();
+        talkFix(st => { (st.talk || []).forEach(r => { if (r.id !== id) return;
+          r.start = new Date(S).toISOString(); r.at = new Date(E).toISOString(); r.mins = Math.round(ms / 60000);
+          r.text = r.act === '숙면' ? '■ ' + durTxt(ms) + ' 잠 · 일어남' : '■ ' + (r.name || r.act) + ' ' + durTxt(ms) + ' 끝';
+          r.edited = new Date().toISOString(); }); }, 'Status: 같이 하기 시간 고침');
+        return;
+      }
+      return;
+    }
     if (card.kind === 'ai' && e.target.closest('[data-aisave]')) {
       const pd = card.pd; if (!pd || !P || !P.aiQuick) return;
       closeCard();
@@ -1382,7 +1414,14 @@
     const sv = card0.querySelector('[data-tsave]'); if (sv) sv.disabled = false;
     return true;
   };
-  $('#stPop').addEventListener('input', e => { acSet(e.target, false); });
+  $('#stPop').addEventListener('input', e => {
+    if (card && card.kind === 'sfix' && (e.target.id === 'sfS' || e.target.id === 'sfE')) {   // 시간 고치기: 바뀐 길이만 그 자리에서
+      if (e.target.id === 'sfS') card.s = e.target.value; else card.e = e.target.value;
+      const ms = Date.parse(card.e) - Date.parse(card.s) - (card.live && cfg.session ? (cfg.session.pausedMs || 0) : 0), d = $('#sfD');
+      if (d) d.textContent = ms > 0 ? '= ' + durTxt(ms) : '끝이 시작보다 늦어야 해요';
+      return;
+    }
+    acSet(e.target, false); });
   $('#stPop').addEventListener('change', e => {
     if (acSet(e.target, true)) return;
     if (card && card.kind === 'ai' && e.target.matches('[data-qai], [data-qm]') && P && P.aiQuick) {   // 고르면 초안에만 → 저장
@@ -1862,6 +1901,7 @@
     if (row.kind !== 'act') items.push([row.fav ? '하트 빼기' : '하트', () => talkFix(st => { (st.talk || []).forEach(r => { if (r.id === id) { r.fav = !r.fav || undefined; r.edited = new Date().toISOString(); } }); }, 'Status: 대화 하트')]);
     items.push(['삭제', async () => { if (!await stConfirm(row.kind === 'act' ? '이 기록을 지울까요?\n하는 일도 그 전으로 돌아가요.' : '이 기록을 지울까요?', '삭제', true)) return; talkDelete([id], 'Status: 대화 삭제'); }]);
     items.push(['선택', () => { talkSel = new Set([id]); drawTalk(); }]);
+    if (row.kind === 'act' && row.mins && row.act) items.unshift(['시간 고치기', () => openExtra('sfix', { id })]);   // 같이 하기 ■ 끝 줄
     closePick();
     pickEl = document.createElement('div');
     pickEl.className = 'st-pick-bg';
