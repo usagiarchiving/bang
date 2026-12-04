@@ -1046,7 +1046,8 @@
           ${[['si', '시온'], ['mj', '민정']].map(([w, l]) => { const c = actColors(o, w) || Object.assign({ bg: ACT_DEF[w], bdAuto: true, fgAuto: true }, actAuto(ACT_DEF[w]));
             const one = (k, lab, auto) => `<label class="st-acol"><i>${lab}</i><input type="color" data-ac="${w}.${k}" value="${c[k]}">${k === 'bg' ? '' : `<button type="button" data-acauto="${w}.${k}" aria-pressed="${auto}">자동</button>`}</label>`;
             return `<div class="st-actc"><b>${l}</b>${one('bg', '안쪽')}${one('bd', '테두리', c.bdAuto)}${one('fg', '글자', c.fgAuto)}${(o.actColor || {})[w] ? `<button type="button" class="st-acreset" data-acreset="${w}">기본</button>` : ''}</div>`; }).join('')}</div>
-        <p class="st-hint">${d.dirty ? '미리보기예요 · 저장을 눌러야 바뀌어요' : '카톡 테마 파일(.ktheme · .apk)도 넣을 수 있어요'}</p>
+        ${card.err ? `<p class="st-hint" style="color:#d77f9c">${esc(card.err)}</p>` : ''}
+        <p class="st-hint">${card.busy ? '테마 읽는 중… (그림이 많으면 조금 걸려요)' : d.dirty ? '미리보기예요 · 저장을 눌러야 바뀌어요' : '카톡 테마 파일(.ktheme · .apk)도 넣을 수 있어요'}</p>
         <div class="st-btns"><button class="st-btn ghost" type="button" data-x>취소</button><button class="st-btn main" type="button" data-tsave${d.dirty && !card.busy ? '' : ' disabled'}>저장</button></div>`;
       el.querySelector('.st-card-h').insertAdjacentHTML('afterend', `<div class="hm-talk kt st-tprev"><div class="st-talk-list">
           <p class="st-talk-day">미리보기</p>
@@ -1101,6 +1102,14 @@
         <div class="st-btns">${src ? '<button class="st-btn ghost" type="button" data-fdel>기본으로</button>' : ''}<button class="st-btn ghost" type="button" data-fpick${card.busy ? ' disabled' : ''}>${src ? '사진 바꾸기' : '사진 넣기'}</button>
           <button class="st-btn main" type="button" data-fsave${dr === undefined || card.busy ? ' disabled' : ''}>저장</button></div>`;
     }
+  }
+  // 파일 고르기: 아이폰은 화면에 붙은 칸이어야 고른 파일이 들어옴 → 잠깐 붙였다가 떼기
+  function pickFileIn(accept, cb) {
+    const inp = document.createElement('input'); inp.type = 'file'; if (accept) inp.accept = accept;
+    inp.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+    document.body.appendChild(inp);
+    inp.onchange = () => { const f = inp.files && inp.files[0]; inp.remove(); if (f) cb(f); };
+    inp.click();
   }
   const dtLocal = t => { const d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
   function seg(k, opts, cur) {
@@ -1194,42 +1203,37 @@
       const ph = e.target.closest('[data-tphoto]');
       if (ph && ph.dataset.tphoto === 'del') { d.photo = null; d.photoUrl = ''; d.dirty = true; return drawExtra(); }
       if (ph) {
-        const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
-        inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; d.photo = f; d.photoUrl = URL.createObjectURL(f); d.dirty = true; if (card && card.kind === 'tset') drawExtra(); };
-        inp.click(); return;
+        pickFileIn('image/*', f => { d.photo = f; d.photoUrl = URL.createObjectURL(f); d.dirty = true; if (card && card.kind === 'tset') drawExtra(); });
+        return;
       }
       if (e.target.closest('[data-tfont]')) {
         if (!P || !P.putFont || !P.ai.hasToken()) { say('', 'GitHub 토큰이 있어야 글꼴을 넣을 수 있어요.', -1); return; }
-        const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.ttf,.otf,.woff,.woff2,font/*';
-        inp.onchange = async () => {
-          const f = inp.files && inp.files[0]; if (!f) return;
+        pickFileIn('.ttf,.otf,.woff,.woff2,font/*', async f => {
           card.busy = true; drawExtra();
           try {
             const r = await P.putFont(f);
             const old = d.theme && d.theme.font && d.theme.font.path; if (old) { if (typeof d.files[old] === 'string') delete d.files[old]; else d.files[old] = null; }
             d.files[r.path] = r.sha; themeUrl[r.path] = r.local;
             d.theme = Object.assign({}, d.theme || {}, { font: { path: r.path, name: r.name } }); d.dirty = d.themeDirty = true;
-          } catch (er) { console.error(er); say('', '글꼴을 넣지 못했어요. ' + (er.message || er), -1); }
+          } catch (er) { console.error(er); card.err = '글꼴을 넣지 못했어요. ' + (er.message || er); }
           if (card && card.kind === 'tset') { card.busy = false; drawExtra(); }
-        };
-        inp.click(); return;
+        });
+        return;
       }
       const t = e.target.closest('[data-tth]');
       if (t && t.dataset.tth === 'reset') { dropOld(); d.theme = d.theme && d.theme.font ? { font: d.theme.font } : null; d.dirty = d.themeDirty = true; return drawExtra(); }
       if (t && t.dataset.tth === 'file') {
         if (!P || !P.talkTheme || !P.ai.hasToken()) { say('', 'GitHub 토큰이 있어야 테마를 넣을 수 있어요.', -1); return; }
-        const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.ktheme,.apk,.zip,application/zip,application/vnd.android.package-archive';
-        inp.onchange = async () => {
-          const f = inp.files && inp.files[0]; if (!f) return;
-          card.busy = true; drawExtra();
+        pickFileIn('', async f => {   // 종류 제한 없이 (아이폰은 .ktheme 를 못 고르게 막아서) — 테마 파일이 아니면 읽을 때 알려 줌
+          card.busy = true; card.err = ''; drawExtra();
           try {
             const r = await P.talkTheme.build(f);
             Object.assign(themeUrl, r.local); dropOld(); Object.assign(d.files, r.files);
             d.theme = Object.assign({}, r.next, d.theme && d.theme.font ? { font: d.theme.font } : {}); d.dirty = d.themeDirty = true; d.opt = Object.assign({}, d.opt, { theme: 'own' });
-          } catch (er) { console.error(er); say('', '테마를 넣지 못했어요. ' + (er.message || er), -1); }
+          } catch (er) { console.error(er); card.err = '테마를 넣지 못했어요. ' + (er.message || er); }
           if (card && card.kind === 'tset') { card.busy = false; drawExtra(); }
-        };
-        inp.click(); return;
+        });
+        return;
       }
       if (e.target.closest('[data-tsave]')) {
         if (!d.dirty) return;
