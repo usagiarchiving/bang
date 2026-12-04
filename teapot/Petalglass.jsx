@@ -55,7 +55,7 @@ function Petalglass({
   );
 
   return (
-    <details open style={S("max-width:420px;margin:0 auto;border:1px solid #e3e3e6;border-radius:22px;background:#f7f7f8;box-shadow:0 8px 24px #0000000f;overflow:hidden;color:#3a3a3c;font-family:Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;box-sizing:border-box")}>
+    <details open style={S("max-width:420px;margin:0 auto;border:1px solid #e3e3e6;border-radius:22px;background:#fff;box-shadow:0 8px 24px #0000000f;overflow:hidden;color:#3a3a3c;font-family:Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;box-sizing:border-box")}>
 
       {/* 날짜 / 장소 / 시간: 처음엔 열려 있고, 누르면 알약 모양으로 접힘 */}
       <summary style={S("display:flex;align-items:center;gap:10px;height:42px;padding:0 18px;cursor:pointer;list-style:none;white-space:nowrap;box-sizing:border-box")}>
@@ -64,7 +64,7 @@ function Petalglass({
         <b style={S("flex:none;color:#1c1c1e;font-size:12px;font-weight:700")}>{time}</b>
       </summary>
 
-      <div style={S("padding:10px;border-top:1px solid #e3e3e6;background:#efeff1;box-sizing:border-box")}>
+      <div style={S("padding:10px;border-top:1px solid #e3e3e6;background:#fff;box-sizing:border-box")}>
 
         {/* 이미지 + 속마음 */}
         <div style={S("position:relative;border-radius:18px;overflow:hidden;background:#f2f2f4;box-shadow:inset 0 0 0 1px #e8e8eb")}>
@@ -89,9 +89,9 @@ function Petalglass({
           <details name="pm" style={S("display:block")}>
             <summary style={TAB(0)}><span style={ICON}>♥</span>Status</summary>
             <div style={S("margin-top:8px")}>
-              <div style={S("display:flex;width:fit-content;max-width:100%;margin:0 auto;border:1px solid #e3e3e6;border-radius:20px;background:#fff;overflow:hidden;font-size:10px;box-sizing:border-box")}>
-                <span style={S("padding:5px 11px;background:linear-gradient(120deg,#e5e5ea,#f2f2f5);color:#2c2c2e;font-weight:700;overflow-wrap:anywhere")}>{relation}</span>
-                <b style={S("padding:5px 13px;color:#6e6e73;font-weight:600;white-space:nowrap")}>♥ {dday}</b>
+              <div style={S("display:flex;width:100%;align-items:center;justify-content:space-between;padding:0 2px 10px;border-bottom:1px solid #e3e3e6;font-size:10px;box-sizing:border-box")}>
+                <span style={S("padding:4px 0;font-weight:700;overflow-wrap:anywhere")}>{relation}</span>
+                <b style={S("padding:4px 8px;border-radius:6px;background:#f3f3f6;color:#51515d;font-weight:600;white-space:nowrap")}>♥ {dday}</b>
               </div>
               <div style={{ ...PANEL, ...S("padding:14px 12px;background-color:#fff;background-image:radial-gradient(circle,#efeff2 1.4px,transparent 1.7px);background-size:20px 20px") }}>
                 <div style={S("display:flex;flex-direction:column;align-items:flex-start;width:fit-content;max-width:90%")}>
