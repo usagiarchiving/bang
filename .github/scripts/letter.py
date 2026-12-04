@@ -726,7 +726,99 @@ def brief_text(b):
 
 
 def memory(store):
-    return store['memory'].get('summary') or '(아직 없음)'
+    """시온이 참고하는 기억: 정리된 기억(BANG에서 고칠 수 있음) + 최근 사흘의 하루 결산"""
+    base = (store['memory'].get('summary') or '').strip()
+    days = store.get('days') or {}
+    tail = '\n'.join(days[k].get('text', '') for k in sorted(days)[-3:])
+    out = base + (('\n\n# 최근 하루 결산\n' + tail) if tail else '')
+    return out.strip() or '(아직 없음)'
+
+
+# ---------------------------------------------------------------- 하루 결산 (장기기억 · 편지 대신 메시지·대화로)
+# 민정이 준 형식 그대로 (AI 채팅 장기기억에 넣음)
+DIGEST_RULE = """[YYYY.MM.DD]
+[시간]
+→ : 행동에 따른 결과나 다음 전개
+- : 함께 일어난 행동이나 병렬 정보
+( ) : 이유, 관계, 부가 설명
+각 줄 앞의 - : 사건 단위 구분
+화살표식으로, 사건과 감정선을 유지해서 압축 요약.
+토큰을 줄이기 위해 정해진 용도 밖의 -, 불필요한 줄바꿈·공백, #, * 는 쓰지 않음."""
+
+
+def kst_of(at):
+    try:
+        return datetime.fromisoformat(str(at).replace('Z', '+00:00')).astimezone(KST)
+    except ValueError:
+        return None
+
+
+def day_talk(store, day):
+    """그날(한국 시간) 메시지 · Status 옆에서 한 말·행동 · 전화를 시간순으로"""
+    rows = []
+    who = lambda r: '시온' if r.get('from') == 'ai' else '민정'
+    for r in store.get('chat') or []:
+        t = kst_of(r.get('at'))
+        if not t or t.strftime('%Y-%m-%d') != day:
+            continue
+        if r.get('kind') == 'call':
+            rows.append((t, f"(전화) {'부재중' if r.get('status') == 'missed' else r.get('text') or '통화'}"))
+        elif r.get('img'):
+            rows.append((t, f"(메시지) {who(r)}: (사진) {r.get('text') or ''}".rstrip()))
+        elif r.get('text'):
+            rows.append((t, f"(메시지) {who(r)}: {clip(re.sub(r'[ \t]{2,}', ' ', OOC_RE.sub(' ', r['text'])).strip(), 400)}"))
+    for r in (store.get('status') or {}).get('talk') or []:
+        t = kst_of(r.get('at'))
+        if not t or t.strftime('%Y-%m-%d') != day:
+            continue
+        txt = clip(re.sub(r'[ \t]{2,}', ' ', OOC_RE.sub(' ', str(r.get('text') or ''))).strip(), 300)
+        if not txt:
+            continue
+        if r.get('kind') == 'act':
+            rows.append((t, f"(행동) {who(r)}: {txt}"))
+        elif r.get('kind') == 'line':
+            rows.append((t, f"(민정 한 줄) {txt}"))
+        else:
+            rows.append((t, f"(옆에서) {who(r)}: {txt}"))
+    for c in store.get('calls') or []:
+        for x in c.get('lines') or []:
+            t = kst_of(x.get('at') or c.get('at'))
+            if t and t.strftime('%Y-%m-%d') == day and x.get('text'):
+                rows.append((t, f"(통화) {who(x)}: {clip(x['text'], 300)}"))
+    rows.sort(key=lambda x: x[0])
+    return '\n'.join(f"[{t.strftime('%H:%M')}] {line}" for t, line in rows)
+
+
+def make_digest(store, cfg, day, force):
+    days = store.get('days') or {}
+    if day in days and not force:
+        print(f'{day} 하루 결산은 이미 있어요.')
+        return None
+    convo, rec = day_talk(store, day), gather(day)
+    if not convo.strip():
+        print(f'{day} 은 메시지·대화가 없어서 결산 안 함')
+        return None
+    prompt = (f"아래는 {date_label(day)} 하루 동안 민정과 하시온(민정의 남편)이 주고받은 메시지 · 같은 집에서 옆에서 나눈 대화와 행동 · 전화 기록이야. "
+              "AI 채팅 장기기억에 넣을 하루 결산을 만들어. 사건을 시간순으로 정리·요약해.\n\n"
+              f"# 형식 (그대로 지킬 것)\n{DIGEST_RULE}\n\n# 대화·행동 기록\n{clip(convo, 14000)}\n\n"
+              f"# 민정이 남긴 하루 기록 (참고 · 중요한 것만)\n{clip(rec, 2500) or '(없음)'}\n\n"
+              f"첫 줄은 [{day.replace('-', '.')}]. 결산 본문만 출력.")
+    text, model = gemini(cfg['models']['light'], '너는 대화 기록을 시간순으로 압축 요약하는 비서야.', prompt, max_tokens=4096, temperature=0.3, cat='etc', cfg=cfg)
+    text = '\n'.join(x for x in (re.sub(r'[ \t]{2,}', ' ', l.replace('*', '').replace('#', '')).strip() for l in text.strip().split('\n')) if x)   # 별표·샵·빈 줄·겹친 공백 빼기
+    if not text:
+        return None
+    patch = {'digest': {'date': day, 'text': text, 'at': stamp(), 'model': model}}
+    # 정리된 기억도 오늘 결산을 넣어서 새로 (요즘 일 위주로 짧게)
+    try:
+        mprompt = ("아래는 기존 기억과 하루 결산이야. 하시온이 민정에게 메시지를 보내거나 옆에서 말할 때 참고할 짧은 기억을 500자 안쪽으로 다시 정리해 줘. "
+                   "오래된 일은 과감히 빼고, 요즘 상태·관계의 흐름·앞으로 있을 일(날짜 포함) 위주로. 민정이 직접 고친 내용(기존 기억)은 존중해. 짧은 문장 목록으로, 사실로 드러난 것만.\n\n"
+                   f"# 기존 기억\n{store['memory'].get('summary') or '(없음)'}\n\n# 하루 결산\n{text}")
+        summary, _ = gemini(cfg['models']['light'], '너는 기록을 간결하게 정리하는 비서야.', mprompt, temperature=0.3, cat='etc', cfg=cfg)
+        if summary.strip():
+            patch['memory'] = {'summary': summary.strip(), 'upto': day, 'at': stamp(), 'from': day, 'by': 'digest'}
+    except SystemExit as e:
+        print(f'[기억 정리 건너뜀] {e}', file=sys.stderr)
+    return patch
 
 
 # ---------------------------------------------------------------- 밤 편지
@@ -950,6 +1042,16 @@ def make_tick(store, cfg):
                 patch.update(r)
         except Exception as e:
             print(f'[영수증 코멘트 실패] {e}')
+    # 새벽 4시~낮 12시: 어제 하루 결산(장기기억)이 아직 없으면 만듦
+    if 4 <= h < 12:
+        yday = (t - timedelta(days=1)).strftime('%Y-%m-%d')
+        if yday not in (store.get('days') or {}):
+            try:
+                dg = make_digest(store, cfg, yday, False)
+                if dg:
+                    patch.update(dg)
+            except SystemExit as e:
+                print(f'[하루 결산 실패] {e}')
     if h >= 8 and not (store.get('briefs') or {}).get(day):
         m = make_morning(store, cfg, t, day)
         if m:
@@ -1431,6 +1533,11 @@ def apply(store, patch):
         old = store['letters'].get(lt['date'])
         if not old or patch.get('force'):
             store['letters'][lt['date']] = lt
+    if patch.get('digest'):
+        dg = patch['digest']
+        days = store.setdefault('days', {})
+        days[dg['date']] = dg
+        store['days'] = {k: days[k] for k in sorted(days)[-400:]}
     if patch.get('memory'):
         old = store.get('memory') or {}
         if old.get('summary'):
@@ -1577,7 +1684,7 @@ def notify(patch, cfg):
 # ----------------------------------------------------------------
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('mode', choices=['letter', 'message', 'chat', 'reply', 'weather', 'tick', 'remind', 'call', 'aftercall', 'receipt', 'status', 'apply', 'notify', 'preview'])
+    ap.add_argument('mode', choices=['digest', 'letter', 'message', 'chat', 'reply', 'weather', 'tick', 'remind', 'call', 'aftercall', 'receipt', 'status', 'apply', 'notify', 'preview'])
     ap.add_argument('patch', nargs='?')
     ap.add_argument('--date')
     ap.add_argument('--slot', choices=list(SLOTS) + [''], default='')
@@ -1609,7 +1716,9 @@ def main():
             notify(patch, cfg)
         return
     store = load_store()
-    if a.mode == 'letter':
+    if a.mode == 'digest':   # 하루 결산: 날짜를 안 주면 어제
+        patch = make_digest(store, cfg, a.date or (now() - timedelta(days=1)).strftime('%Y-%m-%d'), a.force)
+    elif a.mode == 'letter':
         patch = make_letter(store, cfg, a.date or letter_day(), a.force)
     elif a.mode == 'message':
         patch = make_message(store, cfg, a.slot)

@@ -1260,6 +1260,10 @@ export function init() {
                 case 'bg-photo': bangPhoto(st); break;
                 case 'bg-photo-del': bangPhoto(st, true); break;
                 case 'bg-reset': st.mdraft = null; fresh(); break;
+                // 하루 결산: 만들기·다시 만들기 (그 날짜로 GitHub Actions) · 복사
+                case 'bg-dg': if (!sion.wait.digest) sionRun('digest', v, null, null, true).then(() => { if (wins.bang) renderWin('bang'); }); if (wins.bang) setTimeout(() => renderWin('bang'), 50); break;
+                case 'bg-dgcp': { const d = (sion.data.days || {})[v]; if (d) navigator.clipboard.writeText(d.text || '').then(() => toast('복사했어요'), () => mjAlert('복사하지 못했어요')); break; }
+                case 'bg-dgall': { const D = sion.data.days || {}, t = Object.keys(D).sort().slice(-7).map(k => D[k].text || '').join('\n'); navigator.clipboard.writeText(t).then(() => toast('최근 7일을 복사했어요'), () => mjAlert('복사하지 못했어요')); break; }
                 case 'dl-open': st.dday = v; fresh(); break;
                 case 'dl-back': st.dday = null; fresh(); break;
                 case 'dl-del': dailyDelete(v); break;
@@ -3019,10 +3023,20 @@ export function init() {
         }
         const left = every - Object.keys(sion.data.letters || {}).filter(k => k > (m.upto || '')).length;
         const val = st.mdraft != null ? st.mdraft : (m.summary || '');
-        return `<p class="bg-info">편지 ${every}통마다 새로 정리 · 다음 정리까지 ${Math.max(0, left)}통${m.at ? ' · 마지막 ' + esc(m.at.slice(5, 16).replace('T', ' ')) : ''}${m.edited ? ' · 고친 기억' : ''}</p>
+        // 하루 결산 (장기기억): 매일 새벽 4시 넘어 어제 메시지·대화를 정리 → 복사해서 AI 채팅 장기기억에
+        const days = sion.data.days || {}, dk = Object.keys(days).sort().reverse(), yday = (() => { const d = new Date(Date.now() - 86400000); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); })();
+        const dgBusy = !!sion.wait.digest;
+        const digestHtml = `<div class="bg-group">하루 결산 (장기기억)</div>
+            <p class="bg-info">매일 새벽 4시가 넘으면 어제 메시지·대화를 시간순으로 정리해서 기억에 더해요 (편지 대신). 복사해서 AI 채팅 장기기억에 넣으면 돼요. 정리에 쓰는 모델은 BANG → AI의 '기타'예요.</p>
+            <div class="mj-btns"><button class="mj-btn ghost" data-act="bg-dg" data-v="${yday}"${dgBusy ? ' disabled' : ''}>${dgBusy ? '정리하는 중…' : '어제 결산 ' + (days[yday] ? '다시 만들기' : '지금 만들기')}</button>
+                ${dk.length ? '<button class="mj-btn ghost" data-act="bg-dgall">최근 7일 복사</button>' : ''}<span class="sp"></span></div>
+            ${dk.length ? dk.slice(0, 30).map(k => `<div class="bg-log"><div class="d">${esc(k.replace(/-/g, '.'))} <button class="mj-link" data-act="bg-dgcp" data-v="${k}">복사</button> <button class="mj-link" data-act="bg-dg" data-v="${k}"${dgBusy ? ' disabled' : ''}>다시</button></div><div class="tx">${nl(days[k].text || '')}</div></div>`).join('')
+                : empty('아직 하루 결산이 없어요.<br>내일 새벽부터 매일 쌓여요. 지금 어제 것을 만들어 봐도 돼요.')}`;
+        return `<p class="bg-info">매일 하루 결산을 넣어 새로 정리 (편지를 쓰면 편지로도 ${every}통마다)${m.at ? ' · 마지막 ' + esc(m.at.slice(5, 16).replace('T', ' ')) : ''}${m.edited ? ' · 고친 기억' : ''}</p>
             <div class="mj-form"><textarea data-bg="mem" rows="12" placeholder="아직 정리된 기억이 없어요. 직접 적어 둬도 돼요.">${esc(val)}</textarea></div>
             <div class="mj-btns"><span class="bg-count">${val.length}자</span><span class="sp"></span>
-                ${st.mdraft != null ? '<button class="mj-btn ghost" data-act="bg-reset">Cancel</button>' : ''}<button class="mj-btn" data-act="bg-save">Save</button></div>`;
+                ${st.mdraft != null ? '<button class="mj-btn ghost" data-act="bg-reset">Cancel</button>' : ''}<button class="mj-btn" data-act="bg-save">Save</button></div>
+            ${digestHtml}`;
     }
     // AI 칸: 생각 단계 · 모델 · 한도 · 선톡 켜기/끄기 (minjung/sion.json 의 ai · models · max_*)
     // AI 기능별 설정 (letter.py AI_CATS 와 같은 이름) — 모델 models.by_<기능> · 생각 ai.think_<기능> · 키 ai.key_<기능>
@@ -3916,14 +3930,14 @@ export function init() {
             });
     }
     // GitHub Actions 실행 → 끝날 때까지 기다렸다가 새로 불러옴 (토큰에 Actions 읽기·쓰기 권한 필요)
-    async function sionRun(mode, date, slot, id) {
+    async function sionRun(mode, date, slot, id, force) {
         if (sionNeedToken()) return;
         sion.wait[mode] = true; sionRefresh();
         const done = msg => { sion.wait[mode] = false; sionRefresh(); if (msg) toast(msg); };
         try {
             await sion.last;                                    // 내 글이 먼저 저장된 뒤에 실행
             const since = Date.now() - 5000;
-            await repo.api(SION_WF + '/dispatches', { method: 'POST', body: { ref: 'main', inputs: Object.assign({ mode, date: date || '' }, slot ? { slot } : {}, id ? { id } : {}) } });
+            await repo.api(SION_WF + '/dispatches', { method: 'POST', body: { ref: 'main', inputs: Object.assign({ mode, date: date || '' }, slot ? { slot } : {}, id ? { id } : {}, force ? { force: 'true' } : {}) } });
             for (let i = 0; i < 90; i++) {   // 4초마다 끝났는지 확인 (6분까지)
                 await new Promise(r => setTimeout(r, 4000));
                 if (!root.isConnected) return;
