@@ -2522,7 +2522,7 @@ function pose(ch, t, dt, calm){
     case 'bedsleep': {   // 쿨쿨: 침대에서 베개에 기대 이불 덮고 · 천천히 숨쉬기 · 서로 쪽으로 고개 · 가끔 뒤척
       if (ch.lifeT0 == null) ch.lifeT0 = t - ch.i*2.3;
       const u = t - ch.lifeT0, duo2 = chars[0].root.visible && chars[1].root.visible;
-      o.dz = -5.5; o.y = 1.0; o.rx = -0.3; o.rz = duo2 ? (ch.i === 0 ? -0.13 : 0.13) : 0; o.sq = 0.045*Math.sin(u*1.25); o.y += 0.015*Math.sin(u*1.25);
+      o.dz = -5.5; o.y = 1.0; o.rx = -0.3; o.rz = duo2 ? (ch.i === 0 ? -0.09 : 0.09) : 0; o.sq = 0.045*Math.sin(u*1.25); o.y += 0.015*Math.sin(u*1.25);
       o.aL = o.aR = R - 0.2; ch.lifeMode = 'sleep';
       const c16 = (u + ch.i*7) % 17; if (c16 < 1.4){ const sn = Math.sin(c16/1.4*Math.PI); o.rz += 0.09*Math.sin(T*8)*sn; o.y += 0.05*sn; ch.lifeMode = 'stir'; }
       break; }
@@ -3440,7 +3440,7 @@ function sleepPose(ch){
   if (!Z.saved) Z.saved = chars.map(c => [c.baseX, c.baseYaw]);
   if (window.__sleepSet) window.__sleepSet.visible = true;
   const duo = chars[0].root.visible && chars[1].root.visible;
-  ch.baseX = duo ? (ch.i === 0 ? -0.85 : 0.85) : 0; ch.baseYaw = 0;
+  ch.baseX = duo ? (ch.i === 0 ? -1.35 : 1.35) : 0; ch.baseYaw = 0;   // 평소 둘이 서 있는 간격(±1.3)만큼 떨어져서 — 얼굴이 안 겹치게
   if (ch.action !== 'bedsleep'){ ch.action = 'bedsleep'; ch.actT = 0; ch.wait = 0; ch.lifeT0 = null; }
 }
 { const prev = window.HOME_POSE; window.HOME_POSE = ch => { if (prev) prev(ch); sleepPose(ch); }; }
@@ -3470,5 +3470,5 @@ requestAnimationFrame(animate);
 window.HOME_BOOT_DONE = () => { $('#boot').classList.add('gone'); document.body.classList.remove('loading'); }; setTimeout(window.HOME_BOOT_DONE, 8000);
 })();
 </script>
-<script src="status.js?v=ai26"></script>
+<script src="status.js?v=ai27"></script>
 </body></html>
