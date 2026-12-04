@@ -72,7 +72,7 @@ function Petalmono({
             src={imgSrc}
             alt={npc}
             onError={(e) => { const d = IMG_BASE + 'default.jpg'; if (e.currentTarget.src !== d) e.currentTarget.src = d; }}
-            style={S("display:block;width:100%;aspect-ratio:3/2;object-fit:cover;object-position:center 30%")}
+            style={S("display:block;width:100%;height:auto")}
           />
           <div style={S("position:absolute;left:0;right:0;bottom:0;height:60%;pointer-events:none;background:" + FADE)} />
           <div style={S("position:absolute;left:9px;right:9px;bottom:9px;padding:16px 13px 10px;border:1px solid #dcdce0;border-radius:15px;background:#ffffffc7;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 5px 20px #0000001a,inset 0 0 0 3px #ffffff80;color:#3a3a3c;box-sizing:border-box")}>
