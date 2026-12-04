@@ -2,6 +2,7 @@ function Petalglass({
   date = '', time = '', location = '',
   relation = '', dday = '',
   npc = '', img = '',
+  npcAvatar = '', pcAvatar = '',
   npcKaomoji = '', npcThought = '', npcMind = '',
   pcKaomoji = '', pcThought = '',
   npcCall = '', pcCall = '',
@@ -13,10 +14,14 @@ function Petalglass({
 }) {
   /* 이미지: img에 파일명만 오면 IMG_BASE + 파일명 + .jpg, http로 시작하면 그 주소 그대로 */
   const IMG_BASE = 'https://raw.githubusercontent.com/usagiarchiving/white/main/data/images/petal/';
-  const imgKey = String(img || '').trim();
-  const imgSrc = /^(https?:\/\/|data:)/.test(imgKey)
-    ? imgKey
-    : IMG_BASE + (imgKey || 'default').replace(/\.(jpe?g|png|webp)$/i, '') + '.jpg';
+  const SRC = (key, def) => {
+    const k = String(key || '').trim();
+    return /^(https?:\/\/|data:)/.test(k) ? k : IMG_BASE + (k || def).replace(/\.(jpe?g|png|webp)$/i, '') + '.jpg';
+  };
+  const imgSrc = SRC(img, 'default');
+  /* Status 프로필 사진: npcAvatar(왼쪽·주황), pcAvatar(오른쪽·하늘). 비우면 npc.jpg / pc.jpg */
+  const npcAvSrc = SRC(npcAvatar, 'npc');
+  const pcAvSrc = SRC(pcAvatar, 'pc');
 
   /* 사진 아래 그라데이션: false = 흰색, true = 검정 */
   const DARK = false;
@@ -98,13 +103,25 @@ function Petalglass({
                 <b style={S("padding:4px 8px;border-radius:6px;background:#f3f3f6;color:#51515d;font-weight:600;white-space:nowrap")}>♥ {dday}</b>
               </div>
               <div style={S("padding:16px 2px 4px")}>
-                <div style={S("display:flex;flex-direction:column;align-items:flex-start;width:fit-content;max-width:90%")}>
-                  <span style={S("margin:0 0 5px;color:#b0612e;font:10px/1.3 monospace;white-space:nowrap")}>{npcKaomoji}</span>
-                  <div style={S("padding:9px 12px;border-radius:3px 12px 12px;background:#fff1e6;color:#a0582c;font-size:9px;line-height:1.65;white-space:pre-line;overflow-wrap:anywhere")}>{nl(npcThought)}</div>
+                <div style={S("position:relative;min-height:40px;padding-left:50px")}>
+                  <div style={S("position:absolute;left:0;top:0;width:36px;height:36px;overflow:hidden;border:2px solid #fff1e6;box-shadow:0 2px 5px #0000001a;background:#f0f0f0")}>
+                    <img src={npcAvSrc} alt={npc} onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} style={S("display:block;width:100%;height:100%;object-fit:cover")} />
+                  </div>
+                  <div style={S("margin:0 3px 4px;color:#b0612e;font:10px/1.3 monospace;white-space:nowrap;text-align:left")}>{npcKaomoji}</div>
+                  <div style={S("position:relative;width:fit-content;max-width:100%;padding:9px 12px;border-radius:14px;background:#fff1e6;color:#a0582c;box-shadow:0 1px 2px #0000000d;font-size:9px;line-height:1.65;text-align:left;white-space:pre-line;overflow-wrap:anywhere;box-sizing:border-box")}>
+                    <span style={S("position:absolute;top:8px;left:-8px;border-top:2px solid transparent;border-bottom:14px solid transparent;border-right:12px solid #fff1e6")} />
+                    {nl(npcThought)}
+                  </div>
                 </div>
-                <div style={S("display:flex;flex-direction:column;align-items:flex-end;width:fit-content;max-width:90%;margin-left:auto;margin-top:10px")}>
-                  <span style={S("margin:0 0 5px;color:#3a7ca8;font:10px/1.3 monospace;white-space:nowrap")}>{pcKaomoji}</span>
-                  <div style={S("padding:9px 12px;border-radius:12px 3px 12px 12px;background:#eaf5fd;color:#3a7ca8;font-size:9px;line-height:1.65;white-space:pre-line;overflow-wrap:anywhere")}>{nl(pcThought)}</div>
+                <div style={S("position:relative;display:flex;flex-direction:column;align-items:flex-end;min-height:40px;margin-top:16px;padding-right:50px")}>
+                  <div style={S("position:absolute;right:0;top:0;width:36px;height:36px;overflow:hidden;border:2px solid #eaf5fd;box-shadow:0 2px 5px #0000001a;background:#f0f0f0")}>
+                    <img src={pcAvSrc} alt="" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} style={S("display:block;width:100%;height:100%;object-fit:cover")} />
+                  </div>
+                  <div style={S("margin:0 3px 4px;color:#3a7ca8;font:10px/1.3 monospace;white-space:nowrap;text-align:right")}>{pcKaomoji}</div>
+                  <div style={S("position:relative;width:fit-content;max-width:100%;padding:9px 12px;border-radius:14px;background:#eaf5fd;color:#3a7ca8;box-shadow:0 1px 2px #0000000d;font-size:9px;line-height:1.65;text-align:left;white-space:pre-line;overflow-wrap:anywhere;box-sizing:border-box")}>
+                    <span style={S("position:absolute;top:8px;right:-8px;border-top:2px solid transparent;border-bottom:14px solid transparent;border-left:12px solid #eaf5fd")} />
+                    {nl(pcThought)}
+                  </div>
                 </div>
               </div>
             </div>
