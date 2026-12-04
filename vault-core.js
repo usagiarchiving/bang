@@ -38,7 +38,7 @@
     function concat(a, b) { var o = new Uint8Array(a.length + b.length); o.set(a, 0); o.set(b, a.length); return o; }
 
     /* ---------- 어떤 파일을 잠그나 (vault.py 와 같은 규칙) ---------- */
-    var PRIVATE = ['data/', 'minjung/', 'diary/', 'myhome/', 'capture/'];
+    var PRIVATE = ['data/', 'minjung/', 'diary/', 'myhome/', 'capture/', 'javier/'];
     function isPrivatePath(p) {
         p = String(p || '').replace(/^\.?\//, '');
         if (!PRIVATE.some(function (x) { return p.indexOf(x) === 0; })) return false;

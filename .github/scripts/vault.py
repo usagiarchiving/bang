@@ -20,7 +20,7 @@ MAGIC = b'WENC\x01'
 TXT = b'WENC1.'
 CHECK = 'white-vault-ok'
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-PRIVATE = ('data/', 'minjung/', 'diary/', 'myhome/', 'capture/')
+PRIVATE = ('data/', 'minjung/', 'diary/', 'myhome/', 'capture/', 'javier/')
 
 
 class VaultError(Exception):

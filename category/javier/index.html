@@ -1,0 +1,28 @@
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&display=swap">
+<link rel="stylesheet" href="category/javier/javier.css?v=1">
+
+<!-- 하비에르 롤플레잉: 서술 + 대사로 이어 쓰는 이야기 (글은 GitHub Actions rp.yml 이 씀) -->
+<div class="jv-root" id="jv-root">
+    <header class="jv-top">
+        <div class="jv-title"><b id="jv-name">JAVIER</b><span id="jv-sub">ROLEPLAY</span></div>
+        <button class="jv-ic" id="jv-st-btn" title="상태">◈</button>
+        <button class="jv-ic" id="jv-set-btn" title="설정">⚙</button>
+    </header>
+    <section class="jv-status" id="jv-status" hidden></section>
+    <main class="jv-story" id="jv-story"></main>
+    <footer class="jv-input">
+        <textarea id="jv-text" rows="2" placeholder="당신의 행동·대사를 써 주세요  (*OOC: …* 는 이야기 밖 지시)"></textarea>
+        <div class="jv-btns">
+            <button id="jv-cont" title="내 글 없이 이어 쓰기">계속</button>
+            <button id="jv-send" class="gold">보내기</button>
+        </div>
+    </footer>
+    <div class="jv-layer" id="jv-layer"></div>
+    <div class="jv-toast" id="jv-toast"></div>
+</div>
+
+<script type="module">
+    import { init } from './category/javier/javier.js?v=1';
+    init();
+</script>

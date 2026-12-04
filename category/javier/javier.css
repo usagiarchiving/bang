@@ -1,0 +1,86 @@
+/* 하비에르 롤플레잉 — APOGEE 느와르 (검정 · 금) */
+.jv-root {
+    --bg: #0b0a07; --panel: #14120d; --line: #2a2418; --gold: #d4af37; --gold2: #a8862a;
+    --ink: #f2efe8; --sub: #9b9483; --me: #1a1812;
+    position: relative; display: flex; flex-direction: column;
+    height: calc(100vh - var(--hdr-h, 40px)); height: calc(100svh - var(--hdr-h, 40px));
+    background: var(--bg); color: var(--ink);
+    font-family: 'Pretendard Variable', Pretendard, sans-serif; font-size: 15px; line-height: 1.85;
+    overflow: hidden;
+}
+.jv-root button { font: inherit; cursor: pointer; }
+
+.jv-top { display: flex; align-items: center; gap: 6px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: linear-gradient(#100e0a, var(--bg)); }
+.jv-title { flex: 1; display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.jv-title b { font-family: 'Cormorant Garamond', serif; font-size: 22px; letter-spacing: .18em; color: var(--gold); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jv-title span { font-size: 10px; letter-spacing: .3em; color: var(--sub); }
+.jv-ic { width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 50%; background: transparent; color: var(--gold); font-size: 15px; }
+.jv-ic.on { background: var(--gold); color: var(--bg); }
+
+/* 상태 카드 */
+.jv-status { max-height: 45%; overflow-y: auto; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel); font-size: 13px; line-height: 1.6; }
+.jv-status .row { display: flex; gap: 10px; padding: 3px 0; }
+.jv-status .k { flex: 0 0 74px; color: var(--gold2); font-size: 11px; letter-spacing: .05em; padding-top: 2px; }
+.jv-status .v { flex: 1; white-space: pre-wrap; }
+.jv-status .think { color: var(--gold); font-style: italic; }
+.jv-status .empty { color: var(--sub); text-align: center; padding: 10px 0; }
+
+/* 이야기 */
+.jv-story { flex: 1; overflow-y: auto; padding: 22px 18px 30px; -webkit-overflow-scrolling: touch; }
+.jv-msg { max-width: 720px; margin: 0 auto 26px; position: relative; }
+.jv-msg p { margin: 0 0 .9em; word-break: keep-all; overflow-wrap: anywhere; }
+.jv-msg p:last-child { margin-bottom: 0; }
+.jv-msg q { quotes: none; color: var(--gold); }
+.jv-msg q::before, .jv-msg q::after { content: none; }
+.jv-msg em { color: var(--sub); }
+.jv-msg.ai::before { content: ''; display: block; width: 28px; height: 1px; background: var(--gold2); margin-bottom: 14px; }
+.jv-msg.me { padding: 12px 14px; border-left: 2px solid var(--gold2); background: var(--me); border-radius: 0 6px 6px 0; color: #d9d4c7; font-size: 14px; }
+.jv-msg.me::before { content: '당신'; display: block; font-size: 10px; letter-spacing: .25em; color: var(--gold2); margin-bottom: 4px; }
+.jv-msg .ooc { display: block; font-size: 12px; color: var(--sub); border: 1px dashed var(--line); padding: 4px 8px; border-radius: 4px; margin-top: 6px; }
+.jv-msg .meta { font-size: 10px; color: #5d584c; margin-top: 8px; letter-spacing: .05em; }
+.jv-msg.sel { outline: 1px solid var(--gold2); outline-offset: 6px; border-radius: 2px; }
+.jv-empty { max-width: 520px; margin: 18vh auto 0; text-align: center; color: var(--sub); font-size: 14px; }
+.jv-empty b { display: block; font-family: 'Cormorant Garamond', serif; color: var(--gold); font-size: 28px; letter-spacing: .2em; margin-bottom: 10px; }
+.jv-wait { max-width: 720px; margin: 0 auto; color: var(--gold2); font-size: 13px; letter-spacing: .1em; }
+.jv-wait i { display: inline-block; animation: jvBlink 1.2s infinite; font-style: normal; }
+@keyframes jvBlink { 50% { opacity: .2; } }
+
+/* 입력 */
+.jv-input { display: flex; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--panel); }
+.jv-input textarea { flex: 1; min-width: 0; resize: none; max-height: 40vh; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 14px; line-height: 1.6; outline: none; }
+.jv-input textarea:focus { border-color: var(--gold2); }
+.jv-btns { display: flex; flex-direction: column; gap: 6px; }
+.jv-btns button, .jv-pop button, .jv-set button { border: 1px solid var(--gold2); background: transparent; color: var(--gold); border-radius: 8px; padding: 6px 14px; font-size: 13px; white-space: nowrap; }
+.jv-root button.gold { background: var(--gold); color: var(--bg); border-color: var(--gold); font-weight: 600; }
+.jv-root button:disabled { opacity: .4; cursor: default; }
+
+/* 메뉴 · 창 */
+.jv-layer:empty { display: none; }
+.jv-layer { position: absolute; inset: 0; background: rgba(0, 0, 0, .6); display: flex; align-items: center; justify-content: center; z-index: 20; padding: 16px; }
+.jv-pop { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 8px; }
+.jv-pop.wide { max-width: 720px; max-height: 100%; }
+.jv-pop h3 { margin: 0 0 4px; font-size: 14px; color: var(--gold); font-weight: 600; letter-spacing: .08em; }
+.jv-pop textarea, .jv-pop input, .jv-pop select { width: 100%; box-sizing: border-box; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 13px; line-height: 1.6; outline: none; }
+.jv-pop textarea { min-height: 220px; resize: vertical; }
+.jv-pop .row { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.jv-pop .menu button { width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 12px 6px; color: var(--ink); }
+.jv-pop .menu button.danger { color: #e07a6a; }
+.jv-pop .hint { font-size: 12px; color: var(--sub); line-height: 1.6; }
+
+/* 설정 */
+.jv-set { overflow: hidden; }
+.jv-tabs { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 6px; border-bottom: 1px solid var(--line); flex: 0 0 auto; }
+.jv-tabs button { border: 0 !important; color: var(--sub) !important; padding: 6px 10px !important; }
+.jv-tabs button.on { color: var(--gold) !important; border-bottom: 2px solid var(--gold) !important; border-radius: 0 !important; }
+.jv-set .body { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px 2px; flex: 1; min-height: 0; }
+.jv-set label { font-size: 12px; color: var(--gold2); }
+.jv-set .body textarea { min-height: 42vh; }
+.jv-set .grid { display: grid; grid-template-columns: 110px 1fr; gap: 8px 10px; align-items: center; }
+
+.jv-toast { position: absolute; left: 50%; bottom: 90px; transform: translateX(-50%); background: var(--gold); color: var(--bg); padding: 6px 14px; border-radius: 16px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 30; white-space: nowrap; }
+.jv-toast.on { opacity: 1; }
+
+@media (max-width: 600px) {
+    .jv-root { font-size: 14.5px; }
+    .jv-story { padding: 18px 16px 24px; }
+}

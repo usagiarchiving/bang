@@ -1,0 +1,59 @@
+# 하비에르 롤플레잉 (category/javier) — 사이트에서 글을 보내면 여기로 실행됨
+#   키·암호화 키는 letter.yml 과 같은 저장소 Secrets 를 그대로 씀
+name: rp
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'reply(내 글에 이어 쓰기) · regen(다시 쓰기) · cont(그냥 이어 쓰기)'
+        required: true
+        default: reply
+        type: choice
+        options: [reply, regen, cont]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rp
+  cancel-in-progress: false
+
+jobs:
+  write:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VAULT_KEY: ${{ secrets.VAULT_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet cryptography
+      - name: 쓰기
+        env:
+          GEMINI_API_KEY_PAID: ${{ secrets.GEMINI_API_KEY_PAID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+          MODE: ${{ inputs.mode }}
+        run: python .github/scripts/rp.py "$MODE" --out "$RUNNER_TEMP/patch.json"
+      - name: 저장
+        run: |
+          if [ ! -f "$RUNNER_TEMP/patch.json" ]; then echo '변경 없음'; exit 0; fi
+          git config user.name 'javier-bot'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for i in 1 2 3 4 5; do
+            git fetch -q origin "${GITHUB_REF_NAME}"
+            git reset -q --hard FETCH_HEAD
+            python .github/scripts/rp.py apply "$RUNNER_TEMP/patch.json"
+            python .github/scripts/vault.py assert-sealed javier/story.json
+            git add javier/story.json
+            git diff --cached --quiet && { echo '변경 없음'; exit 0; }
+            git commit -q -m 'Javier: 저장'
+            if git push -q origin "HEAD:${GITHUB_REF_NAME}"; then exit 0; fi
+            sleep $((i * 3))
+          done
+          exit 1

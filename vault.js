@@ -446,7 +446,7 @@
     /* ---------------- 잠긴 사진을 화면에서 직접 풀기 ----------------
        사진은 보통 일꾼(sw.js)이 풀어 주는데, 아이패드 사파리는 일꾼이 기억한 키를 못 읽거나
        일꾼이 안 붙어 있을 때가 있음 → <img>가 못 뜨면 여기서 받아서 풀고 blob 주소로 바꿔 끼움 */
-    var PRIV = ['data/', 'minjung/', 'diary/', 'myhome/', 'capture/'];
+    var PRIV = ['data/', 'minjung/', 'diary/', 'myhome/', 'capture/', 'javier/'];
     var IMG_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', heic: 'image/heic', avif: 'image/avif', ttf: 'font/ttf', otf: 'font/otf', woff: 'font/woff', woff2: 'font/woff2' };
     var pageUrls = {};
     function repoPathOf(src) {
