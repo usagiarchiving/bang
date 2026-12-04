@@ -18,9 +18,8 @@ function Petalmono({
     ? imgKey
     : IMG_BASE + (imgKey || 'default').replace(/\.(jpe?g|png|webp)$/i, '') + '.jpg';
 
-  /* 원본 HTML의 style 문자열을 그대로 React style 객체로 변환 */
   /* 사진 아래 그라데이션: false = 흰색, true = 검정 */
-  const DARK = true;
+  const DARK = false;
   const FADE = DARK
     ? 'linear-gradient(180deg,transparent,#000000b3)'
     : 'linear-gradient(180deg,transparent,#ffffffe6)';
@@ -40,9 +39,11 @@ function Petalmono({
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/\\n/g, '\n');
 
-  const BTN = S("display:flex;align-items:center;justify-content:center;min-height:36px;padding:8px 0;white-space:nowrap;overflow:hidden;border:1px solid #e8e8eb;border-radius:13px;background:linear-gradient(145deg,#fff,#f7f7f8);box-shadow:0 3px 6px #0000000a;color:#3a3a3c;font:7px monospace;cursor:pointer;list-style:none;box-sizing:border-box");
+  const BTN = S("display:flex;align-items:center;justify-content:center;height:36px;padding:0;white-space:nowrap;overflow:hidden;border:1px solid #e8e8eb;border-radius:13px;background:linear-gradient(145deg,#fff,#f7f7f8);box-shadow:0 3px 6px #0000000a;color:#3a3a3c;font:7px monospace;cursor:pointer;list-style:none;box-sizing:border-box");
+  /* 버튼 4개를 한 줄에 놓고, 열린 내용은 버튼 줄 아래로 펼쳐짐 */
+  const TAB = (i) => ({ ...BTN, position: 'absolute', top: 0, width: 'calc((100% - 18px) / 4)', left: `calc((100% - 18px) / 4 * ${i} + ${6 * i}px)` });
   const ICON = S("margin-right:3px;color:#c7c7cc");
-  const POP = S("position:absolute;top:calc(50% - 39px);transform:translateY(-50%);left:10px;right:10px;max-height:calc(100% - 2px);overflow-y:auto;z-index:30;padding:6px;border:1px solid #e3e3e6;border-radius:22px;background:#fff;box-shadow:0 24px 80px #00000024,inset 0 0 0 3px #fff;color:#3a3a3c;text-align:left;box-sizing:border-box");
+  const PANEL = S("margin-top:8px;padding:6px;border:1px solid #e3e3e6;border-radius:22px;background:#fff;box-shadow:0 8px 24px #0000000f,inset 0 0 0 3px #fff;color:#3a3a3c;text-align:left;box-sizing:border-box");
   const PRE = S("white-space:pre-line;overflow-wrap:anywhere");
   const BAR = <span style={S("color:#c7c7cc")}>|</span>;
 
@@ -55,126 +56,123 @@ function Petalmono({
   );
 
   return (
-    <details open style={S("max-width:420px;margin:0 auto;color:#3a3a3c;font-family:Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;box-sizing:border-box")}>
-      <summary style={S("display:flex;align-items:center;gap:9px;min-height:39px;padding:6px 10px;border:1px solid #e8e8eb;border-radius:13px;background:linear-gradient(120deg,#fff,#f5f5f7);box-shadow:0 4px 14px #0000000a;cursor:pointer;list-style:none;box-sizing:border-box")}>
-        <span style={S("flex:1;min-width:0;padding:6px 9px;border:1px solid #ececef;border-radius:8px;background:#ffffffb5;color:#3a3a3c;font:600 10px monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis")}>🗓️ {BAR} {date} {BAR} {time} {BAR} {location}</span>
-        <span style={S("color:#8e8e93;font-size:12px")}>⌄</span>
-      </summary>
+    <div style={S("max-width:420px;margin:0 auto;padding:10px;border:1px solid #e8e8eb;border-radius:24px;background:linear-gradient(145deg,#ffffff,#f5f5f7);box-shadow:0 14px 40px #00000012,inset 0 0 0 4px #ffffff90;color:#3a3a3c;font-family:Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;box-sizing:border-box")}>
 
-      <div style={S("position:relative;margin-top:9px;padding:10px;border:1px solid #e8e8eb;border-radius:24px;background:linear-gradient(145deg,#ffffff,#f5f5f7);box-shadow:0 14px 40px #00000012,inset 0 0 0 4px #ffffff90;box-sizing:border-box")}>
-        <div style={S("position:relative")}>
+      {/* 날짜 / 시간 / 장소 */}
+      <div style={S("margin-bottom:10px;padding:7px 10px;border:1px solid #ececef;border-radius:13px;background:#fff;color:#3a3a3c;font:600 10px monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis")}>🗓️ {BAR} {date} {BAR} {time} {BAR} {location}</div>
 
-          {/* 관계 / 디데이 */}
-          <div style={S("display:flex;width:fit-content;max-width:100%;margin:2px auto 0;border:1px solid #e3e3e6;border-radius:20px;background:#fff;overflow:hidden;font-size:10px;box-sizing:border-box")}>
-            <span style={S("padding:5px 11px;background:linear-gradient(120deg,#e5e5ea,#f2f2f5);color:#2c2c2e;font-weight:700;overflow-wrap:anywhere")}>{relation}</span>
-            <b style={S("padding:5px 13px;color:#6e6e73;font-weight:600;white-space:nowrap")}>♥ {dday}</b>
-          </div>
-
-          {/* 이미지 + 속마음 */}
-          <div style={S("position:relative;margin-top:10px;border-radius:18px;overflow:hidden;background:#f2f2f4;box-shadow:inset 0 0 0 1px #e8e8eb")}>
-            <img
-              src={imgSrc}
-              alt={npc}
-              onError={(e) => { const d = IMG_BASE + 'default.jpg'; if (e.currentTarget.src !== d) e.currentTarget.src = d; }}
-              style={S("display:block;width:100%;aspect-ratio:3/2;object-fit:cover;object-position:center 30%")}
-            />
-            <div style={S("position:absolute;left:0;right:0;bottom:0;height:60%;pointer-events:none;background:" + FADE)} />
-            <div style={S("position:absolute;left:9px;right:9px;bottom:9px;padding:16px 13px 10px;border:1px solid #dcdce0;border-radius:15px;background:linear-gradient(120deg,#ffffffed,#f7f7f8d9);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 5px 20px #0000001a,inset 0 0 0 3px #ffffff80;color:#3a3a3c;box-sizing:border-box")}>
-              <b style={S("position:absolute;top:-11px;left:12px;padding:4px 12px;border:2px solid #fff;border-radius:30px;background:linear-gradient(120deg,#e5e5ea,#f4f4f6);color:#2c2c2e;font-size:9px;font-weight:700;box-shadow:0 4px 9px #00000014")}>{npc}</b>
-              <div style={S("font-size:10px;line-height:1.7;font-weight:600;white-space:pre-line;overflow-wrap:anywhere")}>{nl(npcMind)}</div>
-            </div>
-          </div>
-
-          {/* 생각 말풍선 (왼쪽 NPC 주황 / 오른쪽 PC 하늘) */}
-          <div style={S("margin-top:10px;padding:14px 12px;border:1px solid #ececef;border-radius:17px;background-color:#ffffffd9;background-image:radial-gradient(circle,#efeff2 1.4px,transparent 1.7px);background-size:20px 20px;box-sizing:border-box")}>
-            <div style={S("display:flex;flex-direction:column;align-items:flex-start;width:fit-content;max-width:90%")}>
-              <span style={S("position:relative;z-index:1;margin:0 0 -8px 10px;padding:3px 9px;border:1px solid #f6d6bd;border-radius:12px;background:#fff;color:#b0612e;font:10px/1.3 monospace;white-space:nowrap")}>{npcKaomoji}</span>
-              <div style={S("padding:14px 12px 8px;border-radius:14px;background:#fff1e6;color:#a0582c;box-shadow:0 1px 2px #0000000d;font-size:9px;line-height:1.65;white-space:pre-line;overflow-wrap:anywhere")}>{nl(npcThought)}</div>
-            </div>
-            <div style={S("display:flex;flex-direction:column;align-items:flex-end;width:fit-content;max-width:90%;margin-left:auto;margin-top:10px")}>
-              <span style={S("position:relative;z-index:1;margin:0 10px -8px 0;padding:3px 9px;border:1px solid #c9e3f5;border-radius:12px;background:#fff;color:#3a7ca8;font:10px/1.3 monospace;white-space:nowrap")}>{pcKaomoji}</span>
-              <div style={S("padding:14px 12px 8px;border-radius:14px;background:#eaf5fd;color:#3a7ca8;box-shadow:0 1px 2px #0000000d;font-size:9px;line-height:1.65;white-space:pre-line;overflow-wrap:anywhere")}>{nl(pcThought)}</div>
-            </div>
-          </div>
-
-          {/* 하단 버튼 3개 + 팝업 */}
-          <div style={S("display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:14px")}>
-
-            {/* Profile */}
-            <details name="pm" style={S("min-width:0;display:block")}>
-              <summary style={BTN}><span style={ICON}>♡</span>Profile</summary>
-              <div style={POP}>
-                <div style={S("padding:4px 8px 12px;font-size:12px;line-height:1.8")}>
-                  <div style={S("display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:6px 6px 10px")}>
-                    <div style={S("display:flex;flex-direction:column;align-items:flex-start;min-width:0;max-width:48%")}>
-                      <div style={S("padding:7px 12px;border-radius:14px;background:#ffe9d8;color:#a0582c;box-shadow:0 1px 2px #0000000d;font-size:10px;line-height:1.4;overflow-wrap:anywhere")}>{npcCall}</div>
-                      <div style={S("width:0;height:0;margin-left:14px;border-left:6px solid transparent;border-right:6px solid transparent;border-top:7px solid #ffe9d8")} />
-                      <span style={S("margin-top:4px;padding:4px 11px;border:1px solid #f6d6bd;border-radius:12px;background:#fff;color:#b0612e;font:11px/1.3 monospace;white-space:nowrap")}>{npcKaomoji}</span>
-                    </div>
-                    <div style={S("display:flex;flex-direction:column;align-items:flex-end;min-width:0;max-width:48%")}>
-                      <div style={S("padding:7px 12px;border-radius:14px;background:#e1f0fb;color:#3a7ca8;box-shadow:0 1px 2px #0000000d;font-size:10px;line-height:1.4;overflow-wrap:anywhere")}>{pcCall}</div>
-                      <div style={S("width:0;height:0;margin-right:14px;border-left:6px solid transparent;border-right:6px solid transparent;border-top:7px solid #e1f0fb")} />
-                      <span style={S("margin-top:4px;padding:4px 11px;border:1px solid #c9e3f5;border-radius:12px;background:#fff;color:#3a7ca8;font:11px/1.3 monospace;white-space:nowrap")}>{pcKaomoji}</span>
-                    </div>
-                  </div>
-                  <div style={S("height:1px;margin:0 6px;background:#efeff1")} />
-                  <div style={S("display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;margin-top:10px;padding:0 6px;color:#636366;font-size:11px;line-height:1.6")}>
-                    {pf('OUTFIT', npcOutfit)}
-                    {pf('OUTFIT', pcOutfit)}
-                    {pf('POSE', npcPose)}
-                    {pf('POSE', pcPose)}
-                  </div>
-                </div>
-              </div>
-            </details>
-
-            {/* Interview */}
-            <details name="pm" style={S("min-width:0;display:block")}>
-              <summary style={BTN}><span style={ICON}>✎</span>Interview</summary>
-              <div style={POP}>
-                <div style={S("padding:8px;font-size:10px;line-height:1.6")}>
-                  <div style={S("padding:13px;border:1px solid #e8e8eb;border-radius:13px;background:#f7f7f8;overflow-wrap:anywhere;box-sizing:border-box")}>
-                    <div style={PRE}><b>Q.</b> {nl(interviewQ)}</div>
-                    <div style={S("margin-top:6px;padding-left:10px;border-left:2px solid #d1d1d6;color:#8e8e93;white-space:pre-line;overflow-wrap:anywhere")}><b>A.</b> {nl(interviewA)}</div>
-                  </div>
-                </div>
-              </div>
-            </details>
-
-            {/* ToDo */}
-            <details name="pm" style={S("min-width:0;display:block")}>
-              <summary style={BTN}><span style={ICON}>✓</span>ToDo</summary>
-              <div style={POP}>
-                <div style={S("padding:0 8px 12px;font-size:10px;line-height:1.6")}>
-                  <div style={S("padding:8px 8px 8px 26px;background:#fff;overflow-wrap:anywhere;box-sizing:border-box")}>
-                    <div style={S("position:relative")}>
-                      <span style={S("position:absolute;left:-19px;top:5px;width:5px;height:5px;box-sizing:border-box;border:1px solid #8e8e93;border-radius:50%;background:#8e8e93")} />
-                      <span style={S("position:absolute;left:-17px;top:14px;bottom:-15px;width:1px;background:#e3e3e6")} />
-                      <span style={S("display:block;color:#6e6e73;font-size:10px;font-weight:700;line-height:14px")}>Schedule</span>
-                      <div style={PRE}>{nl(scheduleNow)}</div>
-                      <div style={S("margin-top:4px;padding-left:10px;border-left:2px solid #d1d1d6;color:#8e8e93;font-size:9px;white-space:pre-line;overflow-wrap:anywhere")}>Next · {nl(scheduleNext)}</div>
-                    </div>
-                    <div style={S("position:relative;margin-top:14px")}>
-                      <span style={S("position:absolute;left:-19px;top:5px;width:5px;height:5px;box-sizing:border-box;border:1px solid #8e8e93;border-radius:50%;background:#fff")} />
-                      <span style={S("position:absolute;left:-17px;top:14px;bottom:-15px;width:1px;background:#e3e3e6")} />
-                      <span style={S("display:block;color:#6e6e73;font-size:10px;font-weight:700;line-height:14px")}>Promise</span>
-                      <div style={PRE}>{nl(promises)}</div>
-                    </div>
-                    <div style={S("position:relative;margin-top:14px")}>
-                      <span style={S("position:absolute;left:-19px;top:5px;width:5px;height:5px;box-sizing:border-box;border:1px solid #8e8e93;border-radius:50%;background:#fff")} />
-                      <span style={S("display:block;color:#6e6e73;font-size:10px;font-weight:700;line-height:14px")}>Plan</span>
-                      <div style={PRE}>{nl(plan)}</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </details>
-
-          </div>
+      {/* 이미지 + 속마음 */}
+      <div style={S("position:relative;border-radius:18px;overflow:hidden;background:#f2f2f4;box-shadow:inset 0 0 0 1px #e8e8eb")}>
+        <img
+          src={imgSrc}
+          alt={npc}
+          onError={(e) => { const d = IMG_BASE + 'default.jpg'; if (e.currentTarget.src !== d) e.currentTarget.src = d; }}
+          style={S("display:block;width:100%;aspect-ratio:3/2;object-fit:cover;object-position:center 30%")}
+        />
+        <div style={S("position:absolute;left:0;right:0;bottom:0;height:60%;pointer-events:none;background:" + FADE)} />
+        <div style={S("position:absolute;left:9px;right:9px;bottom:9px;padding:16px 13px 10px;border:1px solid #dcdce0;border-radius:15px;background:#ffffffeb;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 5px 20px #0000001a,inset 0 0 0 3px #ffffff80;color:#3a3a3c;box-sizing:border-box")}>
+          <b style={S("position:absolute;top:-11px;left:12px;padding:4px 12px;border:2px solid #fff;border-radius:30px;background:linear-gradient(120deg,#e5e5ea,#f4f4f6);color:#2c2c2e;font-size:9px;font-weight:700;box-shadow:0 4px 9px #00000014")}>{npc}</b>
+          <div style={S("font-size:10px;line-height:1.7;font-weight:600;white-space:pre-line;overflow-wrap:anywhere")}>{nl(npcMind)}</div>
         </div>
-
-        <div style={S("margin-top:8px;padding:0 4px;text-align:right;color:#8e8e93;font-size:9px;line-height:1.6;overflow-wrap:anywhere")}>{genreTags}</div>
       </div>
-    </details>
+
+      {/* 버튼 4개: 누르면 아래로 펼쳐짐 */}
+      <div style={S("position:relative;margin-top:10px;padding-top:36px")}>
+
+        {/* Status: 관계/디데이 + 생각 */}
+        <details name="pm" style={S("display:block")}>
+          <summary style={TAB(0)}><span style={ICON}>♥</span>Status</summary>
+          <div style={PANEL}>
+            <div style={S("display:flex;width:fit-content;max-width:100%;margin:4px auto 0;border:1px solid #e3e3e6;border-radius:20px;background:#fff;overflow:hidden;font-size:10px;box-sizing:border-box")}>
+              <span style={S("padding:5px 11px;background:linear-gradient(120deg,#e5e5ea,#f2f2f5);color:#2c2c2e;font-weight:700;overflow-wrap:anywhere")}>{relation}</span>
+              <b style={S("padding:5px 13px;color:#6e6e73;font-weight:600;white-space:nowrap")}>♥ {dday}</b>
+            </div>
+            <div style={S("margin-top:10px;padding:14px 12px;border:1px solid #ececef;border-radius:17px;background-color:#ffffffd9;background-image:radial-gradient(circle,#efeff2 1.4px,transparent 1.7px);background-size:20px 20px;box-sizing:border-box")}>
+              <div style={S("display:flex;flex-direction:column;align-items:flex-start;width:fit-content;max-width:90%")}>
+                <span style={S("position:relative;z-index:1;margin:0 0 -8px 10px;padding:3px 9px;border:1px solid #f6d6bd;border-radius:12px;background:#fff;color:#b0612e;font:10px/1.3 monospace;white-space:nowrap")}>{npcKaomoji}</span>
+                <div style={S("padding:14px 12px 8px;border-radius:14px;background:#fff1e6;color:#a0582c;box-shadow:0 1px 2px #0000000d;font-size:9px;line-height:1.65;white-space:pre-line;overflow-wrap:anywhere")}>{nl(npcThought)}</div>
+              </div>
+              <div style={S("display:flex;flex-direction:column;align-items:flex-end;width:fit-content;max-width:90%;margin-left:auto;margin-top:10px")}>
+                <span style={S("position:relative;z-index:1;margin:0 10px -8px 0;padding:3px 9px;border:1px solid #c9e3f5;border-radius:12px;background:#fff;color:#3a7ca8;font:10px/1.3 monospace;white-space:nowrap")}>{pcKaomoji}</span>
+                <div style={S("padding:14px 12px 8px;border-radius:14px;background:#eaf5fd;color:#3a7ca8;box-shadow:0 1px 2px #0000000d;font-size:9px;line-height:1.65;white-space:pre-line;overflow-wrap:anywhere")}>{nl(pcThought)}</div>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        {/* Profile */}
+        <details name="pm" style={S("display:block")}>
+          <summary style={TAB(1)}><span style={ICON}>♡</span>Profile</summary>
+          <div style={PANEL}>
+            <div style={S("padding:4px 8px 12px;font-size:12px;line-height:1.8")}>
+              <div style={S("display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:6px 6px 10px")}>
+                <div style={S("display:flex;flex-direction:column;align-items:flex-start;min-width:0;max-width:48%")}>
+                  <div style={S("padding:7px 12px;border-radius:14px;background:#ffe9d8;color:#a0582c;box-shadow:0 1px 2px #0000000d;font-size:10px;line-height:1.4;overflow-wrap:anywhere")}>{npcCall}</div>
+                  <div style={S("width:0;height:0;margin-left:14px;border-left:6px solid transparent;border-right:6px solid transparent;border-top:7px solid #ffe9d8")} />
+                  <span style={S("margin-top:4px;padding:4px 11px;border:1px solid #f6d6bd;border-radius:12px;background:#fff;color:#b0612e;font:11px/1.3 monospace;white-space:nowrap")}>{npcKaomoji}</span>
+                </div>
+                <div style={S("display:flex;flex-direction:column;align-items:flex-end;min-width:0;max-width:48%")}>
+                  <div style={S("padding:7px 12px;border-radius:14px;background:#e1f0fb;color:#3a7ca8;box-shadow:0 1px 2px #0000000d;font-size:10px;line-height:1.4;overflow-wrap:anywhere")}>{pcCall}</div>
+                  <div style={S("width:0;height:0;margin-right:14px;border-left:6px solid transparent;border-right:6px solid transparent;border-top:7px solid #e1f0fb")} />
+                  <span style={S("margin-top:4px;padding:4px 11px;border:1px solid #c9e3f5;border-radius:12px;background:#fff;color:#3a7ca8;font:11px/1.3 monospace;white-space:nowrap")}>{pcKaomoji}</span>
+                </div>
+              </div>
+              <div style={S("height:1px;margin:0 6px;background:#efeff1")} />
+              <div style={S("display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;margin-top:10px;padding:0 6px;color:#636366;font-size:11px;line-height:1.6")}>
+                {pf('OUTFIT', npcOutfit)}
+                {pf('OUTFIT', pcOutfit)}
+                {pf('POSE', npcPose)}
+                {pf('POSE', pcPose)}
+              </div>
+            </div>
+          </div>
+        </details>
+
+        {/* Interview */}
+        <details name="pm" style={S("display:block")}>
+          <summary style={TAB(2)}><span style={ICON}>✎</span>Interview</summary>
+          <div style={PANEL}>
+            <div style={S("padding:8px;font-size:10px;line-height:1.6")}>
+              <div style={S("padding:13px;border:1px solid #e8e8eb;border-radius:13px;background:#f7f7f8;overflow-wrap:anywhere;box-sizing:border-box")}>
+                <div style={PRE}><b>Q.</b> {nl(interviewQ)}</div>
+                <div style={S("margin-top:6px;padding-left:10px;border-left:2px solid #d1d1d6;color:#8e8e93;white-space:pre-line;overflow-wrap:anywhere")}><b>A.</b> {nl(interviewA)}</div>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        {/* ToDo */}
+        <details name="pm" style={S("display:block")}>
+          <summary style={TAB(3)}><span style={ICON}>✓</span>ToDo</summary>
+          <div style={PANEL}>
+            <div style={S("padding:0 8px 12px;font-size:10px;line-height:1.6")}>
+              <div style={S("padding:8px 8px 8px 26px;background:#fff;overflow-wrap:anywhere;box-sizing:border-box")}>
+                <div style={S("position:relative")}>
+                  <span style={S("position:absolute;left:-19px;top:5px;width:5px;height:5px;box-sizing:border-box;border:1px solid #8e8e93;border-radius:50%;background:#8e8e93")} />
+                  <span style={S("position:absolute;left:-17px;top:14px;bottom:-15px;width:1px;background:#e3e3e6")} />
+                  <span style={S("display:block;color:#6e6e73;font-size:10px;font-weight:700;line-height:14px")}>Schedule</span>
+                  <div style={PRE}>{nl(scheduleNow)}</div>
+                  <div style={S("margin-top:4px;padding-left:10px;border-left:2px solid #d1d1d6;color:#8e8e93;font-size:9px;white-space:pre-line;overflow-wrap:anywhere")}>Next · {nl(scheduleNext)}</div>
+                </div>
+                <div style={S("position:relative;margin-top:14px")}>
+                  <span style={S("position:absolute;left:-19px;top:5px;width:5px;height:5px;box-sizing:border-box;border:1px solid #8e8e93;border-radius:50%;background:#fff")} />
+                  <span style={S("position:absolute;left:-17px;top:14px;bottom:-15px;width:1px;background:#e3e3e6")} />
+                  <span style={S("display:block;color:#6e6e73;font-size:10px;font-weight:700;line-height:14px")}>Promise</span>
+                  <div style={PRE}>{nl(promises)}</div>
+                </div>
+                <div style={S("position:relative;margin-top:14px")}>
+                  <span style={S("position:absolute;left:-19px;top:5px;width:5px;height:5px;box-sizing:border-box;border:1px solid #8e8e93;border-radius:50%;background:#fff")} />
+                  <span style={S("display:block;color:#6e6e73;font-size:10px;font-weight:700;line-height:14px")}>Plan</span>
+                  <div style={PRE}>{nl(plan)}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </details>
+
+      </div>
+
+      <div style={S("margin-top:8px;padding:0 4px;text-align:right;color:#8e8e93;font-size:9px;line-height:1.6;overflow-wrap:anywhere")}>{genreTags}</div>
+    </div>
   );
 }
