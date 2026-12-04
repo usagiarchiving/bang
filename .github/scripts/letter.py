@@ -29,11 +29,12 @@ KST = timezone(timedelta(hours=9))
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 STORE = 'minjung/letters.json'
 CONFIG = 'minjung/sion.json'
-SLOTS = {'morning': '아침', 'tripam': '아침', 'remind': '일정 전', 'aftercall': '통화 뒤', 'lunch': '점심', 'evening': '저녁', 'night': '밤', 'dawn': '새벽'}
+SLOTS = {'morning': '아침', 'tripam': '아침', 'remind': '일정 전', 'aftercall': '통화 뒤', 'lunch': '점심', 'evening': '저녁', 'night': '밤', 'dawn': '새벽', 'miss': '보고 싶을 때'}
 # 먼저 보내는 메시지: 시간 창 안에서 하루 한 번, 시각은 랜덤 (30분마다 확인). 새벽은 가끔만
 WINDOWS = {'lunch': (11.5, 14.0), 'evening': (17.0, 20.5), 'night': (21.0, 23.5), 'dawn': (1.0, 3.5)}
 DAWN_CHANCE = 0.25
 TRIP_WINDOW = ('tripam', (8.5, 11.0))     # 여행·캠핑 날엔 아침부터 선톡
+MISS_QUIET = (3.0, 7.0)   # 보고 싶을 때 선톡: 이 시간(새벽 3~7시)만 빼고 언제든
 WEEK = '월화수목금토일'
 KEEP_CHAT_DAYS = 90
 
@@ -1110,7 +1111,54 @@ def make_tick(store, cfg):
         else:
             print(f'{SLOTS[slot]} 선톡은 조금 이따가 (확률 1/{left})')
         break
+    if not patch.get('chat') and not patch.get('status_talk'):   # 이번에 다른 선톡이 없을 때만
+        try:
+            m = make_miss(store, cfg, t)
+            if m:
+                patch.setdefault('chat', []).extend(m['chat'])
+        except SystemExit as e:
+            print(f'[보고 싶을 때 선톡 실패] {e}')
     return patch or None
+
+
+def make_miss(store, cfg, t):
+    """보고 싶을 때 선톡: 정해진 시간대와 상관없이, 마지막 메시지에서 한참 지났으면 가끔 랜덤으로 문자.
+    같이 집에 있어도 문자로 (Status 말 걸기가 아니라 메시지 창). 같이 외출 중일 때만 안 보냄.
+    BANG → AI → 먼저 보내기: slot_miss(켜기/끄기) · miss_chance(30분마다 확률 %) · miss_gap(최소 몇 시간) · miss_max(하루 최대)"""
+    import random
+    if not slot_on(cfg, 'miss'):
+        return None
+    h = t.hour + t.minute / 60
+    if MISS_QUIET[0] <= h < MISS_QUIET[1]:
+        return None
+    w = together()
+    if w == 'out':
+        return None
+    day = t.strftime('%Y-%m-%d')
+    chat = store.get('chat') or []
+    if sum(1 for r in chat if r.get('slot') == 'miss' and r['at'][:10] == day) >= num(AI(cfg, 'miss_max'), 3):
+        print('보고 싶을 때 선톡은 오늘 다 보냄')
+        return None
+    last = chat[-1] if chat else None
+    if last and (t - datetime.fromisoformat(last['at'])).total_seconds() < num(AI(cfg, 'miss_gap'), 2) * 3600:
+        return None
+    if random.random() >= num(AI(cfg, 'miss_chance'), 20) / 100:
+        print('보고 싶을 때 선톡은 조금 이따가')
+        return None
+    where = ('지금 민정이랑 같은 집에 있지만, 민정이 다른 일을 하느라 잠깐 떨어져 있어. 옆에 있어도 문득 보고 싶어서 문자로 먼저 보내.\n'
+             if w == 'home' else '지금 민정이랑 떨어져 있어. 문득 민정이 보고 싶어서 먼저 문자를 보내.\n')
+    focus = P(cfg, 'miss', '시간대 인사가 아니라, 그냥 갑자기 민정이 보고 싶고 생각나서 보내는 메시지.')
+    prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. {where}{focus}\n"
+              f"{P(cfg, 'proactive', '')}\n\n"
+              f"{trip_note(cfg, day)}"
+              f"# 기억\n{memory(store)}\n\n"
+              f"# 오늘 주고받은 메시지 (참고만. 이어서 답하는 게 아니라 새로 먼저 보내는 메시지야)\n{chat_history(store, 8, days=0.5) or '(없음)'}\n\n"
+              f"# 오늘 지금까지 민정의 기록\n{gather(day, upto=t.strftime('%H:%M')) or '(아직 없음)'}\n\n"
+              f"# 쓰는 법\n- 말풍선마다 줄을 바꿔. 메시지 본문만.\n{photo_rule(cfg)}")
+    text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, think=TH(cfg, 'proactive'), cat='proactive', cfg=cfg)
+    print('[보고 싶을 때] 선톡 보냄')
+    at = stamp(t)
+    return {'chat': [{'id': new_id('s'), 'from': 'ai', 'text': b, 'at': at, 'slot': 'miss', 'model': model} for b in bubbles(text, 4)]}
 
 
 def make_morning(store, cfg, t, day):
