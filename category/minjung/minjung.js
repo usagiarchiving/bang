@@ -3049,11 +3049,11 @@ export function init() {
     const AI_CATS = [['chat', '메시지', '답장 · 전화 끝난 뒤 메시지', 'light'], ['proactive', '선톡', '점심·저녁·밤·새벽 · 오늘의 알림 · 일정 알림', 'light'],
         ['letter', '편지', '밤 편지', 'letter'], ['reply', '편지 답글', '', 'light'], ['call', '전화', '', 'both'],
         ['status', 'Status', '같이 있을 때 말 걸기 포함', 'both'], ['etc', '기타', '기억 정리 · 운세 번역 · 영수증', 'light']];
-    // 고를 수 있는 Gemini 모델 (확인된 이름만 · 그 밖은 '직접 입력…') · Flash·Flash Lite 는 무료 키로만 (letter.py FREE_ONLY)
-    const GEMINI_MODELS = [['gemini-2.5-pro', 'Gemini 2.5 Pro'],
-        ['gemini-4-argon', 'Gemini 4 Argon'], ['gemini-4-neon', 'Gemini 4 Neon'], ['gemini-4-carbon', 'Gemini 4 Carbon'], ['gemini-4-hydrogen', 'Gemini 4 Hydrogen'],
-        ['gemini-3.6-flash', 'Gemini 3.6 Flash (무료)'], ['gemini-3.5-flash', 'Gemini 3.5 Flash (무료)'],
-        ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash Lite (무료)'], ['gemini-3.1-flash-lite', 'Gemini 3.1 Flash Lite (무료)']];
+    // 고를 수 있는 Gemini 모델 (확인된 이름만 · 그 밖은 '직접 입력…') · Vertex = Vertex AI(크레딧)에서 됨 (2026-12-04 확인), 무료 = AI Studio 무료 키만
+    const GEMINI_MODELS = [
+        ['gemini-4-argon', 'Gemini 4 Argon · Vertex'], ['gemini-4-neon', 'Gemini 4 Neon · Vertex'], ['gemini-4-carbon', 'Gemini 4 Carbon · Vertex'], ['gemini-4-hydrogen', 'Gemini 4 Hydrogen · Vertex'],
+        ['gemini-3.5-flash', 'Gemini 3.5 Flash · Vertex'], ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash Lite · Vertex'], ['gemini-3.1-flash-lite', 'Gemini 3.1 Flash Lite · Vertex'],
+        ['gemini-2.5-pro', 'Gemini 2.5 Pro · 무료 키만'], ['gemini-3.6-flash', 'Gemini 3.6 Flash · 무료 키만']];
     // 유저 노트를 쓸 수 있는 모델: 목록 + 설정에 들어 있는 다른 이름(직접 넣은 모델)
     const noteModels = () => {
         const ids = GEMINI_MODELS.map(m => m[0]), c = sion.cfg || {};
@@ -3063,7 +3063,7 @@ export function init() {
     };
     const nval = (st, k) => st.pd && st.pd['!' + k] != null ? st.pd['!' + k] : ((sion.cfg || {}).notes || {})[k] || '';
     const THINK_OPTS = [['low', '낮음 · 빠름'], ['medium', '보통'], ['high', '높음 · 느림']];
-    const KEY_OPTS = [['', '자동 · 유료 먼저'], ['paid', '유료 키'], ['1', '1번'], ['2', '2번'], ['3', '3번'], ['4', '4번']];
+    const KEY_OPTS = [['', '자동 · Vertex 먼저'], ['vertex', 'Vertex (크레딧)'], ['paid', 'Vertex → 유료 키'], ['1', 'Vertex → 1번'], ['2', 'Vertex → 2번'], ['3', 'Vertex → 3번'], ['4', 'Vertex → 4번']];
     const AI_DEF = { think_chat: 'high', think_proactive: 'high', think_letter: 'high', think_reply: '', think_call: 'medium', call_key: '4', think_status: 'medium', status_key: '3', think_etc: 'medium',
         ...Object.fromEntries(AI_CATS.map(([k]) => ['key_' + k, ''])),
         slot_lunch: 'on', slot_evening: 'on', slot_night: 'on', slot_dawn: 'on', slot_trip: 'on', slot_remind: 'on', dawn_chance: '25', remind_min: '5' };
@@ -3098,13 +3098,13 @@ export function init() {
         const numIn = (k, src, min, max) => `<input type="number" inputmode="numeric" min="${min}" max="${max}" data-bf="${src}${k}" value="${esc(src === '%' ? aval(st, k) : fval(st, k) || '')}">`;
         const row = (l, c, sub) => `<label><span>${l}</span>${c}${sub ? `<em>${sub}</em>` : ''}</label>`;
         return `<div class="bg-group">모델</div>
-            <p class="bg-info">기능마다 쓸 모델을 골라요. 메시지 모델은 메시지 창 위에서도 바로 바꿀 수 있어요.<br>고른 모델이 막히면 예비 모델로 넘어가요. Flash 계열은 무료 키로만 불러요.</p>
+            <p class="bg-info">기능마다 쓸 모델을 골라요. 메시지 모델은 메시지 창 위에서도 바로 바꿀 수 있어요.<br>고른 모델이 막히면 예비 모델로 넘어가요. '· Vertex' 모델은 Vertex AI(무료 체험 크레딧)로 먼저 불러요.</p>
             <div class="bg-pf bg-ai">
                 ${AI_CATS.map(([k, l]) => row(l, modelSel('by_' + k, effModel(st, k)))).join('')}
                 ${row('예비 모델', modelSel('backup', first(mval(st, 'backup')), [['', '없음']]))}
             </div>
             <details class="bg-note"><summary>생각 단계 · 키 (고급)</summary>
-                <p class="bg-info">생각 단계: 높을수록 말이 깊어지지만 답이 늦고 크레딧을 더 써요.<br>키: '자동'은 유료 키 → 1~4번 무료 키 순서예요.</p>
+                <p class="bg-info">생각 단계: 높을수록 말이 깊어지지만 답이 늦고 크레딧을 더 써요.<br>키: 언제나 Vertex AI(크레딧)를 먼저 쓰고, 막히면 여기서 고른 키 → 나머지 키 순서로 넘어가요. '자동'은 Vertex → 유료 → 1~4번이에요.</p>
                 <div class="bg-pf bg-ai">${AI_CATS.map(([k, l]) => row(l + ' 생각', think('think_' + k))).join('')}</div>
                 <div class="bg-pf bg-ai">${AI_CATS.map(([k, l]) => row(l + ' 키', sel('key_' + k, KEY_OPTS))).join('')}</div>
             </details>

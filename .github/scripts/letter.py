@@ -411,6 +411,8 @@ LEGACY_KEY = {'call': ('call_key', '4'), 'status': ('status_key', '3')}   # 예�
 def KEY_OF(cfg, cat, fallback=None):
     """(먼저 쓸 키 이름, 유료 키를 맨 앞에 둘지). sion.json ai.key_<cat>: '' 자동(유료 → 1~4) · paid · 1~4"""
     v = str(AI(cfg, 'key_' + cat, '') or '').strip().lower()
+    if v == 'vertex':
+        return VERTEX_KEY, True
     if v == 'paid':
         return PAID_KEY, True
     if v in ('1', '2', '3', '4'):
