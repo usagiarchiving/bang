@@ -1,4 +1,4 @@
-function Petalmono({
+function Petalglass({
   date = '', time = '', location = '',
   relation = '', dday = '',
   npc = '', img = '',
@@ -75,9 +75,10 @@ function Petalmono({
             style={S("display:block;width:100%;height:auto")}
           />
           <div style={S("position:absolute;left:0;right:0;bottom:0;height:60%;pointer-events:none;background:" + FADE)} />
-          <div style={S("position:absolute;left:9px;right:9px;bottom:9px;padding:16px 13px 10px;border:1px solid #dcdce0;border-radius:15px;background:#ffffffc7;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 5px 20px #0000001a,inset 0 0 0 3px #ffffff80;color:#3a3a3c;box-sizing:border-box")}>
-            <b style={S("position:absolute;top:-11px;left:12px;padding:4px 12px;border:2px solid #fff;border-radius:30px;background:linear-gradient(120deg,#e5e5ea,#f4f4f6);color:#2c2c2e;font-size:9px;font-weight:700;box-shadow:0 4px 9px #00000014")}>{npc}</b>
+          <div style={S("position:absolute;left:9px;right:9px;bottom:9px;padding:16px 13px 8px;border:1px solid #ffffffdc;border-radius:15px;background:#ffffffc7;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 5px 20px #00000016,inset 0 0 0 3px #ffffff66;color:#3a3a3c;box-sizing:border-box")}>
+            <b style={S("position:absolute;top:-11px;left:12px;padding:4px 12px;border:2px solid #fff;border-radius:30px;background:linear-gradient(120deg,#e5e5ea,#f4f4f6);color:#2c2c2e;font-size:9px;font-weight:700;box-shadow:0 3px 8px #00000012")}>{npc}</b>
             <div style={S("font-size:10px;line-height:1.7;font-weight:600;white-space:pre-line;overflow-wrap:anywhere")}>{nl(npcMind)}</div>
+          <span style={S("display:block;width:0;height:0;margin:5px 0 0 auto;border-left:3px solid transparent;border-right:3px solid transparent;border-top:4px solid #3a3a3c;opacity:.55")} />
           </div>
         </div>
 
