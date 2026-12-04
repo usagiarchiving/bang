@@ -19,7 +19,7 @@ function Petalcinema({
     : IMG_BASE + (imgKey || 'default').replace(/\.(jpe?g|png|webp)$/i, '') + '.jpg';
 
   /* 이름 색 (속마음 위 캐릭터 이름) */
-  const NAME = '#f0e2cc';
+  const NAME = '#FFB07C';
 
   const S = (css) => css.split(';').reduce((o, d) => {
     const i = d.indexOf(':');
@@ -71,15 +71,15 @@ function Petalcinema({
             onError={(e) => { const d = IMG_BASE + 'default.jpg'; if (e.currentTarget.src !== d) e.currentTarget.src = d; }}
             style={S("display:block;width:100%;height:auto")}
           />
-          {/* 독백 자막: 어두운 그라데이션은 글자 영역 + 살짝 위까지만 */}
-          <div style={S("position:absolute;z-index:2;left:0;right:0;bottom:0;padding:28px 20px 14px;color:#fff")}>
-            <div style={S("position:absolute;z-index:-1;left:0;right:0;top:-32px;bottom:0;pointer-events:none;background:linear-gradient(180deg,transparent 0%,#00000066 25%,#000000d9 65%,#000000f2 100%)")} />
-            <div style={S("display:flex;align-items:center;gap:7px;margin-bottom:7px;color:" + NAME + ";font-size:9px;font-weight:700;text-shadow:0 1px 5px #00000080")}>
+          {/* 독백 자막: 흰 그라데이션은 글자 바로 위(약 16px)부터 시작 */}
+          <div style={S("position:absolute;z-index:2;left:0;right:0;bottom:0;padding:16px 20px 14px;color:#2c2c2e")}>
+            <div style={S("position:absolute;z-index:-1;left:0;right:0;top:0;bottom:0;pointer-events:none;background:linear-gradient(180deg,#ffffff00 0%,#ffffffd9 24%,#fffffff2 45%,#ffffff 100%)")} />
+            <div style={S("display:flex;align-items:center;gap:7px;margin-bottom:7px;color:" + NAME + ";font-size:9px;font-weight:700;text-shadow:0 0 2px #fff,0 1px 1px #b8561f55")}>
               <span style={S("width:12px;height:1px;background:" + NAME)} />
               {npc}
             </div>
-            <div style={S("font-size:10px;line-height:1.7;font-weight:600;white-space:pre-line;overflow-wrap:anywhere;text-shadow:0 1px 5px #00000099")}>{nl(npcMind)}</div>
-            <span style={S("display:block;width:0;height:0;margin:5px 0 0 auto;border-left:3px solid transparent;border-right:3px solid transparent;border-top:4px solid " + NAME + ";opacity:.55")} />
+            <div style={S("font-size:10px;line-height:1.7;font-weight:600;white-space:pre-line;overflow-wrap:anywhere;text-shadow:0 0 4px #ffffff99")}>{nl(npcMind)}</div>
+            <span style={S("display:block;width:0;height:0;margin:5px 0 0 auto;border-left:3px solid transparent;border-right:3px solid transparent;border-top:4px solid #2c2c2e;opacity:.5")} />
           </div>
         </div>
 
