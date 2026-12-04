@@ -58,38 +58,37 @@ function Petalpink2({
       <div style={S("position:relative;margin-top:9px;padding:8px;border:1px solid #f1dae3;border-radius:24px;background:linear-gradient(145deg,#fffafc,#fcf0f4);box-shadow:0 14px 40px #b9708a1a,inset 0 0 0 4px #ffffff90;box-sizing:border-box")}>
         <div style={S("position:relative")}>
 
-          {/* 이미지 + 관계/디데이 칩 + 이름 태그 */}
-          <div style={S("position:relative;border-radius:18px;overflow:hidden;background:#f6eef1;box-shadow:inset 0 0 0 1px #f1dae3")}>
+          {/* 관계 / 디데이 */}
+          <div style={S("display:flex;width:fit-content;max-width:100%;margin:2px auto 0;border:1px solid #f0d4df;border-radius:20px;background:#fff;overflow:hidden;font-size:10px;box-sizing:border-box")}>
+            <span style={S("padding:5px 11px;background:linear-gradient(120deg,#f2c9d8,#f9dde7);color:#8a4560;font-weight:700;overflow-wrap:anywhere")}>{relation}</span>
+            <b style={S("padding:5px 13px;color:#b0708a;font-weight:600;white-space:nowrap")}>♥ {dday}</b>
+          </div>
+
+          {/* 이미지 + 속마음 */}
+          <div style={S("position:relative;margin-top:10px;border-radius:18px;overflow:hidden;background:#f6eef1;box-shadow:inset 0 0 0 1px #f1dae3")}>
             <img
               src={imgSrc}
               alt={npc}
               onError={(e) => { const d = IMG_BASE + 'default.jpg'; if (e.currentTarget.src !== d) e.currentTarget.src = d; }}
               style={S("display:block;width:100%;aspect-ratio:3/2;object-fit:cover;object-position:center 30%")}
             />
-            <div style={S("position:absolute;left:0;right:0;bottom:0;height:45%;background:linear-gradient(180deg,transparent,#fcf0f4e6);pointer-events:none")} />
-            <div style={S("position:absolute;top:9px;left:9px;display:flex;max-width:calc(100% - 18px);border:1px solid #f0d4df;border-radius:20px;background:#ffffffe6;overflow:hidden;font-size:9px;box-shadow:0 3px 10px #8a3d5a1a;box-sizing:border-box")}>
-              <span style={S("padding:4px 10px;background:linear-gradient(120deg,#f2c9d8,#f9dde7);color:#8a4560;font-weight:700;overflow-wrap:anywhere")}>{relation}</span>
-              <b style={S("padding:4px 11px;color:#b0708a;font-weight:600;white-space:nowrap")}>♥ {dday}</b>
+            <div style={S("position:absolute;left:0;right:0;bottom:0;height:55%;background:linear-gradient(180deg,transparent,#fff4ebd9);pointer-events:none")} />
+            <div style={S("position:absolute;left:9px;right:9px;bottom:9px;padding:16px 13px 10px;border:1px solid #f5cfb0;border-radius:15px;background:linear-gradient(120deg,#fffaf5e6,#fff1e6d9);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 5px 18px #b0612e1f,inset 0 0 0 2px #ffffff80;color:#7a4a2e;box-sizing:border-box")}>
+              <b style={S("position:absolute;top:-11px;left:12px;padding:4px 12px;border:2px solid #fff;border-radius:30px;background:linear-gradient(120deg,#fbcfae,#fde6d3);color:#a0522a;font-size:9px;font-weight:700;box-shadow:0 4px 9px #b0612e26")}>{npc}</b>
+              <div style={S("font-size:10px;line-height:1.7;font-weight:600;white-space:pre-line;overflow-wrap:anywhere")}>{nl(npcMind)}</div>
             </div>
-            <b style={S("position:absolute;left:10px;bottom:9px;padding:5px 13px;border:2px solid #fff;border-radius:30px;background:linear-gradient(120deg,#f4c8d8,#fbe3eb);color:#8a4560;font-size:10px;font-weight:700;box-shadow:0 4px 9px #b0708a30")}>{npc}</b>
           </div>
 
-          {/* 생각 말풍선 */}
+          {/* 생각 말풍선 (왼쪽 NPC 주황 / 오른쪽 PC 하늘) */}
           <div style={S("margin-top:10px;padding:14px 12px;border:1px solid #f4e0e8;border-radius:17px;background-color:#ffffffd9;background-image:radial-gradient(circle,#fcedf2 1.4px,transparent 1.7px);background-size:20px 20px;box-sizing:border-box")}>
             <div style={S("display:flex;flex-direction:column;align-items:flex-start;width:fit-content;max-width:90%")}>
-              <span style={S("position:relative;z-index:1;margin:0 0 -8px 10px;padding:3px 9px;border:1px solid #cddff0;border-radius:12px;background:#fff;color:#3b6a94;font:10px/1.3 monospace;white-space:nowrap")}>{npcKaomoji}</span>
-              <div style={S("padding:14px 12px 8px;border-radius:14px;background:#eef5fb;color:#3b6a94;box-shadow:0 1px 2px #0000000d;font-size:9px;line-height:1.65;white-space:pre-line;overflow-wrap:anywhere")}>{nl(npcThought)}</div>
+              <span style={S("position:relative;z-index:1;margin:0 0 -8px 10px;padding:3px 9px;border:1px solid #f6d6bd;border-radius:12px;background:#fff;color:#b0612e;font:10px/1.3 monospace;white-space:nowrap")}>{npcKaomoji}</span>
+              <div style={S("padding:14px 12px 8px;border-radius:14px;background:#fff1e6;color:#a0582c;box-shadow:0 1px 2px #0000000d;font-size:9px;line-height:1.65;white-space:pre-line;overflow-wrap:anywhere")}>{nl(npcThought)}</div>
             </div>
             <div style={S("display:flex;flex-direction:column;align-items:flex-end;width:fit-content;max-width:90%;margin-left:auto;margin-top:10px")}>
-              <span style={S("position:relative;z-index:1;margin:0 10px -8px 0;padding:3px 9px;border:1px solid #f4d3df;border-radius:12px;background:#fff;color:#9b3e61;font:10px/1.3 monospace;white-space:nowrap")}>{pcKaomoji}</span>
-              <div style={S("padding:14px 12px 8px;border-radius:14px;background:#fdf2f6;color:#9b3e61;box-shadow:0 1px 2px #0000000d;font-size:9px;line-height:1.65;white-space:pre-line;overflow-wrap:anywhere")}>{nl(pcThought)}</div>
+              <span style={S("position:relative;z-index:1;margin:0 10px -8px 0;padding:3px 9px;border:1px solid #c9e3f5;border-radius:12px;background:#fff;color:#3a7ca8;font:10px/1.3 monospace;white-space:nowrap")}>{pcKaomoji}</span>
+              <div style={S("padding:14px 12px 8px;border-radius:14px;background:#eaf5fd;color:#3a7ca8;box-shadow:0 1px 2px #0000000d;font-size:9px;line-height:1.65;white-space:pre-line;overflow-wrap:anywhere")}>{nl(pcThought)}</div>
             </div>
-          </div>
-
-          {/* 속마음 */}
-          <div style={S("position:relative;margin-top:18px;padding:18px 15px 12px;border:1px solid #ecc6d4;border-radius:17px;background:linear-gradient(120deg,#ffffffed,#fdf1f5d9);box-shadow:0 5px 20px #8a3d5a1a,inset 0 0 0 3px #ffffff80;box-sizing:border-box")}>
-            <b style={S("position:absolute;top:-11px;left:14px;padding:4px 12px;border:2px solid #fff;border-radius:30px;background:linear-gradient(120deg,#f4c8d8,#fbe3eb);color:#8a4560;font:700 9px monospace;box-shadow:0 4px 9px #b0708a20")}>♡ mind</b>
-            <div style={S("font-size:10px;line-height:1.75;font-weight:600;white-space:pre-line;overflow-wrap:anywhere")}>{nl(npcMind)}</div>
           </div>
 
           {/* 하단 버튼 3개 + 팝업 */}
@@ -102,14 +101,14 @@ function Petalpink2({
                 <div style={S("padding:4px 8px 12px;font-size:12px;line-height:1.8")}>
                   <div style={S("display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:6px 6px 10px")}>
                     <div style={S("display:flex;flex-direction:column;align-items:flex-start;min-width:0;max-width:48%")}>
-                      <div style={S("padding:7px 12px;border-radius:14px;background:#e5eff9;color:#3b6a94;box-shadow:0 1px 2px #0000000d;font-size:10px;line-height:1.4;overflow-wrap:anywhere")}>{npcCall}</div>
-                      <div style={S("width:0;height:0;margin-left:14px;border-left:6px solid transparent;border-right:6px solid transparent;border-top:7px solid #e5eff9")} />
-                      <span style={S("margin-top:4px;padding:4px 11px;border:1px solid #cddff0;border-radius:12px;background:#fff;color:#3b6a94;font:11px/1.3 monospace;white-space:nowrap")}>{npcKaomoji}</span>
+                      <div style={S("padding:7px 12px;border-radius:14px;background:#ffe9d8;color:#a0582c;box-shadow:0 1px 2px #0000000d;font-size:10px;line-height:1.4;overflow-wrap:anywhere")}>{npcCall}</div>
+                      <div style={S("width:0;height:0;margin-left:14px;border-left:6px solid transparent;border-right:6px solid transparent;border-top:7px solid #ffe9d8")} />
+                      <span style={S("margin-top:4px;padding:4px 11px;border:1px solid #f6d6bd;border-radius:12px;background:#fff;color:#b0612e;font:11px/1.3 monospace;white-space:nowrap")}>{npcKaomoji}</span>
                     </div>
                     <div style={S("display:flex;flex-direction:column;align-items:flex-end;min-width:0;max-width:48%")}>
-                      <div style={S("padding:7px 12px;border-radius:14px;background:#fcebf2;color:#9b3e61;box-shadow:0 1px 2px #0000000d;font-size:10px;line-height:1.4;overflow-wrap:anywhere")}>{pcCall}</div>
-                      <div style={S("width:0;height:0;margin-right:14px;border-left:6px solid transparent;border-right:6px solid transparent;border-top:7px solid #fcebf2")} />
-                      <span style={S("margin-top:4px;padding:4px 11px;border:1px solid #f4d3df;border-radius:12px;background:#fff;color:#9b3e61;font:11px/1.3 monospace;white-space:nowrap")}>{pcKaomoji}</span>
+                      <div style={S("padding:7px 12px;border-radius:14px;background:#e1f0fb;color:#3a7ca8;box-shadow:0 1px 2px #0000000d;font-size:10px;line-height:1.4;overflow-wrap:anywhere")}>{pcCall}</div>
+                      <div style={S("width:0;height:0;margin-right:14px;border-left:6px solid transparent;border-right:6px solid transparent;border-top:7px solid #e1f0fb")} />
+                      <span style={S("margin-top:4px;padding:4px 11px;border:1px solid #c9e3f5;border-radius:12px;background:#fff;color:#3a7ca8;font:11px/1.3 monospace;white-space:nowrap")}>{pcKaomoji}</span>
                     </div>
                   </div>
                   <div style={S("height:1px;margin:0 6px;background:#f3e6eb")} />
