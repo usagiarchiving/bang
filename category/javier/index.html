@@ -1,0 +1,45 @@
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="category/javier/javier.css?v=1">
+
+<div class="jv-root" id="jv-root">
+    <!-- 위: 뒤로 · 프로필 · 이름 · 설정 -->
+    <header class="jv-top">
+        <button class="jv-ibtn" id="jv-back" aria-label="뒤로"></button>
+        <button class="jv-who-btn" id="jv-who" aria-label="채팅방 목록">
+            <span class="jv-ava" id="jv-ava"></span>
+            <span class="jv-title" id="jv-title"></span>
+        </button>
+        <button class="jv-ibtn" id="jv-gear" aria-label="설정"></button>
+    </header>
+
+    <!-- 대화 -->
+    <main class="jv-scroll" id="jv-scroll">
+        <div class="jv-log" id="jv-log"></div>
+    </main>
+
+    <!-- 입력창 -->
+    <footer class="jv-bottom">
+        <div class="jv-inrow">
+            <textarea class="jv-input" id="jv-input" rows="1" placeholder="메시지를 입력하세요" enterkeyhint="enter"></textarea>
+            <button class="jv-send" id="jv-send" aria-label="보내기"></button>
+        </div>
+        <div class="jv-tools">
+            <button class="jv-tool" id="jv-cont" aria-label="이어 쓰기" title="이어 쓰기"></button>
+            <button class="jv-tool" id="jv-regen" aria-label="다시 쓰기" title="마지막 답 다시 쓰기"></button>
+            <span class="jv-sp"></span>
+            <button class="jv-tool jv-txt" id="jv-ooc" aria-label="OOC" title="OOC (지시사항)">/</button>
+            <button class="jv-tool jv-txt" id="jv-star" aria-label="별표" title="*행동*">*</button>
+        </div>
+    </footer>
+
+    <!-- 설정 서랍 (JS가 채움) -->
+    <div class="jv-dim" id="jv-dim" hidden></div>
+    <aside class="jv-drawer" id="jv-drawer" hidden></aside>
+    <div class="jv-toast" id="jv-toast"></div>
+    <input type="file" accept="image/*" id="jv-file" hidden>
+</div>
+
+<script type="module">
+    import { init } from './category/javier/javier.js?v=1';
+    init();
+</script>
