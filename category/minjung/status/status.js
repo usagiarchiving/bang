@@ -1643,7 +1643,7 @@
     setTimeout(placeDialog, 30);
   }
   const menuList = $('#hmMenuList'), menuBtn = $('#hmMenuBtn');
-  const setMenu = open => { menuList.hidden = !open; menuBtn.setAttribute('aria-expanded', String(open)); menuBtn.classList.toggle('on', open); };
+  const setMenu = open => { menuList.hidden = !open; menuBtn.setAttribute('aria-expanded', String(open)); menuBtn.classList.toggle('on', open); menuList.parentElement.classList.toggle('open', open); };
   menuBtn.addEventListener('click', () => setMenu(menuList.hidden));
   menuList.addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (!b) return; if (b.dataset.open === 'together') { setMenu(false); return openExtra('together', { act: (cfg.session || {}).act || '공부', name: '' }); } if (SHEETS[b.dataset.open]) { setMenu(false); showSheet(b.dataset.open); } });
 
