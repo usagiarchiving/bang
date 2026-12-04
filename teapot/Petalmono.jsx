@@ -55,9 +55,9 @@ function Petalmono({
   );
 
   return (
-    <details style={S("max-width:420px;margin:0 auto;border:1px solid #e3e3e6;border-radius:22px;background:#f7f7f8;box-shadow:0 8px 24px #0000000f;overflow:hidden;color:#3a3a3c;font-family:Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;box-sizing:border-box")}>
+    <details open style={S("max-width:420px;margin:0 auto;border:1px solid #e3e3e6;border-radius:22px;background:#f7f7f8;box-shadow:0 8px 24px #0000000f;overflow:hidden;color:#3a3a3c;font-family:Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;box-sizing:border-box")}>
 
-      {/* 날짜 / 장소 / 시간: 닫히면 알약, 누르면 아래로 창이 열림 */}
+      {/* 날짜 / 장소 / 시간: 처음엔 열려 있고, 누르면 알약 모양으로 접힘 */}
       <summary style={S("display:flex;align-items:center;gap:10px;height:42px;padding:0 18px;cursor:pointer;list-style:none;white-space:nowrap;box-sizing:border-box")}>
         <b style={S("flex:none;color:#1c1c1e;font-size:12px;font-weight:700")}>{date}</b>
         <span style={S("flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:#8e8e93;font-size:11px")}>{location}</span>
@@ -87,12 +87,12 @@ function Petalmono({
           {/* Status: 관계/디데이 + 생각 */}
           <details name="pm" style={S("display:block")}>
             <summary style={TAB(0)}><span style={ICON}>♥</span>Status</summary>
-            <div style={{ ...PANEL, ...S("padding:10px 12px 14px;background-color:#fff;background-image:radial-gradient(circle,#efeff2 1.4px,transparent 1.7px);background-size:20px 20px") }}>
-              <div style={S("display:flex;width:fit-content;max-width:100%;margin:4px auto 0;border:1px solid #e3e3e6;border-radius:20px;background:#fff;overflow:hidden;font-size:10px;box-sizing:border-box")}>
+            <div style={S("margin-top:8px")}>
+              <div style={S("display:flex;width:fit-content;max-width:100%;margin:0 auto;border:1px solid #e3e3e6;border-radius:20px;background:#fff;overflow:hidden;font-size:10px;box-sizing:border-box")}>
                 <span style={S("padding:5px 11px;background:linear-gradient(120deg,#e5e5ea,#f2f2f5);color:#2c2c2e;font-weight:700;overflow-wrap:anywhere")}>{relation}</span>
                 <b style={S("padding:5px 13px;color:#6e6e73;font-weight:600;white-space:nowrap")}>♥ {dday}</b>
               </div>
-              <div style={S("margin-top:12px")}>
+              <div style={{ ...PANEL, ...S("padding:14px 12px;background-color:#fff;background-image:radial-gradient(circle,#efeff2 1.4px,transparent 1.7px);background-size:20px 20px") }}>
                 <div style={S("display:flex;flex-direction:column;align-items:flex-start;width:fit-content;max-width:90%")}>
                   <span style={S("position:relative;z-index:1;margin:0 0 -8px 10px;padding:3px 9px;border:1px solid #f6d6bd;border-radius:12px;background:#fff;color:#b0612e;font:10px/1.3 monospace;white-space:nowrap")}>{npcKaomoji}</span>
                   <div style={S("padding:14px 12px 8px;border-radius:14px;background:#fff1e6;color:#a0582c;box-shadow:0 1px 2px #0000000d;font-size:9px;line-height:1.65;white-space:pre-line;overflow-wrap:anywhere")}>{nl(npcThought)}</div>
