@@ -1704,6 +1704,36 @@ def notify(patch, cfg):
 
 
 # ----------------------------------------------------------------
+CHECK_MODELS = ['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.5-flash-lite',
+                'gemini-4-argon', 'gemini-4-neon', 'gemini-4-carbon', 'gemini-4-hydrogen',
+                'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
+
+
+def vertex_check(cfg):
+    """설정에 있는 모델(+ 고를 수 있는 모델)이 Vertex AI에서 되는지 짧게 하나씩 물어봄. 저장은 안 함"""
+    key = os.environ.get(VERTEX_KEY, '').strip()
+    if not key:
+        sys.exit('VERTEX_API_KEY가 없어요.')
+    used = []
+    for v in (cfg.get('models') or {}).values():
+        used += [x.strip() for x in v.splitlines() if x.strip()] if isinstance(v, str) else [x for x in (v or []) if isinstance(x, str)]
+    used = list(dict.fromkeys(used))
+    print('설정에 있는 모델:', ', '.join(used) or '(없음)')
+    for model in list(dict.fromkeys(used + CHECK_MODELS)):
+        body = {'contents': [{'role': 'user', 'parts': [{'text': 'hi'}]}], 'generationConfig': {'maxOutputTokens': 16}}
+        req = urllib.request.Request(api_url(VERTEX_KEY, model), data=json.dumps(body).encode(), method='POST',
+                                     headers={'Content-Type': 'application/json', 'x-goog-api-key': key})
+        tag = '설정' if model in used else '후보'
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                r.read()
+            print(f'[OK]   {model} ({tag})')
+        except urllib.error.HTTPError as e:
+            print(f'[{e.code}]  {model} ({tag}) {e.read().decode(errors="replace")[:160]}')
+        except Exception as e:
+            print(f'[ERR]  {model} ({tag}) {e}')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('mode', choices=['digest', 'letter', 'message', 'chat', 'reply', 'weather', 'tick', 'remind', 'call', 'aftercall', 'receipt', 'status', 'apply', 'notify', 'preview', 'vertexcheck'])
