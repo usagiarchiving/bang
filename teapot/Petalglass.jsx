@@ -39,11 +39,13 @@ function Petalglass({
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/\\n/g, '\n');
 
-  const BTN = S("display:flex;align-items:center;justify-content:center;height:36px;padding:0;white-space:nowrap;overflow:hidden;border:1px solid #e8e8eb;border-radius:13px;background:linear-gradient(145deg,#fff,#f7f7f8);box-shadow:0 3px 6px #0000000a;color:#3a3a3c;font:7px monospace;cursor:pointer;list-style:none;box-sizing:border-box");
-  /* 버튼 4개를 한 줄에 놓고, 열린 내용은 버튼 줄 아래로 펼쳐짐 */
-  const TAB = (i) => ({ ...BTN, position: 'absolute', top: 0, width: 'calc((100% - 18px) / 4)', left: `calc((100% - 18px) / 4 * ${i} + ${6 * i}px)` });
-  const ICON = S("margin-right:3px;color:#c7c7cc");
-  const PANEL = S("margin-top:8px;padding:6px;border:1px solid #e3e3e6;border-radius:18px;background:#fff;color:#3a3a3c;text-align:left;box-sizing:border-box");
+  /* 메뉴: 회색 세그먼트 바 안에 버튼 4개. 열린 버튼은 흰색 알약 (아래 <style>이 처리) */
+  const TAB = (i) => ({
+    ...S("display:flex;align-items:center;justify-content:center;height:28px;padding:0;white-space:nowrap;overflow:hidden;border:0;border-radius:8px;background:none;color:#8e8e93;font:7px monospace;cursor:pointer;list-style:none;box-sizing:border-box;-webkit-tap-highlight-color:transparent"),
+    position: 'absolute', top: '5px', width: 'calc((100% - 10px) / 4)', left: `calc(5px + (100% - 10px) / 4 * ${i})`
+  });
+  const ICON = S("margin-right:3px;opacity:.65");
+  const PANEL = S("margin-top:12px;color:#3a3a3c;text-align:left;box-sizing:border-box");
   const PRE = S("white-space:pre-line;overflow-wrap:anywhere");
 
   /* Profile 라벨/값 */
@@ -83,24 +85,26 @@ function Petalglass({
         </div>
 
         {/* 버튼 4개: 누르면 아래로 펼쳐짐 */}
-        <div style={S("position:relative;margin-top:10px;padding-top:36px")}>
+        <div style={S("position:relative;margin-top:10px;padding-top:38px")}>
+          <style dangerouslySetInnerHTML={{ __html: "details[name=pm]>summary::-webkit-details-marker{display:none}details[name=pm][open]>summary{background:#fff!important;color:#393941!important;box-shadow:0 1px 4px #00000012}details[name=pm][open]>summary span{opacity:1!important}" }} />
+          <div style={S("position:absolute;top:0;left:0;right:0;height:38px;border:1px solid #e7e7ec;border-radius:12px;background:#f1f1f4;box-sizing:border-box")} />
 
           {/* Status: 관계/디데이 + 생각 */}
           <details name="pm" style={S("display:block")}>
             <summary style={TAB(0)}><span style={ICON}>♥</span>Status</summary>
-            <div style={S("margin-top:8px")}>
+            <div style={PANEL}>
               <div style={S("display:flex;width:100%;align-items:center;justify-content:space-between;padding:0 2px 10px;border-bottom:1px solid #e3e3e6;font-size:10px;box-sizing:border-box")}>
                 <span style={S("padding:4px 0;font-weight:700;overflow-wrap:anywhere")}>{relation}</span>
                 <b style={S("padding:4px 8px;border-radius:6px;background:#f3f3f6;color:#51515d;font-weight:600;white-space:nowrap")}>♥ {dday}</b>
               </div>
-              <div style={{ ...PANEL, ...S("padding:14px 12px;background-color:#fff;background-image:radial-gradient(circle,#efeff2 1.4px,transparent 1.7px);background-size:20px 20px") }}>
+              <div style={S("padding:16px 2px 4px")}>
                 <div style={S("display:flex;flex-direction:column;align-items:flex-start;width:fit-content;max-width:90%")}>
-                  <span style={S("position:relative;z-index:1;margin:0 0 -8px 10px;padding:3px 9px;border:1px solid #f6d6bd;border-radius:12px;background:#fff;color:#b0612e;font:10px/1.3 monospace;white-space:nowrap")}>{npcKaomoji}</span>
-                  <div style={S("padding:14px 12px 8px;border-radius:14px;background:#fff1e6;color:#a0582c;box-shadow:0 1px 2px #0000000d;font-size:9px;line-height:1.65;white-space:pre-line;overflow-wrap:anywhere")}>{nl(npcThought)}</div>
+                  <span style={S("margin:0 0 5px;color:#b0612e;font:10px/1.3 monospace;white-space:nowrap")}>{npcKaomoji}</span>
+                  <div style={S("padding:9px 12px;border-radius:3px 12px 12px;background:#fff1e6;color:#a0582c;font-size:9px;line-height:1.65;white-space:pre-line;overflow-wrap:anywhere")}>{nl(npcThought)}</div>
                 </div>
                 <div style={S("display:flex;flex-direction:column;align-items:flex-end;width:fit-content;max-width:90%;margin-left:auto;margin-top:10px")}>
-                  <span style={S("position:relative;z-index:1;margin:0 10px -8px 0;padding:3px 9px;border:1px solid #c9e3f5;border-radius:12px;background:#fff;color:#3a7ca8;font:10px/1.3 monospace;white-space:nowrap")}>{pcKaomoji}</span>
-                  <div style={S("padding:14px 12px 8px;border-radius:14px;background:#eaf5fd;color:#3a7ca8;box-shadow:0 1px 2px #0000000d;font-size:9px;line-height:1.65;white-space:pre-line;overflow-wrap:anywhere")}>{nl(pcThought)}</div>
+                  <span style={S("margin:0 0 5px;color:#3a7ca8;font:10px/1.3 monospace;white-space:nowrap")}>{pcKaomoji}</span>
+                  <div style={S("padding:9px 12px;border-radius:12px 3px 12px 12px;background:#eaf5fd;color:#3a7ca8;font-size:9px;line-height:1.65;white-space:pre-line;overflow-wrap:anywhere")}>{nl(pcThought)}</div>
                 </div>
               </div>
             </div>
@@ -138,7 +142,7 @@ function Petalglass({
           <details name="pm" style={S("display:block")}>
             <summary style={TAB(2)}><span style={ICON}>✎</span>Interview</summary>
             <div style={PANEL}>
-              <div style={S("padding:10px 12px;font-size:10px;line-height:1.6;overflow-wrap:anywhere")}>
+              <div style={S("padding:2px 2px 0;font-size:10px;line-height:1.6;overflow-wrap:anywhere")}>
                 <div style={PRE}><b>Q.</b> {nl(interviewQ)}</div>
                 <div style={S("margin-top:6px;padding-left:10px;border-left:2px solid #d1d1d6;color:#8e8e93;white-space:pre-line;overflow-wrap:anywhere")}><b>A.</b> {nl(interviewA)}</div>
               </div>
