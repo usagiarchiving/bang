@@ -23,7 +23,7 @@ function Petalglass({
   const npcAvSrc = SRC(npcAvatar, 'npc');
   const pcAvSrc = SRC(pcAvatar, 'pc');
   /* 프로필 사진 모양: false = 네모, true = 동그라미 */
-  const ROUND = false;
+  const ROUND = true;
   const AVR = ROUND ? ';border-radius:50%' : '';
 
   /* 사진 아래 그라데이션: false = 흰색, true = 검정 */
@@ -111,8 +111,8 @@ function Petalglass({
                     <img src={npcAvSrc} alt={npc} onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} style={S("display:block;width:100%;height:100%;object-fit:cover")} />
                   </div>
                   <div style={S("margin:0 3px 4px;color:#b0612e;font:10px/1.3 monospace;white-space:nowrap;text-align:left")}>{npcKaomoji}</div>
-                  <div style={S("position:relative;width:fit-content;max-width:100%;padding:9px 12px;border-radius:2px 14px 14px;background:#fff1e6;color:#a0582c;font-size:9px;line-height:1.65;text-align:left;white-space:pre-line;overflow-wrap:anywhere;box-sizing:border-box")}>
-                    <span style={S("position:absolute;top:0;left:-6px;border-top:8px solid #fff1e6;border-left:7px solid transparent")} />
+                  <div style={S("position:relative;width:fit-content;max-width:100%;padding:9px 12px;border-radius:0 14px 14px;background:#fff1e6;color:#a0582c;font-size:9px;line-height:1.65;text-align:left;white-space:pre-line;overflow-wrap:anywhere;box-sizing:border-box")}>
+                    <svg width="9" height="13" viewBox="0 0 9 13" style={S("position:absolute;top:0;left:-8px;display:block")}><path d="M9 0H1.5C.4 0 0 1.2.8 2 3.6 4.6 6.6 8 9 13Z" fill="#fff1e6" /></svg>
                     {nl(npcThought)}
                   </div>
                 </div>
@@ -121,8 +121,8 @@ function Petalglass({
                     <img src={pcAvSrc} alt="" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} style={S("display:block;width:100%;height:100%;object-fit:cover")} />
                   </div>
                   <div style={S("margin:0 3px 4px;color:#3a7ca8;font:10px/1.3 monospace;white-space:nowrap;text-align:right")}>{pcKaomoji}</div>
-                  <div style={S("position:relative;width:fit-content;max-width:100%;padding:9px 12px;border-radius:14px 2px 14px 14px;background:#eaf5fd;color:#3a7ca8;font-size:9px;line-height:1.65;text-align:left;white-space:pre-line;overflow-wrap:anywhere;box-sizing:border-box")}>
-                    <span style={S("position:absolute;top:0;right:-6px;border-top:8px solid #eaf5fd;border-right:7px solid transparent")} />
+                  <div style={S("position:relative;width:fit-content;max-width:100%;padding:9px 12px;border-radius:14px 0 14px 14px;background:#eaf5fd;color:#3a7ca8;font-size:9px;line-height:1.65;text-align:left;white-space:pre-line;overflow-wrap:anywhere;box-sizing:border-box")}>
+                    <svg width="9" height="13" viewBox="0 0 9 13" style={S("position:absolute;top:0;right:-8px;display:block")}><path d="M0 0H7.5C8.6 0 9 1.2 8.2 2 5.4 4.6 2.4 8 0 13Z" fill="#eaf5fd" /></svg>
                     {nl(pcThought)}
                   </div>
                 </div>
