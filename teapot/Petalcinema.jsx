@@ -71,9 +71,9 @@ function Petalcinema({
             onError={(e) => { const d = IMG_BASE + 'default.jpg'; if (e.currentTarget.src !== d) e.currentTarget.src = d; }}
             style={S("display:block;width:100%;height:auto")}
           />
-          {/* 독백 자막: 흰 그라데이션은 글자 바로 위(약 16px)부터 시작 */}
+          {/* 독백 자막: 흰 그라데이션: 천천히 올라와서 이름 줄에서는 거의 불투명 */}
           <div style={S("position:absolute;z-index:2;left:0;right:0;bottom:0;padding:16px 20px 14px;color:#2c2c2e")}>
-            <div style={S("position:absolute;z-index:-1;left:0;right:0;top:0;bottom:0;pointer-events:none;background:linear-gradient(180deg,#ffffff00 0%,#ffffffd9 24%,#fffffff2 45%,#ffffff 100%)")} />
+            <div style={S("position:absolute;z-index:-1;left:0;right:0;top:-44px;bottom:0;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,0) 0,rgba(255,255,255,.04) 8px,rgba(255,255,255,.13) 16px,rgba(255,255,255,.27) 24px,rgba(255,255,255,.45) 32px,rgba(255,255,255,.64) 40px,rgba(255,255,255,.80) 48px,rgba(255,255,255,.91) 56px,rgba(255,255,255,.96) 64px,rgba(255,255,255,.985) 80px,#fff 100%)")} />
             <div style={S("display:flex;align-items:center;gap:7px;margin-bottom:7px;color:" + NAME + ";font-size:9px;font-weight:700;text-shadow:0 0 2px #fff,0 1px 1px #b8561f55")}>
               <span style={S("width:12px;height:1px;background:" + NAME)} />
               {npc}
