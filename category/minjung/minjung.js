@@ -558,6 +558,8 @@ export function init() {
         // Status 대화창 테마 (.ktheme · .apk) — 그림은 minjung/theme-status/ , 모양은 theme.json
         talkTheme: {
             build: f => ktBuild(f, 'minjung/theme-status/'),
+            presets: () => KT_PRESETS.map(([id, l]) => [id, l]),
+            preset: id => ktPresetFile(id).then(f => ktBuild(f, 'minjung/theme-status/')),
             load: () => repo.readJSON('minjung/theme-status/theme.json', null),
             save: (files, theme, msg) => repo.commit('김민정: ' + (msg || 'Status 대화 테마'), files || {}, { 'minjung/theme-status/theme.json': { fallback: {}, mutate: () => theme || {} } }),
             open: p => pageOpenImg(p).catch(() => imgSrc(p))
@@ -1289,6 +1291,10 @@ export function init() {
                         toast('테마 읽는 중…');
                         try { const th = await ktImport(f); toast(th.name + ' 미리보기 · Save 를 눌러야 저장돼요'); } catch (err) { console.error(err); mjAlert('테마를 넣지 못했어요.\n' + (err.message || err)); }
                     }); break;
+                case 'kk-preset': if (sionNeedToken()) break; (async () => {
+                        toast('테마 읽는 중…');
+                        try { const th = await ktImport(await ktPresetFile(v)); toast(th.name + ' 미리보기 · Save 를 눌러야 저장돼요'); } catch (err) { console.error(err); mjAlert('테마를 넣지 못했어요.\n' + (err.message || err)); }
+                    })(); break;
                 case 'kk-theme-del': if (!sionNeedToken()) ktReset().catch(err => mjAlert('되돌리지 못했어요.\n' + (err.message || err))); break;
                 case 'kk-save': ktSaveDraft(); break;
                 case 'kk-cancel': ktCancelDraft(); break;
@@ -3384,6 +3390,13 @@ export function init() {
         }
         return { next, files, local };
     }
+    // 기본 테마 (저장소 category/minjung/themes/ 에 넣어 둔 카톡 테마 파일) — 고르면 파일을 넣은 것처럼
+    const KT_PRESETS = [['angel', '엔젤 통통 토끼', 'category/minjung/themes/angel-rabbit.ktheme'], ['cake', '딸기 케이크 냠냠 토낑이', 'category/minjung/themes/cake-rabbit.ktheme']];
+    async function ktPresetFile(id) {
+        const p = KT_PRESETS.find(x => x[0] === id); if (!p) throw new Error('없는 기본 테마예요');
+        const r = await fetch(p[2], { cache: 'no-store' }); if (!r.ok) throw new Error('기본 테마 파일을 받지 못했어요 (' + r.status + ')');
+        return new File([await r.blob()], p[1] + '.ktheme', { type: 'application/zip' });
+    }
     async function ktImport(file) {
         const Z = await loadZip();
         const zip = await Z.loadAsync(file);
@@ -3504,7 +3517,8 @@ export function init() {
             ${KT.saved ? `<div class="kk-savebar"><span>바꾼 게 있어요</span><button class="mj-btn ghost" data-act="kk-cancel">Cancel</button><button class="mj-btn" data-act="kk-save">Save</button></div>` : ''}
             <div class="kk-sec">테마</div>
             <div class="kk-card"><b>${th ? esc(th.name) : '기본 (블랙·핑크)'}</b><small>${th ? (th.kind === 'apk' ? '안드로이드 테마' : '카톡 테마') + ' · 모든 기기에 같이 적용' : '카톡 테마 파일을 넣으면 통째로 바뀌어요'}</small>
-                <div class="kk-btns"><button class="mj-btn" data-act="kk-theme">테마 파일 넣기</button>${th ? '<button class="mj-btn ghost" data-act="kk-theme-del">기본으로</button>' : ''}</div></div>
+                <div class="kk-btns"><button class="mj-btn" data-act="kk-theme">테마 파일 넣기</button>${th ? '<button class="mj-btn ghost" data-act="kk-theme-del">기본으로</button>' : ''}</div>
+                <small>기본 테마</small><div class="kk-btns">${KT_PRESETS.map(([id, l]) => `<button class="mj-btn ghost${th && th.name && th.name.startsWith(l) ? ' on' : ''}" data-act="kk-preset" data-v="${id}">${esc(l)}</button>`).join('')}</div></div>
             <div class="kk-sec">글꼴</div>
             <div class="kk-card kk-fonts">${fonts.map(([k, l]) => `<button class="${o.font === k ? 'on' : ''}" data-act="kk-font" data-v="${k}">${l}</button>`).join('')}
                 <small>${o.font === 'mine' ? '' : '‘내 글꼴’을 누르면 글꼴 파일(.ttf · .otf · .woff)을 넣을 수 있어요'}</small></div>

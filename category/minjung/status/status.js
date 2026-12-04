@@ -1039,6 +1039,7 @@
           <p class="st-hint">프사는 메시지·전화와 같은 사진이에요</p></div>
         <div class="st-f col"><span>🐱🐰 행동 줄</span>${segB('act', [['true', '보이기'], ['false', '숨기기']])}</div>
         <div class="st-f col"><span>테마</span>${segB('theme', [['msg', '메시지와 같게'], ['mint', '민트초코'], ['own', '따로 넣기']].map(x => x))}
+          ${P && P.talkTheme && P.talkTheme.presets ? `<div class="st-seg st-presets">${P.talkTheme.presets().map(([id, l]) => `<button type="button" data-tpre="${id}" aria-pressed="${themeMode(o, d.theme) === 'own' && !!(d.theme && d.theme.name && d.theme.name.startsWith(l))}">${esc(l)}</button>`).join('')}</div>` : ''}
           ${themeMode(o, d.theme) === 'own' ? `<div class="st-seg"><button type="button" data-tth="file">${card.busy ? '읽는 중…' : d.theme && d.theme.bubbles ? '바꾸기 · ' + esc(d.theme.name || '카톡 테마') : '테마 파일 넣기'}</button>${d.theme && d.theme.bubbles ? '<button type="button" data-tth="reset">빼기</button>' : ''}</div>` : ''}</div>
         <div class="st-f col"><span>날짜 글자색 (자동 = 테마 색)</span>
           <div class="st-actc"><label class="st-acol"><i>날짜</i><input type="color" data-dc value="${o.dayColor || '#897164'}"><button type="button" data-dcauto aria-pressed="${!o.dayColor}">자동</button></label></div></div>
@@ -1218,6 +1219,18 @@
           } catch (er) { console.error(er); card.err = '글꼴을 넣지 못했어요. ' + (er.message || er); }
           if (card && card.kind === 'tset') { card.busy = false; drawExtra(); }
         });
+        return;
+      }
+      const tp = e.target.closest('[data-tpre]');   // 기본 테마: 고르면 '따로 넣기'로 그 테마를 넣은 것처럼
+      if (tp) {
+        if (!P || !P.talkTheme || !P.ai.hasToken()) { card.err = 'GitHub 토큰이 있어야 테마를 넣을 수 있어요.'; return drawExtra(); }
+        card.busy = true; card.err = ''; drawExtra();
+        try {
+          const r = await P.talkTheme.preset(tp.dataset.tpre);
+          Object.assign(themeUrl, r.local); dropOld(); Object.assign(d.files, r.files);
+          d.theme = Object.assign({}, r.next, d.theme && d.theme.font ? { font: d.theme.font } : {}); d.dirty = d.themeDirty = true; d.opt = Object.assign({}, d.opt, { theme: 'own' });
+        } catch (er) { console.error(er); card.err = '테마를 넣지 못했어요. ' + (er.message || er); }
+        if (card && card.kind === 'tset') { card.busy = false; drawExtra(); }
         return;
       }
       const t = e.target.closest('[data-tth]');
