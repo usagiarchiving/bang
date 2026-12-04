@@ -111,7 +111,7 @@ function Petalglass({
                     <img src={npcAvSrc} alt={npc} onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} style={S("display:block;width:100%;height:100%;object-fit:cover")} />
                   </div>
                   <div style={S("margin:0 3px 4px;color:#b0612e;font:10px/1.3 monospace;white-space:nowrap;text-align:left")}>{npcKaomoji}</div>
-                  <div style={S("position:relative;width:fit-content;max-width:100%;padding:9px 12px;border-radius:14px;background:#fff1e6;color:#a0582c;font-size:9px;line-height:1.65;text-align:left;white-space:pre-line;overflow-wrap:anywhere;box-sizing:border-box")}>
+                  <div style={S("position:relative;width:fit-content;max-width:100%;padding:9px 12px;border-radius:5px 14px 14px;background:#fff1e6;color:#a0582c;font-size:9px;line-height:1.65;text-align:left;white-space:pre-line;overflow-wrap:anywhere;box-sizing:border-box")}>
                     {nl(npcThought)}
                   </div>
                 </div>
@@ -120,7 +120,7 @@ function Petalglass({
                     <img src={pcAvSrc} alt="" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} style={S("display:block;width:100%;height:100%;object-fit:cover")} />
                   </div>
                   <div style={S("margin:0 3px 4px;color:#3a7ca8;font:10px/1.3 monospace;white-space:nowrap;text-align:right")}>{pcKaomoji}</div>
-                  <div style={S("position:relative;width:fit-content;max-width:100%;padding:9px 12px;border-radius:14px;background:#eaf5fd;color:#3a7ca8;font-size:9px;line-height:1.65;text-align:left;white-space:pre-line;overflow-wrap:anywhere;box-sizing:border-box")}>
+                  <div style={S("position:relative;width:fit-content;max-width:100%;padding:9px 12px;border-radius:14px 5px 14px 14px;background:#eaf5fd;color:#3a7ca8;font-size:9px;line-height:1.65;text-align:left;white-space:pre-line;overflow-wrap:anywhere;box-sizing:border-box")}>
                     {nl(pcThought)}
                   </div>
                 </div>
