@@ -1081,8 +1081,12 @@ def make_tick(store, cfg):
         left = max(1, int((b - h) * 2))          # 이 창에 남은 확인 횟수 → 남은 동안 고르게 한 번
         if random.random() < 1 / left:
             m = make_message(store, cfg, slot)
-            if m:
-                patch.setdefault('chat', []).extend(m['chat'])
+            if m:   # 보통은 chat, 같이 있을 때는 status_talk·status_line (Status에서 옆에서 말 걸기)
+                for k, v in m.items():
+                    if isinstance(v, list):
+                        patch.setdefault(k, []).extend(v)
+                    else:
+                        patch[k] = v
         else:
             print(f'{SLOTS[slot]} 선톡은 조금 이따가 (확률 1/{left})')
         break
