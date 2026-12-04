@@ -17,8 +17,7 @@ const API = 'https://generativelanguage.googleapis.com/v1beta/models/';
 
 // 고를 수 있는 Gemini 모델 (김민정 · 시온 설정과 같은 목록). 그 밖은 '직접 입력…'
 const MODELS = [
-    ['gemini-2.5-pro', 'Gemini 2.5 Pro'],
-    ['gemini-4-argon', 'Gemini 4 Argon'], ['gemini-4-neon', 'Gemini 4 Neon'], ['gemini-4-carbon', 'Gemini 4 Carbon'], ['gemini-4-hydrogen', 'Gemini 4 Hydrogen'],
+    ['gemini-4-argon', 'Gemini 4 Argon'], ['gemini-2.5-pro', 'Gemini 2.5 Pro'], ['gemini-4-neon', 'Gemini 4 Neon'], ['gemini-4-carbon', 'Gemini 4 Carbon'], ['gemini-4-hydrogen', 'Gemini 4 Hydrogen'],
     ['gemini-3.6-flash', 'Gemini 3.6 Flash'], ['gemini-3.5-flash', 'Gemini 3.5 Flash'],
     ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash Lite'], ['gemini-3.1-flash-lite', 'Gemini 3.1 Flash Lite'],
     ['gemini-2.5-flash', 'Gemini 2.5 Flash']
@@ -56,12 +55,12 @@ const OLD_RULES = `- 지문(서술)은 한국어 3인칭 소설체로 쓴다. �
 - (OOC: …) 로 적힌 내용은 장면 밖 지시사항이다. 따르되 답에 OOC를 다시 쓰지 않는다.`;
 
 const DEFAULTS = () => ({
-    v: 2, updated: '',
+    v: 3, updated: '',
     char: { name: 'Javier Espinoza', room: 'El Comodín', avatar: '', prompt: DEFAULT_CHAR, rules: DEFAULT_RULES, first: '' },
     persona: { name: 'Ines Hartmann', desc: '' },
     note: '',
     viewer: { fs: 13, lh: 1.75, gap: 16, tr: true },
-    model: { id: 'gemini-2.5-pro', temp: 1, topP: 0.95, maxTok: 8192, think: '', ctx: 60, safety: true },
+    model: { id: 'gemini-4-argon', temp: 1, topP: 0.95, maxTok: 8192, think: '', ctx: 60, safety: true },
     replace: [],
     chats: [],
     cur: ''
@@ -136,6 +135,10 @@ function migrate(st) {
         if (st.char.rules === OLD_RULES) st.char.rules = DEFAULT_RULES;
         if (st.char.prompt === OLD_CHAR) st.char.prompt = DEFAULT_CHAR;
         st.v = 2;
+    }
+    if (st.v < 3) {   // v3 = 기본 모델 Gemini 4 Argon
+        if (st.model.id === 'gemini-2.5-pro') st.model.id = 'gemini-4-argon';
+        st.v = 3;
     }
     return st;
 }
