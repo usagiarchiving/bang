@@ -111,8 +111,8 @@ function Petalglass({
                     <img src={npcAvSrc} alt={npc} onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} style={S("display:block;width:100%;height:100%;object-fit:cover")} />
                   </div>
                   <div style={S("margin:0 3px 4px;color:#b0612e;font:10px/1.3 monospace;white-space:nowrap;text-align:left")}>{npcKaomoji}</div>
-                  <div style={S("position:relative;width:fit-content;max-width:100%;padding:9px 12px;border-radius:0 14px 14px;background:#fff1e6;color:#a0582c;font-size:9px;line-height:1.65;text-align:left;white-space:pre-line;overflow-wrap:anywhere;box-sizing:border-box")}>
-                    <svg width="9" height="13" viewBox="0 0 9 13" style={S("position:absolute;top:0;left:-8px;display:block")}><path d="M9 0H1.5C.4 0 0 1.2.8 2 3.6 4.6 6.6 8 9 13Z" fill="#fff1e6" /></svg>
+                  <div style={S("position:relative;width:fit-content;max-width:100%;padding:9px 12px;border-radius:14px;background:#fff1e6;color:#a0582c;font-size:9px;line-height:1.65;text-align:left;white-space:pre-line;overflow-wrap:anywhere;box-sizing:border-box")}>
+                    <svg width="10" height="12" viewBox="0 0 10 12" style={S("position:absolute;top:11px;left:-7px;display:block;overflow:visible")}><path d="M10 0H7C7 3 4.6 5 .6 5.7Q0 6 .6 6.3C4.6 7 7 9 7 12H10Z" fill="#fff1e6" /></svg>
                     {nl(npcThought)}
                   </div>
                 </div>
@@ -121,8 +121,8 @@ function Petalglass({
                     <img src={pcAvSrc} alt="" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} style={S("display:block;width:100%;height:100%;object-fit:cover")} />
                   </div>
                   <div style={S("margin:0 3px 4px;color:#3a7ca8;font:10px/1.3 monospace;white-space:nowrap;text-align:right")}>{pcKaomoji}</div>
-                  <div style={S("position:relative;width:fit-content;max-width:100%;padding:9px 12px;border-radius:14px 0 14px 14px;background:#eaf5fd;color:#3a7ca8;font-size:9px;line-height:1.65;text-align:left;white-space:pre-line;overflow-wrap:anywhere;box-sizing:border-box")}>
-                    <svg width="9" height="13" viewBox="0 0 9 13" style={S("position:absolute;top:0;right:-8px;display:block")}><path d="M0 0H7.5C8.6 0 9 1.2 8.2 2 5.4 4.6 2.4 8 0 13Z" fill="#eaf5fd" /></svg>
+                  <div style={S("position:relative;width:fit-content;max-width:100%;padding:9px 12px;border-radius:14px;background:#eaf5fd;color:#3a7ca8;font-size:9px;line-height:1.65;text-align:left;white-space:pre-line;overflow-wrap:anywhere;box-sizing:border-box")}>
+                    <svg width="10" height="12" viewBox="0 0 10 12" style={S("position:absolute;top:11px;right:-7px;display:block;overflow:visible")}><path d="M0 0H3C3 3 5.4 5 9.4 5.7Q10 6 9.4 6.3C5.4 7 3 9 3 12H0Z" fill="#eaf5fd" /></svg>
                     {nl(pcThought)}
                   </div>
                 </div>
