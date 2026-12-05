@@ -41,13 +41,17 @@
     /* ================================================================
        ③ 페어 탭 — 흰 알약이 좌우로 미끄러짐 (옆으로 밀어도 따라옴)
        ================================================================ */
-    .prm-tabs { position: sticky; top: 12px; z-index: 30; display: flex; justify-content: center; margin: 0 0 22px; }
-    .prm-tabs-in { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: min(100%, 320px); padding: 4px; border-radius: 999px; background: rgba(255,255,255,.42); border: 1px solid rgba(255,255,255,.65); box-shadow: 0 6px 24px rgba(40,40,60,.08); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
-    .prm-ind { position: absolute; top: 4px; bottom: 4px; left: 0; width: 0; border-radius: 999px; background: #fff; box-shadow: 0 2px 10px rgba(40,40,60,.10); will-change: transform; }
-    .prm-root .prm-tab, .prm-root .prm-tabs-on span { position: relative; display: grid; place-items: center; min-height: 40px; padding: 0 10px; font: 600 11px/1 var(--prm-sans); letter-spacing: .12em; white-space: nowrap; }
-    .prm-root .prm-tab { color: var(--prm-sub); }
-    .prm-tabs-on { position: absolute; inset: 4px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); pointer-events: none; color: var(--prm-tx); }
-    .prm-tab:active { transform: scale(.97); transition: transform 160ms var(--prm-out); }
+    .prm-tabs { position: sticky; top: 10px; z-index: 30; display: flex; justify-content: center; margin: 0 0 16px; }
+    .prm-tabs-in { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; width: min(100%, 320px); padding: 0 8px; border-radius: 999px; }
+    /* 스크롤해서 위에 붙으면 뒤에 옅은 유리판이 생김 (글자가 사진 위에 겹쳐도 읽히게) */
+    .prm-tabs-in::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(255,255,255,.55); border: 1px solid rgba(255,255,255,.6); box-shadow: 0 6px 24px rgba(40,40,60,.08); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); opacity: 0; transition: opacity 300ms ease, background-color 400ms ease, border-color 400ms ease; }
+    .prm-stuck .prm-tabs-in::before { opacity: 1; }
+    /* 고른 쪽 이름 밑 작은 점 — 옆으로 밀면 손가락 따라 이동 */
+    .prm-ind { position: absolute; left: 0; bottom: 7px; width: 4px; height: 4px; border-radius: 50%; background: var(--prm-tx); will-change: transform; transition: background-color 400ms ease; }
+    .prm-root .prm-tab { position: relative; display: grid; place-items: center; min-height: 50px; padding: 0 6px 8px; font: italic 500 22px/1 var(--prm-serif); letter-spacing: 0; white-space: nowrap; color: var(--prm-sub); opacity: .75; transition: color 300ms ease, opacity 300ms ease, transform 160ms var(--prm-out); }
+    .prm-root .prm-tab[aria-selected="true"] { color: var(--prm-tx); opacity: 1; }
+    @media (min-width: 700px) { .prm-root .prm-tab { font-size: 25px; } }
+    .prm-tab:active { transform: scale(.97); }
 
     /* ================================================================
        ④ 페어 넘기기 (옆으로 밀기 · 탭 누르기)
@@ -209,12 +213,8 @@
     [data-theme="dark"] .prm-chips { background: rgba(255,255,255,.07); }
     [data-theme="dark"] .prm-cind { background: rgba(255,255,255,.16); box-shadow: none; }
     /* 위 탭: 어두운 페어로 반쯤 넘어가면 같이 어두워짐 */
-    .prm-tabs-in, .prm-ind { transition: background-color 400ms ease, border-color 400ms ease, box-shadow 400ms ease; }
-    .prm-tabs-on, .prm-root .prm-tab { transition: color 400ms ease; }
-    .prm-dark .prm-tabs-in { background: rgba(20,18,16,.45); border-color: rgba(255,255,255,.12); box-shadow: 0 6px 24px rgba(0,0,0,.3); }
-    .prm-dark .prm-ind { background: rgba(236,231,223,.94); }
-    .prm-dark .prm-tabs-on { color: #1d1b18; }
-    .prm-root.prm-dark .prm-tab { color: #a39c91; }
+    .prm-dark .prm-tabs { --prm-tx: #ece7df; --prm-sub: #a39c91; }
+    .prm-dark .prm-tabs-in::before { background: rgba(20,18,16,.5); border-color: rgba(255,255,255,.1); box-shadow: 0 6px 24px rgba(0,0,0,.3); }
     .prm-view.prm-dark { background: rgba(14,12,10,.74); }
     .prm-view.prm-dark .prm-dots i { background: rgba(255,255,255,.22); }
     .prm-view.prm-dark .prm-dots i.prm-cur { background: rgba(255,255,255,.7); }
@@ -316,7 +316,7 @@
        전체 복사 = 외형 + 기본 의상 (data-all 붙은 칸)
        사복 추가: 맨 아래 사복 칸 <div class="prm-blk"> … </div> 한 덩어리를 복사해서 붙이기
        ================================================================ -->
-  <section class="prm-pair" data-tab="BANG · YUI">
+  <section class="prm-pair" data-tab="Bang &amp; Yui">
     <div class="prm-top">
       <div class="prm-head"><span class="prm-rule"></span><span class="prm-tag">FEARLESS</span></div>
     </div>
@@ -364,9 +364,18 @@
     <!-- ── Yui · 김민정 (좌우 반대: prm-flip) ── -->
     <article class="prm-char prm-flip">
       <div class="prm-row">
+        <!-- 돋보기 누르면 넘겨 보는 그림들 -->
+        <div class="prm-gal" hidden>
+          <img data-slot="p1-c2-g1" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@42851cf/prm/yui.webp" alt="김민정 1">
+          <img data-slot="p1-c2-g2" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@4c06223/prm/yui-2.webp" alt="김민정 2">
+          <img data-slot="p1-c2-g3" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@4c06223/prm/yui-3.webp" alt="김민정 3">
+          <img data-slot="p1-c2-g4" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@4c06223/prm/yui-4.webp" alt="김민정 4">
+          <img data-slot="p1-c2-g5" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@4c06223/prm/yui-5.webp" alt="김민정 5">
+          <img data-slot="p1-c2-g6" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@4c06223/prm/yui-6.webp" alt="김민정 6">
+        </div>
         <button type="button" class="prm-ph prm-tall prm-who"><img data-slot="p1-c2" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@d7c4794/prm/yui-p.webp" alt="김민정" style="--pos: 50% 15%"></button>
         <div class="prm-side">
-          <div class="prm-nm"><div><em>Yui</em><b>김민정</b></div><button type="button" class="prm-zoom" aria-label="김민정 사진 크게 보기"></button></div>
+          <div class="prm-nm"><div><em>Yui</em><b>김민정</b></div><button type="button" class="prm-zoom" aria-label="김민정 그림 보기"></button></div>
           <p class="prm-peek">키 160cm. 보호 본능을 자극하는 가녀린 체구.
 갈색 머리카락이 허리까지 내려온다.
 눈꼬리가 살짝 처진 갈색 눈동자는 순하고 겁 많은 토끼를 연상시킨다.
@@ -404,7 +413,7 @@
   <!-- ================================================================
        페어 2 — Javier & Ines (사진은 예시, 프롬프트는 빈칸)
        ================================================================ -->
-  <section class="prm-pair" data-tab="JAVIER · INES" data-theme="dark">
+  <section class="prm-pair" data-tab="Javier &amp; Ines" data-theme="dark">
     <div class="prm-top">
       <div class="prm-head"><span class="prm-rule"></span><span class="prm-tag">FULCRUM</span></div>
     </div>
@@ -637,23 +646,25 @@ delicate marigold blossom pinned in hair</p></div>
 
         /* ── 탭 만들기 ── */
         var tabsIn = root.querySelector('.prm-tabs-in'), ind = root.querySelector('.prm-ind');
-        var on = document.createElement('div');
-        on.className = 'prm-tabs-on';
-        on.setAttribute('aria-hidden', 'true');
         var tabs = pairs.map(function (p, i) {
           var t = document.createElement('button');
           t.type = 'button';
           t.className = 'prm-tab';
           t.setAttribute('role', 'tab');
-          t.textContent = p.getAttribute('data-tab');
-          t.addEventListener('click', function () { go(i); });
-          tabsIn.insertBefore(t, on.parentNode ? on : null);
           var s = document.createElement('span');
           s.textContent = p.getAttribute('data-tab');
-          on.appendChild(s);
+          t.appendChild(s);
+          t.addEventListener('click', function () { go(i); });
+          tabsIn.appendChild(t);
           return t;
         });
-        tabsIn.appendChild(on);
+        /* 위에 붙었는지 알아내서 뒤에 유리판 켜기 */
+        var nav = root.querySelector('.prm-tabs'), sen = document.createElement('div');
+        sen.style.cssText = 'height:1px;margin-bottom:-1px';
+        nav.parentNode.insertBefore(sen, nav);
+        if (window.IntersectionObserver) new IntersectionObserver(function (es) {
+          root.classList.toggle('prm-stuck', !es[0].isIntersecting && es[0].boundingClientRect.top < 0);
+        }, { rootMargin: '-11px 0px 0px 0px' }).observe(sen);
         tabsIn.addEventListener('keydown', function (e) {
           if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
           var n = Math.max(0, Math.min(pairs.length - 1, active + (e.key === 'ArrowRight' ? 1 : -1)));
@@ -670,12 +681,9 @@ delicate marigold blossom pinned in hair</p></div>
         function paint() {
           var f = Math.max(0, Math.min(pairs.length - 1, track.scrollLeft / (stride() || 1)));
           var a = Math.floor(f), b = Math.min(a + 1, pairs.length - 1), k = f - a;
-          var x = tabs[a].offsetLeft + (tabs[b].offsetLeft - tabs[a].offsetLeft) * k;
-          var w = tabs[a].offsetWidth + (tabs[b].offsetWidth - tabs[a].offsetWidth) * k;
-          ind.style.width = w + 'px';
+          var mid = function (t) { var sp = t.firstChild; return t.offsetLeft + sp.offsetLeft + sp.offsetWidth / 2; };
+          var x = mid(tabs[a]) + (mid(tabs[b]) - mid(tabs[a])) * k - 2;
           ind.style.transform = 'translateX(' + x + 'px)';
-          var inL = x - 4, inR = tabsIn.clientWidth - 8 - inL - w;
-          on.style.clipPath = 'inset(0 ' + inR + 'px 0 ' + inL + 'px round 999px)';
           var now = Math.round(f);
           if (now !== active) { active = now; fit(); }
           /* 어두운 페어: 반쯤 넘어가면 탭이 어두워지고, 바깥 페이지엔 얼마나 넘어갔는지 알려 줌 (배경 바꾸기용) */

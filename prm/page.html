@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Prompt</title>
+<style>
+  :root { color-scheme: light; }
+  html { background: #eef0ea; transition: background-color 400ms ease; }
+  body { margin: 0; min-height: 100vh; overflow-x: clip; }
+  main { padding: 40px 18px 96px; }
+  /* 배경 2장: 정원(밝음) / 붉은 무대(어두움) — 어두운 페어로 넘기는 만큼 무대가 겹쳐 보임
+     흐림은 사진 파일에 미리 넣어 둠 (화면에서 흐리면 아이폰에서 가장자리가 하얗게 빛남) */
+  .bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+  .bg i { position: absolute; inset: 0; background-position: center; background-size: cover; background-repeat: no-repeat; }
+  .bg i::after { content: ""; position: absolute; inset: 0; }
+  .bg-garden { background-image: url("https://cdn.jsdelivr.net/gh/usagiarchiving/white@fb579fe/prm/bg-garden-soft.webp"); }
+  .bg-garden::after { background: linear-gradient(180deg, rgba(255,255,255,.52), rgba(255,255,255,.62)); }
+  .bg-stage { background-color: #0b0606; background-image: url("https://cdn.jsdelivr.net/gh/usagiarchiving/white@fb579fe/prm/bg-stage.webp"); opacity: 0; will-change: opacity; }
+  .bg-stage::after { background: linear-gradient(180deg, rgba(8,4,4,.42), rgba(8,4,4,.6)); }
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><i class="bg-garden"></i><i class="bg-stage"></i></div>
+<main>
+<!-- 프롬프트 페이지 페어 블록 (prm) — 톤 참고: lvb/concept-ref.png
+     위쪽 탭(BANG · YUI / JAVIER · INES)을 누르거나 옆으로 밀면 페어가 바뀜
+     페어 1개 = 가로 사진(3:2) + 캐릭터 2명(세로 사진 2:3 + 이름 + 프롬프트 카드)
+     사진은 비율이 달라도 자동으로 3:2 / 2:3 으로 잘려서 맞춰집니다. -->
+<div class="prm-root">
+  <style>
+    @import url("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,400;1,500&display=swap");
+
+    /* ================================================================
+       ① 설정값 — 숫자만 바꾸면 됩니다
+       ================================================================ */
+    .prm-root {
+      --prm-w: 380px;          /* 블록 최대 폭 (모바일) */
+      --prm-radius: 8px;       /* 사진 모서리 둥글기 */
+      --prm-photo: 46%;        /* 캐릭터 세로 사진 폭 (줄 폭 대비) */
+      --prm-gap-y: 30px;       /* 페어 사진 · 캐릭터 1 · 캐릭터 2 · 사복 사이 간격 (모두 같음) */
+      --prm-tx: #3a3a3a;       /* 기본 글자색 */
+      --prm-sub: #8e8e93;      /* 연한 회색 글자 */
+      --prm-line: rgba(0,0,0,.12);
+      --prm-chip: rgba(255,255,255,.7);  /* 태그 칩 배경 */
+      --prm-amp: #5a5a5f;               /* 포커스 테두리 · 복사 완료 체크 색 */
+      --prm-glass: rgba(255,255,255,.58);
+      /* 움직임 곡선 (바꾸지 않는 걸 추천) */
+      --prm-out: cubic-bezier(.23,1,.32,1);
+      --prm-inout: cubic-bezier(.77,0,.175,1);
+      --prm-drawer: cubic-bezier(.32,.72,0,1);
+      --prm-sans: "Pretendard", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      --prm-serif: "Cormorant Garamond", "Times New Roman", serif;
+    }
+    @media (min-width: 700px) { .prm-root { --prm-w: 560px; } }
+
+    /* ================================================================
+       ② 틀
+       ================================================================ */
+    .prm-root { box-sizing: border-box; width: 100%; max-width: var(--prm-w); margin: 0 auto; padding: 0 0 24px; font-family: var(--prm-sans); font-size: 12px; line-height: 1.7; color: var(--prm-tx); -webkit-font-smoothing: antialiased; }
+    .prm-root *, .prm-view *, .prm-toast * { box-sizing: border-box; min-width: 0; }
+    .prm-root figure, .prm-root p { margin: 0; }
+    .prm-root button { margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; -webkit-appearance: none; appearance: none; -webkit-tap-highlight-color: transparent; }
+    .prm-root button:focus-visible { outline: 2px solid var(--prm-amp); outline-offset: 2px; }
+
+    /* ================================================================
+       ③ 페어 탭 — 흰 알약이 좌우로 미끄러짐 (옆으로 밀어도 따라옴)
+       ================================================================ */
+    .prm-tabs { position: sticky; top: 10px; z-index: 30; display: flex; justify-content: center; margin: 0 0 16px; }
+    .prm-tabs-in { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; width: min(100%, 320px); padding: 0 8px; border-radius: 999px; }
+    /* 스크롤해서 위에 붙으면 뒤에 옅은 유리판이 생김 (글자가 사진 위에 겹쳐도 읽히게) */
+    .prm-tabs-in::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(255,255,255,.55); border: 1px solid rgba(255,255,255,.6); box-shadow: 0 6px 24px rgba(40,40,60,.08); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); opacity: 0; transition: opacity 300ms ease, background-color 400ms ease, border-color 400ms ease; }
+    .prm-stuck .prm-tabs-in::before { opacity: 1; }
+    /* 고른 쪽 이름 밑 작은 점 — 옆으로 밀면 손가락 따라 이동 */
+    .prm-ind { position: absolute; left: 0; bottom: 7px; width: 4px; height: 4px; border-radius: 50%; background: var(--prm-tx); will-change: transform; transition: background-color 400ms ease; }
+    .prm-root .prm-tab { position: relative; display: grid; place-items: center; min-height: 50px; padding: 0 6px 8px; font: italic 500 22px/1 var(--prm-serif); letter-spacing: 0; white-space: nowrap; color: var(--prm-sub); opacity: .75; transition: color 300ms ease, opacity 300ms ease, transform 160ms var(--prm-out); }
+    .prm-root .prm-tab[aria-selected="true"] { color: var(--prm-tx); opacity: 1; }
+    @media (min-width: 700px) { .prm-root .prm-tab { font-size: 25px; } }
+    .prm-tab:active { transform: scale(.97); }
+
+    /* ================================================================
+       ④ 페어 넘기기 (옆으로 밀기 · 탭 누르기)
+       ================================================================ */
+    .prm-track { position: relative; display: flex; gap: 0; margin: 0 -16px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; scroll-margin-top: 76px; }
+    .prm-track::-webkit-scrollbar { display: none; }
+    .prm-pair { flex: 0 0 100%; padding: 0 16px 20px; scroll-snap-align: start; scroll-snap-stop: always; align-self: flex-start; }
+
+    /* 페어 머리줄: ───── FEARLESS */
+    .prm-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 10px; letter-spacing: .14em; color: var(--prm-sub); }
+    .prm-rule { flex: 1; height: 1px; background: var(--prm-line); transform-origin: left center; }
+    .prm-tag { padding: 0 6px; border-radius: 3px; background: var(--prm-chip); color: var(--prm-tx); letter-spacing: .08em; }
+
+    /* ================================================================
+       ⑤ 사진 — 비율 고정 (가로 3:2 / 세로 2:3)
+          사진 속 보이는 위치는 <img style="--pos: 50% 20%"> 로 조절 (가로 % 세로 %)
+          확대는 --zoom 으로: <img style="--pos: 30% 25%; --zoom: 1.4"> = 그 위치를 중심으로 1.4배
+          좌우 뒤집기는 --flip: -1 (크게 보기에서는 원래 방향 그대로)
+       ================================================================ */
+    .prm-ph { position: relative; display: block; width: 100%; overflow: hidden; border-radius: var(--prm-radius); background: rgba(255,255,255,.5); box-shadow: 0 10px 28px rgba(40,40,60,.10); -webkit-tap-highlight-color: transparent; transition: transform 160ms var(--prm-out); }
+    .prm-wide { aspect-ratio: 3 / 2; cursor: zoom-in; }
+    /* 아이폰 사파리: 확대·움직이는 사진이 둥근 모서리 밖으로 삐져나와 모서리가 번쩍이는 것 막기 */
+    .prm-ph { -webkit-mask-image: -webkit-radial-gradient(white, black); isolation: isolate; }
+    .prm-tall { aspect-ratio: 2 / 3; }
+    .prm-ph:active { transform: scale(.985); }
+    .prm-ph img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: var(--pos, 50% 50%); --k: 1; transform: scale(calc(var(--flip, 1) * var(--zoom, 1) * var(--k)), calc(var(--zoom, 1) * var(--k))); transform-origin: var(--pos, 50% 50%); -webkit-user-drag: none; }
+
+    /* ================================================================
+       ⑥ 캐릭터 줄 — 사진 | 이름 · 미리보기 · 버튼 (두 번째 캐릭터는 좌우 반대)
+       ================================================================ */
+    .prm-char { margin-top: var(--prm-gap-y); }
+    .prm-top + .prm-char { margin-top: 6px; }
+    .prm-row { display: grid; grid-template-columns: var(--prm-photo) minmax(0, 1fr); gap: 14px; }
+    .prm-flip .prm-row { grid-template-columns: minmax(0, 1fr) var(--prm-photo); }
+    .prm-flip .prm-who { order: 2; }
+    .prm-row { align-items: start; }
+    .prm-side { align-self: stretch; display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding: 4px 0 2px; }
+    .prm-side .prm-more { margin-top: auto !important; }
+    .prm-nm { display: flex; align-items: flex-start; gap: 6px; }
+    .prm-nm > div { flex: 1; }
+    .prm-nm em { display: block; font: italic 500 30px/1 var(--prm-serif); letter-spacing: -.01em; }
+    .prm-nm b { display: block; margin-top: 6px; font-size: 12px; font-weight: 600; }
+    .prm-zoom { width: 32px; height: 32px; margin: -4px -6px 0 0 !important; display: inline-grid; place-items: center; border-radius: 50%; color: var(--prm-sub) !important; transition: transform 160ms var(--prm-out), color 200ms ease; }
+    .prm-zoom svg { width: 15px; height: 15px; }
+    .prm-peek { flex: none; margin: 12px 0 14px !important; white-space: pre-line; font-size: 11px; line-height: 1.6; color: var(--prm-sub); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; overflow: hidden; word-break: keep-all; overflow-wrap: anywhere; }
+    @media (min-width: 700px) {
+      .prm-nm em { font-size: 38px; }
+      .prm-peek { -webkit-line-clamp: 11; font-size: 12px; line-height: 1.7; }
+    }
+
+    /* Prompt 버튼 (열리면 ⌄ 가 뒤집힘) */
+    .prm-more { display: flex !important; align-items: center; justify-content: space-between; gap: 8px; width: 100%; height: 40px; padding: 0 14px 0 16px !important; border-radius: 999px; background: var(--prm-glass) !important; border: 1px solid rgba(255,255,255,.75) !important; box-shadow: 0 4px 16px rgba(40,40,60,.07); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); font-size: 12px !important; font-weight: 600; letter-spacing: .06em; transition: transform 160ms var(--prm-out), background-color 200ms ease; }
+    .prm-more:active { transform: scale(.97); }
+    .prm-more svg { width: 12px; height: 12px; flex: none; transition: transform 300ms var(--prm-out); }
+    .prm-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+    .prm-sw { display: grid; }
+    .prm-sw > * { grid-area: 1 / 1; transition: opacity 200ms ease, filter 200ms ease, transform 260ms var(--prm-out); }
+    .prm-sw > :last-child { opacity: 0; filter: blur(3px); transform: translateY(4px); }
+
+    /* ================================================================
+       ⑦ 프롬프트 카드 (열고 닫힘)
+          칸 아무 데나 누르면 복사 → 칸이 분홍빛으로 반짝 + 체크
+       ================================================================ */
+    .prm-panel { height: 0; overflow: hidden; transition: height 420ms var(--prm-drawer); }
+    .prm-panel.prm-closing { transition-duration: 280ms; transition-timing-function: var(--prm-out); }
+    .prm-card { margin-top: 10px; padding: 4px 8px 8px; border-radius: 14px; background: linear-gradient(135deg, rgba(255,255,255,.6), rgba(255,255,255,.4)); border: 1px solid rgba(255,255,255,.65); box-shadow: 0 8px 28px rgba(40,40,60,.08), inset 0 1px 0 rgba(255,255,255,.7); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
+
+    /* 프롬프트 칸 = 통째로 복사 버튼 */
+    .prm-blk { position: relative; display: block; margin-top: 4px; padding: 7px 32px 8px 10px; border-radius: 10px; background: rgba(255,255,255,.62); border: 1px solid rgba(0,0,0,.045); cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; transition: background-color 240ms ease, transform 160ms var(--prm-out); }
+    .prm-blk:active { transform: scale(.985); }
+    .prm-blk:focus-visible { outline: 2px solid var(--prm-amp); outline-offset: 2px; }
+    .prm-blk.prm-ok { background: rgba(255,255,255,.96); border-color: rgba(0,0,0,.16); }
+    .prm-blk > b { display: block; margin-bottom: 1px; font-size: 10.5px; font-weight: 600; letter-spacing: .03em; color: var(--prm-tx); }
+    .prm-blk > b small { margin-left: 5px; font-size: 10px; font-weight: 400; letter-spacing: 0; color: var(--prm-sub); }   /* 작은 회색 설명 */
+    .prm-txt { margin: 0 !important; font-size: 11px; line-height: 1.55; color: #4a4a4a; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .prm-blk .prm-ics { position: absolute; top: 8px; right: 9px; color: var(--prm-sub); }
+
+    /* 복사 아이콘 — 복사되면 체크로 바뀜 */
+    .prm-zoom:active, .prm-all:active { transform: scale(.96); }
+    .prm-ics { display: grid; place-items: center; }
+    .prm-ic { grid-area: 1 / 1; display: grid; place-items: center; transition: opacity 200ms ease, transform 260ms var(--prm-out), filter 200ms ease; }
+    .prm-ic svg { width: 13px; height: 13px; }
+    .prm-ic-ok { opacity: 0; transform: scale(.6); filter: blur(2px); color: var(--prm-amp); }
+    .prm-ok .prm-ic-cp { opacity: 0; transform: scale(.6); filter: blur(2px); }
+    .prm-ok .prm-ic-ok { opacity: 1; transform: none; filter: none; }
+
+    /* 전체 복사 (외형 + 기본 의상) */
+    .prm-all { display: flex !important; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 36px; margin-top: 6px !important; border-radius: 10px; background: rgba(58,58,58,.88) !important; color: #fff !important; font-size: 11.5px !important; font-weight: 600; letter-spacing: .03em; transition: transform 160ms var(--prm-out), background-color 200ms ease; }
+    .prm-all .prm-ic-ok { color: #fff; }
+    .prm-all .prm-sw > :last-child { opacity: 0; filter: blur(3px); transform: translateY(4px); }
+    .prm-all.prm-ok .prm-sw > :first-child { opacity: 0; filter: blur(3px); transform: translateY(-4px); }
+    .prm-all.prm-ok .prm-sw > :last-child { opacity: 1; filter: none; transform: none; }
+
+    /* 카드 안 내용 등장 (순서대로) */
+    .prm-card > * { transition: opacity 360ms var(--prm-out), transform 360ms var(--prm-out), filter 360ms var(--prm-out), background-color 240ms ease; }
+    .prm-card.prm-pre > * { opacity: 0; transform: translateY(6px); filter: blur(3px); transition: none; }
+    .prm-card > :nth-child(2) { transition-delay: 40ms, 40ms, 40ms, 0ms; }
+    .prm-card > :nth-child(3) { transition-delay: 80ms, 80ms, 80ms, 0ms; }
+
+    /* ================================================================
+       ⑦-2 사복 — 페어 맨 아래 (캐릭터별로 칸 나열)
+       ================================================================ */
+    .prm-casual { margin-top: var(--prm-gap-y); }
+    .prm-casual .prm-head { margin-bottom: 4px; }
+    .prm-ctitle { font-size: 10px; letter-spacing: .14em; color: var(--prm-sub); }
+    .prm-cgrid { display: grid; gap: 16px; }
+    .prm-cname { display: flex; align-items: baseline; gap: 6px; margin: 10px 0 2px; }
+    .prm-cname em { font: italic 500 18px/1 var(--prm-serif); }
+    .prm-cname b { font-size: 11px; font-weight: 600; }
+    @media (min-width: 700px) { .prm-cgrid { grid-template-columns: 1fr 1fr; gap: 14px; } }
+    .prm-none { margin: 4px 0 0 !important; padding: 8px 10px; border-radius: 10px; border: 1px dashed rgba(0,0,0,.12); font-size: 11px; color: var(--prm-sub); }
+
+    /* 기본 의상 고르기 (여러 벌일 때만 생김) */
+    /* 기본 의상 여러 벌: 위 버튼 누르거나 칸을 옆으로 밀어서 넘김 (흰 알약이 손가락 따라 미끄러짐) */
+    .prm-chips { position: relative; display: flex; gap: 2px; width: fit-content; max-width: 100%; margin: 8px 0 0; padding: 3px; border-radius: 11px; background: rgba(0,0,0,.05); overflow-x: auto; scrollbar-width: none; }
+    .prm-chips::-webkit-scrollbar { display: none; }
+    .prm-cind { position: absolute; top: 3px; bottom: 3px; left: 0; width: 0; border-radius: 8px; background: #fff; box-shadow: 0 1px 4px rgba(40,40,60,.10); pointer-events: none; will-change: transform, width; }
+    .prm-root .prm-chip { position: relative; flex: none; height: 30px; padding: 0 11px; border-radius: 8px; font-size: 11px; font-weight: 600; color: var(--prm-sub); white-space: nowrap; transition: color 200ms ease, transform 160ms var(--prm-out); }
+    .prm-root .prm-chip:active { transform: scale(.96); }
+    .prm-root .prm-chip[aria-selected="true"] { color: var(--prm-tx); }
+    .prm-ovp { display: flex; align-items: flex-start; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+    .prm-ovp::-webkit-scrollbar { display: none; }
+    .prm-ovp > .prm-blk { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; will-change: opacity, filter; }
+    .prm-ovp > .prm-blk:focus-visible { outline-offset: -2px; }
+    .prm-blk[hidden] { display: none; }
+
+    /* 부정 프롬프트 — 전체 복사에 안 들어감, 맨 끝에 따로 */
+    .prm-neg { margin-top: 12px; }
+    /* 비어 있는 칸 */
+    .prm-blk.prm-empty { cursor: default; background: transparent; border: 1px dashed rgba(0,0,0,.12); }
+    .prm-blk.prm-empty .prm-txt { color: var(--prm-sub); }
+    .prm-blk.prm-empty .prm-ics { display: none; }
+
+    /* 버전 묶음 (NAI V4.5 / NAI V5) */
+    .prm-vlab { margin: 8px 2px 0; font-size: 10px; font-weight: 600; letter-spacing: .12em; color: var(--prm-sub); }
+    .prm-ver + .prm-ver { margin-top: 14px; padding-top: 6px; border-top: 1px solid var(--prm-line); }
+
+    .prm-js .prm-casual .prm-cgrid { opacity: 0; transform: translateY(8px); filter: blur(6px); }
+    .prm-on.prm-casual .prm-cgrid { opacity: 1; transform: none; filter: none; transition: opacity 700ms var(--prm-out) 200ms, transform 700ms var(--prm-out) 200ms, filter 700ms var(--prm-out) 200ms; }
+
+    /* ================================================================
+       ⑦-3 어두운 페어 (data-theme="dark") — 카지노 톤
+          페어 자체가 늘 어두운 색이라 옆으로 밀 때 색이 튀지 않음
+       ================================================================ */
+    .prm-pair[data-theme="dark"] {
+      --prm-tx: #ece7df; --prm-sub: #a39c91; --prm-line: rgba(255,255,255,.14);
+      --prm-chip: rgba(255,255,255,.1); --prm-amp: #d8c8a2; --prm-glass: rgba(22,20,18,.5);
+      color: var(--prm-tx);
+    }
+    [data-theme="dark"] .prm-ph { background: rgba(0,0,0,.3); box-shadow: 0 12px 32px rgba(0,0,0,.45); }
+    [data-theme="dark"] .prm-more { border-color: rgba(255,255,255,.12) !important; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+    [data-theme="dark"] .prm-card { background: linear-gradient(135deg, rgba(26,24,22,.66), rgba(26,24,22,.48)); border-color: rgba(255,255,255,.1); box-shadow: 0 10px 32px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06); }
+    [data-theme="dark"] .prm-blk { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.08); }
+    [data-theme="dark"] .prm-blk.prm-ok { background: rgba(216,200,162,.14); border-color: rgba(216,200,162,.5); }
+    [data-theme="dark"] .prm-txt { color: #d5cfc5; }
+    [data-theme="dark"] .prm-all { background: rgba(216,200,162,.92) !important; color: #1d1b18 !important; }
+    [data-theme="dark"] .prm-all .prm-ic-ok { color: #1d1b18; }
+    [data-theme="dark"] .prm-none, [data-theme="dark"] .prm-blk.prm-empty { background: transparent; border-color: rgba(255,255,255,.16); }
+    [data-theme="dark"] .prm-chips { background: rgba(255,255,255,.07); }
+    [data-theme="dark"] .prm-cind { background: rgba(255,255,255,.16); box-shadow: none; }
+    /* 위 탭: 어두운 페어로 반쯤 넘어가면 같이 어두워짐 */
+    .prm-dark .prm-tabs { --prm-tx: #ece7df; --prm-sub: #a39c91; }
+    .prm-dark .prm-tabs-in::before { background: rgba(20,18,16,.5); border-color: rgba(255,255,255,.1); box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+    .prm-view.prm-dark { background: rgba(14,12,10,.74); }
+    .prm-view.prm-dark .prm-dots i { background: rgba(255,255,255,.22); }
+    .prm-view.prm-dark .prm-dots i.prm-cur { background: rgba(255,255,255,.7); }
+    .prm-toast.prm-dark { background: rgba(30,28,25,.88); border-color: rgba(255,255,255,.1); color: #ece7df; }
+    .prm-toast.prm-dark svg { color: #d8c8a2; }
+
+    /* 마우스 올렸을 때 (PC만) */
+    @media (hover: hover) and (pointer: fine) {
+      .prm-done .prm-ph img, .prm-root:not(.prm-js) .prm-ph img { transition: transform 900ms var(--prm-out); }
+      .prm-done .prm-ph:hover img, .prm-root:not(.prm-js) .prm-ph:hover img { --k: 1.03; }
+      .prm-zoom:hover { color: var(--prm-tx) !important; }
+      .prm-blk:hover { background: rgba(255,255,255,.85); }
+      .prm-blk.prm-ok:hover { background: rgba(255,255,255,.96); }
+      .prm-more:hover { background: rgba(255,255,255,.75) !important; }
+      .prm-all:hover { background: rgba(40,40,40,.94) !important; }
+      .prm-tab:hover { color: var(--prm-tx); }
+      [data-theme="dark"] .prm-blk:hover { background: rgba(255,255,255,.1); }
+      [data-theme="dark"] .prm-blk.prm-ok:hover { background: rgba(216,200,162,.14); }
+      [data-theme="dark"] .prm-more:hover { background: rgba(40,37,34,.6) !important; }
+      [data-theme="dark"] .prm-all:hover { background: rgba(226,212,178,.96) !important; }
+    }
+
+    /* ================================================================
+       ⑧ 등장 애니메이션 — 화면(또는 옆에서) 들어올 때 한 번
+          (스크립트가 안 돌면 처음부터 다 보임)
+       ================================================================ */
+    .prm-js .prm-rule { transform: scaleX(0); }
+    .prm-js .prm-tag { opacity: 0; }
+    .prm-js .prm-ph { clip-path: inset(100% 0 0 0 round var(--prm-radius)); }
+    .prm-js .prm-ph img { --k: 1.14; }
+    .prm-js .prm-side > * { opacity: 0; transform: translateY(8px); filter: blur(6px); }
+
+    .prm-on .prm-rule { transform: scaleX(1); transition: transform 1000ms var(--prm-inout); }
+    .prm-on .prm-tag { opacity: 1; transition: opacity 600ms ease 200ms; }
+    .prm-on .prm-ph { clip-path: inset(0 0 0 0 round var(--prm-radius)); transition: clip-path 1100ms var(--prm-inout) 120ms, transform 160ms var(--prm-out); }
+    .prm-on .prm-ph img { --k: 1; transition: transform 1500ms var(--prm-out) 120ms; }
+    .prm-on .prm-side > * { opacity: 1; transform: none; filter: blur(0); transition: opacity 700ms var(--prm-out), transform 700ms var(--prm-out), filter 700ms var(--prm-out); }
+    .prm-on .prm-side > :nth-child(1) { transition-delay: 380ms; }
+    .prm-on .prm-side > :nth-child(2) { transition-delay: 460ms; }
+    .prm-on .prm-side > :nth-child(3) { transition-delay: 520ms; }
+    .prm-on .prm-side > :nth-child(4) { transition-delay: 580ms; }
+    /* 등장 끝난 뒤에는 반응이 늦지 않게 */
+    .prm-done .prm-ph, .prm-done .prm-ph img, .prm-done .prm-side > * { transition-delay: 0ms !important; }
+
+    /* ================================================================
+       ⑨ 사진 크게 보기 · 복사 알림 (화면 아래에 잠깐 떴다 사라짐)
+       ================================================================ */
+    .prm-view { position: fixed; inset: 0; z-index: 9999; background: rgba(250,250,248,.72); -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3); opacity: 0; visibility: hidden; cursor: zoom-out; transition: opacity 200ms cubic-bezier(.23,1,.32,1), visibility 0s linear 200ms; font-family: "Pretendard", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+    .prm-view.prm-open { opacity: 1; visibility: visible; transition: opacity 320ms cubic-bezier(.23,1,.32,1), visibility 0s; }
+    /* 옆으로 넘기는 줄: 한 장씩 딱 맞게 멈춤 */
+    .prm-vtrack { position: absolute; inset: 0; display: flex; overflow-x: auto; overscroll-behavior: contain; scroll-snap-type: x mandatory; scrollbar-width: none; transform: scale(.96); transition: transform 200ms cubic-bezier(.23,1,.32,1); }
+    .prm-vtrack::-webkit-scrollbar { display: none; }
+    .prm-view.prm-open .prm-vtrack { transform: scale(1); transition-duration: 380ms; }
+    .prm-slide { flex: 0 0 100%; display: grid; place-items: center; padding: 28px 24px 52px; scroll-snap-align: center; scroll-snap-stop: always; }
+    .prm-vfig { position: relative; margin: 0; max-width: 100%; overflow: hidden; border-radius: 10px; box-shadow: 0 24px 60px rgba(40,40,60,.22); }
+    .prm-vfig img { display: block; max-width: min(calc(100vw - 48px), 900px); max-height: calc(100vh - 110px); max-height: calc(100dvh - 110px); }
+    /* 점: 지금 몇 번째인지 */
+    .prm-dots { position: absolute; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); display: flex; gap: 6px; transform: translateX(-50%); pointer-events: none; }
+    .prm-dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(58,58,58,.22); transition: width 260ms cubic-bezier(.23,1,.32,1), background-color 200ms ease; }
+    .prm-dots i.prm-cur { width: 16px; background: rgba(58,58,58,.62); }
+    /* 좌우 버튼: 마우스 쓰는 화면에서만 */
+    .prm-view .prm-vnav { position: absolute; top: 50%; width: 40px; height: 40px; margin-top: -20px; display: none; place-items: center; padding: 0; border: 1px solid rgba(255,255,255,.7); border-radius: 50%; background: rgba(255,255,255,.78); color: #3a3a3a; box-shadow: 0 6px 18px rgba(40,40,60,.12); cursor: pointer; transition: transform 160ms cubic-bezier(.23,1,.32,1), opacity 200ms ease; }
+    .prm-view .prm-vnav svg { width: 16px; height: 16px; }
+    .prm-view .prm-vprev { left: 18px; }
+    .prm-view .prm-vnext { right: 18px; }
+    .prm-view .prm-vnav:active { transform: scale(.94); }
+    .prm-view .prm-vnav:focus-visible { outline: 2px solid rgba(58,58,58,.28); outline-offset: 2px; }
+    .prm-view .prm-vnav[disabled] { opacity: 0; pointer-events: none; }
+    @media (hover: hover) and (pointer: fine) { .prm-view.prm-many .prm-vnav { display: grid; } }
+
+    .prm-toast { position: fixed; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); z-index: 10000; display: flex; align-items: center; gap: 7px; width: max-content; max-width: calc(100vw - 32px); padding: 10px 16px 10px 13px; white-space: nowrap; border-radius: 999px; background: rgba(255,255,255,.86); border: 1px solid rgba(255,255,255,.7); box-shadow: 0 10px 30px rgba(40,40,60,.16); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); font: 600 12px/1.3 "Pretendard", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; color: #3a3a3a; pointer-events: none; opacity: 0; transform: translate(-50%, 10px) scale(.97); transition: opacity 200ms ease, transform 200ms cubic-bezier(.23,1,.32,1); }
+    .prm-toast svg { width: 14px; height: 14px; flex: none; color: #5a5a5f; }
+    .prm-toast.prm-show { opacity: 1; transform: translate(-50%, 0) scale(1); transition: opacity 400ms ease, transform 400ms cubic-bezier(.23,1,.32,1); }
+
+    /* 움직임 줄이기 설정한 기기: 이동·확대 없이 흐릿하게만 */
+    @media (prefers-reduced-motion: reduce) {
+      .prm-js .prm-rule { transform: none; }
+      .prm-js .prm-side > * { transform: none; filter: none; }
+      .prm-js .prm-ph { clip-path: none; opacity: 0; }
+      .prm-js .prm-ph img { --k: 1 !important; }
+      .prm-on .prm-ph { opacity: 1; transition: opacity 500ms ease; }
+      .prm-ph img { transition: none !important; --k: 1 !important; }
+      .prm-vtrack { transition: none !important; transform: none !important; }
+      .prm-panel { transition: none; }
+      .prm-card.prm-pre > * { transform: none; filter: none; }
+      .prm-toast, .prm-toast.prm-show { transform: translate(-50%, 0); }
+    }
+  </style>
+
+  <!-- 탭은 아래 페어들의 data-tab 글자로 자동으로 만들어짐 -->
+  <nav class="prm-tabs" aria-label="페어"><div class="prm-tabs-in" role="tablist"><span class="prm-ind" aria-hidden="true"></span></div></nav>
+
+  <div class="prm-track">
+
+  <!-- ================================================================
+       페어 1 — Bang & Yui
+       사진 바꾸기: src="…" 주소만 교체
+       프롬프트 바꾸기: <p class="prm-txt"> … </p> 안의 글만 교체
+       전체 복사 = 외형 + 기본 의상 (data-all 붙은 칸)
+       사복 추가: 맨 아래 사복 칸 <div class="prm-blk"> … </div> 한 덩어리를 복사해서 붙이기
+       ================================================================ -->
+  <section class="prm-pair" data-tab="Bang &amp; Yui">
+    <div class="prm-top">
+      <div class="prm-head"><span class="prm-rule"></span><span class="prm-tag">FEARLESS</span></div>
+    </div>
+
+    <!-- ── Bang · 하시온 ──
+         버전이 여러 개면 <div class="prm-ver"> 덩어리로 나눔 (전체 복사는 그 버전 안의 외형 + 기본 의상) -->
+    <article class="prm-char">
+      <div class="prm-row">
+        <!-- 돋보기 누르면 넘겨 보는 그림들 (없으면 위 사진 한 장만 크게) -->
+        <div class="prm-gal" hidden>
+          <img data-slot="p1-c1-g1" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@0f025a6/prm/hasion-1.webp" alt="하시온 1">
+          <img data-slot="p1-c1-g2" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@0f025a6/prm/hasion-2.webp" alt="하시온 2">
+          <img data-slot="p1-c1-g3" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@0f025a6/prm/hasion-3.webp" alt="하시온 3">
+          <img data-slot="p1-c1-g4" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@0f025a6/prm/hasion-4.webp" alt="하시온 4">
+        </div>
+        <button type="button" class="prm-ph prm-tall prm-who"><img data-slot="p1-c1" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@d7c4794/prm/hasion-p.webp" alt="하시온" style="--pos: 50% 15%"></button>
+        <div class="prm-side">
+          <div class="prm-nm"><div><em>Bang</em><b>하시온</b></div><button type="button" class="prm-zoom" aria-label="하시온 그림 보기"></button></div>
+          <p class="prm-peek">키 183cm. 슬림하고 탄탄한 몸.
+빛에 따라 미묘하게 달라지는 옅은 민트색 머리.
+맑은 회녹빛 눈동자. 살짝 아래로 깔리면 은근히 위협적.
+은은하게 웃는 입꼬리와 반쯤 감긴 눈.
+시선은 게으르지만, 금방이라도 누군가를 겨눌 듯한 집중력이 깃들어 있음.
+전신 전투복+방탄 하네스. 검은 전술장갑을 착용.
+가까이서 보면 미소 아래엔 감정이 없다.</p>
+          <button type="button" class="prm-more" aria-expanded="false"></button>
+        </div>
+      </div>
+      <div class="prm-panel"><div class="prm-card">
+        <div class="prm-ver" data-ver="V4.5">
+          <div class="prm-vlab">NAI V4.5</div>
+          <div class="prm-blk" data-all><b>외형</b><p class="prm-txt">boy, handsome mature male, dominant, tall man, fit body, v-taper ,pale skin, calm smile, cool expression, smirk, -1.5::blush::, 1.5::straight eyebrows, colored eyebrows::, -1::thick eyebrows::, 1.5::sharp gray eyes::, no highlights, 1.7:: half-closed eyes::, messy hair, short hair, 1.4:: mint grey hair, grey hair:: ,2:8 ::asymmetrical parted bangs::, pixie cut , natural flow hair, 0.4::straight hair::, textured hair, -1.0::spiked hair, under cut, wolf cut, wave hair,center part bangs,hair behind ear ::,</p></div>
+          <div class="prm-blk" data-all><b>기본 의상<small>전투복</small></b><p class="prm-txt">black technical jacket, ballistic harness, black tactical gloves,dark khaki cargo pants, black Combat boots</p></div>
+          <button type="button" class="prm-all"></button>
+        </div>
+        <div class="prm-ver" data-ver="V5">
+          <div class="prm-vlab">NAI V5</div>
+          <div class="prm-blk" data-all><b>외형</b><p class="prm-txt">handsome male, tall man,pale skin, 1.2::dominant::, calm smile, cool expression, smirk, -1.5::blush::, 1.5::straight eyebrows, colored eyebrows::, -1::thick eyebrows::, jitome, 1.5::sharp grey eyes, half-closed eyes::, no highlights ,short hair, 1.4:: mint grey hair:: , 2.0::soft asymmetrical parted bang::, 0.4::straight hair::, textured hair, ::messy hair::,-1.0::spiked hair, under cut, wolf cut, wave hair,center part bangs,hair behind ear ::,</p></div>
+          <div class="prm-blk" data-all><b>기본 의상<small>전투복</small></b><p class="prm-txt">black technical jacket, ballistic harness, black tactical gloves,dark khaki cargo pants, black Combat boots</p></div>
+          <button type="button" class="prm-all"></button>
+        </div>
+      </div></div>
+    </article>
+
+    <!-- ── Yui · 김민정 (좌우 반대: prm-flip) ── -->
+    <article class="prm-char prm-flip">
+      <div class="prm-row">
+        <!-- 돋보기 누르면 넘겨 보는 그림들 -->
+        <div class="prm-gal" hidden>
+          <img data-slot="p1-c2-g1" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@42851cf/prm/yui.webp" alt="김민정 1">
+          <img data-slot="p1-c2-g2" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@4c06223/prm/yui-2.webp" alt="김민정 2">
+          <img data-slot="p1-c2-g3" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@4c06223/prm/yui-3.webp" alt="김민정 3">
+          <img data-slot="p1-c2-g4" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@4c06223/prm/yui-4.webp" alt="김민정 4">
+          <img data-slot="p1-c2-g5" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@4c06223/prm/yui-5.webp" alt="김민정 5">
+          <img data-slot="p1-c2-g6" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@4c06223/prm/yui-6.webp" alt="김민정 6">
+        </div>
+        <button type="button" class="prm-ph prm-tall prm-who"><img data-slot="p1-c2" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@d7c4794/prm/yui-p.webp" alt="김민정" style="--pos: 50% 15%"></button>
+        <div class="prm-side">
+          <div class="prm-nm"><div><em>Yui</em><b>김민정</b></div><button type="button" class="prm-zoom" aria-label="김민정 그림 보기"></button></div>
+          <p class="prm-peek">키 160cm. 보호 본능을 자극하는 가녀린 체구.
+갈색 머리카락이 허리까지 내려온다.
+눈꼬리가 살짝 처진 갈색 눈동자는 순하고 겁 많은 토끼를 연상시킨다.
+평소엔 단정한 검은색 제복을 입으며, 여성스러운 옷 스타일을 선호한다.
+전체적으로 부드러운 인상이지만 총을 쥘 때만큼은 자세가 흐트러지지 않으며 눈빛이 차분하게 가라앉는다.</p>
+          <button type="button" class="prm-more" aria-expanded="false"></button>
+        </div>
+      </div>
+      <div class="prm-panel"><div class="prm-card">
+        <div class="prm-blk" data-all><b>외형</b><p class="prm-txt">girl, 0.7::milf::, 160cm, pretty, beautiful delicate girl, 1.5::shy face::, innocent, 0.4:: calm smile::, gentle, dark brown eyes, loving eyes , lowered eyebrows, rosy cheeks, pale skin, long hair, brown hair, side locks, swept bangs, soft hair, medium breast,-1:: earring ::,</p></div>
+        <div class="prm-outfits">
+          <div class="prm-blk" data-all data-outfit="제복"><b>기본 의상<small>제복</small></b><p class="prm-txt">black military uniform,black Straight lowleg skirt, translucent over kneehighs, garter belt, pumps,</p></div>
+          <div class="prm-blk" data-all data-outfit="오피스룩"><b>기본 의상<small>오피스룩</small></b><p class="prm-txt">dress shirt, white blouse, white chiffon ribbon, large bow on chest, long sleeves, sheer sleeves, black pencil skirt, short skirt, black sheer pantyhose,</p></div>
+        </div>
+        <button type="button" class="prm-all"></button>
+      </div></div>
+    </article>
+
+    <!-- ── 사복 (페어 맨 아래) — 아직 없으면 <p class="prm-none">아직 없어요</p> ── -->
+    <div class="prm-casual">
+      <div class="prm-head"><span class="prm-ctitle">사복</span><span class="prm-rule"></span></div>
+      <div class="prm-cgrid">
+        <div class="prm-cset">
+          <div class="prm-cname"><em>Bang</em><b>하시온</b></div>
+          <p class="prm-none">아직 없어요</p>
+        </div>
+        <div class="prm-cset">
+          <div class="prm-cname"><em>Yui</em><b>김민정</b></div>
+          <p class="prm-none">아직 없어요</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================
+       페어 2 — Javier & Ines (사진은 예시, 프롬프트는 빈칸)
+       ================================================================ -->
+  <section class="prm-pair" data-tab="Javier &amp; Ines" data-theme="dark">
+    <div class="prm-top">
+      <div class="prm-head"><span class="prm-rule"></span><span class="prm-tag">FULCRUM</span></div>
+    </div>
+
+    <!-- ── Javier · 하비에르 ──
+         기본 의상이 여러 개면 <div class="prm-outfits"> 안에 data-outfit="이름" 으로 나열 → 위에 고르는 버튼이 생김
+         전체 복사 = 외형 + 타투 + 지금 고른 기본 의상 / 부정 프롬프트는 따로 -->
+    <article class="prm-char">
+      <div class="prm-row">
+        <div class="prm-gal" hidden>
+          <img data-slot="p2-c1-g1" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@42851cf/prm/javier-1.webp" alt="하비에르 1">
+          <img data-slot="p2-c1-g2" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@42851cf/prm/javier-2.webp" alt="하비에르 2">
+          <img data-slot="p2-c1-g3" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@42851cf/prm/javier-3.webp" alt="하비에르 3">
+          <img data-slot="p2-c1-g4" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@42851cf/prm/javier-4.webp" alt="하비에르 4">
+          <img data-slot="p2-c1-g5" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@42851cf/prm/javier-5.webp" alt="하비에르 5">
+        </div>
+        <button type="button" class="prm-ph prm-tall prm-who"><img data-slot="p2-c1" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@42851cf/prm/javier-1.webp" alt="하비에르" style="--pos: 46% 0%"></button>
+        <div class="prm-side">
+          <div class="prm-nm"><div><em>Javier</em><b>하비에르</b></div><button type="button" class="prm-zoom" aria-label="하비에르 그림 보기"></button></div>
+          <p class="prm-peek">아무렇게나 흐트러진 검은 머리.
+조금 길러져서 뒷목을 살짝 덮는 뒷머리와 눈을 반쯤 가리는 앞머리가 특징.
+눈동자는 깊은 흑안.
+늘 입꼬리 한쪽이 비스듬히 올라가 있는 얄미운 얼굴을 하고 있으며, 웃을 때마다 뾰족한 송곳니가 선명하게 드러난다.</p>
+          <button type="button" class="prm-more" aria-expanded="false"></button>
+        </div>
+      </div>
+      <div class="prm-panel"><div class="prm-card">
+        <div class="prm-blk" data-all><b>외형</b><p class="prm-txt">handsome male, 2::aged up::, no highlights, fit body, v-taper,
+1.3::sly smile, smug expression::, straight eyebrows,
+black eyes, 1.5::narrow eyes::,
+black short strait hair, 1.5::hair between eyes::, messy hair,
+-2::sanpaku, parted bangs::,</p></div>
+        <div class="prm-blk" data-all><b>타투</b><p class="prm-txt">1.5::  many tattoos, neck snake tattoo,::,multiple scattered tattoos, irregular tattoo placement, asymmetrical tattoos, black ink tattoos,Skull tattoo , black  flower tattoo, flat black ink tattoo</p></div>
+        <div class="prm-outfits">
+          <div class="prm-blk" data-all data-outfit="정장"><b>기본 의상<small>정장</small></b><p class="prm-txt">1.5::black formal suit::, black suit jacket, white dress shirt, 1.5::partially unbuttoned shirt::, open collar, undone top buttons, exposed collarbone, black necktie, loosened necktie, black dress pants, formal attire, black dress shoes</p></div>
+          <div class="prm-blk" data-all data-outfit="와이셔츠"><b>기본 의상<small>와이셔츠</small></b><p class="prm-txt">open collar, partially unbuttoned white dress shirt revealing chest, sleeves rolled up to elbows,  BLACK  dual shoulder gun holsters with twin pistols, tailored  gold cufflinks, black loosened necktie, black dress pants, formal attire, black dress shoes</p></div>
+          <div class="prm-blk" data-all data-outfit="짭근 AU"><b>기본 의상<small>짭근 AU</small></b><p class="prm-txt">fitted ribbed white tank top underneath, worn-in charcoal distressed denim jeans, thin silver neck chain</p></div>
+        </div>
+        <button type="button" class="prm-all"></button>
+        <div class="prm-blk prm-neg"><b>부정 프롬프트</b><p class="prm-txt"></p></div>
+      </div></div>
+    </article>
+
+    <!-- ── Ines · 이네스 ── -->
+    <article class="prm-char prm-flip">
+      <div class="prm-row">
+        <!-- 돋보기 누르면 넘겨 보는 그림들 -->
+        <div class="prm-gal" hidden>
+          <img data-slot="p2-c2-g1" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@0f025a6/prm/ines-1.webp" alt="이네스 1">
+          <img data-slot="p2-c2-g2" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@0f025a6/prm/ines-2.webp" alt="이네스 2">
+          <img data-slot="p2-c2-g3" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@0f025a6/prm/ines-3.webp" alt="이네스 3">
+          <img data-slot="p2-c2-g4" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@0f025a6/prm/ines-4.webp" alt="이네스 4">
+          <img data-slot="p2-c2-g5" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@0f025a6/prm/ines-5.webp" alt="이네스 5">
+        </div>
+        <button type="button" class="prm-ph prm-tall prm-who"><img data-slot="p2-c2" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@0f025a6/prm/ines-1.webp" alt="이네스" style="--pos: 55% 0%"></button>
+        <div class="prm-side">
+          <div class="prm-nm"><div><em>Ines</em><b>이네스</b></div><button type="button" class="prm-zoom" aria-label="이네스 그림 보기"></button></div>
+          <p class="prm-peek">창백할 정도로 하얀 피부와 선이 얇은 이목구비.
+체구가 작고 뼈대가 가늘어 여리고 연약해 보이는 인상에 다정하면서도 어딘가 위태로워 보이는 분위기.
+눈동자는 늘 긴장과 약간의 공포로 젖어 있다.</p>
+          <button type="button" class="prm-more" aria-expanded="false"></button>
+        </div>
+      </div>
+      <div class="prm-panel"><div class="prm-card">
+        <div class="prm-blk" data-all><b>외형</b><p class="prm-txt">girl, 0.7::milf::, small frame, pretty, beautiful delicate girl,no smile, 1.5::shy::, expressionless, pale blue eyes, tareme ,  red dot in pupils,half-closed eyes, lowered eyebrows,  pale skin, crossed bangs, light brown long hair, strait long hair, short side locks, medium breast, a distinct beauty mark on her left cheek,</p></div>
+        <div class="prm-outfits">
+          <div class="prm-blk" data-all data-outfit="카지노 딜러"><b>기본 의상<small>카지노 딜러</small></b><p class="prm-txt">elegant casino dealer uniform, gold and black theme, fitted black waistcoat, white high-collar dress shirt, -1::rolled up sleeves::, fitted long sleeves, sleeve garters, gold satin tie, gold buttons, fitted high-waisted black H-line mini skirt, high side slit, gold waist chain, sheer black full-length pantyhose, black high heels,gold cufflinks</p></div>
+          <div class="prm-blk" data-all data-outfit="짭근 AU 여동"><b>기본 의상<small>짭근 AU 여동</small></b><p class="prm-txt">cream-colored oversized cable-knit cardigan, light beige tiered bohemian maxi skirt, soft linen camisole,
+delicate marigold blossom pinned in hair</p></div>
+        </div>
+        <button type="button" class="prm-all"></button>
+      </div></div>
+    </article>
+
+    <!-- ── 사복 (페어 맨 아래) ── -->
+    <div class="prm-casual">
+      <div class="prm-head"><span class="prm-ctitle">사복</span><span class="prm-rule"></span></div>
+      <div class="prm-cgrid">
+        <div class="prm-cset">
+          <div class="prm-cname"><em>Javier</em><b>하비에르</b></div>
+          <p class="prm-none">아직 없어요</p>
+        </div>
+        <div class="prm-cset">
+          <div class="prm-cname"><em>Ines</em><b>이네스</b></div>
+          <div class="prm-blk"><b>겨울 사복<small>흰색 니트 원피스</small></b><p class="prm-txt">-2::Pattern on the clothing::, off shoulder white oversized plain sweatshirt with dropped shoulders, graphic sweater, white mini skirt, white over kneehighs, black platform loafers, white choker,</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  </div>
+
+  <script>
+    (function () {
+      /* 전체 복사할 때 외형과 기본 의상 사이에 넣을 글 (기본: 쉼표 + 빈 줄) */
+      var JOIN = ',\n\n';
+
+      var ICON_COPY = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="2"/><path d="M10.5 3.5v-.2c0-1-.8-1.8-1.8-1.8H4.3c-1 0-1.8.8-1.8 1.8v4.4c0 1 .8 1.8 1.8 1.8h.2"/></svg>';
+      var ICON_OK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 8.5 3 3 6-7"/></svg>';
+      var ICON_ZOOM = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>';
+      var ICON_PREV = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg>';
+      var ICON_NEXT = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"/></svg>';
+      var ICON_DOWN = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg>';
+      var ICONS = '<span class="prm-ics"><span class="prm-ic prm-ic-cp">' + ICON_COPY + '</span><span class="prm-ic prm-ic-ok">' + ICON_OK + '</span></span>';
+      var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      /* ── 화면 전체에 하나만 있는 것: 사진 크게 보기 · 복사 알림 ── */
+      var view = document.querySelector('.prm-view'), toast = document.querySelector('.prm-toast');
+      if (!view) {
+        view = document.createElement('div');
+        view.className = 'prm-view';
+        view.setAttribute('role', 'dialog');
+        view.setAttribute('aria-modal', 'true');
+        view.setAttribute('aria-label', '사진 보기');
+        view.innerHTML = '<div class="prm-vtrack"></div><div class="prm-dots"></div>'
+          + '<button type="button" class="prm-vnav prm-vprev" aria-label="이전 사진">' + ICON_PREV + '</button>'
+          + '<button type="button" class="prm-vnav prm-vnext" aria-label="다음 사진">' + ICON_NEXT + '</button>';
+        document.body.appendChild(view);
+        toast = document.createElement('div');
+        toast.className = 'prm-toast';
+        toast.setAttribute('role', 'status');
+        toast.setAttribute('aria-live', 'polite');
+        toast.innerHTML = ICON_OK + '<span></span>';
+        document.body.appendChild(toast);
+        /* 사진·바깥 아무 데나 누르면 닫힘 (좌우 버튼만 빼고) */
+        view.addEventListener('click', function (e) { if (!e.target.closest('.prm-vnav')) closeView(); });
+        view.querySelector('.prm-vprev').addEventListener('click', function () { go(cur - 1); });
+        view.querySelector('.prm-vnext').addEventListener('click', function () { go(cur + 1); });
+        document.addEventListener('keydown', function (e) {
+          if (!view.classList.contains('prm-open')) return;
+          if (e.key === 'Escape') closeView();
+          else if (e.key === 'ArrowLeft') go(cur - 1);
+          else if (e.key === 'ArrowRight') go(cur + 1);
+        });
+      }
+      var vTrack = view.querySelector('.prm-vtrack'), vDots = view.querySelector('.prm-dots'), lastOverflow = '', cur = 0, total = 0;
+
+      function mark(i) {
+        cur = i;
+        Array.prototype.forEach.call(vDots.children, function (d, k) { d.classList.toggle('prm-cur', k === i); });
+        view.querySelector('.prm-vprev').disabled = i <= 0;
+        view.querySelector('.prm-vnext').disabled = i >= total - 1;
+      }
+      function go(i) {
+        if (i < 0 || i >= total) return;
+        vTrack.scrollTo({ left: i * vTrack.clientWidth, behavior: reduce ? 'auto' : 'smooth' });
+        mark(i);
+      }
+      vTrack.addEventListener('scroll', function () {
+        var i = Math.round(vTrack.scrollLeft / Math.max(1, vTrack.clientWidth));
+        if (i !== cur && i < total) mark(i);
+      }, { passive: true });
+
+      /* imgs: 넘겨 볼 사진들 (한 장이면 점·버튼 없음) */
+      function openView(imgs) {
+        imgs = [].concat(imgs);
+        total = imgs.length;
+        vTrack.innerHTML = '';
+        vDots.innerHTML = '';
+        imgs.forEach(function (img) {
+          var slide = document.createElement('div'), fig = document.createElement('figure'), im = document.createElement('img');
+          slide.className = 'prm-slide';
+          fig.className = 'prm-vfig';
+          im.src = img.currentSrc || img.src;
+          im.alt = img.alt;
+          if (img.dataset.slot) im.dataset.slot = img.dataset.slot;
+          fig.appendChild(im);
+          slide.appendChild(fig);
+          vTrack.appendChild(slide);
+          if (total > 1) vDots.appendChild(document.createElement('i'));
+        });
+        view.classList.toggle('prm-many', total > 1);
+        view.classList.toggle('prm-dark', !!document.querySelector('.prm-root.prm-dark'));
+        lastOverflow = document.documentElement.style.overflow;
+        document.documentElement.style.overflow = 'hidden';
+        view.classList.add('prm-open');
+        vTrack.scrollLeft = 0;
+        mark(0);
+        view.dispatchEvent(new CustomEvent('prm:open'));
+      }
+      function closeView() {
+        if (!view.classList.contains('prm-open')) return;
+        view.classList.remove('prm-open');
+        document.documentElement.style.overflow = lastOverflow;
+      }
+      function showToast(msg) {
+        toast.classList.toggle('prm-dark', !!document.querySelector('.prm-root.prm-dark'));
+        toast.querySelector('span').textContent = msg;
+        toast.classList.add('prm-show');
+        clearTimeout(toast._t);
+        toast._t = setTimeout(function () { toast.classList.remove('prm-show'); }, 1500);
+      }
+
+      /* ── 복사 (막혀 있으면 예전 방식으로) ── */
+      function fallbackCopy(text) {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none;font-size:16px';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        var ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) {}
+        ta.remove();
+        return ok;
+      }
+      function copy(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+          return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return fallbackCopy(text); });
+        }
+        return Promise.resolve(fallbackCopy(text));
+      }
+      function clean(t) { return t.replace(/^\s+|\s+$/g, ''); }
+      function flash(btn, msg, text) {
+        copy(text).then(function (ok) {
+          if (!ok) { showToast('복사가 안 됐어요 · 글을 길게 눌러 복사해 주세요'); return; }
+          btn.classList.add('prm-ok');
+          clearTimeout(btn._t);
+          btn._t = setTimeout(function () { btn.classList.remove('prm-ok'); }, 1600);
+          showToast(msg);
+        });
+      }
+
+      document.querySelectorAll('.prm-root').forEach(function (root) {
+        if (root.getAttribute('data-ready')) return;
+        root.setAttribute('data-ready', '1');
+        var track = root.querySelector('.prm-track');
+        var pairs = Array.prototype.slice.call(root.querySelectorAll('.prm-pair'));
+
+        /* ── 탭 만들기 ── */
+        var tabsIn = root.querySelector('.prm-tabs-in'), ind = root.querySelector('.prm-ind');
+        var tabs = pairs.map(function (p, i) {
+          var t = document.createElement('button');
+          t.type = 'button';
+          t.className = 'prm-tab';
+          t.setAttribute('role', 'tab');
+          var s = document.createElement('span');
+          s.textContent = p.getAttribute('data-tab');
+          t.appendChild(s);
+          t.addEventListener('click', function () { go(i); });
+          tabsIn.appendChild(t);
+          return t;
+        });
+        /* 위에 붙었는지 알아내서 뒤에 유리판 켜기 */
+        var nav = root.querySelector('.prm-tabs'), sen = document.createElement('div');
+        sen.style.cssText = 'height:1px;margin-bottom:-1px';
+        nav.parentNode.insertBefore(sen, nav);
+        if (window.IntersectionObserver) new IntersectionObserver(function (es) {
+          root.classList.toggle('prm-stuck', !es[0].isIntersecting && es[0].boundingClientRect.top < 0);
+        }, { rootMargin: '-11px 0px 0px 0px' }).observe(sen);
+        tabsIn.addEventListener('keydown', function (e) {
+          if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+          var n = Math.max(0, Math.min(pairs.length - 1, active + (e.key === 'ArrowRight' ? 1 : -1)));
+          go(n); tabs[n].focus();
+        });
+
+        var active = 0;
+        function stride() { return pairs.length > 1 ? pairs[1].offsetLeft - pairs[0].offsetLeft : track.clientWidth; }
+        function go(i) {
+          track.scrollTo({ left: pairs[i].offsetLeft - pairs[0].offsetLeft, behavior: reduce ? 'auto' : 'smooth' });
+          if (track.getBoundingClientRect().top < 0) track.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+        }
+        /* 알약 위치 = 스크롤 위치 (밀고 있는 중에도 따라옴) */
+        function paint() {
+          var f = Math.max(0, Math.min(pairs.length - 1, track.scrollLeft / (stride() || 1)));
+          var a = Math.floor(f), b = Math.min(a + 1, pairs.length - 1), k = f - a;
+          var mid = function (t) { var sp = t.firstChild; return t.offsetLeft + sp.offsetLeft + sp.offsetWidth / 2; };
+          var x = mid(tabs[a]) + (mid(tabs[b]) - mid(tabs[a])) * k - 2;
+          ind.style.transform = 'translateX(' + x + 'px)';
+          var now = Math.round(f);
+          if (now !== active) { active = now; fit(); }
+          /* 어두운 페어: 반쯤 넘어가면 탭이 어두워지고, 바깥 페이지엔 얼마나 넘어갔는지 알려 줌 (배경 바꾸기용) */
+          var dk = function (i) { return pairs[i].getAttribute('data-theme') === 'dark' ? 1 : 0; };
+          root.classList.toggle('prm-dark', !!dk(active));
+          var dark = dk(a) + (dk(b) - dk(a)) * k;
+          if (dark !== root._dark) { root._dark = dark; root.dispatchEvent(new CustomEvent('prm:theme', { bubbles: true, detail: { dark: dark, pair: active } })); }
+          tabs.forEach(function (t, i) { t.setAttribute('aria-selected', i === active ? 'true' : 'false'); t.tabIndex = i === active ? 0 : -1; });
+        }
+        /* 높이 = 지금 보이는 페어 높이 (다른 페어 때문에 빈 공간 안 생기게) */
+        var fitters = [];
+        function fitAll() { fitters.forEach(function (f) { f(); }); }
+        function fit() { track.style.height = pairs[active].offsetHeight + 'px'; }
+        var raf = 0;
+        track.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(function () { raf = 0; paint(); }); }, { passive: true });
+        if (window.ResizeObserver) {
+          var ro = new ResizeObserver(function () { fit(); paint(); });
+          pairs.forEach(function (p) { ro.observe(p); });
+          ro.observe(tabsIn);
+        }
+        window.addEventListener('resize', function () { fit(); paint(); });
+        paint(); fit();
+
+        /* ── 등장: 화면에 들어오면 한 번 재생 ── */
+        var units = root.querySelectorAll('.prm-top, .prm-char, .prm-casual');
+        function show(u) {
+          if (u.classList.contains('prm-on')) return;
+          u.classList.add('prm-on');
+          setTimeout(function () { u.classList.add('prm-done'); }, 2000);
+        }
+        if ('IntersectionObserver' in window) {
+          root.classList.add('prm-js');
+          var io = new IntersectionObserver(function (es) {
+            es.forEach(function (e) { if (e.isIntersecting) { show(e.target); io.unobserve(e.target); } });
+          }, { threshold: 0.12 });
+          units.forEach(function (u) { io.observe(u); });
+        }
+
+        /* ── 가로 사진: 누르면 크게 ── */
+        root.querySelectorAll('.prm-wide').forEach(function (ph) {
+          ph.setAttribute('tabindex', '0');
+          ph.setAttribute('role', 'button');
+          ph.setAttribute('aria-label', '사진 크게 보기');
+          ph.addEventListener('click', function () { openView(ph.querySelector('img')); });
+          ph.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openView(ph.querySelector('img')); } });
+        });
+
+        /* ── 프롬프트 칸: 아무 데나 누르면 복사 ── */
+        function makeCopyable(blk, name) {
+          var ver = blk.closest('.prm-ver'), b = blk.querySelector('b'), sm = b.querySelector('small');
+          var label = (ver ? ver.getAttribute('data-ver') + ' ' : '') + clean(b.firstChild.textContent) + (sm && clean(sm.textContent) ? ' ' + clean(sm.textContent) : '');
+          var txt = blk.querySelector('.prm-txt');
+          if (!clean(txt.textContent)) { blk.classList.add('prm-empty'); txt.textContent = '아직 없어요'; return; }
+          blk.setAttribute('role', 'button');
+          blk.setAttribute('tabindex', '0');
+          blk.insertAdjacentHTML('beforeend', ICONS);
+          blk.setAttribute('aria-label', name + ' ' + label + ' 복사');
+          function go() { flash(blk, name + ' ' + label + ' 복사됐어요', clean(blk.querySelector('.prm-txt').textContent)); }
+          blk.addEventListener('click', go);
+          blk.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+        }
+
+        /* ── 사복 (페어 맨 아래) ── */
+        root.querySelectorAll('.prm-cset').forEach(function (set) {
+          var name = set.querySelector('.prm-cname b').textContent;
+          set.querySelectorAll('.prm-blk').forEach(function (blk) { makeCopyable(blk, name); });
+        });
+
+        /* ── 캐릭터마다: 미리보기 글 · 카드 열고 닫기 · 복사 ── */
+        root.querySelectorAll('.prm-char').forEach(function (ch) {
+          var name = ch.querySelector('.prm-nm b').textContent;
+          var who = ch.querySelector('.prm-who'), more = ch.querySelector('.prm-more');
+          var panel = ch.querySelector('.prm-panel'), card = ch.querySelector('.prm-card');
+          /* 미리보기 글: 사진 높이에 딱 맞는 줄 수만 보이게 (잘린 줄 없이 … 로 끝남) */
+          var peek = ch.querySelector('.prm-peek'), side = ch.querySelector('.prm-side');
+          fitters.push(function () {
+            peek.style.webkitLineClamp = ''; peek.style.maxHeight = '';
+            var cs = getComputedStyle(peek), ss = getComputedStyle(side);
+            var lh = parseFloat(cs.lineHeight) || 18;
+            var avail = who.offsetHeight - parseFloat(ss.paddingTop) - parseFloat(ss.paddingBottom) - ch.querySelector('.prm-nm').offsetHeight - more.offsetHeight - parseFloat(cs.marginTop) - parseFloat(cs.marginBottom);
+            var n = Math.max(1, Math.floor(avail / lh));
+            peek.style.webkitLineClamp = String(n);
+            peek.style.maxHeight = (n * lh) + 'px';
+          });
+          ch.querySelector('.prm-zoom').innerHTML = ICON_ZOOM;
+          more.innerHTML = '<span>Prompt</span>' + ICON_DOWN;
+          who.setAttribute('aria-label', name + ' 프롬프트 열기');
+
+          var open = false;
+          function toggle() {
+            open = !open;
+            more.setAttribute('aria-expanded', open ? 'true' : 'false');
+            who.setAttribute('aria-expanded', open ? 'true' : 'false');
+            var from = panel.getBoundingClientRect().height;
+            if (open) card.classList.add('prm-pre');
+            var to = open ? card.getBoundingClientRect().height : 0;
+            panel.classList.toggle('prm-closing', !open);
+            if (reduce) { panel.style.height = open ? 'auto' : '0px'; card.classList.remove('prm-pre'); return; }
+            panel.style.height = from + 'px';
+            panel.offsetHeight; /* 한 번 그려서 from → to 로 움직이게 */
+            panel.style.height = to + 'px';
+            if (open) requestAnimationFrame(function () { requestAnimationFrame(function () { card.classList.remove('prm-pre'); }); });
+            clearTimeout(panel._t);
+            panel._t = setTimeout(function () { if (open) panel.style.height = 'auto'; }, 440);
+            /* 카드가 화면 아래로 많이 벗어나 있으면 살짝 내려 줌 */
+            if (open) setTimeout(function () {
+              var r = panel.getBoundingClientRect();
+              if (r.top > window.innerHeight * 0.72) window.scrollBy({ top: r.top - window.innerHeight * 0.4, behavior: reduce ? 'auto' : 'smooth' });
+            }, 160);
+          }
+          who.addEventListener('click', toggle);
+          more.addEventListener('click', toggle);
+          /* 돋보기: 그림 모음이 있으면 그걸 넘겨 보기, 없으면 사진 한 장 */
+          ch.querySelector('.prm-zoom').addEventListener('click', function () {
+            var gal = ch.querySelectorAll('.prm-gal img');
+            openView(gal.length ? Array.prototype.slice.call(gal) : who.querySelector('img'));
+          });
+
+          ch.querySelectorAll('.prm-blk').forEach(function (blk) { makeCopyable(blk, name); });
+          /* 기본 의상 여러 벌: 위 버튼 누르거나 옆으로 밀어서 넘김 */
+          ch.querySelectorAll('.prm-outfits').forEach(function (box) {
+            var list = Array.prototype.slice.call(box.querySelectorAll('.prm-blk[data-outfit]'));
+            if (list.length < 2) { list.forEach(function (b) { b.classList.add('prm-cur'); }); return; }
+            var row = document.createElement('div'), cind = document.createElement('span'), vp = document.createElement('div');
+            row.className = 'prm-chips';
+            row.setAttribute('role', 'tablist');
+            cind.className = 'prm-cind';
+            row.appendChild(cind);
+            vp.className = 'prm-ovp';
+            var chips = list.map(function (blk, i) {
+              var c = document.createElement('button');
+              c.type = 'button';
+              c.className = 'prm-chip';
+              c.setAttribute('role', 'tab');
+              c.textContent = blk.getAttribute('data-outfit');
+              c.addEventListener('click', function () { go(i); });
+              row.appendChild(c);
+              vp.appendChild(blk);
+              return c;
+            });
+            box.appendChild(row);
+            box.appendChild(vp);
+            var cur = -1, n = list.length, rafO = 0;
+            function go(i) { vp.scrollTo({ left: i * vp.clientWidth, behavior: reduce ? 'auto' : 'smooth' }); }
+            /* 스크롤 위치에 맞춰: 알약 위치·폭, 칸 높이, 옆 칸 흐려짐 — 손가락 따라 그대로 */
+            function paintO() {
+              var w = vp.clientWidth || 1;
+              var f = Math.max(0, Math.min(n - 1, vp.scrollLeft / w));
+              var a = Math.floor(f), b = Math.min(a + 1, n - 1), k = f - a;
+              var x = chips[a].offsetLeft + (chips[b].offsetLeft - chips[a].offsetLeft) * k;
+              var cw = chips[a].offsetWidth + (chips[b].offsetWidth - chips[a].offsetWidth) * k;
+              cind.style.width = cw + 'px';
+              cind.style.transform = 'translateX(' + x + 'px)';
+              var h = list[a].offsetHeight + (list[b].offsetHeight - list[a].offsetHeight) * k;
+              vp.style.height = (h + 4) + 'px';
+              if (!reduce) list.forEach(function (blk, j) {
+                var d = Math.min(1, Math.abs(f - j));
+                blk.style.opacity = d < .001 ? '' : String(1 - d * .65);
+                blk.style.filter = d < .001 ? '' : 'blur(' + (d * 2.5).toFixed(2) + 'px)';
+              });
+              var now = Math.round(f);
+              if (now !== cur) {
+                cur = now;
+                list.forEach(function (blk, j) { blk.classList.toggle('prm-cur', j === cur); blk.tabIndex = j === cur ? 0 : -1; });
+                chips.forEach(function (c, j) { c.setAttribute('aria-selected', j === cur ? 'true' : 'false'); });
+              }
+            }
+            vp.addEventListener('scroll', function () { if (!rafO) rafO = requestAnimationFrame(function () { rafO = 0; paintO(); }); }, { passive: true });
+            fitters.push(paintO);
+            if (window.ResizeObserver) new ResizeObserver(paintO).observe(vp);
+            paintO();
+          });
+
+          /* 전체 복사 = 같은 버전 안(없으면 카드 전체)의 외형 (+ 타투) + 지금 보이는 기본 의상 */
+          ch.querySelectorAll('.prm-all').forEach(function (all) {
+            var scope = all.closest('.prm-ver') || card;
+            var ver = scope.getAttribute('data-ver');
+            all.innerHTML = ICONS + '<span class="prm-sw"><span>전체 복사</span><span>복사됐어요</span></span>';
+            all.addEventListener('click', function () {
+              var parts = [], outfit = '';
+              scope.querySelectorAll('.prm-blk[data-all]').forEach(function (blk) {
+                var many = blk.hasAttribute('data-outfit') && blk.closest('.prm-ovp');
+                if (many && !blk.classList.contains('prm-cur')) return;
+                if (many) outfit = blk.getAttribute('data-outfit');
+                var s = clean(blk.querySelector('.prm-txt').textContent).replace(/,\s*$/, '');
+                if (s) parts.push(s);
+              });
+              flash(all, name + (ver ? ' ' + ver : '') + (outfit ? ' ' + outfit : '') + ' 전체 복사됐어요', parts.join(JOIN));
+            });
+          });
+        });
+
+        fitAll(); fit();
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fitAll(); fit(); });
+        var lastW = 0;
+        if (window.ResizeObserver) new ResizeObserver(function () { if (track.clientWidth !== lastW) { lastW = track.clientWidth; fitAll(); fit(); } }).observe(track);
+      });
+    })();
+  </script>
+</div>
+</main>
+<script>
+  /* 블록이 알려 주는 만큼(0~1) 붉은 무대 배경을 겹침 — 손가락 따라 그대로 */
+  (function () {
+    var stage = document.querySelector('.bg-stage');
+    document.addEventListener('prm:theme', function (e) {
+      var d = Math.max(0, Math.min(1, e.detail.dark));
+      stage.style.opacity = d.toFixed(3);
+      document.documentElement.style.backgroundColor = d > .5 ? '#0b0606' : '';
+    });
+  })();
+</script>
+</body>
+</html>
