@@ -653,7 +653,7 @@ export function init() {
         const box = document.createElement('div');
         box.id = 'mj-status';
         box.className = 'mj-status';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re1" title="Status"></iframe>';
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re2" title="Status"></iframe>';
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)
@@ -1011,7 +1011,8 @@ export function init() {
         pickEl.dataset.for = title || '';
         if (anchor.closest('.mj-win-food, .mj-win-state, .mj-win-sion, .mj-win-bang')) pickEl.classList.add('dark');   // 블랙·핑크 창에서는 어둡게
         pickEl.innerHTML = `<div class="mj-pick">${title ? `<div class="mj-pick-title">${title}</div>` : ''}${items.map((it, i) => it.react != null
-            ? `<div class="mj-react" data-i="${i}">${REACTS.map(e => `<button type="button" data-e="${e}" aria-pressed="${e === it.react}" aria-label="${e}">${e}</button>`).join('')}</div>`
+            ? `<div class="mj-react" data-i="${i}">${REACTS.concat(it.react && !REACTS.includes(it.react) ? [it.react] : []).map(e => `<button type="button" data-e="${esc(e)}" aria-pressed="${e === it.react}" aria-label="${esc(e)}">${emoImg(e)}</button>`).join('')}<button type="button" class="mj-re-plus" data-eplus aria-label="내 이모티콘으로"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
+               <form class="mj-re-own" data-i="${i}" hidden><input type="text" enterkeyhint="done" autocomplete="off" aria-label="이모티콘" placeholder="🙂 키보드에서 이모티콘 골라요"><button type="submit">달기</button></form>`
             : `<button class="${it.small ? 'small' : ''}" data-i="${i}">${it.icon ? `<span class="mj-ico">${it.icon}</span>` : ''}<span>${it.label}</span></button>`).join('')}</div>`;
         root.appendChild(pickEl);
         const box = pickEl.querySelector('.mj-pick'), a = anchor.getBoundingClientRect(), r = { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
@@ -1023,7 +1024,16 @@ export function init() {
         left = Math.max(6, Math.min(left, r.width - bw - 6));
         top = Math.max(6, Math.min(top, r.height - bh - 6));
         box.style.left = left + 'px'; box.style.top = top + 'px';
+        // + : 내 폰 키보드 이모티콘으로 (첫 글자 하나만 · 이모티콘을 누르면 바로 달림)
+        const own = pickEl.querySelector('.mj-re-own');
+        if (own) {
+            const go = v => { v = firstEmo(v); if (!v) return; const it = items[Number(own.dataset.i)]; closePick(); it.run(v); };
+            own.addEventListener('submit', e => { e.preventDefault(); go(own.querySelector('input').value); });
+            own.addEventListener('input', e => { if (!e.isComposing && /\p{Extended_Pictographic}/u.test(firstEmo(e.target.value))) go(e.target.value); });
+        }
         pickEl.addEventListener('click', e => {
+            if (e.target.closest('[data-eplus]')) { own.hidden = false; pickEl.querySelector('.mj-react').hidden = true; own.querySelector('input').focus(); return; }
+            if (e.target.closest('.mj-re-own')) return;
             const btn = e.target.closest('[data-i]'), emo = e.target.closest('[data-e]');
             if (btn && btn.classList.contains('mj-react') && !emo) return;   // 이모티콘 사이 빈칸
             closePick();
@@ -2261,6 +2271,12 @@ export function init() {
        민정 반응 = fav(❤️, 예전 하트 그대로) 또는 rm · 시온 반응 = rs (시온 AI가 가끔 민정 말에) */
     const REACTS = ['❤️', '👍', '😆', '😮', '😢', '🥺'];
     const myReact = r => (r && (r.rm || (r.fav ? '❤️' : ''))) || '';
+    // 이모티콘은 어느 기기에서든 아이폰(애플) 그림으로 · 못 불러오면 그 기기 글자 이모티콘
+    const EMO_CDN = 'https://cdn.jsdelivr.net/npm/emoji-datasource-apple@15.1.2/img/apple/64/';
+    const emoCode = (e, fe) => [...e].map(c => c.codePointAt(0).toString(16)).filter(h => fe || h !== 'fe0f').join('-');
+    const emoImg = e => `<img class="emo" src="${EMO_CDN + emoCode(e, true)}.png" data-n="${EMO_CDN + emoCode(e, false)}.png" alt="${esc(e)}" draggable="false" onerror="var n=this.dataset.n;if(n&&n!==this.src){this.dataset.n='';this.src=n}else this.replaceWith(this.alt)">`;
+    // 내 폰 이모티콘(키보드)으로 고른 것: 첫 글자 하나 (합친 이모티콘도 한 글자로)
+    const firstEmo = t => { t = String(t || '').trim(); if (!t) return ''; try { return [...new Intl.Segmenter('ko', { granularity: 'grapheme' }).segment(t)][0].segment; } catch (e) { return [...t][0]; } };
     function setReact(x, e) {   // 같은 걸 다시 누르면 빼기
         const cur = myReact(x);
         delete x.rm; delete x.fav;
@@ -2271,7 +2287,7 @@ export function init() {
         const m = myReact(r), s = r.rs || '';
         if (!m && !s) return '';
         const who = [m && '나 ' + m, s && contact() + ' ' + s].filter(Boolean).join(' · ');
-        return `<i class="mj-re" title="${esc(who)}" aria-label="${esc(who)}">${m && s && m === s ? `${m}<small>2</small>` : esc(s) + esc(m)}</i>`;
+        return `<i class="mj-re" title="${esc(who)}" aria-label="${esc(who)}">${m && s && m === s ? `${emoImg(m)}<small>2</small>` : (s ? emoImg(s) : '') + (m ? emoImg(m) : '')}</i>`;
     }
     // 새벽 5시 전은 아직 '어제' 밤 (스크립트와 같은 규칙)
     const sionLetterDay = () => keyOf(new Date(Date.now() - 5 * 3600000));

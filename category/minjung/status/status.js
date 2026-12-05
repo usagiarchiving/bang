@@ -1671,12 +1671,18 @@
   let talkQ = null, talkFav = false;   // 검색어 (null = 검색 안 함) · 하트 모아 보기
   // 공감(반응) 이모티콘: 메시지와 같은 목록 · 민정 = fav(❤️) 또는 rm · 시온 = rs (시온 AI가 가끔 민정 말에)
   const REACTS = ['❤️', '👍', '😆', '😮', '😢', '🥺'];
+  // 이모티콘은 어느 기기에서든 아이폰(애플) 그림으로 · 못 불러오면 그 기기 글자 이모티콘
+  const EMO_CDN = 'https://cdn.jsdelivr.net/npm/emoji-datasource-apple@15.1.2/img/apple/64/';
+  const emoCode = (e, fe) => [...e].map(c => c.codePointAt(0).toString(16)).filter(h => fe || h !== 'fe0f').join('-');
+  const emoImg = e => `<img class="emo" src="${EMO_CDN + emoCode(e, true)}.png" data-n="${EMO_CDN + emoCode(e, false)}.png" alt="${esc(e)}" draggable="false" onerror="var n=this.dataset.n;if(n&&n!==this.src){this.dataset.n='';this.src=n}else this.replaceWith(this.alt)">`;
+  // 내 폰 이모티콘(키보드)으로 고른 것: 첫 글자 하나 (가족·피부색 같은 합친 이모티콘도 한 글자로)
+  const firstEmo = t => { t = String(t || '').trim(); if (!t) return ''; try { return [...new Intl.Segmenter('ko', { granularity: 'grapheme' }).segment(t)][0].segment; } catch (er) { return [...t][0]; } };
   const myReact = r => (r && (r.rm || (r.fav ? '❤️' : ''))) || '';
   function reactPill(r, sname) {
     const m = myReact(r), s2 = r.rs || '';
     if (!m && !s2) return '';
     const who = [m && '나 ' + m, s2 && sname + ' ' + s2].filter(Boolean).join(' · ');
-    return `<i class="st-re" title="${esc(who)}" aria-label="${esc(who)}">${m && s2 && m === s2 ? `${m}<small>2</small>` : esc(s2) + esc(m)}</i>`;
+    return `<i class="st-re" title="${esc(who)}" aria-label="${esc(who)}">${m && s2 && m === s2 ? `${emoImg(m)}<small>2</small>` : (s2 ? emoImg(s2) : '') + (m ? emoImg(m) : '')}</i>`;
   }
   // 채팅방 설정 (Status 설정 cfg.talk): 글꼴 · 글씨 크기 · 프사 · 행동 줄 보이기
   const TALK_DEF = { font: 'pretendard', size: 'm', pic: true, name: true, act: true };
@@ -1807,8 +1813,8 @@
     let lastDay = '', prev = '';   // prev: 바로 앞 말풍선 보낸 사람 (같은 사람이 이어 말하면 02 말풍선)
     const av = avatarHtml(), sname = P && P.sionProfile ? P.sionProfile.get().name : n.si;
     const items = rows.map(r => {
-      const d = new Date(r.at), day = `${d.getMonth() + 1}월 ${d.getDate()}일`;
-      const sep = day !== lastDay ? `<p class="st-talk-day">${day}</p>` : '';
+      const d = new Date(r.at), day = `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`;   // 카톡처럼: 2026년 12월 6일 일요일 >
+      const sep = day !== lastDay ? `<p class="st-talk-day">${day}<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></p>` : '';
       if (sep) prev = '';
       lastDay = day;
       const me = r.from === 'me', who = me ? 'mj' : 'si';
@@ -1941,13 +1947,23 @@
     pickEl.className = 'st-pick-bg';
     const btns = items.map(([l], i) => `<button type="button" data-i="${i}">${l}</button>`).join('');
     pickEl.innerHTML = cur == null ? `<div class="st-pick">${btns}</div>`
-      : `<div class="st-pick re"><div class="st-re-bar">${REACTS.map(e => `<button type="button" data-e="${e}" aria-pressed="${e === cur}" aria-label="${e}">${e}</button>`).join('')}</div><div class="st-re-acts">${btns}</div></div>`;
+      : `<div class="st-pick re"><div class="st-re-bar">${REACTS.concat(cur && !REACTS.includes(cur) ? [cur] : []).map(e => `<button type="button" data-e="${esc(e)}" aria-pressed="${e === cur}" aria-label="${esc(e)}">${emoImg(e)}</button>`).join('')}<button type="button" class="st-re-plus" data-eplus aria-label="내 이모티콘으로"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
+        <form class="st-re-own" hidden><input type="text" inputmode="text" enterkeyhint="done" autocomplete="off" aria-label="이모티콘" placeholder="🙂 키보드에서 이모티콘 골라요"><button type="submit">달기</button></form><div class="st-re-acts">${btns}</div></div>`;
     document.body.appendChild(pickEl);
     talkPickFont(pickEl.querySelector('.st-pick'));
     const box = pickEl.querySelector('.st-pick'), a = el.getBoundingClientRect(), bw = box.offsetWidth, bh = box.offsetHeight;
     box.style.left = Math.max(8, Math.min(innerWidth - bw - 8, (el.classList.contains('mj') ? a.right - bw : a.left))) + 'px';
     box.style.top = (a.top - bh - 6 > 8 ? a.top - bh - 6 : Math.min(innerHeight - bh - 8, a.bottom + 6)) + 'px';
+    const own = pickEl.querySelector('.st-re-own');
+    if (own) own.addEventListener('submit', e => { e.preventDefault(); const v = firstEmo(own.querySelector('input').value); closePick(); if (v) react(v); });
+    if (own) own.addEventListener('input', e => { const v = firstEmo(e.target.value); if (!e.isComposing && /\p{Extended_Pictographic}/u.test(v)) { closePick(); react(v); } });   // 이모티콘을 누르면 바로 달림
     pickEl.addEventListener('click', e => {
+      if (e.target.closest('[data-eplus]')) {   // + : 내 폰 키보드 이모티콘으로 (첫 글자 하나만 달림)
+        own.hidden = false; pickEl.querySelector('.st-re-bar').hidden = true;
+        const inp = own.querySelector('input'); inp.focus();
+        return;
+      }
+      if (e.target.closest('.st-re-own')) return;
       const em = e.target.closest('[data-e]'), b = e.target.closest('[data-i]');
       if (!em && !b && e.target.closest('.st-pick')) return;   // 메뉴 안 빈칸
       closePick(); if (em) react(em.dataset.e); else if (b) items[+b.dataset.i][1]();

@@ -1173,3 +1173,15 @@ html.mj-status-open, html.mj-status-open body { overflow: hidden; }
 /* 테마 입력창: 카톡 테마의 입력창 배경·글자색 그대로 */
 .mj-win-sion.kk-themed .kk-bar { background: var(--kk-input, #fff) !important; }
 .mj-win-sion.kk-themed .kk-bar .sn-field textarea { color: var(--kk-input-fg, #3a3235); }
+
+/* 이모티콘: 어느 기기에서든 애플 그림 */
+img.emo { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -0.2em; object-fit: contain; -webkit-user-drag: none; user-select: none; pointer-events: none; }
+.mj-re img.emo { width: 15px; height: 15px; vertical-align: 0; }
+.mj-re { gap: 2px; padding: 0 7px; }
+.mj-pick .mj-react button img.emo { width: 26px; height: 26px; }
+.mj-pick .mj-react .mj-re-plus { color: var(--mj-sub); }
+.mj-react[hidden], .mj-re-own[hidden] { display: none; }
+/* + : 내 폰 키보드 이모티콘 */
+.mj-re-own { display: flex; gap: 6px; padding: 2px 2px 6px; margin-bottom: 3px; border-bottom: 1px dotted var(--mj-line); }
+.mj-re-own input { flex: 1; min-width: 190px; height: 38px; padding: 0 12px; border: 1px solid var(--mj-line); border-radius: 19px; background: #fff; color: #3a3235; font: 16px/1 -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif; outline: none; }
+.mj-pick .mj-re-own button { flex: none; justify-content: center; height: 38px; padding: 0 14px; border-radius: 19px; background: var(--mj-on); }
