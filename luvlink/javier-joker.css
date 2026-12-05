@@ -79,7 +79,7 @@ body {
 
 /* ② 프로필 — APOGEE 신상 파일
    세로 자리(위에서부터 px): 줄무늬 0–14 · 머리말 14–95 · 사진 96–346
-   · 이름 252 · 금 막대 356 · THE JOKER PICK 372 · 소개글 404~ */
+   · 이름 260 · 금 막대 350 · THE JOKER PICK 363 · 소개글 392~ */
 #profile { position: relative; }
 #profile .pcard {
   position: relative !important; isolation: isolate; overflow: hidden;
@@ -99,7 +99,7 @@ body {
 #profile .pcard .p-glass, #profile .pcard:not(.p-glass) > :not(.pcover) {
   display: block !important; padding: 0 !important; text-align: left !important;
 }
-#profile .pcard { padding: 398px 21px 22px !important; }
+#profile .pcard { padding: 392px 21px 22px !important; }
 
 /* 머리말: ◆ APOGEE INTERNAL // DOSSIER ACCESS GRANTED / FILE 005 */
 #profile .pcard::before {
@@ -174,7 +174,7 @@ body {
 /* 이름: 첫 단어 = 흰 글씨 + 금 · 회색 그림자 / 둘째 단어 = 흰 테두리 */
 #page #profile .pname {
   display: block !important; position: absolute !important; z-index: 2;
-  top: 252px !important; left: 21px !important; margin: 0 !important; padding: 0 !important;
+  top: 260px !important; left: 21px !important; margin: 0 !important; padding: 0 !important;
   right: calc(21px + (100% - 42px) * .1525) !important;   /* 가로로 1.18배 늘리는 만큼 줄여 둠 */
   font: 400 40px/36px var(--jk-num) !important; text-transform: uppercase;
   letter-spacing: .01em !important; word-spacing: 100vw;
@@ -217,7 +217,8 @@ body {
 #profile .pbio::before {
   content: "THE JOKER PICK";
   position: absolute; top: 13px; left: 1px; pointer-events: none;
-  font: 700 14px/20px "Anton", "Oswald", "HelveticaNeue-CondensedBlack", Impact, sans-serif; letter-spacing: .32em; white-space: nowrap;
+  font: 600 14px/20px "Anton", "Oswald", "HelveticaNeue-CondensedBlack", Impact, sans-serif; font-synthesis: none;  /* 억지 굵게 안 함 */
+  letter-spacing: .32em; white-space: nowrap;
   color: var(--jk-tape); -webkit-text-fill-color: var(--jk-tape); text-shadow: 0 0 10px rgba(205,176,78,.5);
 }
 /* 이 디자인에 없는 칸은 숨김 (쓰고 싶으면 해당 이름을 지워 주세요) */
@@ -429,7 +430,7 @@ body {
 }
 @media (max-width: 380px) {
   #stage:not(.vertical):not(.pagerdev) { --card-w: 190px; --card-h: 297px; }
-  #page #profile .pname { font-size: 37px !important; line-height: 34px !important; top: 255px !important; }
+  #page #profile .pname { font-size: 37px !important; line-height: 34px !important; top: 264px !important; }
   #page #profile .pname::after { top: 101px; }
 }
 /* 움직임 줄이기: 옆으로 미끄러짐 · 기울기는 없애고 막이 걷히는 것만 남김 */
