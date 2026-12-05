@@ -284,10 +284,12 @@
     const desk = mode === 'home' && inSi && inMj && sessAct() === '공부' ? 'desk' : '';   // 공부 → 공부 자리
     const sioC = ai().sion || {}, siCook = mode === 'home' && inSi && !sessAct() && fresh(sioC.at, 1.5) && COOK_RE.test(sioC.act || '');
     // 밥 먹기: 같이 하기 '식사' · 하는 일에 식사 · 방금(40분 안) 남긴 식사 기록 · 시온이 밥 먹는 중 → 둘이 식탁에서 (요리 중이면 요리가 먼저)
-    const eatTxt = /식사|밥 ?먹|먹는 ?중|먹어|점심 ?먹|저녁 ?먹|아침 ?먹|야식|간식|디저트|냠/;
+    const eatTxt = /식사|밥 ?먹|먹는 ?중|먹어|먹기|챙겨 ?먹|점심 ?먹|저녁 ?먹|아침 ?먹|야식|간식|디저트|냠/;
     // '그만'(cfg.eatStop)을 누른 뒤에 새로 생긴 것만 (같이 하기 '식사'는 끝내기 전까지)
     const after = t => !cfg.eatStop || (t && t > cfg.eatStop), meAt = (ai().me || {}).at;
-    const recentMeal = (ai().talk || []).some(r => r.from === 'me' && r.src === 'record' && /^🍽️/.test(r.text || '') && Date.now() - Date.parse(r.at) < 40 * 60000 && after(r.at));
+    // 식사 기록: 김민정 식사(🍽️) · 마이홈 요리 메뉴(🍳 점심 김치찌개 → 김민정 식사에도 들어감) · 마이홈 식탁(🍚 밥 챙겨 먹기)
+    const mealRow = r => (r.src === 'record' && /^🍽️/.test(r.text || '')) || (r.src === 'myhome' && /^(🍳|🍚)/.test(r.text || ''));
+    const recentMeal = (ai().talk || []).some(r => r.from === 'me' && mealRow(r) && Date.now() - Date.parse(r.at) < 40 * 60000 && after(r.at));
     const mjEat = sessAct() === '식사' || ((my.acts.includes('식사') || eatTxt.test((my.memo || '') + ' ' + (my.etc || ''))) && after(meAt)) || recentMeal;
     const siEat = fresh(sioC.at, 1.5) && eatTxt.test(sioC.act || '') && !COOK_RE.test(sioC.act || '') && after(sioC.at);
     const eat = mode === 'home' && inSi && inMj && sessAct() !== '요리' && !siCook && (mjEat || siEat);
