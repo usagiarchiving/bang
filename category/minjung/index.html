@@ -1,5 +1,5 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="category/minjung/minjung.css?v=67">
+<link rel="stylesheet" href="category/minjung/minjung.css?v=68">
 
 <div class="mj-root mj-booting" id="mj-root">
     <div class="mj-desk">
@@ -22,6 +22,8 @@
                 <button class="mj-quest" id="mj-quest" title="Quest"></button>
                 <!-- 퀘스트 아래: 내 여보♡ (하시온 메시지·편지) -->
                 <button class="mj-sion" id="mj-sion" title="내 여보♡"></button>
+                <!-- 하트 아래: 시온이랑 대화 (Status 대화창 바로) -->
+                <button class="mj-sion mj-talk" id="mj-talk" title="대화" aria-label="시온이랑 대화">/ᐠ - ˕ -マ Ⳋ</button>
                 <button class="mj-hp" id="mj-hp" title="HP"></button>
                 <!-- 하트 아래: 오늘의 알림 (날씨·운세·일정) -->
                 <button class="mj-noti" id="mj-noti" title="알림" style="display:none"></button>
@@ -44,6 +46,6 @@
 
 <!-- 모듈은 브라우저가 한 번만 실행하므로, 들어올 때마다 init()을 불러 새로 그림 -->
 <script type="module">
-    import { init } from './category/minjung/minjung.js?v=98';
+    import { init } from './category/minjung/minjung.js?v=99';
     init();
 </script>

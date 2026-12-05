@@ -2134,15 +2134,18 @@
     if (bar) requestAnimationFrame(() => { bar.style.width = '30%'; });
     return () => { clearInterval(iv); if (bar) bar.style.width = '100%'; setTimeout(() => { if (window.HOME_BOOT_DONE) window.HOME_BOOT_DONE(); }, 260); };
   }
+  // 메시지 메뉴 · 김민정 화면 고양이 버튼으로 들어오면 바로 대화창 (#talk)
+  const TALK_FIRST = /talk/.test(location.hash);
+  window.__openTalk = () => { if (openSheet !== 'talk') showSheet('talk'); };
   function start() {
     // 오래간만이면(시온 상태 1시간 넘음) 시온 첫 대사가 나올 때까지 로딩 화면 → 배경 + 새 대사 한 번에 (대사 두 번 안 뜨게)
     const sio0 = ai().sion || {}, s0 = situation();
-    const needAI = !!(s0.inSi && P && P.ai && P.ai.hasToken() && !(sio0.at && Date.now() - Date.parse(sio0.at) < 3600000));
+    const needAI = !TALK_FIRST && !!(s0.inSi && P && P.ai && P.ai.hasToken() && !(sio0.at && Date.now() - Date.parse(sio0.at) < 3600000));   // 대화로 바로 왔으면 시온 첫 대사 안 기다림
     window.__bootWait = needAI;
     const done = bootScreen();
     if (!cfg.seen || Date.now() - Date.parse(cfg.seen) > 30 * 60000) setCfg({ seen: new Date().toISOString() }, 'Status: 들어옴');
     apply(true);
-    if (!needAI) { setTimeout(done, 1500); say(...openLine(situation(), true)); }      // 들어오자마자: 시간대 대사 → 최근 시온 대사 → 기본
+    if (!needAI) { setTimeout(done, TALK_FIRST ? 300 : 1500); say(...openLine(situation(), true)); if (TALK_FIRST) setTimeout(window.__openTalk, 50); }      // 들어오자마자: 시간대 대사 → 최근 시온 대사 → 기본
     else {
       let fin = false; const finish = () => { if (fin) return; fin = true; window.__bootWait = false; done(); };
       setTimeout(() => { if (!fin) { say(...openLine(situation(), true)); finish(); } }, 150000);   // 너무 오래 걸리면 그냥 들어감
@@ -2155,7 +2158,7 @@
     Promise.all([loadWeather(), loadCal()]).then(() => {
       apply();
       const s = situation(), sio = ai().sion || {};
-      if (!needAI && s.inSi && P && P.ai && P.ai.hasToken() && !(sio.at && Date.now() - Date.parse(sio.at) < 3600000)) askSion('시온 상태');
+      if (!needAI && !TALK_FIRST && s.inSi && P && P.ai && P.ai.hasToken() && !(sio.at && Date.now() - Date.parse(sio.at) < 3600000)) askSion('시온 상태');
     });
     idleT = setTimeout(idleLoop, 20000);
     if (ABSENT) setTimeout(() => react(SI, '한숨'), 1900);

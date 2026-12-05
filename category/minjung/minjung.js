@@ -650,12 +650,13 @@ export function init() {
         if (want) { vp.dataset.prev = base; if (!/viewport-fit/.test(vp.content)) vp.content = base + ', viewport-fit=cover'; }
         else if (vp.dataset.prev) { vp.content = vp.dataset.prev; delete vp.dataset.prev; }
     }
-    function openStatus() {
-        if (document.getElementById('mj-status')) return;
+    function openStatus(talk) {
+        const open = document.getElementById('mj-status');
+        if (open) { if (talk) try { open.querySelector('iframe').contentWindow.__openTalk(); } catch (e) {} return; }
         const box = document.createElement('div');
         box.id = 'mj-status';
         box.className = 'mj-status';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re8" title="Status"></iframe>';
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re9' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)
@@ -866,6 +867,7 @@ export function init() {
     $('mj-hp').addEventListener('click', () => openWin('hp'));
     $('mj-quest').addEventListener('click', () => openWin('quest'));
     $('mj-sion').addEventListener('click', () => openSion('Message'));
+    $('mj-talk').addEventListener('click', () => { if (!edit) openStatus(true); });   // 고양이 = 시온이랑 대화 (Status 대화창 바로)
     $('mj-home').addEventListener('click', () => { if (!edit) openStatus(); });
     $('mj-noti').addEventListener('click', e => { e.stopPropagation(); if (root.querySelector('.mj-noti-panel')) notiClose(); else notiOpen(); });
 
@@ -1298,7 +1300,8 @@ export function init() {
                         { icon: SN_SVG.heart(!st.favs), label: st.favs ? '하트 모아 보기 닫기' : '하트 모아 보기', run: () => { st.favs = !st.favs; st.searching = false; st.q = ''; st.stick = true; fresh(); } },
                         { icon: SN_SVG.bell(sion.push === true), label: sion.push === true ? '알림 끄기' : '알림 켜기', run: sionPushToggle },
                         { icon: KK.menu, label: '채팅방 설정 · 테마', run: () => { st.view = 'kset'; fresh(); } },
-                        { label: st.msel ? '삭제 그만' : '메시지 삭제', run: () => { st.msel = st.msel ? null : new Set(); st.searching = false; st.favs = false; fresh(); } }
+                        { label: st.msel ? '삭제 그만' : '메시지 삭제', run: () => { st.msel = st.msel ? null : new Set(); st.searching = false; st.favs = false; fresh(); } },
+                        { label: '/ᐠ - ˕ -マ 대화로 가기', run: () => openStatus(true) }
                     ]); break;
                 case 'sn-msel-x': st.msel = null; fresh(); break;
                 case 'sn-msel-all': { const ids = (sion.data.chat || []).map(r => r.id); st.msel = st.msel.size === ids.length ? new Set() : new Set(ids); fresh(); break; }
