@@ -602,7 +602,7 @@ ${logText(list)}`;
         if (res.status === 400 && /API key/i.test(msg)) msg = 'API 키가 맞지 않아요. 모델 설정에서 확인해 주세요.';
         if (/are blocked/i.test(msg) && /Requests to this API/i.test(msg)) msg = '이 키는 지금 연결 방식으로는 막혀 있어요. 키는 그대로 두고, 모델설정 → 연결 방식을 바꿔 보세요.\n' + msg;
         else if (/referer/i.test(msg) && /blocked/i.test(msg)) msg = '이 API 키에 웹사이트 제한이 걸려 있어요. 키 설정의 웹사이트 제한에 usagiarchiving.github.io/* 를 넣거나 제한을 없애 주세요.\n' + msg;
-        if (res.status === 404) msg = '모델 이름을 찾을 수 없어요 (' + S.model.id + '). 모델 설정에서 바꿔 주세요.\n' + msg;
+        if (res.status === 404) msg = (S.model.api === 'vertex' ? 'Agent Platform(프로젝트 ' + (S.model.project || '?') + ', 글로벌)에서 이 모델을 못 찾았어요 (' + S.model.id + '). 모델설정에서 다른 모델(예: Gemini 2.5 Pro)로 바꿔 보세요.\n' : '모델 이름을 찾을 수 없어요 (' + S.model.id + '). 모델 설정에서 바꿔 주세요.\n') + msg;
         if (res.status === 429) msg = '한도를 넘었어요. 잠시 뒤에 다시 하거나 다른 모델·키를 써 주세요.\n' + msg;
         return new Error(msg);
     }
@@ -617,18 +617,33 @@ ${logText(list)}`;
     // 스트리밍: 글자가 오는 대로 onText(지금까지 전부)
     // 키가 Gemini API에 막혀 있으면(다른 곳과 같이 쓰는 Agent Platform 키) 알아서 Agent Platform으로 보내고 기억함
     async function call(method, body, signal, key) {
-        const go = api => {
-            const v = api === 'vertex', sse = method === 'streamGenerateContent';
-            const url = (v ? VERTEX : API) + encodeURIComponent(S.model.id) + ':' + method + (sse ? '?alt=sse' : '');
-            return fetch(url, { method: 'POST', signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body) });
-        };
-        const res = await go(S.model.api);
-        if (res.ok || S.model.api === 'vertex' || res.status !== 403) return res;
-        let msg = ''; try { msg = await res.clone().text(); } catch (e) {}
-        if (!/Requests to this API[\s\S]*are blocked|API_KEY_SERVICE_BLOCKED/i.test(msg)) return res;
-        const r2 = await go('vertex');
-        if (r2.ok) { S.model.api = 'vertex'; touch(null); toast('이 키는 Agent Platform으로 연결했어요'); return r2; }
-        return r2;
+        const sse = method === 'streamGenerateContent', mid = encodeURIComponent(S.model.id) + ':' + method + (sse ? '?alt=sse' : '');
+        const send = url => fetch(url, { method: 'POST', signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body) });
+        const textOf = async r => { try { return await r.clone().text(); } catch (e) { return ''; } };
+        // Agent Platform: 프로젝트를 알면 글로벌 위치로 (최신 모델은 글로벌에만 있는 경우가 많음)
+        async function vertex() {
+            const proj = S.model.project, ver = S.model.vver || 'v1';
+            let r = await send(proj ? `https://aiplatform.googleapis.com/${ver}/projects/${proj}/locations/global/publishers/google/models/${mid}` : VERTEX + mid);
+            if (r.status !== 404) return r;
+            const m = (await textOf(r)).match(/projects\/([\w-]+)\/locations\//);
+            if (!proj && m) {   // 오류에 적힌 프로젝트 번호로 글로벌에서 다시
+                S.model.project = m[1]; touch(null);
+                r = await send(`https://aiplatform.googleapis.com/v1/projects/${m[1]}/locations/global/publishers/google/models/${mid}`);
+                if (r.status !== 404) return r;
+            }
+            if (S.model.project && ver === 'v1') {   // 미리보기 모델은 v1beta1에만 있을 때가 있음
+                const r2 = await send(`https://aiplatform.googleapis.com/v1beta1/projects/${S.model.project}/locations/global/publishers/google/models/${mid}`);
+                if (r2.ok) { S.model.vver = 'v1beta1'; touch(null); }
+                if (r2.status !== 404) return r2;
+            }
+            return r;
+        }
+        if (S.model.api === 'vertex') return vertex();
+        const res = await send(API + mid);
+        if (res.ok || res.status !== 403) return res;
+        if (!/Requests to this API[\s\S]*are blocked|API_KEY_SERVICE_BLOCKED/i.test(await textOf(res))) return res;
+        S.model.api = 'vertex'; touch(null); toast('이 키는 Agent Platform으로 연결했어요');
+        return vertex();
     }
     async function stream(body, signal, onText) {
         const key = getKey();
@@ -1217,9 +1232,9 @@ ${logText(list)}`;
         if (t.id === 'jv-model') {
             if (t.value === '__custom') {
                 const v = await ask('모델 이름 (API에 보내는 id)\n예) gemini-2.5-pro', '저장', { input: S.model.id });
-                if (v) S.model.id = v;
+                if (v) { S.model.id = v; S.model.vver = ''; }
                 drawPanel();
-            } else S.model.id = t.value;
+            } else { S.model.id = t.value; S.model.vver = ''; }
             touch(null); toast('모델: ' + S.model.id);
         }
         if (t.id === 'jv-key') toast(t.value.trim() ? 'API 키를 이 기기에 저장했어요' : 'API 키를 지웠어요');
