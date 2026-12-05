@@ -776,15 +776,67 @@ body.st-clean .st-view { opacity: 0; pointer-events: none; transition: opacity .
 body.loading .st-deskview, .home-mode.sheet-open .st-deskview { visibility: hidden; }
 body.st-clean .st-deskview { opacity: .35; }
 
-/* 같이 하기 진행 막대 (위 가운데, 작게) */
+/* 같이 하기 진행 막대 (위 가운데, 작게) — 식사 막대도 같은 기본 모양 */
 .st-sess { position: fixed; z-index: 11; left: 50%; transform: translateX(-50%); top: calc(12px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 12px; border-radius: 16px;
   background: rgba(255, 253, 253, .9); box-shadow: 0 2px 10px rgba(60, 30, 40, .14); font-size: 12px; color: #3a2f33; white-space: nowrap; }
 .st-sess[hidden] { display: none; }
 .st-sess .n { max-width: 34vw; overflow: hidden; text-overflow: ellipsis; color: #7a6a70; }
-.st-sess .tm { font-variant-numeric: tabular-nums; font-weight: 700; }
-.st-sess.paused .tm { opacity: .45; }
 .st-sess button { height: 24px; padding: 0 10px; border: 0; border-radius: 12px; background: #f3e5ea; color: #8a4560; font: inherit; font-size: 11px; cursor: pointer; }
-.st-sess button[data-se] { background: #3a2f33; color: #fff; }
+
+/* 같이 하기 타이머: 세 가지 모양 (꾹 누르면 고르기·옮기기) */
+.st-sess[data-look] { --sp: #ed96b7; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; color: #786b73; font-family: var(--f-body); }
+.st-sess[data-look].moved { transform: none; }
+.st-sess[data-look] .ht { display: inline-block; width: 8px; height: 8px; flex: none; background: var(--sp);
+  clip-path: polygon(0 20%,20% 20%,20% 0,40% 0,40% 20%,60% 20%,60% 0,80% 0,80% 20%,100% 20%,100% 60%,80% 60%,80% 80%,60% 80%,60% 100%,40% 100%,40% 80%,20% 80%,20% 60%,0 60%); }
+.st-sess[data-look] .hd { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; }
+.st-sess[data-look] .n { max-width: 30vw; color: #786b73; font-size: 10px; letter-spacing: .04em; }
+.st-sess[data-look] .tm { font-family: 'Galmuri11', monospace; font-weight: 700; font-variant-numeric: tabular-nums; color: #6f626a; text-shadow: 0 1px #fff; }
+.st-sess[data-look] .cap { display: none; }
+.st-sess[data-look] .bt { display: flex; gap: 4px; }
+.st-sess[data-look] .bt button { display: inline-flex; align-items: center; justify-content: center; gap: 3px; height: auto; padding: 4px 6px; border-radius: 3px;
+  border: 1px solid #decbd3; background: rgba(255,255,255,.65); color: #8b7983; font-size: 10px; line-height: 1; }
+.st-sess[data-look] .bt [data-sp] { background: #f4bfd2; border-color: #edb3c9; color: #795a69; }
+.st-sess[data-look] .bt i { font-style: normal; font-size: 8px; }
+.st-sess[data-look].paused .tm { opacity: .45; }
+.st-sess[data-look].paused .ht { animation: stSessBlink 1s steps(2) infinite; }
+@keyframes stSessBlink { 50% { opacity: .2; } }
+.st-sess.edit { animation: stSessWig .35s ease-in-out infinite alternate; outline: 1.5px dashed var(--sp); outline-offset: 3px; touch-action: none; cursor: grab; }
+.st-sess.edit * { pointer-events: none; }
+@keyframes stSessWig { from { rotate: -1deg; } to { rotate: 1deg; } }
+
+/* 1. 미니 캡슐 (기본): 하트 · 이름 · 시간 · 동그란 버튼 */
+.st-sess[data-look="cap"] { gap: 6px; padding: 4px 4px 4px 10px; border-radius: 99px; background: rgba(255,250,252,.82);
+  border: 1.5px solid rgba(255,255,255,.93); box-shadow: inset 0 0 0 1px #e8d6df, 0 3px 10px rgba(130,104,121,.12); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }
+.st-sess[data-look="cap"] .tm { font-size: 12px; }
+.st-sess[data-look="cap"] .bt button { width: 22px; height: 22px; padding: 0; border-radius: 50%; }
+.st-sess[data-look="cap"] .bt span { display: none; }
+
+/* 2. 글라스 카드: 작은 반투명 카드 */
+.st-sess[data-look="glass"] { flex-direction: column; align-items: stretch; gap: 5px; width: 132px; padding: 8px 9px; border-radius: 7px; background: rgba(255,250,252,.77);
+  border: 2px solid rgba(255,255,255,.93); outline: 1px solid rgba(225,207,216,.8); box-shadow: inset 0 0 0 1px #e8d6df, 0 0 0 3px rgba(255,250,253,.33), 0 4px 14px rgba(130,104,121,.07);
+  backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }
+.st-sess[data-look="glass"].edit { outline: 1.5px dashed var(--sp); }
+.st-sess[data-look="glass"] .tm { text-align: center; font-size: 17px; }
+.st-sess[data-look="glass"] .bt button { flex: 1; }
+
+/* 3. 투명 미니멀: 배경이 비치는 글자 위주 */
+.st-sess[data-look="clear"] { flex-direction: column; align-items: stretch; gap: 3px; width: 128px; padding: 7px 8px 4px; border-radius: 0; background: rgba(255,250,252,.14);
+  box-shadow: none; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+.st-sess[data-look="clear"] .n { color: #766670; }
+.st-sess[data-look="clear"] .tm { text-align: center; font-size: 19px; text-shadow: 0 1px 3px #fff; }
+.st-sess[data-look="clear"] .cap { display: block; text-align: center; font-family: 'Galmuri9', sans-serif; font-size: 8px; letter-spacing: .16em; color: #ab919e; padding-bottom: 5px; border-bottom: 1px solid rgba(255,255,255,.74); }
+.st-sess[data-look="clear"] .bt { gap: 0; }
+.st-sess[data-look="clear"] .bt button { flex: 1; border: 0; border-radius: 0; background: transparent; color: #79616e; padding: 5px 0; text-shadow: 0 1px 2px #fff; }
+.st-sess[data-look="clear"] .bt [data-sp] { background: transparent; border: 0; border-right: 1px solid rgba(255,255,255,.6); color: #79616e; }
+
+/* 꾹 눌렀을 때 뜨는 모양 고르기 */
+.st-sess-pick { position: fixed; z-index: 12; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: calc(100vw - 12px); padding: 5px; border-radius: 6px;
+  background: #fff; box-shadow: 0 4px 16px rgba(60,30,40,.16); font-family: var(--f-body); }
+.st-sess-pick[hidden] { display: none; }
+.st-sess-pick button { height: 24px; padding: 0 8px; border: 1px solid #ecdfe4; border-radius: 3px; background: #fff; color: #786b73; font: inherit; font-size: 10px; cursor: pointer; }
+.st-sess-pick button.on { background: #efafc7; border-color: #efafc7; color: #fff; }
+.st-sess-pick [data-sdone] { background: #3a2f33; border-color: #3a2f33; color: #fff; }
+body.loading .st-sess-pick, .home-mode.sheet-open .st-sess-pick { visibility: hidden; }
 body.loading .st-sess, .home-mode.sheet-open .st-sess { visibility: hidden; }
 
 /* NOW 카드: 방 불 */

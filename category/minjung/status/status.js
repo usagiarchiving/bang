@@ -607,8 +607,70 @@
   const durTxt = ms => { const m = Math.round(ms / 60000), h = Math.floor(m / 60); return h ? `${h}시간${m % 60 ? ' ' + (m % 60) + '분' : ''}` : `${m}분`; };
   const sessBar = document.createElement('div');
   sessBar.className = 'st-sess'; sessBar.hidden = true;
-  sessBar.innerHTML = '<span class="n"></span><b class="tm"></b><button type="button" data-sp>Pause</button><button type="button" data-se>End</button>';
+  sessBar.innerHTML = '<div class="hd"><i class="ht"></i><span class="n"></span></div><b class="tm"></b><small class="cap">WITH SION</small>'
+    + '<div class="bt"><button type="button" data-sp><i>Ⅱ</i><span>잠깐</span></button><button type="button" data-se><i>■</i><span>끝</span></button></div>';
   document.body.appendChild(sessBar);
+  /* 같이 하기 타이머 모양·자리: 꾹 누르면 고르기 + 끌어서 옮기기 (settings.status.sessUi = { look, x, y }) */
+  const SESS_LOOKS = [['cap', '미니 캡슐'], ['glass', '글라스 카드'], ['clear', '투명 미니멀']];
+  const sessUi = () => Object.assign({ look: 'cap' }, cfg.sessUi || {});
+  const sessPick = document.createElement('div');
+  sessPick.className = 'st-sess-pick'; sessPick.hidden = true;
+  sessPick.innerHTML = SESS_LOOKS.map(([k, t]) => `<button type="button" data-look="${k}">${t}</button>`).join('') + '<button type="button" data-sreset>제자리</button><button type="button" data-sdone>완료</button>';
+  document.body.appendChild(sessPick);
+  function placeSess() {
+    const u = sessUi(); sessBar.dataset.look = SESS_LOOKS.some(l => l[0] === u.look) ? u.look : 'cap';
+    if (u.x == null) { sessBar.classList.remove('moved'); sessBar.style.left = sessBar.style.top = ''; }
+    else {
+      sessBar.classList.add('moved');
+      const w = sessBar.offsetWidth || 0, h = sessBar.offsetHeight || 0;
+      sessBar.style.left = Math.max(4, Math.min(innerWidth - w - 4, u.x * innerWidth - w / 2)) + 'px';
+      sessBar.style.top = Math.max(4, Math.min(innerHeight - h - 4, u.y * innerHeight)) + 'px';
+    }
+    sessPick.querySelectorAll('[data-look]').forEach(b => b.classList.toggle('on', b.dataset.look === sessBar.dataset.look));
+    if (!sessPick.hidden) { const r = sessBar.getBoundingClientRect(), pw = sessPick.offsetWidth, ph = sessPick.offsetHeight;
+      sessPick.style.left = Math.max(6, Math.min(innerWidth - pw - 6, r.left + r.width / 2 - pw / 2)) + 'px';
+      sessPick.style.top = (r.bottom + 8 + ph < innerHeight ? r.bottom + 8 : Math.max(6, r.top - ph - 8)) + 'px'; }
+  }
+  addEventListener('resize', placeSess);
+  let sessEdit = false, sessHold = 0, sessSwallow = false, sessDrag = null, sessDraft = null;
+  function sessEditOn() {
+    sessEdit = true; sessSwallow = true; sessDraft = sessUi();
+    sessBar.classList.add('edit'); sessPick.hidden = false; placeSess();
+    try { navigator.vibrate && navigator.vibrate(12); } catch (e) {}
+  }
+  function sessEditOff() {
+    sessSwallow = false; if (!sessEdit) return; sessEdit = false;
+    sessBar.classList.remove('edit'); sessPick.hidden = true;
+    const u = sessUi(); if (JSON.stringify(u) !== JSON.stringify(sessDraft)) setCfg({ sessUi: u }, 'Status: 같이 하기 타이머 모양·자리');
+  }
+  sessBar.addEventListener('contextmenu', e => e.preventDefault());
+  sessBar.addEventListener('pointerdown', e => {
+    if (sessEdit) {
+      const r = sessBar.getBoundingClientRect();
+      sessDrag = { id: e.pointerId, dx: e.clientX - (r.left + r.width / 2), dy: e.clientY - r.top };
+      try { sessBar.setPointerCapture(e.pointerId); } catch (er) {}
+      e.preventDefault(); return;
+    }
+    const x0 = e.clientX, y0 = e.clientY; clearTimeout(sessHold);
+    sessHold = setTimeout(sessEditOn, 480);
+    const mv = ev => { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) cancel(); };
+    const cancel = () => { clearTimeout(sessHold); removeEventListener('pointermove', mv); removeEventListener('pointerup', cancel); removeEventListener('pointercancel', cancel); };
+    addEventListener('pointermove', mv); addEventListener('pointerup', cancel); addEventListener('pointercancel', cancel);
+  });
+  sessBar.addEventListener('pointermove', e => {
+    if (!sessDrag || e.pointerId !== sessDrag.id) return;
+    cfg.sessUi = Object.assign(sessUi(), { x: (e.clientX - sessDrag.dx) / innerWidth, y: (e.clientY - sessDrag.dy) / innerHeight });
+    placeSess();
+  });
+  const sessDrop = () => { sessDrag = null; };
+  sessBar.addEventListener('pointerup', sessDrop); sessBar.addEventListener('pointercancel', sessDrop);
+  sessPick.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.look) { cfg.sessUi = Object.assign(sessUi(), { look: b.dataset.look }); placeSess(); requestAnimationFrame(placeSess); return; }
+    if (b.hasAttribute('data-sreset')) { const u = sessUi(); delete u.x; delete u.y; cfg.sessUi = u; placeSess(); requestAnimationFrame(placeSess); return; }
+    if (b.hasAttribute('data-sdone')) sessEditOff();
+  });
+  document.addEventListener('pointerdown', e => { if (sessEdit && !e.target.closest('.st-sess, .st-sess-pick')) sessEditOff(); }, true);
   // 밥 먹는 중 (같이 하기가 아닐 때): 위에 '🍚 식사 중 · 그만' → 누르면 그때까지의 식사 신호는 무시 (새로 먹으면 다시)
   eatBar = document.createElement('div');
   eatBar.className = 'st-sess st-eatbar'; eatBar.hidden = true;
@@ -616,12 +678,14 @@
   document.body.appendChild(eatBar);
   eatBar.addEventListener('click', e => { if (!e.target.closest('[data-eat-end]')) return; setCfg({ eatStop: new Date().toISOString() }, 'Status: 식사 그만'); apply(); });
   function drawSess() {
-    const x = cfg.session; sessBar.hidden = !x; if (!x) return;
+    const x = cfg.session, was = sessBar.hidden; sessBar.hidden = !x; if (!x) { sessEditOff(); return; }
     sessBar.querySelector('.n').textContent = x.name || (x.act === '숙면' ? '자는 중' : x.act);
     const sec = Math.floor(sessMs() / 1000), h = Math.floor(sec / 3600);
     sessBar.querySelector('.tm').textContent = (h ? h + ':' : '') + pad(Math.floor(sec / 60) % 60) + ':' + pad(sec % 60);
-    sessBar.querySelector('[data-sp]').textContent = x.paused ? 'Resume' : 'Pause';
+    const sp = sessBar.querySelector('[data-sp]'); sp.firstChild.textContent = x.paused ? '▶' : 'Ⅱ'; sp.lastChild.textContent = x.paused ? '계속' : '잠깐';
+    sessBar.querySelector('.cap').textContent = x.paused ? '잠깐 쉬는 중' : (x.act === '숙면' ? 'GOOD NIGHT' : 'WITH SION');
     sessBar.classList.toggle('paused', !!x.paused);
+    if (was || sessBar.dataset.look !== sessUi().look) placeSess();
   }
   setInterval(drawSess, 1000);
   function sessStart(act, name) {
@@ -650,6 +714,7 @@
   }
   sessBar.addEventListener('click', e => {
     const x = cfg.session; if (!x) return;
+    if (sessEdit || sessSwallow) { sessSwallow = false; e.preventDefault(); return; }
     if (e.target.closest('.n, .tm')) { openExtra('sfix', { live: true }); return; }   // 이름·시간을 누르면 시간 고치기
     if (e.target.closest('[data-se]')) { stConfirm('같이 하기를 끝낼까요?', '끝내기').then(ok => { if (ok) sessEnd(); }); return; }
     if (e.target.closest('[data-sp]')) {
