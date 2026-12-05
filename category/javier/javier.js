@@ -55,11 +55,11 @@ const OLD_RULES = `- 지문(서술)은 한국어 3인칭 소설체로 쓴다. �
 - (OOC: …) 로 적힌 내용은 장면 밖 지시사항이다. 따르되 답에 OOC를 다시 쓰지 않는다.`;
 
 const DEFAULTS = () => ({
-    v: 3, updated: '',
+    v: 4, updated: '',
     char: { name: 'Javier Espinoza', room: 'El Comodín', avatar: '', prompt: DEFAULT_CHAR, rules: DEFAULT_RULES, first: '' },
     persona: { name: 'Ines Hartmann', desc: '' },
     note: '',
-    viewer: { fs: 13, lh: 1.75, gap: 16, tr: true },
+    viewer: { fs: 13, lh: 1.75, gap: 14, tr: true },
     model: { id: 'gemini-4-argon', temp: 1, topP: 0.95, maxTok: 8192, think: '', ctx: 60, safety: true },
     replace: [],
     chats: [],
@@ -139,6 +139,10 @@ function migrate(st) {
     if (st.v < 3) {   // v3 = 기본 모델 Gemini 4 Argon
         if (st.model.id === 'gemini-2.5-pro') st.model.id = 'gemini-4-argon';
         st.v = 3;
+    }
+    if (st.v < 4) {   // v4 = 13px에 맞춘 문단 간격 14px
+        if (st.viewer.gap === 16) st.viewer.gap = 14;
+        st.v = 4;
     }
     return st;
 }
@@ -651,7 +655,9 @@ export function init() {
         drawer.innerHTML = `<nav class="jv-rail">${TABS.map(([k, l]) => `<button class="jv-tab${tab === k ? ' on' : ''}" data-tab="${k}">${l}</button>`).join('')}</nav>
             <section class="jv-panel">${tab === 'model' ? modelPanel() : tab === 'chats' ? chatsPanel() : generalPanel()}</section>`;
         syncBadge();
+        drawer.querySelectorAll('.jv-range').forEach(fillRange);
     }
+    function fillRange(r) { r.style.setProperty('--p', ((r.value - r.min) / (r.max - r.min) * 100) + '%'); }
     const head = (title, extra) => `<div class="jv-ph"><h2>${esc(title)}</h2>${extra || ''}<button class="jv-ibtn" data-x aria-label="닫기">${I.x}</button></div>`;
     const footer = () => `<div class="jv-pf"><button class="jv-newchat" data-new>${I.plusc}새 채팅방</button><span class="jv-sync"></span></div>`;
 
@@ -744,22 +750,22 @@ export function init() {
         viewer: {
             title: '뷰어 설정', html: () => { const v = S.viewer; return `
                 <div class="jv-field jv-preview" id="jv-preview">${fmt(macro('하비에르는 웃음기가 가시지 않은 검은 눈동자를 반짝이며 고개를 번쩍 들었다.\n\n{{char}} | "Okay, boss."\n(알겠어, 보스.)'))}</div>
-                <label class="jv-field"><span class="jv-label">글자 크기 <output id="o-fs">${v.fs}px</output></span><input class="jv-range" type="range" min="11" max="22" step="0.5" value="${v.fs}" data-v="fs" data-o="o-fs" data-u="px"></label>
+                <label class="jv-field"><span class="jv-label">글자 크기 <output id="o-fs">${v.fs}px</output></span><input class="jv-range" type="range" min="11" max="20" step="0.5" value="${v.fs}" data-v="fs" data-o="o-fs" data-u="px"></label>
                 <label class="jv-field"><span class="jv-label">줄 간격 <output id="o-lh">${v.lh}</output></span><input class="jv-range" type="range" min="1.4" max="2.2" step="0.05" value="${v.lh}" data-v="lh" data-o="o-lh"></label>
-                <label class="jv-field"><span class="jv-label">문단 간격 <output id="o-gap">${v.gap}px</output></span><input class="jv-range" type="range" min="6" max="36" step="1" value="${v.gap}" data-v="gap" data-o="o-gap" data-u="px"></label>
-                <div class="jv-rowbox" style="margin-top:22px"><span class="lbl" style="color:var(--jv-ink)">번역 보이기 <small style="color:var(--jv-sub);font-weight:400">( ) 줄</small></span><button class="jv-switch" role="switch" aria-checked="${v.tr}" data-tr aria-label="번역 보이기"></button></div>`; },
+                <label class="jv-field"><span class="jv-label">문단 간격 <output id="o-gap">${v.gap}px</output></span><input class="jv-range" type="range" min="4" max="28" step="1" value="${v.gap}" data-v="gap" data-o="o-gap" data-u="px"></label>
+                <div class="jv-rowbox" style="margin-top:16px"><span class="lbl" style="color:var(--jv-ink)">번역 보이기 <small style="color:var(--jv-sub);font-weight:400">( ) 줄</small></span><button class="jv-switch" role="switch" aria-checked="${v.tr}" data-tr aria-label="번역 보이기"></button></div>`; },
             save: () => {}   // 바로 반영
         },
         rules: {
             title: '출력 규칙', html: () => `
-                <label class="jv-field"><span class="jv-label">답 쓰는 형식</span><textarea class="jv-ta tall" name="rules" style="min-height:360px">${esc(S.char.rules)}</textarea>
+                <label class="jv-field"><span class="jv-label">답 쓰는 형식</span><textarea class="jv-ta tall" name="rules" style="min-height:300px">${esc(S.char.rules)}</textarea>
                 <p class="jv-help">화면은 <b>이름 | "대사"</b> 줄을 대사로, 바로 아래 <b>( )</b> 줄을 번역으로, 나머지를 지문으로 보여 줘요.</p></label>
                 <div class="jv-field"><button class="jv-btn sm" data-rules-reset>기본값으로</button></div>`,
             save: f => { S.char.rules = f.rules.value; }
         },
         replace: {
             title: '단어 대체', html: () => `
-                <p class="jv-help" style="margin:0 2px 16px">AI 답에서 왼쪽 글자를 오른쪽으로 바꿔서 보여 줘요. (원문은 그대로)</p>
+                <p class="jv-help" style="margin:0 2px 12px">AI 답에서 왼쪽 글자를 오른쪽으로 바꿔서 보여 줘요. (원문은 그대로)</p>
                 <div id="jv-pairs">${(S.replace.length ? S.replace : [{ from: '', to: '' }]).map(pairHtml).join('')}</div>
                 <div class="jv-field"><button class="jv-btn sm" data-addpair>${I.plus}추가</button></div>`,
             save: f => { S.replace = Array.from(f.querySelectorAll('.jv-pair')).map(p => ({ from: p.querySelector('[name=from]').value, to: p.querySelector('[name=to]').value })).filter(p => p.from); }
@@ -776,7 +782,7 @@ export function init() {
                     : '<div class="jv-none">메시지를 누르고 ‘북마크’를 고르면 여기에 모여요.</div>'; }
         },
         memo: {
-            title: '메모장', html: () => { const c = curChat(); return c ? `<label class="jv-field"><span class="jv-label">이 채팅방 메모 <small>AI에게는 안 보내요</small></span><textarea class="jv-ta tall" name="memo" style="min-height:400px">${esc(c.memo || '')}</textarea></label>` : '<div class="jv-none">채팅방이 없어요.</div>'; },
+            title: '메모장', html: () => { const c = curChat(); return c ? `<label class="jv-field"><span class="jv-label">이 채팅방 메모 <small>AI에게는 안 보내요</small></span><textarea class="jv-ta tall" name="memo" style="min-height:300px">${esc(c.memo || '')}</textarea></label>` : '<div class="jv-none">채팅방이 없어요.</div>'; },
             save: f => { const c = curChat(); if (c && f.memo) { c.memo = f.memo.value; return c; } }
         },
         rename: {
@@ -785,7 +791,7 @@ export function init() {
         },
         export: {
             title: '내보내기', noSave: true, html: () => `
-                <p class="jv-help" style="margin:0 2px 16px">지금 채팅방 대화를 글(.txt) 파일로 저장해요.</p>
+                <p class="jv-help" style="margin:0 2px 12px">지금 채팅방 대화를 글(.txt) 파일로 저장해요.</p>
                 <div class="jv-row-btns"><button class="jv-btn" data-copyall>${I.copy}전체 복사</button><button class="jv-btn pri" data-dl>${I.download}파일로 받기</button></div>`
         }
     };
@@ -806,6 +812,7 @@ export function init() {
             render(); closeSheet(el); toast('저장했어요');
         });
         panel.appendChild(el);
+        el.querySelectorAll('.jv-range').forEach(fillRange);
         requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
     }
     function closeSheet(el) {
@@ -929,6 +936,7 @@ export function init() {
             if (o) o.textContent = (t.dataset.pre || '') + (t.dataset.f ? val.toFixed(+t.dataset.f) : val >= 1000 ? val.toLocaleString() : val) + (t.dataset.u || '');
         }
         if (t.id === 'jv-key') setKey(t.value.trim());
+        if (t.classList.contains('jv-range')) fillRange(t);
     });
     drawer.addEventListener('change', async e => {
         const t = e.target;
