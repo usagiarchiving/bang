@@ -3,25 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>prm 미리보기</title>
+<title>프롬프트 · 미리보기</title>
 <style>
-  /* 미리보기용 배경 (블록 자체에는 포함되지 않음) */
-  body { margin: 0; min-height: 100vh; background: #f6f2f3; }
-  body::before { content: ""; position: fixed; inset: -40px; z-index: -1; background: url("pair-example.webp") center / cover; filter: blur(28px) saturate(.6); opacity: .28; }
-  main { padding: 24px 18px 80px; }
+  /* 미리보기 페이지 = 배경(정원) + block.html 그대로
+     block.html 안의 jsDelivr 사진 주소는 같은 폴더 파일로 바꿔서 불러옴 */
+  :root { color-scheme: light; }
+  html { background: #eef2e6; }
+  body { margin: 0; min-height: 100vh; }
+  body::before { content: ""; position: fixed; inset: 0; z-index: -2; background: url("bg-garden.webp") center / cover no-repeat; }
+  body::after  { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(255,255,255,.26), rgba(255,255,255,.4)); }
+  main { padding: 32px 18px 96px; }
+  .note { margin: 40px auto 0; max-width: 360px; text-align: center; font: 11px/1.6 "Pretendard", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; color: rgba(58,58,58,.55); }
 </style>
 </head>
 <body>
-<main id="slot"></main>
+<main>
+  <div id="slot"></div>
+  <p class="note">사진·프롬프트는 예시예요</p>
+</main>
 <script>
-  /* block.html 을 그대로 불러와 끼워 넣음 */
-  fetch('block.html').then(function (r) { return r.text(); }).then(function (html) {
-    var slot = document.getElementById('slot');
-    slot.innerHTML = html;
-    slot.querySelectorAll('script').forEach(function (old) {
-      var s = document.createElement('script'); s.textContent = old.textContent; old.replaceWith(s);
-    });
-  });
+  {
+    const slot = document.getElementById('slot');
+    fetch('block.html')
+      .then(r => r.text())
+      .then(html => {
+        slot.innerHTML = html.replace(/https:\/\/cdn\.jsdelivr\.net\/gh\/usagiarchiving\/white@[^/]+\/prm\//g, '');
+        slot.querySelectorAll('script').forEach(old => {
+          const s = document.createElement('script');
+          s.textContent = old.textContent;
+          old.replaceWith(s);
+        });
+      })
+      .catch(() => { slot.textContent = '블록을 불러오지 못했어요.'; });
+  }
 </script>
 </body>
 </html>
