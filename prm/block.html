@@ -105,51 +105,65 @@
 
     /* ================================================================
        ⑦ 프롬프트 카드 (열고 닫힘)
+          칸 아무 데나 누르면 복사 → 칸이 분홍빛으로 반짝 + 체크
        ================================================================ */
     .prm-panel { height: 0; overflow: hidden; transition: height 420ms var(--prm-drawer); }
     .prm-panel.prm-closing { transition-duration: 280ms; transition-timing-function: var(--prm-out); }
-    .prm-card { margin-top: 12px; padding: 4px 16px 16px; border-radius: 14px; background: linear-gradient(135deg, rgba(255,255,255,.66), rgba(255,255,255,.46)); border: 1px solid rgba(255,255,255,.65); box-shadow: 0 8px 32px rgba(40,40,60,.10), inset 0 1px 0 rgba(255,255,255,.7); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
+    .prm-card { margin-top: 10px; padding: 4px 8px 8px; border-radius: 14px; background: linear-gradient(135deg, rgba(255,255,255,.6), rgba(255,255,255,.4)); border: 1px solid rgba(255,255,255,.65); box-shadow: 0 8px 28px rgba(40,40,60,.08), inset 0 1px 0 rgba(255,255,255,.7); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
 
-    .prm-blk { margin-top: 12px; }
-    .prm-lab { display: flex; align-items: center; justify-content: space-between; min-height: 32px; font-size: 11px; font-weight: 600; letter-spacing: .06em; }
-    .prm-lab small { margin-left: 5px; font-size: 10px; font-weight: 400; color: var(--prm-sub); letter-spacing: 0; }
-    .prm-txt { margin: 2px 0 0 !important; padding: 9px 11px; border-radius: 8px; background: rgba(255,255,255,.55); border: 1px solid rgba(0,0,0,.04); font-size: 11px; line-height: 1.65; color: #4a4a4a; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
-    .prm-grp { margin-top: 22px; display: flex; align-items: center; gap: 8px; font-size: 10px; letter-spacing: .14em; color: var(--prm-sub); }
-    .prm-grp::after { content: ""; flex: 1; height: 1px; background: var(--prm-line); }
-    .prm-grp + .prm-blk { margin-top: 6px; }
+    /* 프롬프트 칸 = 통째로 복사 버튼 */
+    .prm-blk { position: relative; display: block; margin-top: 4px; padding: 7px 32px 8px 10px; border-radius: 10px; background: rgba(255,255,255,.62); border: 1px solid rgba(0,0,0,.045); cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; transition: background-color 240ms ease, transform 160ms var(--prm-out); }
+    .prm-blk:active { transform: scale(.985); }
+    .prm-blk:focus-visible { outline: 2px solid var(--prm-amp); outline-offset: 2px; }
+    .prm-blk.prm-ok { background: rgba(252,226,236,.7); }
+    .prm-blk > b { display: block; margin-bottom: 1px; font-size: 10px; font-weight: 600; letter-spacing: .04em; color: var(--prm-sub); }
+    .prm-blk > b small { margin-left: 4px; font-size: 10px; font-weight: 400; letter-spacing: 0; }
+    .prm-txt { margin: 0 !important; font-size: 11px; line-height: 1.55; color: #4a4a4a; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .prm-blk .prm-ics { position: absolute; top: 8px; right: 9px; color: var(--prm-sub); }
 
-    /* 복사 버튼 (아이콘) — 누르면 체크로 바뀜 */
-    .prm-copy { width: 32px; height: 32px; margin-right: -6px !important; display: inline-grid; place-items: center; border-radius: 50%; color: var(--prm-sub) !important; transition: transform 160ms var(--prm-out), color 200ms ease; }
-    .prm-copy:active, .prm-zoom:active, .prm-all:active { transform: scale(.94); }
+    /* 복사 아이콘 — 복사되면 체크로 바뀜 */
+    .prm-zoom:active, .prm-all:active { transform: scale(.96); }
     .prm-ics { display: grid; place-items: center; }
     .prm-ic { grid-area: 1 / 1; display: grid; place-items: center; transition: opacity 200ms ease, transform 260ms var(--prm-out), filter 200ms ease; }
-    .prm-ic svg { width: 15px; height: 15px; }
+    .prm-ic svg { width: 13px; height: 13px; }
     .prm-ic-ok { opacity: 0; transform: scale(.6); filter: blur(2px); color: var(--prm-amp); }
     .prm-ok .prm-ic-cp { opacity: 0; transform: scale(.6); filter: blur(2px); }
     .prm-ok .prm-ic-ok { opacity: 1; transform: none; filter: none; }
 
     /* 전체 복사 (외형 + 기본 의상) */
-    .prm-all { display: flex !important; align-items: center; justify-content: center; gap: 7px; width: 100%; height: 42px; margin-top: 14px !important; border-radius: 999px; background: rgba(58,58,58,.9) !important; color: #fff !important; font-size: 12px !important; font-weight: 600; letter-spacing: .03em; transition: transform 160ms var(--prm-out), background-color 200ms ease; }
-    .prm-all .prm-ic svg { width: 14px; height: 14px; }
+    .prm-all { display: flex !important; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 36px; margin-top: 6px !important; border-radius: 10px; background: rgba(58,58,58,.88) !important; color: #fff !important; font-size: 11.5px !important; font-weight: 600; letter-spacing: .03em; transition: transform 160ms var(--prm-out), background-color 200ms ease; }
     .prm-all .prm-ic-ok { color: #fff; }
-    .prm-all small { font-size: 10px; font-weight: 400; opacity: .6; letter-spacing: 0; }
     .prm-all .prm-sw > :last-child { opacity: 0; filter: blur(3px); transform: translateY(4px); }
     .prm-all.prm-ok .prm-sw > :first-child { opacity: 0; filter: blur(3px); transform: translateY(-4px); }
     .prm-all.prm-ok .prm-sw > :last-child { opacity: 1; filter: none; transform: none; }
 
     /* 카드 안 내용 등장 (순서대로) */
-    .prm-card > * { transition: opacity 360ms var(--prm-out), transform 360ms var(--prm-out), filter 360ms var(--prm-out); }
+    .prm-card > * { transition: opacity 360ms var(--prm-out), transform 360ms var(--prm-out), filter 360ms var(--prm-out), background-color 240ms ease; }
     .prm-card.prm-pre > * { opacity: 0; transform: translateY(6px); filter: blur(3px); transition: none; }
-    .prm-card > :nth-child(2) { transition-delay: 40ms; }
-    .prm-card > :nth-child(3) { transition-delay: 80ms; }
-    .prm-card > :nth-child(4) { transition-delay: 110ms; }
-    .prm-card > :nth-child(n+5) { transition-delay: 140ms; }
+    .prm-card > :nth-child(2) { transition-delay: 40ms, 40ms, 40ms, 0ms; }
+    .prm-card > :nth-child(3) { transition-delay: 80ms, 80ms, 80ms, 0ms; }
+
+    /* ================================================================
+       ⑦-2 사복 — 페어 맨 아래 (캐릭터별로 칸 나열)
+       ================================================================ */
+    .prm-casual { margin-top: 30px; }
+    .prm-casual .prm-head { margin-bottom: 4px; }
+    .prm-ctitle { font-size: 10px; letter-spacing: .14em; color: var(--prm-sub); }
+    .prm-cgrid { display: grid; gap: 16px; }
+    .prm-cname { display: flex; align-items: baseline; gap: 6px; margin: 10px 0 2px; }
+    .prm-cname em { font: italic 500 18px/1 var(--prm-serif); }
+    .prm-cname b { font-size: 11px; font-weight: 600; }
+    @media (min-width: 700px) { .prm-cgrid { grid-template-columns: 1fr 1fr; gap: 14px; } }
+    .prm-js .prm-casual .prm-cgrid { opacity: 0; transform: translateY(8px); filter: blur(6px); }
+    .prm-on.prm-casual .prm-cgrid { opacity: 1; transform: none; filter: none; transition: opacity 700ms var(--prm-out) 200ms, transform 700ms var(--prm-out) 200ms, filter 700ms var(--prm-out) 200ms; }
 
     /* 마우스 올렸을 때 (PC만) */
     @media (hover: hover) and (pointer: fine) {
       .prm-done .prm-ph img, .prm-root:not(.prm-js) .prm-ph img { transition: transform 900ms var(--prm-out); }
       .prm-done .prm-ph:hover img, .prm-root:not(.prm-js) .prm-ph:hover img { transform: scale(1.03); }
-      .prm-copy:hover, .prm-zoom:hover { color: var(--prm-tx) !important; }
+      .prm-zoom:hover { color: var(--prm-tx) !important; }
+      .prm-blk:hover { background: rgba(255,255,255,.85); }
+      .prm-blk.prm-ok:hover { background: rgba(252,226,236,.7); }
       .prm-more:hover { background: rgba(255,255,255,.75) !important; }
       .prm-all:hover { background: rgba(40,40,40,.94) !important; }
       .prm-tab:hover { color: var(--prm-tx); }
@@ -211,93 +225,80 @@
   <div class="prm-track">
 
   <!-- ================================================================
-       페어 1 — 뱅 & 유이
+       페어 1 — Bang & Yui
        사진 바꾸기: src="…" 주소만 교체
        프롬프트 바꾸기: <p class="prm-txt"> … </p> 안의 글만 교체
-       사복 추가: 사복 <div class="prm-blk"> … </div> 한 덩어리를 복사해서 아래에 붙이기
        전체 복사 = 외형 + 기본 의상 (data-all 붙은 칸)
+       사복 추가: 맨 아래 사복 칸 <div class="prm-blk"> … </div> 한 덩어리를 복사해서 붙이기
        ================================================================ -->
   <section class="prm-pair" data-tab="BANG · YUI">
     <div class="prm-top">
       <div class="prm-head"><span class="prm-rule"></span><span class="prm-tag">FEARLESS</span></div>
-      <figure class="prm-ph prm-wide"><img data-slot="p1-pair" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/pair-example.webp" alt="뱅 & 유이" style="--pos: 50% 30%"></figure>
+      <figure class="prm-ph prm-wide"><img data-slot="p1-pair" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/pair-example.webp" alt="Bang & Yui" style="--pos: 50% 30%"></figure>
     </div>
 
-    <!-- ── 뱅 ── -->
+    <!-- ── Bang · 하시온 ── -->
     <article class="prm-char">
       <div class="prm-row">
-        <button type="button" class="prm-ph prm-tall prm-who"><img data-slot="p1-c1" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/m-example.webp" alt="뱅" style="--pos: 50% 20%"></button>
+        <button type="button" class="prm-ph prm-tall prm-who"><img data-slot="p1-c1" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/m-example.webp" alt="하시온" style="--pos: 50% 20%"></button>
         <div class="prm-side">
-          <div class="prm-nm"><div><em>Bang</em><b>뱅</b></div><button type="button" class="prm-zoom" aria-label="뱅 사진 크게 보기"></button></div>
+          <div class="prm-nm"><div><em>Bang</em><b>하시온</b></div><button type="button" class="prm-zoom" aria-label="하시온 사진 크게 보기"></button></div>
           <p class="prm-peek"></p>
           <button type="button" class="prm-more" aria-expanded="false"></button>
         </div>
       </div>
       <div class="prm-panel"><div class="prm-card">
-        <div class="prm-blk" data-all>
-          <div class="prm-lab">외형<button type="button" class="prm-copy" aria-label="외형 복사"></button></div>
-          <p class="prm-txt">1boy, adult male, black hair, messy hair, hair over one eye, black eyes, pale skin, lean body, neck tattoo, skull tattoo, snake tattoo, black flower tattoo on chest, smirk</p>
-        </div>
-        <div class="prm-blk" data-all>
-          <div class="prm-lab">기본 의상<button type="button" class="prm-copy" aria-label="기본 의상 복사"></button></div>
-          <p class="prm-txt">charcoal gray loose-fit long sleeve shirt, wide neckline, gray sweatpants</p>
-        </div>
+        <div class="prm-blk" data-all><b>외형</b><p class="prm-txt">1boy, adult male, black hair, messy hair, hair over one eye, black eyes, pale skin, lean body, neck tattoo, skull tattoo, snake tattoo, black flower tattoo on chest, smirk</p></div>
+        <div class="prm-blk" data-all><b>기본 의상</b><p class="prm-txt">charcoal gray loose-fit long sleeve shirt, wide neckline, gray sweatpants</p></div>
         <button type="button" class="prm-all"></button>
-        <div class="prm-grp">사복</div>
-        <div class="prm-blk">
-          <div class="prm-lab"><span>사복 1<small>겨울</small></span><button type="button" class="prm-copy" aria-label="사복 1 복사"></button></div>
-          <p class="prm-txt">black leather jacket, black turtleneck, silver chain necklace, black slacks</p>
-        </div>
-        <div class="prm-blk">
-          <div class="prm-lab"><span>사복 2<small>외출</small></span><button type="button" class="prm-copy" aria-label="사복 2 복사"></button></div>
-          <p class="prm-txt">white dress shirt, unbuttoned collar, rolled up sleeves, black slacks, silver ring</p>
-        </div>
       </div></div>
     </article>
 
-    <!-- ── 유이 (좌우 반대: prm-flip) ── -->
+    <!-- ── Yui · 김민정 (좌우 반대: prm-flip) ── -->
     <article class="prm-char prm-flip">
       <div class="prm-row">
-        <button type="button" class="prm-ph prm-tall prm-who"><img data-slot="p1-c2" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/f-example.webp" alt="유이" style="--pos: 50% 20%"></button>
+        <button type="button" class="prm-ph prm-tall prm-who"><img data-slot="p1-c2" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/f-example.webp" alt="김민정" style="--pos: 50% 20%"></button>
         <div class="prm-side">
-          <div class="prm-nm"><div><em>Yui</em><b>유이</b></div><button type="button" class="prm-zoom" aria-label="유이 사진 크게 보기"></button></div>
+          <div class="prm-nm"><div><em>Yui</em><b>김민정</b></div><button type="button" class="prm-zoom" aria-label="김민정 사진 크게 보기"></button></div>
           <p class="prm-peek"></p>
           <button type="button" class="prm-more" aria-expanded="false"></button>
         </div>
       </div>
       <div class="prm-panel"><div class="prm-card">
-        <div class="prm-blk" data-all>
-          <div class="prm-lab">외형<button type="button" class="prm-copy" aria-label="외형 복사"></button></div>
-          <p class="prm-txt">1girl, adult female, light brown hair, long hair, messy hair, hair between eyes, light blue eyes, mole under mouth, pale skin, blush</p>
-        </div>
-        <div class="prm-blk" data-all>
-          <div class="prm-lab">기본 의상<button type="button" class="prm-copy" aria-label="기본 의상 복사"></button></div>
-          <p class="prm-txt">oversized white shirt, off shoulder, white camisole, lace trim, sleeves past wrists</p>
-        </div>
+        <div class="prm-blk" data-all><b>외형</b><p class="prm-txt">1girl, adult female, light brown hair, long hair, messy hair, hair between eyes, light blue eyes, mole under mouth, pale skin, blush</p></div>
+        <div class="prm-blk" data-all><b>기본 의상</b><p class="prm-txt">oversized white shirt, off shoulder, white camisole, lace trim, sleeves past wrists</p></div>
         <button type="button" class="prm-all"></button>
-        <div class="prm-grp">사복</div>
-        <div class="prm-blk">
-          <div class="prm-lab"><span>사복 1<small>겨울</small></span><button type="button" class="prm-copy" aria-label="사복 1 복사"></button></div>
-          <p class="prm-txt">white puffer jacket, white hoodie, white scarf, black skirt</p>
-        </div>
-        <div class="prm-blk">
-          <div class="prm-lab"><span>사복 2<small>집</small></span><button type="button" class="prm-copy" aria-label="사복 2 복사"></button></div>
-          <p class="prm-txt">cream knit sweater, off shoulder, white shorts, white thighhighs</p>
-        </div>
       </div></div>
     </article>
+
+    <!-- ── 사복 (페어 맨 아래) ── -->
+    <div class="prm-casual">
+      <div class="prm-head"><span class="prm-ctitle">사복</span><span class="prm-rule"></span></div>
+      <div class="prm-cgrid">
+        <div class="prm-cset">
+          <div class="prm-cname"><em>Bang</em><b>하시온</b></div>
+          <div class="prm-blk"><b>사복 1<small>겨울</small></b><p class="prm-txt">black leather jacket, black turtleneck, silver chain necklace, black slacks</p></div>
+          <div class="prm-blk"><b>사복 2<small>외출</small></b><p class="prm-txt">white dress shirt, unbuttoned collar, rolled up sleeves, black slacks, silver ring</p></div>
+        </div>
+        <div class="prm-cset">
+          <div class="prm-cname"><em>Yui</em><b>김민정</b></div>
+          <div class="prm-blk"><b>사복 1<small>겨울</small></b><p class="prm-txt">white puffer jacket, white hoodie, white scarf, black skirt</p></div>
+          <div class="prm-blk"><b>사복 2<small>집</small></b><p class="prm-txt">cream knit sweater, off shoulder, white shorts, white thighhighs</p></div>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- ================================================================
-       페어 2 — 하비에르 & 이네스 (사진은 예시, 프롬프트는 빈칸)
+       페어 2 — Javier & Ines (사진은 예시, 프롬프트는 빈칸)
        ================================================================ -->
   <section class="prm-pair" data-tab="JAVIER · INES">
     <div class="prm-top">
       <div class="prm-head"><span class="prm-rule"></span><span class="prm-tag">FULCRUM</span></div>
-      <figure class="prm-ph prm-wide"><img data-slot="p2-pair" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/pair-example.webp" alt="하비에르 & 이네스" style="--pos: 50% 30%"></figure>
+      <figure class="prm-ph prm-wide"><img data-slot="p2-pair" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/pair-example.webp" alt="Javier & Ines" style="--pos: 50% 30%"></figure>
     </div>
 
-    <!-- ── 하비에르 ── -->
+    <!-- ── Javier · 하비에르 ── -->
     <article class="prm-char">
       <div class="prm-row">
         <button type="button" class="prm-ph prm-tall prm-who"><img data-slot="p2-c1" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/m-example.webp" alt="하비에르" style="--pos: 50% 20%"></button>
@@ -308,24 +309,13 @@
         </div>
       </div>
       <div class="prm-panel"><div class="prm-card">
-        <div class="prm-blk" data-all>
-          <div class="prm-lab">외형<button type="button" class="prm-copy" aria-label="외형 복사"></button></div>
-          <p class="prm-txt">하비에르 외형 프롬프트</p>
-        </div>
-        <div class="prm-blk" data-all>
-          <div class="prm-lab">기본 의상<button type="button" class="prm-copy" aria-label="기본 의상 복사"></button></div>
-          <p class="prm-txt">하비에르 기본 의상 프롬프트</p>
-        </div>
+        <div class="prm-blk" data-all><b>외형</b><p class="prm-txt">하비에르 외형 프롬프트</p></div>
+        <div class="prm-blk" data-all><b>기본 의상</b><p class="prm-txt">하비에르 기본 의상 프롬프트</p></div>
         <button type="button" class="prm-all"></button>
-        <div class="prm-grp">사복</div>
-        <div class="prm-blk">
-          <div class="prm-lab"><span>사복 1<small></small></span><button type="button" class="prm-copy" aria-label="사복 1 복사"></button></div>
-          <p class="prm-txt">하비에르 사복 1 프롬프트</p>
-        </div>
       </div></div>
     </article>
 
-    <!-- ── 이네스 ── -->
+    <!-- ── Ines · 이네스 ── -->
     <article class="prm-char prm-flip">
       <div class="prm-row">
         <button type="button" class="prm-ph prm-tall prm-who"><img data-slot="p2-c2" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/f-example.webp" alt="이네스" style="--pos: 50% 20%"></button>
@@ -336,22 +326,26 @@
         </div>
       </div>
       <div class="prm-panel"><div class="prm-card">
-        <div class="prm-blk" data-all>
-          <div class="prm-lab">외형<button type="button" class="prm-copy" aria-label="외형 복사"></button></div>
-          <p class="prm-txt">이네스 외형 프롬프트</p>
-        </div>
-        <div class="prm-blk" data-all>
-          <div class="prm-lab">기본 의상<button type="button" class="prm-copy" aria-label="기본 의상 복사"></button></div>
-          <p class="prm-txt">이네스 기본 의상 프롬프트</p>
-        </div>
+        <div class="prm-blk" data-all><b>외형</b><p class="prm-txt">이네스 외형 프롬프트</p></div>
+        <div class="prm-blk" data-all><b>기본 의상</b><p class="prm-txt">이네스 기본 의상 프롬프트</p></div>
         <button type="button" class="prm-all"></button>
-        <div class="prm-grp">사복</div>
-        <div class="prm-blk">
-          <div class="prm-lab"><span>사복 1<small></small></span><button type="button" class="prm-copy" aria-label="사복 1 복사"></button></div>
-          <p class="prm-txt">이네스 사복 1 프롬프트</p>
-        </div>
       </div></div>
     </article>
+
+    <!-- ── 사복 (페어 맨 아래) ── -->
+    <div class="prm-casual">
+      <div class="prm-head"><span class="prm-ctitle">사복</span><span class="prm-rule"></span></div>
+      <div class="prm-cgrid">
+        <div class="prm-cset">
+          <div class="prm-cname"><em>Javier</em><b>하비에르</b></div>
+          <div class="prm-blk"><b>사복 1<small></small></b><p class="prm-txt">하비에르 사복 1 프롬프트</p></div>
+        </div>
+        <div class="prm-cset">
+          <div class="prm-cname"><em>Ines</em><b>이네스</b></div>
+          <div class="prm-blk"><b>사복 1<small></small></b><p class="prm-txt">이네스 사복 1 프롬프트</p></div>
+        </div>
+      </div>
+    </div>
   </section>
 
   </div>
@@ -503,7 +497,7 @@
         paint(); fit();
 
         /* ── 등장: 화면에 들어오면 한 번 재생 ── */
-        var units = root.querySelectorAll('.prm-top, .prm-char');
+        var units = root.querySelectorAll('.prm-top, .prm-char, .prm-casual');
         function show(u) {
           if (u.classList.contains('prm-on')) return;
           u.classList.add('prm-on');
@@ -524,6 +518,24 @@
           ph.setAttribute('aria-label', '사진 크게 보기');
           ph.addEventListener('click', function () { openView(ph.querySelector('img')); });
           ph.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openView(ph.querySelector('img')); } });
+        });
+
+        /* ── 프롬프트 칸: 아무 데나 누르면 복사 ── */
+        function makeCopyable(blk, name) {
+          blk.setAttribute('role', 'button');
+          blk.setAttribute('tabindex', '0');
+          blk.insertAdjacentHTML('beforeend', ICONS);
+          var label = clean(blk.querySelector('b').firstChild.textContent);
+          blk.setAttribute('aria-label', name + ' ' + label + ' 복사');
+          function go() { flash(blk, name + ' ' + label + ' 복사됐어요', clean(blk.querySelector('.prm-txt').textContent)); }
+          blk.addEventListener('click', go);
+          blk.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+        }
+
+        /* ── 사복 (페어 맨 아래) ── */
+        root.querySelectorAll('.prm-cset').forEach(function (set) {
+          var name = set.querySelector('.prm-cname b').textContent;
+          set.querySelectorAll('.prm-blk').forEach(function (blk) { makeCopyable(blk, name); });
         });
 
         /* ── 캐릭터마다: 미리보기 글 · 카드 열고 닫기 · 복사 ── */
@@ -565,18 +577,10 @@
           more.addEventListener('click', toggle);
           ch.querySelector('.prm-zoom').addEventListener('click', function () { openView(who.querySelector('img')); });
 
-          ch.querySelectorAll('.prm-blk').forEach(function (blk) {
-            var btn = blk.querySelector('.prm-copy');
-            btn.innerHTML = ICONS;
-            var lab = blk.querySelector('.prm-lab');
-            var label = clean((lab.firstElementChild && lab.firstElementChild.tagName === 'SPAN' ? lab.firstElementChild.firstChild : lab.firstChild).textContent);
-            btn.addEventListener('click', function () {
-              flash(btn, name + ' ' + label + ' 복사됐어요', clean(blk.querySelector('.prm-txt').textContent));
-            });
-          });
+          ch.querySelectorAll('.prm-blk').forEach(function (blk) { makeCopyable(blk, name); });
           var all = ch.querySelector('.prm-all');
           if (all) {
-            all.innerHTML = ICONS + '<span class="prm-sw"><span>전체 복사 <small>외형 + 기본 의상</small></span><span>복사됐어요</span></span>';
+            all.innerHTML = ICONS + '<span class="prm-sw"><span>전체 복사</span><span>복사됐어요</span></span>';
             all.addEventListener('click', function () {
               var parts = [];
               ch.querySelectorAll('.prm-blk[data-all] .prm-txt').forEach(function (t) {
