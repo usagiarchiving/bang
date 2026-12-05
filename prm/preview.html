@@ -17,7 +17,7 @@
   .note { margin: 28px auto 0; max-width: 340px; text-align: center; font: 11px/1.7 "Pretendard", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; color: rgba(58,58,58,.5); word-break: keep-all; }
 
   /* ── 꾹 누르기: 아래에서 위로 차오르고, 다 차면 놓았을 때 사진 고르기 ── */
-  .prm-ph img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .prm-ph img, .prm-vfig img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   .ed-hold { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; pointer-events: none; background: rgba(255,255,255,.5); clip-path: inset(100% 0 0 0); transition: clip-path 200ms cubic-bezier(.23,1,.32,1); }
   .ed-hold span { display: flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: rgba(255,255,255,.85); font: 600 11px/1 "Pretendard", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; color: #3a3a3a; opacity: 0; transform: translateY(4px); transition: opacity 160ms ease, transform 200ms cubic-bezier(.23,1,.32,1); }
   .ed-hold svg { width: 13px; height: 13px; }
@@ -67,6 +67,11 @@
       return { blob, w, h };
     }
 
+    /* 같은 칸 사진은 다 같이 바꿈 (크게 보기 안 사진 + 원래 자리) */
+    function setAll(key, url) {
+      document.querySelectorAll('img[data-slot="' + CSS.escape(key) + '"]').forEach(im => { im.src = url; });
+    }
+
     async function replace(ph, file) {
       const img = ph.querySelector('img');
       const key = img.dataset.slot;
@@ -78,10 +83,10 @@
         if (assets && db) {
           const up = await assets.upload(blob);
           await db.doc('photos/' + key).set({ asset: up.id, w, h, type: up.contentType, at: new Date().toISOString() });
-          img.src = up.url;
+          setAll(key, up.url);
           toast('사진 바꿨어요 · 저장됨');
         } else {
-          img.src = URL.createObjectURL(blob);
+          setAll(key, URL.createObjectURL(blob));
           toast('이 화면에서만 바뀌어요 (저장은 Claude 안에서만)');
         }
       } catch (e) {
@@ -101,8 +106,8 @@
         pick.value = '';
       });
 
-      slot.querySelectorAll('.prm-ph').forEach(ph => {
-        if (!ph.querySelector('img[data-slot]')) return;
+      function attach(ph) {
+        if (!ph.querySelector('img[data-slot]') || ph.querySelector('.ed-hold')) return;
         const hold = document.createElement('span');
         hold.className = 'ed-hold';
         hold.innerHTML = '<span>' + ICON + '<b style="font-weight:600">놓으면 사진 고르기</b></span>';
@@ -130,7 +135,11 @@
         ph.addEventListener('contextmenu', e => e.preventDefault());
         /* 꾹 누른 뒤 손 뗄 때 카드 열기·크게 보기가 같이 눌리지 않게 */
         ph.addEventListener('click', e => { if (swallow) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
-      });
+      }
+      slot.querySelectorAll('.prm-ph').forEach(attach);
+      /* 돋보기로 연 그림들도 꾹 눌러 바꾸기 */
+      const view = document.querySelector('.prm-view');
+      if (view) view.addEventListener('prm:open', () => view.querySelectorAll('.prm-vfig').forEach(attach));
     }
 
     /* 저장해 둔 사진 불러오기 */
@@ -155,11 +164,11 @@
           old.replaceWith(s);
         });
         enableEditing();
-        note.textContent = '사진을 꾹 누르면 다른 사진으로 바꿀 수 있어요';
+        note.textContent = '사진을 꾹 누르면 다른 사진으로 바꿀 수 있어요 (돋보기로 연 그림도)';
         if (window.claude && claude.use) {
           [db, assets] = await Promise.all([claude.use('db'), claude.use('assets')]);
           if (db) await loadSaved();
-          if (db && assets) note.textContent = '사진을 꾹 누르면 다른 사진으로 바꿀 수 있어요 · 바꾼 사진은 저장돼요';
+          if (db && assets) note.textContent = '사진을 꾹 누르면 다른 사진으로 바꿀 수 있어요 (돋보기로 연 그림도) · 바꾼 사진은 저장돼요';
         }
       })
       .catch(() => { slot.textContent = '블록을 불러오지 못했어요.'; });
