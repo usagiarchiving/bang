@@ -61,20 +61,20 @@ body {
   backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
 }
 
-/* ── 컷 코너 공통 (링크 카드 · 바로가기) ── */
+/* ── 컷 코너 공통 (링크 카드 · 바로가기) — 오른쪽 위만 깎임 ── */
 #stage .card, #now {
   --jk-c: 12px; --jk-w: 1px;
   position: relative; isolation: isolate; box-sizing: border-box !important;
   border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
   backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
   background: var(--jk-dim) !important;
-  clip-path: polygon(0 0, calc(100% - var(--jk-c)) 0, 100% var(--jk-c), 100% 100%, var(--jk-c) 100%, 0 calc(100% - var(--jk-c)));
+  clip-path: polygon(0 0, calc(100% - var(--jk-c)) 0, 100% var(--jk-c), 100% 100%, 0 100%);
 }
 #stage .card::before, #now::before {
   content: ""; position: absolute; inset: var(--jk-w); z-index: -1; pointer-events: none;
   background: var(--jk-glass);
   --jk-ci: calc(var(--jk-c) - var(--jk-w) * .6);
-  clip-path: polygon(0 0, calc(100% - var(--jk-ci)) 0, 100% var(--jk-ci), 100% 100%, var(--jk-ci) 100%, 0 calc(100% - var(--jk-ci)));
+  clip-path: polygon(0 0, calc(100% - var(--jk-ci)) 0, 100% var(--jk-ci), 100% 100%, 0 100%);
 }
 
 /* ② 프로필 — APOGEE 신상 파일
