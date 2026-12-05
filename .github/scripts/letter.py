@@ -508,6 +508,16 @@ def status_bubbles(text, limit=4):
     return [b for b in out if b and b != '…'][:limit]
 
 
+def bubble_max(rule, default=3):
+    """말풍선 나누기 규칙 글에서 최대 개수 읽기: '말풍선은 1~2개' · '최대 2개' · '말풍선 2개까지' → 2. 못 찾으면 default"""
+    rule = rule or ''
+    for pat in (r'말풍선[^\n]{0,12}?\d+\s*[~～\-–]\s*(\d+)\s*개', r'최대\s*(\d+)\s*개', r'말풍선[^\n]{0,12}?(\d+)\s*개\s*(?:까지|이하|이내|만)'):
+        m = re.search(pat, rule)
+        if m and 1 <= int(m.group(1)) <= 10:
+            return int(m.group(1))
+    return default
+
+
 def enforce_bubbles(parts, limit=4):
     """메시지 규칙: 첫 말풍선은 한 문장, 말풍선 하나에 한 문장(두 문장짜리는 하나만), 최대 limit 개"""
     out, two_used = [], False
@@ -1432,7 +1442,8 @@ def make_status(store, cfg):
               f"# 최근 Status (같은 걸 반복하지 말 것)\n{log}\n\n"
               f"{('# Status 대사 예시 (말투 참고)' + chr(10) + clip(ex, 1200) + chr(10) + chr(10)) if ex else ''}"
               f"{(('# 민정이 방금 자기 한 줄(상태 메시지)을 바꿨어 (이걸 보고 반응해)' if said.get('kind') == 'line' else '# 민정이 방금 집안일·요리·식사 기록을 남겼어 (이걸 보고 메시지처럼 칭찬하거나 장난치거나 챙겨 줘)' if said.get('src') in ('myhome', 'record') else '# 민정이 방금 옆에서 한 말 (여기에 대답해)') + chr(10) + said['text'] + chr(10) + chr(10)) if said else ''}"
-              f"# 말풍선 나누기 (line)\n{P(cfg, 'status_bubble', PROMPT_DEFAULTS['status_bubble'])}\n\n"
+              f"# 말풍선 나누기 (line)\n{P(cfg, 'status_bubble', PROMPT_DEFAULTS['status_bubble'])}\n"
+              f"- 줄(말풍선)은 꼭 {bubble_max(P(cfg, 'status_bubble', PROMPT_DEFAULTS['status_bubble']))}개 이하. 넘는 줄은 잘려서 민정에게 안 보여.\n\n"
               "# 할 일\n시온이 지금 뭘 하고 있는지 자연스럽게 정하고, 민정에게 지금 건넬 말을 해. "
               "민정이 하는 일에 맞춰 옆에서 같이 하거나 챙겨 줘도 되고, 자기 일을 하고 있어도 돼. 행동은 자유롭게 정해. 지시사항이 있으면 따라.\n"
               f"그리고 지금 시온의 기분을 하나 골라 (시온은 차분한 편이라 대부분 calm, happy는 정말 행복할 때만): {', '.join(f'{k}={v}' for k, v in STATUS_MOODS.items())}\n"
@@ -1450,7 +1461,9 @@ def make_status(store, cfg):
     act = clip(re.sub(r'\s+', ' ', str(j.get('act') or '')).strip(), 40)
     rec = bool(said and said.get('src') in ('myhome', 'record'))
     raw = re.sub(r'[(（][^)）]*[)）]', '', clean(str(j.get('line') or '').replace('\\n', '\n')))
-    parts = status_bubbles(raw)   # 시온이 줄 바꾼 대로 말풍선 (한 칸에 최대 두 문장)
+    nmax = bubble_max(P(cfg, 'status_bubble', PROMPT_DEFAULTS['status_bubble']))   # BANG에 적은 말풍선 최대 개수를 코드로도 지킴
+    parts = status_bubbles(raw, nmax)   # 시온이 줄 바꾼 대로 말풍선 (한 칸에 최대 두 문장)
+    print(f'[말풍선] 최대 {nmax}개 → {len(parts)}개')
     line = re.sub(r'\s{2,}', ' ', raw.replace('\n', ' ')).strip()
     if not act and not line:
         print('비어 있는 답이에요.')
