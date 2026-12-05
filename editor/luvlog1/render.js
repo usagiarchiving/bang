@@ -655,7 +655,10 @@ function readNovelToneContent(root) {
     const clonedTone = findNovelToneElements(clone);
     if (!clonedTone) return null;
 
-    [clonedTone.original, clonedTone.translation].forEach(el => {
+    // 이름 볼드 span(data-novel-part="name")도 함께 벗김.
+    const nameParts = Array.from(clone.querySelectorAll('[data-novel-part="name"]'));
+
+    [...nameParts, clonedTone.original, clonedTone.translation].forEach(el => {
         const parent = el.parentNode;
         if (!parent) return;
 
@@ -1209,15 +1212,20 @@ function updateOutput(skipPreviewUpdate = false) {
                     : '';
 
                 if (dialogueParts) {
+                    // "이름 |" 부분만 볼드, 대사(원문)는 볼드 해제.
                     const topHtml = dialogueParts.original
-                        .map(line => applyTextStyles(line))
+                        .map(line => {
+                            const m = line.match(/^([^|｜│"“「『<]+?)\s*([|｜│])\s*([\s\S]*)$/);
+                            if (!m || !m[3]) return applyTextStyles(line);
+                            return `<span data-novel-part="name" style="font-weight: bold;">${applyTextStyles(m[1] + ' ' + m[2])}</span> ${applyTextStyles(m[3])}`;
+                        })
                         .join('<br>');
 
                     const transHtml = applyTextStyles(dialogueParts.translation);
                     const baseSize = Number(currentFontSize);
                     const transSize = Math.max((Number.isFinite(baseSize) ? baseSize : 13) - 1, 1);
 
-                    htmlStr = `<div id="preview-block-${index}" data-type="${curr}"${customAttrs} data-novel-tone="1" onclick="focusAndScrollBlock(${index}, true)" style="width: 100%; margin: ${mt} 0 0; padding: 5px 0; text-align: left;"><span data-novel-part="original" style="color: ${narrColor}; font-weight: bold;">${topHtml}</span><br><span data-novel-part="translation" style="color: ${textColor}; font-size: ${transSize}px; font-weight: normal;">${transHtml}</span></div>\n`;
+                    htmlStr = `<div id="preview-block-${index}" data-type="${curr}"${customAttrs} data-novel-tone="1" onclick="focusAndScrollBlock(${index}, true)" style="width: 100%; margin: ${mt} 0 0; padding: 5px 0; text-align: left;"><span data-novel-part="original" style="color: ${narrColor}; font-weight: normal;">${topHtml}</span><br><span data-novel-part="translation" style="color: ${textColor}; font-size: ${transSize}px; font-weight: normal;">${transHtml}</span></div>\n`;
                 } else {
                     // 번역 없는 대사는 기존의 캐릭터 색상 출력 유지.
                     htmlStr = `<div id="preview-block-${index}" data-type="${curr}"${customAttrs} onclick="focusAndScrollBlock(${index}, true)" style="width: 100%; margin: ${mt} 0 0; padding: 5px 0; color: ${textColor}; text-align: left;">${divContent}</div>\n`;

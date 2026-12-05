@@ -1333,7 +1333,7 @@
         }
 
         if (
-            /^(in[eé]s(?:\s+hartmann)?|이네스(?:\s*하르트만)?)$/i
+            /^(in[eé]s(?:\s+(?:hartmann|espinoza))?|이네스(?:\s*(?:하르트만|에스피노자))?)$/i
                 .test(normalized)
         ) {
             return 'ines';
