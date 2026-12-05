@@ -432,7 +432,8 @@ def MODELS(cfg, cat, default):
     return list(dict.fromkeys(as_list(m.get('by_' + cat)) + as_list(m.get('backup')) + list(default or [])))
 
 
-PROMPT_TITLES = [('profile', ''), ('personality', '성격'), ('relationship', '관계'), ('speech', '말투'),
+PROMPT_TITLES = [('profile', ''), ('personality', '성격'), ('relationship', '관계'),
+                 ('life', '시온의 생활 (하루 일과·요즘 일·관심사 — 시온도 자기 하루가 있는 사람. 대화거리로 자연스럽게 쓰되 매번 다 꺼내진 말 것)'), ('speech', '말투'),
                  ('examples', '말투 예시'), ('msgex', '시간대·상황별 대사 예시 (메시지·알림)'), ('rules', '절대 규칙'), ('writing', '지금 하는 일 (메시지·편지 쓰는 규칙)')]
 # BANG 칸이 비어 있을 때 쓰는 기본값 (사이트 BANG 에도 같은 기본값이 보임)
 PROMPT_DEFAULTS = {'msgex': '[기상 시간 / 08:00] 일어났어요, 여보? ……나는 더 잘 건데. 이리 와서 같이 자요.\n'
@@ -1502,19 +1503,19 @@ def make_status(store, cfg):
         if not said['text'] and said.get('kind') is None:
             said = None   # 대화창에서 민정이 방금 한 말 (아직 대답 안 함)
     can_react = bool(said and said.get('id') and said.get('kind') in (None, 'line') and not said.get('src'))   # 민정이 대화창에서 한 말·한 줄에만 공감
-    prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. 민정이 'Status'(둘이 사는 작은 3D 집) 화면을 보고 있어.\n\n"
+    prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. 시온과 민정은 부부로 같이 살고 있어. 지금은 둘의 평범한 생활 속 한 장면이야.\n\n"
               f"# 지금 상황\n- 장소: {STATUS_PLACE.get(ctx.get('mode'), '집')} · 방: {ctx.get('bg') or '-'} · 시간대: {({'dawn': '해 뜰 무렵(새벽)', 'day': '낮', 'eve': '저녁', 'dusk': '해 질 무렵(저녁)', 'night': '밤'}).get(ctx.get('ph'), '-')} · 날씨: {ctx.get('weather') or '-'}\n"
               f"- 시온: {where(ctx.get('si', 'home'))}\n- 민정: {where(ctx.get('me', 'home'))}{(' (' + ctx['place'] + ')') if ctx.get('place') and ctx.get('place') not in ('집', '외출') else ''} · 지금 하는 일: {doing}\n"
               f"{('- 민정이 직접 쓴 말(읽고 알아서 판단): ' + etc + chr(10)) if etc else ''}{('- 민정 메모(하는 일에 붙인 것, 참고): ' + memo + chr(10)) if memo else ''}\n"
-              f"{('- 민정이 Status를 ' + str(ctx.get('gapH')) + '시간 만에 열었어 (오래 안 왔으면 한숨 쉬거나 삐져도 돼 → sulky)' + chr(10)) if (ctx.get('gapH') or 0) >= 18 else ''}\n"
+              f"{('- 둘이 ' + str(ctx.get('gapH')) + '시간 동안 말을 거의 못 나눴어 (서운했으면 한숨 쉬거나 삐져도 돼 → sulky)' + chr(10)) if (ctx.get('gapH') or 0) >= 18 else ''}\n"
               f"{('# 민정의 지시 (OOC · 이번 답에만, 대답하거나 언급하지 말고 따를 것)' + chr(10) + chr(10).join('- ' + x for x in short_ooc) + chr(10) + chr(10)) if short_ooc else ''}"
               f"# 시온에게 주는 지시사항\n{(st.get('sion_note') or '').strip() or '(없음 — 알아서)'}\n\n"
               f"{trip_note(cfg, day)}"
               f"# 기억\n{memory(store)}\n\n"
               f"# 오늘 민정의 기록 (참고)\n{clip(gather(day, upto=t.strftime('%H:%M')), 1200) or '(아직 없음)'}\n\n"
               f"# 최근 메시지\n{chat_history(store, 8, days=1) or '(없음)'}\n\n"
-              f"# 최근 Status (같은 걸 반복하지 말 것)\n{log}\n\n"
-              f"{('# Status 대사 예시 (말투 참고)' + chr(10) + clip(ex, 1200) + chr(10) + chr(10)) if ex else ''}"
+              f"# 시온이 최근에 한 일·말 (같은 행동·같은 말·같은 표현을 반복하지 말 것)\n{log}\n\n"
+              f"{('# 옆에서 하는 말 예시 (말투만 참고, 그대로 쓰지 말 것)' + chr(10) + clip(ex, 1200) + chr(10) + chr(10)) if ex else ''}"
               f"{(('# 민정이 방금 자기 한 줄(상태 메시지)을 바꿨어 (이걸 보고 반응해)' if said.get('kind') == 'line' else '# 민정이 방금 집안일·요리·식사 기록을 남겼어 (이걸 보고 메시지처럼 칭찬하거나 장난치거나 챙겨 줘)' if said.get('src') in ('myhome', 'record') else '# 민정이 방금 옆에서 한 말 (여기에 대답해)') + chr(10) + said['text'] + chr(10) + chr(10)) if said else ''}"
               f"# 말풍선 나누기 (line)\n{P(cfg, 'status_bubble', PROMPT_DEFAULTS['status_bubble'])}\n"
               f"- 줄(말풍선)은 꼭 {status_max(cfg)}개 이하. 넘는 줄은 잘려서 민정에게 안 보여.\n\n"
