@@ -153,18 +153,6 @@ body {
   font: 400 8.5px/17px var(--jk-mono); letter-spacing: .18em; color: var(--jk-tape);
 }
 
-/* ♪ 브금 — 곡이 재생 중일 때만 맨 아래 FULCRUM 위에 곡 이름 한 줄 + WILD CARD 도장이 숨 쉬듯 빛남
-   (곡은 러브링크 편집에서 넣어요. 멈추면 사라져요) */
-body.ll-playing #page #profile .phandle { animation: jk-glow 2.4s ease-in-out infinite; }
-@keyframes jk-in { from { opacity: 0; translate: 0 -4px; } }
-@keyframes jk-glow {
-  0%, 100% { box-shadow: 0 0 12px rgba(205,176,78,.5), inset 0 0 8px rgba(205,176,78,.28); }
-  50%      { box-shadow: 0 0 20px rgba(205,176,78,.8), inset 0 0 10px rgba(205,176,78,.4); }
-}
-@media (prefers-reduced-motion: reduce) {
-  body.ll-playing #page #profile .phandle, body.ll-playing #foot::after { animation: none; }
-}
-
 /* WILD CARD 도장 (@아이디 자리) */
 #page #profile .phandle {
   display: block !important; position: absolute !important; z-index: 2;
@@ -412,18 +400,8 @@ body.ll-playing #page #profile .phandle { animation: jk-glow 2.4s ease-in-out in
 /* ⑥ 맨 아래 — FULCRUM 줄
    러브링크 바닥글 칸에 기대지 않고 페이지(#page) 맨 끝에 붙입니다. */
 #sns a { color: var(--jk-gold) !important; }
-#foot { display: block !important; text-align: center; }
-/* 브금 곡 이름 (재생 중일 때만) */
-body.ll-playing #foot::after {
-  content: "▶  " var(--ll-track);
-  display: block; margin: 16px auto 0; max-width: 100%;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  font: 400 10px/14px var(--jk-mono); letter-spacing: .14em; text-align: center;
-  color: var(--jk-tape); -webkit-text-fill-color: var(--jk-tape);
-  text-shadow: 0 0 8px rgba(205,176,78,.4);
-  animation: jk-in 260ms cubic-bezier(.23,1,.32,1);
-}
-#foot, #foot * { color: #4a4a52 !important; font-family: var(--jk-mono) !important; font-size: 9.5px !important; letter-spacing: .12em !important; }
+/* 맨 아래 @아이디 · luvlinks.me 숨김 (다시 보이게 하려면 이 줄을 지우세요) */
+#foot { display: none !important; }
 #page { position: relative !important; padding-bottom: 26px !important; }
 /* 화면 끝까지 줄무늬 + FULCRUM */
 #page::before {
