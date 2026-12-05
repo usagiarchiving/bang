@@ -22,6 +22,7 @@ const MODELS = [
     ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash Lite'], ['gemini-3.1-flash-lite', 'Gemini 3.1 Flash Lite'],
     ['gemini-2.5-flash', 'Gemini 2.5 Flash']
 ];
+const LONG_EVERY = 20;     // 장기 기억은 20턴마다
 const THINK = [['', '모델 기본값'], ['0', '끄기 (Flash 계열만)'], ['1024', '조금 (1,024)'], ['4096', '보통 (4,096)'], ['16384', '많이 (16,384)']];
 
 const DEFAULT_CHAR = `{{char}}: Javier Espinoza (하비에르 에스피노사)
@@ -61,6 +62,8 @@ const DEFAULTS = () => ({
     note: '',
     viewer: { fs: 13, lh: 1.75, gap: 14, tr: true },
     model: { id: 'gemini-4-argon', temp: 1, topP: 0.95, maxTok: 8192, think: '', ctx: 60, safety: true },
+    // 기억: recent = 원문으로 보낼 최근 턴 · every = 단기 기억 만드는 주기 · active = 같이 보낼 단기 기억 수 · perTurn = 턴당 요약 글자 수
+    mem: { on: true, recent: 5, every: 10, active: 7, perTurn: 75 },
     replace: [],
     chats: [],
     cur: ''
@@ -98,6 +101,7 @@ const I = {
     left: SV('<path d="m15 6-6 6 6 6"/>', 2),
     right: SV('<path d="m9 6 6 6-6 6"/>', 2),
     plus: SV('<path d="M12 5v14M5 12h14"/>', 2),
+    info: SV('<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/>', 2),
     key: SV('<circle cx="8" cy="15" r="4.5"/><path d="m11.2 11.8 8.3-8.3M16.5 6.5l2.5 2.5M14 9l2 2"/>')
 };
 
@@ -398,6 +402,128 @@ export function init() {
         if (stick) scroller.scrollTop = scroller.scrollHeight;
     }
 
+    /* ======================= 기억 (단기 · 장기) ======================= */
+    // 턴 = AI 답 하나. 기억마다 'to'(마지막으로 요약한 메시지 id)를 두고, 그 뒤만 원문으로 보냄
+    const isTurnEnd = m => m.role !== 'user' && msgText(m).trim();
+    function cutOf(msgs, list) {   // 이 기억들이 덮는 마지막 메시지 위치 (-1 = 없음)
+        if (!list || !list.length) return -1;
+        const ids = new Set(list.map(e => e.to));
+        for (let i = msgs.length - 1; i >= 0; i--) if (ids.has(msgs[i].id)) return i;
+        return -1;
+    }
+    function endsAfter(msgs, cut) { const out = []; for (let i = cut + 1; i < msgs.length; i++) if (isTurnEnd(msgs[i])) out.push(i); return out; }
+    function pruneMem(chat) {      // 지운 메시지를 가리키는 기억은 버림
+        const ids = new Set(chat.messages.map(m => m.id));
+        chat.stm = (chat.stm || []).filter(e => ids.has(e.to));
+        chat.ltm = (chat.ltm || []).filter(e => ids.has(e.to));
+    }
+    // AI에게 원문으로 보낼 메시지: 단기 기억이 안 덮은 것 전부 (최소 '최근 대화 기억' 턴)
+    function rawWindow(msgs, chat) {
+        if (!S.mem.on) return msgs.slice(-Math.max(2, S.model.ctx | 0));
+        const cut = cutOf(msgs, chat && chat.stm);
+        const ends = endsAfter(msgs, -1), r = Math.max(1, S.mem.recent | 0);
+        const recentStart = ends.length > r ? ends[ends.length - r - 1] + 1 : 0;
+        return msgs.slice(Math.min(cut + 1, recentStart));
+    }
+    const mmdd = iso => { const d = iso ? new Date(iso) : new Date(); return isNaN(d) ? '' : String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getDate()).padStart(2, '0'); };
+    function logText(list) {       // 요약용 대화록: 날짜가 바뀌면 [MM/DD]
+        let day = '';
+        return list.filter(m => msgText(m).trim()).map(m => {
+            const d = mmdd(m.ts), head = d && d !== day ? '[' + d + ']\n' : '';
+            if (d) day = d;
+            return head + (m.role === 'user' ? S.persona.name || 'User' : S.char.name) + ': ' + msgText(m).trim();
+        }).join('\n\n');
+    }
+    function initials() {          // 장기 기억 약자: I=Ines, J=Javier
+        const first = n => (String(n || '').trim().split(/\s+/)[0] || '');
+        let u = first(S.persona.name) || 'User', c = first(S.char.name) || 'Char';
+        let a = u[0].toUpperCase(), b = c[0].toUpperCase();
+        if (a === b) { a = u.slice(0, 2); b = c.slice(0, 2); }
+        return { a, b, u, c };
+    }
+    function stmPrompt(list, turns) {
+        const words = Math.max(40, Math.round((S.mem.perTurn | 0) * turns / 3));
+        return `Summarize the roleplay log below into an English short-term memory for continuing the story.
+Convey information first. Render the Korean faithfully in English. No flourish, no unnecessary modifiers.
+Do not add, guess or change anything that is not clearly in the log.
+Both characters are adults.
+To save tokens, do not use blank lines, # or *.
+About ${words} words.
+Format:
+[MM/DD]
+content
+Use the dates shown in the log. If the log covers more than one date, start a new [MM/DD] block for each date. Output only the memory.
+
+[Log]
+${logText(list)}`;
+    }
+    function ltmPrompt(list) {
+        const n = initials();
+        return `AI 채팅 장기기억에 넣을거야.
+이걸 아래 지시에 따라 정리요약해줘.
+사건을 시간순으로 정리
+[mm/dd]
+→ : 행동에 따른 결과나 다음 전개
++ : 함께 일어난 행동이나 병렬 정보
+( ) : 이유, 관계, 부가 설명
+각 줄 앞의 - : 사건 단위 구분
+화살표식으로, 사건과 감정선 유지해서 압축 요약해줘. 토큰줄일거라 -나불필요한줄바꿈,공백,샵이나 별표 안씀. 음슴체
+nsfw의 경우 그냥 nsfw 라고 쓴다. 특별한 이벤트가 아닐 경우 생략
+명확하게 써있는 사실을 정리하며 AI가 임의로 감정선이나 미사여구를 절대 붙이지 않는다.
+
+${n.a}=${n.u}
+${n.b}=${n.c}
+약자로 쓰기
+
+예시
+[mm/dd]
+새벽4시I가J잃는악몽후오열하며사과→J가심장박동확인시키며다정히위로→I취침
+
+[mm/dd]는 대화록에 적힌 날짜를 쓴다. 정리한 내용만 출력.
+
+[대화록]
+${logText(list)}`;
+    }
+    async function memAsk(text) {
+        return (await once(bodyOf('', [{ role: 'user', parts: [{ text }] }], { temperature: 0.3, maxOutputTokens: Math.max(8192, S.model.maxTok | 0) }))).trim();
+    }
+    let memBusy = false;
+    // 답이 끝날 때마다: 원문이 '최근 + 주기'턴 쌓이면 오래된 '주기'턴을 단기 기억으로, 단기 기억이 덮은 것이 20턴 쌓이면 장기 기억으로
+    async function memTick(chat, force) {
+        if (memBusy || !chat || !getKey() || (!S.mem.on && !force)) return;
+        memBusy = true;
+        let made = 0, err = '';
+        try {
+            for (let k = 0; k < 6; k++) {
+                chat.stm = chat.stm || []; chat.ltm = chat.ltm || [];
+                const msgs = chat.messages, every = Math.max(1, S.mem.every | 0), recent = Math.max(1, S.mem.recent | 0);
+                const sCut = cutOf(msgs, chat.stm), sEnds = endsAfter(msgs, sCut);
+                if (sEnds.length >= recent + every || (force && k === 0 && sEnds.length > recent)) {
+                    const n = Math.min(every, sEnds.length - (force ? recent : 0)), to = sEnds[n - 1];
+                    const list = msgs.slice(sCut + 1, to + 1);
+                    const text = await memAsk(stmPrompt(list, n));
+                    chat.stm.push({ id: uid('s'), to: msgs[to].id, turns: n, text, at: stamp() });
+                    made++; touch(chat); continue;
+                }
+                const lCut = cutOf(msgs, chat.ltm), sNow = cutOf(msgs, chat.stm);
+                const lEnds = endsAfter(msgs, lCut).filter(i => i <= sNow);
+                if (lEnds.length >= LONG_EVERY) {
+                    const to = lEnds[LONG_EVERY - 1];
+                    const text = await memAsk(ltmPrompt(msgs.slice(lCut + 1, to + 1)));
+                    chat.ltm.push({ id: uid('l'), to: msgs[to].id, turns: LONG_EVERY, text, at: stamp() });
+                    made++; touch(chat); continue;
+                }
+                break;
+            }
+        } catch (e) { err = (e && e.message) || String(e); console.error('[javier] 기억 만들기 실패', e); }
+        memBusy = false;
+        if (err) toast('기억을 만들지 못했어요 — 요약 메모리에서 다시 시도할 수 있어요');
+        else if (made) toast('기억을 저장했어요');
+        const sub = drawer.querySelector('.jv-sub[data-sub="summary"]');
+        if (sub && made) refreshMemList(sub);
+        return { made, err };
+    }
+
     /* ======================= Gemini ======================= */
     function systemText(chat) {
         const p = ['[Settings/Background]\n' + macro(S.char.prompt).trim()];
@@ -405,11 +531,17 @@ export function init() {
         const per = [S.persona.name && '이름: ' + S.persona.name, S.persona.desc && S.persona.desc.trim()].filter(Boolean).join('\n');
         if (per) p.push('[{{user}} 정보]\n'.replace('{{user}}', S.persona.name || 'User') + macro(per));
         if (chat && chat.summary && chat.summary.trim()) p.push('[지금까지의 이야기 요약]\n' + macro(chat.summary).trim());
+        if (chat && S.mem.on) {
+            const lt = (chat.ltm || []).map(e => e.text.trim()).filter(Boolean);
+            if (lt.length) p.push('[장기 기억]\n' + lt.join('\n'));
+            const st = (chat.stm || []).slice(-Math.max(1, S.mem.active | 0)).map(e => e.text.trim()).filter(Boolean);
+            if (st.length) p.push('[단기 기억 — 최근 사건]\n' + st.join('\n'));
+        }
         if (S.note.trim()) p.push('[유저 노트 — 항상 반영할 것]\n' + macro(S.note).trim());
         return p.filter(Boolean).join('\n\n');
     }
-    function contentsOf(msgs, extraUser) {
-        const list = msgs.slice(-Math.max(2, S.model.ctx | 0)).filter(m => msgText(m).trim());
+    function contentsOf(msgs, extraUser, chat) {
+        const list = rawWindow(msgs, chat).filter(m => msgText(m).trim());
         const out = [];
         list.forEach(m => {
             const role = m.role === 'user' ? 'user' : 'model';
@@ -508,7 +640,7 @@ export function init() {
         const slot = target.alts.length - 1;
         sel = ''; render(true);
         try {
-            const { text, finish } = await stream(bodyOf(systemText(chat), contentsOf(history, extraUser)), ctrl.signal, t => { target.alts[slot] = t; liveUpdate(target); });
+            const { text, finish } = await stream(bodyOf(systemText(chat), contentsOf(history, extraUser, chat)), ctrl.signal, t => { target.alts[slot] = t; liveUpdate(target); });
             target.alts[slot] = text.trim();
             if (finish === 'MAX_TOKENS') toast('최대 출력 길이에서 끊겼어요 — ✦ 로 이어 쓸 수 있어요');
         } catch (e) {
@@ -523,6 +655,7 @@ export function init() {
         gen = null;
         touch(chat);
         render();
+        if (!lastErr) memTick(chat);
     }
     let lastRetry = null;
     function send() {
@@ -630,10 +763,10 @@ export function init() {
             case 'bm': m.bm = !m.bm; sel = ''; touch(chat); toast(m.bm ? '북마크했어요' : '북마크를 뺐어요'); return render();
             case 'rewind':
                 if (!(await ask('이 메시지 뒤의 대화 ' + (chat.messages.length - i - 1) + '개를 지울까요?', '지우기', { danger: true }))) return;
-                chat.messages = chat.messages.slice(0, i + 1); sel = ''; touch(chat); return render();
+                chat.messages = chat.messages.slice(0, i + 1); pruneMem(chat); sel = ''; touch(chat); return render();
             case 'del':
                 if (!(await ask('이 메시지를 지울까요?', '삭제', { danger: true }))) return;
-                chat.messages.splice(i, 1); sel = ''; touch(chat); return render();
+                chat.messages.splice(i, 1); pruneMem(chat); sel = ''; touch(chat); return render();
         }
     });
 
@@ -700,7 +833,7 @@ export function init() {
                 <select class="jv-sel" id="jv-think">${THINK.map(([v, l]) => `<option value="${v}"${String(m.think) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
             <label class="jv-field"><span class="jv-label">기억할 메시지 수 <output id="o-ctx">최근 ${m.ctx}개</output></span>
                 <input class="jv-range" type="range" min="10" max="300" step="10" value="${m.ctx}" data-m="ctx" data-o="o-ctx" data-pre="최근 " data-u="개">
-                <p class="jv-help">그보다 앞의 내용은 요약 메모리로 넘겨 주세요.</p></label>
+                <p class="jv-help">요약 메모리의 자동 기억이 켜져 있으면 대신 ‘최근 대화 기억’ 설정을 따라요.</p></label>
             <div class="jv-rowbox"><span class="lbl" style="color:var(--jv-ink)">안전 필터 끄기<br><small style="color:var(--jv-sub);font-weight:400">BLOCK_NONE으로 보내요</small></span>
                 <button class="jv-switch" role="switch" aria-checked="${!!m.safety}" data-safety aria-label="안전 필터 끄기"></button></div>
             <div class="jv-field"><button class="jv-btn block" data-test>${I.spark}연결 테스트</button></div>
@@ -725,11 +858,42 @@ export function init() {
             save: f => { S.persona.name = f.name.value.trim(); S.persona.desc = f.desc.value; }
         },
         summary: {
-            title: '요약 메모리', html: () => { const c = curChat(); return c ? `
-                <label class="jv-field"><span class="jv-label">이 채팅방의 요약</span><textarea class="jv-ta tall" name="summary" placeholder="지금까지 있었던 일을 짧게 적어 두면, 오래된 메시지를 잊어도 이어갈 수 있어요.">${esc(c.summary || '')}</textarea>
-                <p class="jv-help">매번 시스템 프롬프트에 같이 보내요. '기억할 메시지 수'보다 앞의 내용을 여기에 남겨 두세요.</p></label>
-                <div class="jv-field"><button class="jv-btn block" data-summarize>${I.spark}AI로 요약 만들기</button></div>` : '<div class="jv-none">채팅방이 없어요.</div>'; },
-            save: f => { const c = curChat(); if (c && f.summary) { c.summary = f.summary.value; return c; } }
+            title: '요약 메모리', html: () => { const c = curChat(); const m = S.mem, n = initials(); return `
+                <div class="jv-memcard">
+                    <div class="jv-memhead"><h3>단기 기억 설정</h3><button type="button" class="jv-info" data-meminfo>${I.info}기억은 이렇게 쌓입니다</button></div>
+                    <div class="jv-meminfo" hidden>
+                        <p>답이 끝날 때마다 확인해요. 요약 안 된 원문이 <b>최근 대화 기억 + 생성 주기</b>만큼 쌓이면, 가장 오래된 <b>생성 주기</b>만큼을 영어 단기 기억으로 요약해요.</p>
+                        <p>그래서 AI는 매번 <b>최근 원문 ${m.recent}~${m.recent + m.every - 1}턴</b> + <b>단기 기억 최근 ${m.active}개</b> + <b>장기 기억 전부</b>를 같이 봐요. 빠지는 턴은 없어요.</p>
+                        <p>장기 기억은 단기 기억으로 넘어간 대화가 ${LONG_EVERY}턴 쌓일 때마다 한국어 화살표 형식으로 정리해요. (${esc(n.a)}=${esc(n.u)}, ${esc(n.b)}=${esc(n.c)})</p>
+                        <p>기억은 채팅방마다 따로, 대화와 같이 저장돼요. 아래에서 직접 고칠 수 있어요.</p>
+                    </div>
+                    <div class="jv-rowbox"><span class="lbl" style="color:var(--jv-ink)">자동 기억</span><button type="button" class="jv-switch" role="switch" aria-checked="${!!m.on}" data-memon aria-label="자동 기억"></button></div>
+                    <label class="jv-field"><span class="jv-label">최근 대화 기억 설정 <output id="o-mr">${m.recent}턴</output></span>
+                        <p class="jv-help top">답변을 만들 때 최근 대화 원문을 요약 없이 얼마나 기억할지 정합니다.</p>
+                        <input class="jv-range" type="range" min="1" max="20" step="1" value="${m.recent}" data-mem="recent" data-o="o-mr" data-u="턴"></label>
+                    <label class="jv-field"><span class="jv-label">단기 기억 생성 주기 <output id="o-me">${m.every}턴</output></span>
+                        <p class="jv-help top">단기 기억을 몇 턴마다 만들지 정합니다. 작을수록 자주 요약하고, 클수록 한 번에 길게 요약합니다.</p>
+                        <input class="jv-range" type="range" min="1" max="20" step="1" value="${m.every}" data-mem="every" data-o="o-me" data-u="턴"></label>
+                    <label class="jv-field"><span class="jv-label">단기 기억 활성화 개수 <output id="o-ma">${m.active}개</output></span>
+                        <p class="jv-help top">답변을 만들 때 최근 단기 기억을 몇 개까지 참고할지 정합니다. 장기 기억은 이 설정과 관계없이 ${LONG_EVERY}턴마다 만들어집니다.</p>
+                        <input class="jv-range" type="range" min="1" max="30" step="1" value="${m.active}" data-mem="active" data-o="o-ma" data-u="개"></label>
+                    <label class="jv-field"><span class="jv-label">대화 당 요약 글자 수 <output id="o-mp">${m.perTurn}자 / 턴</output></span>
+                        <p class="jv-help top">턴 하나를 몇 글자로 요약할지 정합니다. 설정값과 실제값에 차이가 있을 수 있습니다.</p>
+                        <input class="jv-range" type="range" min="20" max="200" step="5" value="${m.perTurn}" data-mem="perTurn" data-o="o-mp" data-u="자 / 턴"></label>
+                </div>
+                ${c ? `<div id="jv-memlist">${memListHtml(c)}</div>
+                <label class="jv-field jv-memfixed"><span class="jv-label">고정 요약 <small>직접 적는 요약 · 항상 보냄</small></span><textarea class="jv-ta" name="summary" placeholder="지금까지 있었던 일을 짧게 적어 두면, 오래된 메시지를 잊어도 이어갈 수 있어요.">${esc(c.summary || '')}</textarea></label>
+                <div class="jv-field"><button type="button" class="jv-btn block" data-summarize>${I.spark}AI로 고정 요약 만들기</button></div>` : '<div class="jv-none">채팅방이 없어요.</div>'}`; },
+            save: f => {
+                const c = curChat(); if (!c) return;
+                if (f.summary) c.summary = f.summary.value;
+                const gone = new Set((f.dataset.gone || '').split(',').filter(Boolean));
+                ['stm', 'ltm'].forEach(k => {
+                    c[k] = (c[k] || []).filter(e => !gone.has(e.id));
+                    c[k].forEach(e => { const t = f.querySelector(`[data-memtext="${e.id}"]`); if (t) e.text = t.value.trim(); });
+                });
+                return c;
+            }
         },
         note: {
             title: '유저 노트', html: () => `
@@ -795,6 +959,32 @@ export function init() {
                 <div class="jv-row-btns"><button class="jv-btn" data-copyall>${I.copy}전체 복사</button><button class="jv-btn pri" data-dl>${I.download}파일로 받기</button></div>`
         }
     };
+    function memListHtml(c) {
+        const msgs = c.messages, st = c.stm || [], lt = c.ltm || [], act = Math.max(1, S.mem.active | 0);
+        const raw = rawWindow(msgs, c).filter(isTurnEnd).length;
+        const pending = endsAfter(msgs, cutOf(msgs, st)).length;
+        const item = (e, i, list, kind) => {
+            const on = kind === 'stm' && i >= list.length - act;
+            return `<div class="jv-mem${on ? ' on' : ''}" data-memid="${e.id}">
+                <div class="jv-mem-h"><span>${kind === 'stm' ? (on ? '참고 중' : '쉬는 중') + ' · ' : ''}${e.turns || '?'}턴 · ${when(e.at)}</span><button type="button" class="x" data-memdel="${e.id}" aria-label="이 기억 지우기">${I.x}</button></div>
+                <textarea class="jv-ta" data-memtext="${e.id}" spellcheck="false">${esc(e.text)}</textarea></div>`;
+        };
+        return `<div class="jv-memstat">원문 ${raw}턴 · 단기 ${st.length}개 · 장기 ${lt.length}개${S.mem.on ? '' : ' · 자동 기억 꺼짐'}</div>
+            <div class="jv-field"><button type="button" class="jv-btn block" data-memnow ${pending > (S.mem.recent | 0) ? '' : 'disabled'}>${I.spark}지금 단기 기억 만들기</button>
+            <p class="jv-help">최근 ${S.mem.recent}턴은 남기고, 그 앞의 요약 안 된 대화를 바로 요약해요.</p></div>
+            <div class="jv-sec"><h3 class="jv-sec-t">장기 기억 <small>${lt.length}개 · 전부 보냄</small></h3>${lt.length ? lt.map((e, i) => item(e, i, lt, 'ltm')).join('') : '<p class="jv-help">아직 없어요. 단기 기억으로 넘어간 대화가 ' + LONG_EVERY + '턴 쌓이면 만들어져요.</p>'}</div>
+            <div class="jv-sec"><h3 class="jv-sec-t">단기 기억 <small>최근 ${act}개 보냄</small></h3>${st.length ? st.map((e, i) => item(e, i, st, 'stm')).reverse().join('') : '<p class="jv-help">아직 없어요.</p>'}</div>`;
+    }
+    function refreshMemList(sub) {
+        const box = sub.querySelector('#jv-memlist'), c = curChat();
+        if (!box || !c) return;
+        const typed = {};   // 고치던 글은 지키기
+        box.querySelectorAll('[data-memtext]').forEach(t => { typed[t.dataset.memtext] = t.value; });
+        const gone = new Set((sub.dataset.gone || '').split(',').filter(Boolean));
+        box.innerHTML = memListHtml(c);
+        box.querySelectorAll('[data-memtext]').forEach(t => { if (typed[t.dataset.memtext] != null) t.value = typed[t.dataset.memtext]; });
+        gone.forEach(id => { const el = box.querySelector(`[data-memid="${id}"]`); if (el) el.remove(); });
+    }
     function pairHtml(p) {
         return `<div class="jv-pair"><input class="jv-in" name="from" value="${esc(p.from)}" placeholder="바꿀 말"><span class="arrow">→</span><input class="jv-in" name="to" value="${esc(p.to)}" placeholder="바뀔 말"><button class="x" data-delpair aria-label="지우기">${I.x}</button></div>`;
     }
@@ -811,6 +1001,7 @@ export function init() {
             if (k === 'char' || k === 'rename') header();
             render(); closeSheet(el); toast('저장했어요');
         });
+        el.querySelectorAll('.jv-pb button:not([type])').forEach(b => { b.type = 'button'; });   // 폼 안 버튼이 저장(제출)되지 않게
         panel.appendChild(el);
         el.querySelectorAll('.jv-range').forEach(fillRange);
         requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
@@ -878,6 +1069,24 @@ export function init() {
             catch (err) { ask('연결하지 못했어요.\n\n' + err.message, '확인'); }
             b.disabled = false; b.innerHTML = I.spark + '연결 테스트'; return;
         }
+        if (q('[data-meminfo]')) { const b = drawer.querySelector('.jv-meminfo'); if (b) b.hidden = !b.hidden; return; }
+        if (q('[data-memon]')) { S.mem.on = !S.mem.on; q('[data-memon]').setAttribute('aria-checked', S.mem.on); touch(null); const sub = q('.jv-sub'); if (sub) refreshMemList(sub); return; }
+        if (q('[data-memdel]')) {
+            const id = q('[data-memdel]').dataset.memdel, sub = q('.jv-sub');
+            sub.dataset.gone = ((sub.dataset.gone || '') + ',' + id).replace(/^,/, '');
+            q('.jv-mem').remove(); toast('저장을 누르면 지워져요'); return;
+        }
+        if (q('[data-memnow]')) {
+            const c = curChat(); if (!c) return;
+            if (!getKey()) return toast('API 키를 먼저 넣어 주세요');
+            if (memBusy) return toast('기억을 만드는 중이에요');
+            const b = q('[data-memnow]'); b.disabled = true; b.textContent = '요약 중… (조금 걸려요)';
+            const r = await memTick(c, true);
+            if (r && r.err) ask('기억을 만들지 못했어요.\n\n' + r.err, '확인');
+            else if (r && !r.made) toast('요약할 대화가 없어요');
+            const sub = drawer.querySelector('.jv-sub[data-sub="summary"]'); if (sub) refreshMemList(sub);
+            return;
+        }
         if (q('[data-summarize]')) {
             const c = curChat(); if (!c || !c.messages.length) return toast('요약할 대화가 없어요');
             const b = q('[data-summarize]'); b.disabled = true; b.textContent = '요약 중… (조금 걸려요)';
@@ -889,12 +1098,12 @@ export function init() {
                 const ta = drawer.querySelector('.jv-sub [name=summary]'); if (ta) ta.value = r.trim();
                 toast('요약을 만들었어요 — 저장을 눌러 주세요');
             } catch (err) { ask('요약하지 못했어요.\n\n' + err.message, '확인'); }
-            b.disabled = false; b.innerHTML = I.spark + 'AI로 요약 만들기'; return;
+            b.disabled = false; b.innerHTML = I.spark + 'AI로 고정 요약 만들기'; return;
         }
         if (q('[data-ava]')) { fileIn.value = ''; fileIn.click(); return; }
         if (q('[data-preset-in]')) { presetIn.value = ''; presetIn.click(); return; }
         if (q('[data-preset-out]')) {
-            const out = { javier_preset: 1, char: clone(S.char), persona: clone(S.persona), note: S.note, replace: clone(S.replace), viewer: clone(S.viewer), model: clone(S.model) };
+            const out = { javier_preset: 1, char: clone(S.char), persona: clone(S.persona), note: S.note, replace: clone(S.replace), viewer: clone(S.viewer), model: clone(S.model), mem: clone(S.mem) };
             const a = document.createElement('a');
             a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }));
             a.download = 'javier-settings.json';
@@ -929,9 +1138,9 @@ export function init() {
     // 슬라이더 · 고르기 · 키
     drawer.addEventListener('input', e => {
         const t = e.target;
-        if (t.dataset.m || t.dataset.v) {
+        if (t.dataset.m || t.dataset.v || t.dataset.mem) {
             const val = parseFloat(t.value);
-            if (t.dataset.m) S.model[t.dataset.m] = val; else { S.viewer[t.dataset.v] = val; applyViewer(); }
+            if (t.dataset.m) S.model[t.dataset.m] = val; else if (t.dataset.mem) S.mem[t.dataset.mem] = val; else { S.viewer[t.dataset.v] = val; applyViewer(); }
             const o = $(t.dataset.o);
             if (o) o.textContent = (t.dataset.pre || '') + (t.dataset.f ? val.toFixed(+t.dataset.f) : val >= 1000 ? val.toLocaleString() : val) + (t.dataset.u || '');
         }
@@ -940,7 +1149,8 @@ export function init() {
     });
     drawer.addEventListener('change', async e => {
         const t = e.target;
-        if (t.dataset.m || t.dataset.v) touch(null);
+        if (t.dataset.m || t.dataset.v || t.dataset.mem) touch(null);
+        if (t.dataset.mem) { const sub = t.closest('.jv-sub'); if (sub) refreshMemList(sub); }
         if (t.id === 'jv-think') { S.model.think = t.value; touch(null); }
         if (t.id === 'jv-model') {
             if (t.value === '__custom') {
@@ -954,7 +1164,7 @@ export function init() {
     });
     // 프로필 사진: 작게 줄여서 설정에 같이 저장
     // 설정 파일 불러오기: 파일에 들어 있는 칸만 바꿈 (API 키는 파일로 오가지 않음)
-    const PRESET_LABEL = { char: '캐릭터', persona: '페르소나', note: '유저 노트', replace: '단어 대체', viewer: '뷰어 설정', model: '모델 설정' };
+    const PRESET_LABEL = { char: '캐릭터', persona: '페르소나', note: '유저 노트', replace: '단어 대체', viewer: '뷰어 설정', model: '모델 설정', mem: '기억 설정' };
     presetIn.addEventListener('change', async () => {
         const f = presetIn.files && presetIn.files[0]; if (!f) return;
         let p;

@@ -238,6 +238,32 @@
 .jv-ta.tall { min-height: 240px; }
 .jv-sel { padding-right: 34px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; background-size: 15px; }
 .jv-keyrow { display: flex; gap: 6px; }
+
+/* 요약 메모리 (단기 · 장기 기억) */
+.jv-memcard { padding: var(--s4); border: 1px solid var(--jv-line); border-radius: var(--r-lg); background: var(--jv-card); }
+.jv-memcard .jv-rowbox { background: var(--jv-bg); }
+.jv-memcard .jv-label output { color: var(--jv-acc); font-weight: 700; }
+.jv-memhead { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); margin-bottom: var(--s3); }
+.jv-memhead h3 { margin: 0; font-size: var(--t-lg); font-weight: 700; letter-spacing: -0.02em; color: var(--jv-ink); }
+.jv-info { display: inline-flex; align-items: center; gap: var(--s1); height: 28px; padding: 0 10px; border-radius: var(--r-full); background: color-mix(in srgb, var(--jv-acc) 12%, var(--jv-bg)); color: color-mix(in srgb, var(--jv-acc) 70%, var(--jv-ink)); font-size: var(--t-xs); font-weight: 600; white-space: nowrap; transition: transform 160ms var(--ease-out); }
+.jv-info:active { transform: scale(.97); }
+.jv-info svg { width: 13px; height: 13px; }
+.jv-meminfo { margin-bottom: var(--s3); padding: var(--s3); border: 1px solid var(--jv-line); border-radius: var(--r-md); background: var(--jv-bg); font-size: var(--t-xs); line-height: 1.6; color: var(--jv-sub); }
+.jv-meminfo p { margin: 0; }
+.jv-meminfo p + p { margin-top: 6px; }
+.jv-meminfo b { color: var(--jv-ink); font-weight: 600; }
+.jv-help.top { margin: 0 2px var(--s2); }
+#jv-memlist { margin-top: var(--s5); }
+.jv-memstat { margin: 0 2px var(--s2); font-size: var(--t-xs); color: var(--jv-sub); font-variant-numeric: tabular-nums; }
+#jv-memlist .jv-sec { margin-top: var(--s5); }
+.jv-sec-t small { margin-left: var(--s1); font-weight: 500; color: var(--jv-faint); }
+.jv-mem + .jv-mem { margin-top: var(--s3); }
+.jv-mem-h { display: flex; align-items: center; justify-content: space-between; margin: 0 2px var(--s1); font-size: var(--t-xs); color: var(--jv-faint); }
+.jv-mem.on .jv-mem-h span { color: var(--jv-acc); font-weight: 600; }
+.jv-mem-h .x { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; color: var(--jv-faint); }
+.jv-mem-h .x svg { width: 13px; height: 13px; }
+.jv-mem .jv-ta { min-height: 88px; font-size: var(--t-sm); }
+.jv-memfixed { margin-top: var(--s5); }
 .jv-keyrow .jv-in { flex: 1; min-width: 0; }
 .jv-keyrow .jv-btn { height: 40px; }
 .jv-range { display: block; width: 100%; height: 24px; margin: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; }
