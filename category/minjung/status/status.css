@@ -941,3 +941,16 @@ body.talk-full .hm-side, body.talk-full .hm-top, body.talk-full .hm-bottom, body
 /* * 버튼: 글자 대신 그림 별표 → 동그라미 정가운데 */
 .hm-talk .st-act-btn { display: grid; place-items: center; padding: 0; line-height: 0; }
 .hm-talk .st-act-btn svg { display: block; }
+
+/* 픽셀 글꼴(갈무리)은 정해진 크기에서만 또렷함 (Galmuri11 = 12px, Galmuri9 = 10px).
+   소수점 크기·자간·줄 간격이면 글자 픽셀이 반 칸씩 어긋나 보여서 정수로 맞춤 */
+.home-mode .hm-dialog { font-size: 12px; line-height: 20px; }
+.home-mode .hm-say { max-height: 100px; }
+.home-mode .hm-dialog.kao .hm-name, .home-mode .hm-dialog.mj2 .hm-name { font-size: 10px; }
+.home-mode .hm-menu-btn { letter-spacing: 1px; }
+.st-think { font-family: 'Galmuri9', sans-serif; font-size: 10px; line-height: 16px; }
+.st-note { font-family: 'Galmuri9', sans-serif; font-size: 10px; }
+
+/* MENU 를 펼치면 위로 올라오는 메뉴가 대사창보다 위에 */
+.hm-side:has(.hm-menu-list:not([hidden])) { z-index: 12; }
+.hm-side.open { z-index: 12; }

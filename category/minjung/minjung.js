@@ -633,7 +633,7 @@ export function init() {
                             .concat((mine.talk || []).filter(r => !ids.has(r.id))).filter(r => !del.has(r.id)).slice(-200);   // 지운 말은 빼고
                     }
                     ['sion_note', 'examples'].forEach(k => { if (mine[k]) st[k] = mine[k]; else delete st[k]; });
-                });
+                }, undefined, dishExtra(mine.me));
             },
             // 시온 AI 실행 (GitHub Actions letter.yml status) → 끝나면 새 letters.json 을 받아 둠
             run: () => sionRun('status'),
@@ -2949,7 +2949,7 @@ export function init() {
     const PROMPT_GROUPS = [
         ['캐릭터', [['personality', '성격'], ['relationship', '관계'], ['speech', '말투'], ['examples', '말투 예시'], ['msgex', '시간대·상황별 대사 예시 (메시지·알림)'], ['rules', '절대 규칙']]],
         ['쓰는 법', [['writing', '메시지·편지 공통 규칙'], ['photo', '사진 보내기'], ['status_bubble', 'Status 말풍선 나누기 (시온 한마디)']]],
-        ['상황별', [['morning', '아침 (오늘의 알림)'], ['proactive', '선톡 공통'], ['lunch', '점심 선톡'], ['evening', '저녁 선톡'], ['night', '밤 선톡'], ['dawn', '새벽 선톡 (가끔)'], ['trip', '여행·캠핑 중 (같이 안 있음)'], ['tripam', '여행·캠핑 날 아침 선톡'], ['chat', '내 메시지에 답장'], ['callmsg', '시온이 전화 걸기 (언제)'], ['call', '전화 통화 말투'], ['letter', '밤 편지'], ['reply', '편지 답글']]]
+        ['상황별', [['morning', '아침 (오늘의 알림)'], ['proactive', '선톡 공통'], ['lunch', '점심 선톡'], ['evening', '저녁 선톡'], ['night', '밤 선톡'], ['dawn', '새벽 선톡 (가끔)'], ['miss', '보고 싶을 때 선톡'], ['trip', '여행·캠핑 중 (같이 안 있음)'], ['tripam', '여행·캠핑 날 아침 선톡'], ['chat', '내 메시지에 답장'], ['callmsg', '시온이 전화 걸기 (언제)'], ['call', '전화 통화 말투'], ['letter', '밤 편지'], ['reply', '편지 답글']]]
     ];
     // 비어 있으면 쓰는 기본값 (letter.py PROMPT_DEFAULTS 와 같게)
     const PROMPT_DEF = { msgex: '[기상 시간 / 08:00] 일어났어요, 여보? ……나는 더 잘 건데. 이리 와서 같이 자요.\n[식사 시간 / 12:00] 배고프다……. 뭐 맛있는 거 없어요? 당신이 직접 먹여주는 걸로.\n[임무 복귀 시간 / 18:00] 이제 왔네요. 늦었잖아. ……오늘 하루 종일, 당신 생각만 했는데.\n[취침 시간 / 23:00] 졸리다. ……이리 와요.\n[연락을 안 볼 때] 보고 싶은데. / 그만하고 나랑 놀아줘요.', status_bubble: '메신저처럼 말풍선을 나눠서 말해. 말풍선 하나에 한 문장씩 줄을 바꿔.\n한문장.\n한문장.\n한 말풍선에 두 문장을 넣어도 되지만 최대 두 문장까지:\n한문장. 한문장.\n말풍선은 1~3개.' };
@@ -3049,11 +3049,11 @@ export function init() {
     const AI_CATS = [['chat', '메시지', '답장 · 전화 끝난 뒤 메시지', 'light'], ['proactive', '선톡', '점심·저녁·밤·새벽 · 오늘의 알림 · 일정 알림', 'light'],
         ['letter', '편지', '밤 편지', 'letter'], ['reply', '편지 답글', '', 'light'], ['call', '전화', '', 'both'],
         ['status', 'Status', '같이 있을 때 말 걸기 포함', 'both'], ['etc', '기타', '기억 정리 · 운세 번역 · 영수증', 'light']];
-    // 고를 수 있는 Gemini 모델 (확인된 이름만 · 그 밖은 '직접 입력…') · Flash·Flash Lite 는 무료 키로만 (letter.py FREE_ONLY)
-    const GEMINI_MODELS = [['gemini-2.5-pro', 'Gemini 2.5 Pro'],
-        ['gemini-4-argon', 'Gemini 4 Argon'], ['gemini-4-neon', 'Gemini 4 Neon'], ['gemini-4-carbon', 'Gemini 4 Carbon'], ['gemini-4-hydrogen', 'Gemini 4 Hydrogen'],
-        ['gemini-3.6-flash', 'Gemini 3.6 Flash (무료)'], ['gemini-3.5-flash', 'Gemini 3.5 Flash (무료)'],
-        ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash Lite (무료)'], ['gemini-3.1-flash-lite', 'Gemini 3.1 Flash Lite (무료)']];
+    // 고를 수 있는 Gemini 모델 (확인된 이름만 · 그 밖은 '직접 입력…') · Vertex = Vertex AI(크레딧)에서 됨 (2026-12-04 확인), 무료 = AI Studio 무료 키만
+    const GEMINI_MODELS = [
+        ['gemini-4-argon', 'Gemini 4 Argon · Vertex'], ['gemini-4-neon', 'Gemini 4 Neon · Vertex'], ['gemini-4-carbon', 'Gemini 4 Carbon · Vertex'], ['gemini-4-hydrogen', 'Gemini 4 Hydrogen · Vertex'],
+        ['gemini-3.5-flash', 'Gemini 3.5 Flash · Vertex'], ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash Lite · Vertex'], ['gemini-3.1-flash-lite', 'Gemini 3.1 Flash Lite · Vertex'],
+        ['gemini-2.5-pro', 'Gemini 2.5 Pro · 무료 키만'], ['gemini-3.6-flash', 'Gemini 3.6 Flash · 무료 키만']];
     // 유저 노트를 쓸 수 있는 모델: 목록 + 설정에 들어 있는 다른 이름(직접 넣은 모델)
     const noteModels = () => {
         const ids = GEMINI_MODELS.map(m => m[0]), c = sion.cfg || {};
@@ -3063,10 +3063,11 @@ export function init() {
     };
     const nval = (st, k) => st.pd && st.pd['!' + k] != null ? st.pd['!' + k] : ((sion.cfg || {}).notes || {})[k] || '';
     const THINK_OPTS = [['low', '낮음 · 빠름'], ['medium', '보통'], ['high', '높음 · 느림']];
-    const KEY_OPTS = [['', '자동 · 유료 먼저'], ['paid', '유료 키'], ['1', '1번'], ['2', '2번'], ['3', '3번'], ['4', '4번']];
+    const KEY_OPTS = [['', '자동 · Vertex 먼저'], ['vertex', 'Vertex (크레딧)'], ['paid', 'Vertex → 유료 키'], ['1', 'Vertex → 1번'], ['2', 'Vertex → 2번'], ['3', 'Vertex → 3번'], ['4', 'Vertex → 4번']];
     const AI_DEF = { think_chat: 'high', think_proactive: 'high', think_letter: 'high', think_reply: '', think_call: 'medium', call_key: '4', think_status: 'medium', status_key: '3', think_etc: 'medium',
         ...Object.fromEntries(AI_CATS.map(([k]) => ['key_' + k, ''])),
-        slot_lunch: 'on', slot_evening: 'on', slot_night: 'on', slot_dawn: 'on', slot_trip: 'on', slot_remind: 'on', dawn_chance: '25', remind_min: '5' };
+        slot_lunch: 'on', slot_evening: 'on', slot_night: 'on', slot_dawn: 'on', slot_trip: 'on', slot_remind: 'on', dawn_chance: '25', remind_min: '5',
+        slot_miss: 'on', miss_chance: '20', miss_gap: '2', miss_max: '3' };
     const aval = (st, k) => st.pd && st.pd['%' + k] != null ? st.pd['%' + k] : String(((sion.cfg || {}).ai || {})[k] ?? AI_DEF[k]);
     const mval = (st, k) => st.pd && st.pd['#' + k] != null ? st.pd['#' + k] : (((sion.cfg || {}).models || {})[k] || []).join('\n');
     const first = v => String(v || '').split(/\s*\n\s*/).filter(Boolean)[0] || '';
@@ -3098,13 +3099,13 @@ export function init() {
         const numIn = (k, src, min, max) => `<input type="number" inputmode="numeric" min="${min}" max="${max}" data-bf="${src}${k}" value="${esc(src === '%' ? aval(st, k) : fval(st, k) || '')}">`;
         const row = (l, c, sub) => `<label><span>${l}</span>${c}${sub ? `<em>${sub}</em>` : ''}</label>`;
         return `<div class="bg-group">모델</div>
-            <p class="bg-info">기능마다 쓸 모델을 골라요. 메시지 모델은 메시지 창 위에서도 바로 바꿀 수 있어요.<br>고른 모델이 막히면 예비 모델로 넘어가요. Flash 계열은 무료 키로만 불러요.</p>
+            <p class="bg-info">기능마다 쓸 모델을 골라요. 메시지 모델은 메시지 창 위에서도 바로 바꿀 수 있어요.<br>고른 모델이 막히면 예비 모델로 넘어가요. '· Vertex' 모델은 Vertex AI(무료 체험 크레딧)로 먼저 불러요.</p>
             <div class="bg-pf bg-ai">
                 ${AI_CATS.map(([k, l]) => row(l, modelSel('by_' + k, effModel(st, k)))).join('')}
                 ${row('예비 모델', modelSel('backup', first(mval(st, 'backup')), [['', '없음']]))}
             </div>
             <details class="bg-note"><summary>생각 단계 · 키 (고급)</summary>
-                <p class="bg-info">생각 단계: 높을수록 말이 깊어지지만 답이 늦고 크레딧을 더 써요.<br>키: '자동'은 유료 키 → 1~4번 무료 키 순서예요.</p>
+                <p class="bg-info">생각 단계: 높을수록 말이 깊어지지만 답이 늦고 크레딧을 더 써요.<br>키: 언제나 Vertex AI(크레딧)를 먼저 쓰고, 막히면 여기서 고른 키 → 나머지 키 순서로 넘어가요. '자동'은 Vertex → 유료 → 1~4번이에요.</p>
                 <div class="bg-pf bg-ai">${AI_CATS.map(([k, l]) => row(l + ' 생각', think('think_' + k))).join('')}</div>
                 <div class="bg-pf bg-ai">${AI_CATS.map(([k, l]) => row(l + ' 키', sel('key_' + k, KEY_OPTS))).join('')}</div>
             </details>
@@ -3125,6 +3126,9 @@ export function init() {
                 ${row('새벽', onoff('slot_dawn'))}${row('새벽 확률', numIn('dawn_chance', '%', 0, 100), '%')}
                 ${row('여행날 아침', onoff('slot_trip'))}
                 ${row('일정 알림', onoff('slot_remind'))}${row('일정 몇 분 전', numIn('remind_min', '%', 1, 30), '분')}
+                ${row('보고 싶을 때', onoff('slot_miss'), '시간대 상관없이 · 같이 집에 있어도 문자로')}
+                ${row('보고 싶을 때 확률', numIn('miss_chance', '%', 0, 100), '% (30분마다)')}
+                ${row('조용하면 몇 시간 뒤', numIn('miss_gap', '%', 1, 24), '시간')}${row('보고 싶을 때 하루 최대', numIn('miss_max', '%', 0, 20), '번')}
             </div>`;
     }
     // 바로 바꾸기 (메시지 창 위 모델 · Status → 대화 메뉴 → AI 설정): 고르면 바로 저장 · BANG → AI 와 같은 값
@@ -3845,11 +3849,31 @@ export function init() {
         sionCommit('Status 기록 ' + text, cur => { const st = cur.status = cur.status || {}; st.talk = (st.talk || []).concat([row]).slice(-200); })
             .then(() => sionRun('status')).catch(e => console.warn('sion record', e));
     }
-    function sionCommit(message, fn, files) {
+    // Status 에서 설거지를 하면 → 마이홈 싱크대(설거지)에도 오늘 체크 (같은 커밋으로 myhome/myhome.json)
+    //   민정 하는 일(하는 일·etc.·메모)에 '설거지'가 들어 있으면 한 번. 2시간 안에 또 저장하면(시작 → 끝) 횟수는 안 늘림
+    //   마이홈에서 기록해서 Status 로 넘어온 것(src: myhome)은 이미 마이홈에 있으니 건너뜀
+    const MYHOME_DATA = 'myhome/myhome.json', DISH_SEEN = 'mh_dish_seen';
+    function dishExtra(me) {
+        if (!me || me.src === 'myhome' || me.auto || !me.row) return null;
+        const text = [me.memo, me.etc].concat(me.acts || []).filter(Boolean).join(' ');
+        if (!/설거지/.test(text)) return null;
+        let seen = {}; try { seen = JSON.parse(localStorage.getItem(DISH_SEEN) || '{}') || {}; } catch (e) {}
+        if (seen.row === me.row) return null;
+        const again = seen.at && Date.now() - seen.at < 2 * 3600000 && seen.day === todayKey();
+        try { localStorage.setItem(DISH_SEEN, JSON.stringify({ row: me.row, at: again ? seen.at : Date.now(), day: todayKey() })); } catch (e) {}
+        return { [MYHOME_DATA]: { fallback: { log: {} }, mutate: cur => {
+            cur = cur && typeof cur === 'object' ? cur : {}; cur.log = cur.log || {};
+            const day = todayKey(), L = cur.log.sink = cur.log.sink || {}, r = Object.assign({}, L[day] || {});
+            const was = r.count || (r.done || r.d ? 1 : 0);
+            r.count = again && was ? was : was + 1; r.done = true; r.at = stamp();
+            L[day] = r; cur.updated_at = stamp();
+            return cur; } } };
+    }
+    function sionCommit(message, fn, files, more) {
         sion.writeAt = Date.now();
-        const job = sion.last.then(() => repo.commit('김민정: ' + message, files || {}, {
+        const job = sion.last.then(() => repo.commit('김민정: ' + message, files || {}, Object.assign({}, more || {}, {
             [SION_DATA]: { fallback: { letters: {}, chat: [] }, mutate: cur => { cur = Object.assign({ letters: {}, chat: [] }, cur); fn(cur); return cur; } }
-        })).then(res => { sion.writeAt = Date.now(); return res; });
+        }))).then(res => { sion.writeAt = Date.now(); return res; });
         sion.last = job.catch(() => {});
         return job;
     }

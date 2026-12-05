@@ -29,11 +29,12 @@ KST = timezone(timedelta(hours=9))
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 STORE = 'minjung/letters.json'
 CONFIG = 'minjung/sion.json'
-SLOTS = {'morning': '아침', 'tripam': '아침', 'remind': '일정 전', 'aftercall': '통화 뒤', 'lunch': '점심', 'evening': '저녁', 'night': '밤', 'dawn': '새벽'}
+SLOTS = {'morning': '아침', 'tripam': '아침', 'remind': '일정 전', 'aftercall': '통화 뒤', 'lunch': '점심', 'evening': '저녁', 'night': '밤', 'dawn': '새벽', 'miss': '보고 싶을 때'}
 # 먼저 보내는 메시지: 시간 창 안에서 하루 한 번, 시각은 랜덤 (30분마다 확인). 새벽은 가끔만
 WINDOWS = {'lunch': (11.5, 14.0), 'evening': (17.0, 20.5), 'night': (21.0, 23.5), 'dawn': (1.0, 3.5)}
 DAWN_CHANCE = 0.25
 TRIP_WINDOW = ('tripam', (8.5, 11.0))     # 여행·캠핑 날엔 아침부터 선톡
+MISS_QUIET = (3.0, 7.0)   # 보고 싶을 때 선톡: 이 시간(새벽 3~7시)만 빼고 언제든
 WEEK = '월화수목금토일'
 KEEP_CHAT_DAYS = 90
 
@@ -224,6 +225,19 @@ SAFETY = [{'category': c, 'threshold': 'BLOCK_ONLY_HIGH'} for c in (
 FREE_ONLY = ('flash',)
 PAID_KEY = 'GEMINI_API_KEY_PAID'   # 유료(크레딧) 키: 있으면 언제나 맨 먼저 씀. 한도가 차거나 막히면 아래 기존 키로 넘어감
 KEY_NAMES = ['GEMINI_API_KEY', 'GEMINI_API_KEY_2', 'GEMINI_API_KEY_3', 'GEMINI_API_KEY_4']
+VERTEX_KEY = 'VERTEX_API_KEY'   # Vertex AI 키 (Google Cloud 무료 체험 크레딧으로 결제됨): 있으면 언제나 맨 먼저 씀. 막히면 아래 AI Studio 키들로 넘어감
+
+
+def api_url(name, model):
+    """Vertex 키면 Vertex AI 주소, 아니면 AI Studio(Gemini API) 주소"""
+    if name == VERTEX_KEY:
+        proj = os.environ.get('VERTEX_PROJECT', '').strip()
+        loc = os.environ.get('VERTEX_LOCATION', '').strip() or 'global'
+        host = 'aiplatform.googleapis.com' if loc == 'global' else f'{loc}-aiplatform.googleapis.com'
+        if proj:
+            return f'https://{host}/v1/projects/{proj}/locations/{loc}/publishers/google/models/{model}:generateContent'
+        return f'https://{host}/v1/publishers/google/models/{model}:generateContent'
+    return f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
 SPENT = set()   # 이번 실행에서 한도가 찬 (키, 모델) — 다음 호출 때 바로 건너뜀
 NO_THINK = set()   # thinkingLevel 을 모르는 모델
 
@@ -234,6 +248,7 @@ def api_keys(first=None, paid_first=True):
     out = []
     order = KEY_NAMES[KEY_NAMES.index(first):] + KEY_NAMES[:KEY_NAMES.index(first)] if first in KEY_NAMES else list(KEY_NAMES)
     names = [PAID_KEY] + order if paid_first or first == PAID_KEY else order[:1] + [PAID_KEY] + order[1:]
+    names = [VERTEX_KEY] + names
     for n in names:
         k = os.environ.get(n, '').strip()
         if k and k not in [x for _, x in out]:
@@ -290,7 +305,7 @@ def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=
                 continue
             for attempt in range(3):
                 req = urllib.request.Request(
-                    f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
+                    api_url(name, model),
                     data=json.dumps(body).encode(), method='POST',
                     headers={'Content-Type': 'application/json', 'x-goog-api-key': key})
                 try:
@@ -313,6 +328,10 @@ def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=
                         continue
                     if e.code == 400 and 'api key' in msg.lower():   # 키가 틀림 → 다음 키
                         SPENT.add((name, model))
+                        break
+                    if name == VERTEX_KEY and e.code in (400, 401, 403, 404):   # Vertex에 없는 모델·막힌 키 → AI Studio 키로 계속
+                        SPENT.add((name, model))
+                        print(f'[Vertex 못 씀] {model} · HTTP {e.code} → AI Studio 키로')
                         break
                     if e.code in (400, 404):    # 모델 이름이 틀렸거나 없음 → 키를 바꿔도 같음
                         skip_model = True
@@ -393,6 +412,8 @@ LEGACY_KEY = {'call': ('call_key', '4'), 'status': ('status_key', '3')}   # 예�
 def KEY_OF(cfg, cat, fallback=None):
     """(먼저 쓸 키 이름, 유료 키를 맨 앞에 둘지). sion.json ai.key_<cat>: '' 자동(유료 → 1~4) · paid · 1~4"""
     v = str(AI(cfg, 'key_' + cat, '') or '').strip().lower()
+    if v == 'vertex':
+        return VERTEX_KEY, True
     if v == 'paid':
         return PAID_KEY, True
     if v in ('1', '2', '3', '4'):
@@ -485,6 +506,25 @@ def status_bubbles(text, limit=4):
         sents = [x.strip() for x in SENT_END.split(l.strip().strip('"“”').strip()) if x.strip()]
         out += [' '.join(sents[i:i + 2]) for i in range(0, len(sents), 2)]
     return [b for b in out if b and b != '…'][:limit]
+
+
+def bubble_max(rule, default=3):
+    """말풍선 나누기 규칙 글에서 최대 개수 읽기: '말풍선은 1~2개' · '최대 2개' · '말풍선 2개까지' → 2. 못 찾으면 default"""
+    rule = rule or ''
+    rule = re.sub(r'한두\s*(?=개)', '1~2', rule)   # 한글 숫자도: 한두 개 · 두 개 · 세 개
+    for k, v in (('한', '1'), ('두', '2'), ('세', '3'), ('네', '4'), ('다섯', '5')):
+        rule = re.sub(k + r'\s*(?=개)', v, rule)
+    for pat in (r'말풍선[^\n]{0,12}?\d+\s*개?\s*(?:[~～\-–]|에서|부터)\s*(\d+)\s*개', r'말풍선[^\n]{0,15}?\d+\s*(?:[~～\-–]|에서|부터)\s*(\d+)', r'최대\s*(\d+)\s*개', r'말풍선[^\n]{0,12}?(\d+)\s*개\s*(?:까지|이하|이내|만)'):
+        m = re.search(pat, rule)
+        if m and 1 <= int(m.group(1)) <= 10:
+            return int(m.group(1))
+    return default
+
+
+def status_max(cfg):
+    """Status 말풍선 최대 개수: BANG에 직접 적은 규칙이 있으면 거기서, 비어 있으면 4개 (예전과 같게)"""
+    own = str(P(cfg, 'status_bubble', '') or '')
+    return bubble_max(own, 4) if own.strip() else 4
 
 
 def enforce_bubbles(parts, limit=4):
@@ -906,13 +946,20 @@ def make_message(store, cfg, slot):
                   f"{P(cfg, slot, '')}\n\n# 기억\n{memory(store)}\n\n# 최근 대화\n{chat_history(store, 10, days=0.5) or '(없음)'}\n\n"
                   f"# 오늘 지금까지 민정의 기록\n{clip(gather(day, upto=t.strftime('%H:%M')), 1200) or '(아직 없음)'}\n\n"
                   f"{('# Status 대사 예시' + chr(10) + clip(P(cfg, 'status'), 800) + chr(10) + chr(10)) if P(cfg, 'status') else ''}"
-                  "# 쓰는 법\n- 옆에서 하는 말 한두 문장만. 괄호·행동 묘사 없이.")
+                  f"# 말풍선 나누기\n{P(cfg, 'status_bubble', PROMPT_DEFAULTS['status_bubble'])}\n"
+                  f"- 줄(말풍선)은 꼭 {status_max(cfg)}개 이하. 넘는 줄은 잘려서 민정에게 안 보여.\n\n"
+                  "# 쓰는 법\n- 옆에서 하는 말만. 괄호·행동 묘사 없이. 위 말풍선 나누기대로 줄을 바꿔.")
         text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=2048, think=TH(cfg, 'status'), cat='status', cfg=cfg)
-        line = re.sub(r'\s{2,}', ' ', re.sub(r'[(（][^)）]*[)）]', '', clean(text)).replace('\n', ' ')).strip()
-        if not line:
+        raw = re.sub(r'[(（][^)）]*[)）]', '', clean(text))
+        nmax = status_max(cfg)
+        parts = status_bubbles(raw, nmax)   # Status 대화처럼 말풍선 나누기 (한 칸에 최대 두 문장, 최대 개수는 BANG 규칙대로)
+        print(f'[말풍선] 최대 {nmax}개 → {len(parts)}개')
+        if not parts:
             return None
         at = stamp(t)
-        return {'status_talk': [{'id': new_id('t'), 'from': 'ai', 'text': line, 'at': at, 'slot': slot, 'model': model}], 'status_line': {'line': line, 'at': at, 'model': model}}
+        line = ' '.join(parts)
+        return {'status_talk': [{'id': new_id('t'), 'from': 'ai', 'text': b, 'at': at, 'slot': slot, 'model': model} for b in parts],
+                'status_line': {'line': line, 'at': at, 'model': model}}
     yesterday = (t - timedelta(days=1)).strftime('%Y-%m-%d')
     focus = P(cfg, slot, {'lunch': '점심 무렵 안부.', 'evening': '저녁 안부.', 'night': '밤 안부.', 'dawn': '새벽에 문득.', 'tripam': '여행 중인 민정에게 아침 연락.'}.get(slot, ''))
     prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. 민정에게 {SLOTS[slot]} 메시지를 먼저 보내 (선톡).\n{focus}\n"
@@ -1081,12 +1128,63 @@ def make_tick(store, cfg):
         left = max(1, int((b - h) * 2))          # 이 창에 남은 확인 횟수 → 남은 동안 고르게 한 번
         if random.random() < 1 / left:
             m = make_message(store, cfg, slot)
-            if m:
-                patch.setdefault('chat', []).extend(m['chat'])
+            if m:   # 보통은 chat, 같이 있을 때는 status_talk·status_line (Status에서 옆에서 말 걸기)
+                for k, v in m.items():
+                    if isinstance(v, list):
+                        patch.setdefault(k, []).extend(v)
+                    else:
+                        patch[k] = v
         else:
             print(f'{SLOTS[slot]} 선톡은 조금 이따가 (확률 1/{left})')
         break
+    if not patch.get('chat') and not patch.get('status_talk'):   # 이번에 다른 선톡이 없을 때만
+        try:
+            m = make_miss(store, cfg, t)
+            if m:
+                patch.setdefault('chat', []).extend(m['chat'])
+        except SystemExit as e:
+            print(f'[보고 싶을 때 선톡 실패] {e}')
     return patch or None
+
+
+def make_miss(store, cfg, t):
+    """보고 싶을 때 선톡: 정해진 시간대와 상관없이, 마지막 메시지에서 한참 지났으면 가끔 랜덤으로 문자.
+    같이 집에 있어도 문자로 (Status 말 걸기가 아니라 메시지 창). 같이 외출 중일 때만 안 보냄.
+    BANG → AI → 먼저 보내기: slot_miss(켜기/끄기) · miss_chance(30분마다 확률 %) · miss_gap(최소 몇 시간) · miss_max(하루 최대)"""
+    import random
+    if not slot_on(cfg, 'miss'):
+        return None
+    h = t.hour + t.minute / 60
+    if MISS_QUIET[0] <= h < MISS_QUIET[1]:
+        return None
+    w = together()
+    if w == 'out':
+        return None
+    day = t.strftime('%Y-%m-%d')
+    chat = store.get('chat') or []
+    if sum(1 for r in chat if r.get('slot') == 'miss' and r['at'][:10] == day) >= num(AI(cfg, 'miss_max'), 3):
+        print('보고 싶을 때 선톡은 오늘 다 보냄')
+        return None
+    last = chat[-1] if chat else None
+    if last and (t - datetime.fromisoformat(last['at'])).total_seconds() < num(AI(cfg, 'miss_gap'), 2) * 3600:
+        return None
+    if random.random() >= num(AI(cfg, 'miss_chance'), 20) / 100:
+        print('보고 싶을 때 선톡은 조금 이따가')
+        return None
+    where = ('지금 민정이랑 같은 집에 있지만, 민정이 다른 일을 하느라 잠깐 떨어져 있어. 옆에 있어도 문득 보고 싶어서 문자로 먼저 보내.\n'
+             if w == 'home' else '지금 민정이랑 떨어져 있어. 문득 민정이 보고 싶어서 먼저 문자를 보내.\n')
+    focus = P(cfg, 'miss', '시간대 인사가 아니라, 그냥 갑자기 민정이 보고 싶고 생각나서 보내는 메시지.')
+    prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. {where}{focus}\n"
+              f"{P(cfg, 'proactive', '')}\n\n"
+              f"{trip_note(cfg, day)}"
+              f"# 기억\n{memory(store)}\n\n"
+              f"# 오늘 주고받은 메시지 (참고만. 이어서 답하는 게 아니라 새로 먼저 보내는 메시지야)\n{chat_history(store, 8, days=0.5) or '(없음)'}\n\n"
+              f"# 오늘 지금까지 민정의 기록\n{gather(day, upto=t.strftime('%H:%M')) or '(아직 없음)'}\n\n"
+              f"# 쓰는 법\n- 말풍선마다 줄을 바꿔. 메시지 본문만.\n{photo_rule(cfg)}")
+    text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, think=TH(cfg, 'proactive'), cat='proactive', cfg=cfg)
+    print('[보고 싶을 때] 선톡 보냄')
+    at = stamp(t)
+    return {'chat': [{'id': new_id('s'), 'from': 'ai', 'text': b, 'at': at, 'slot': 'miss', 'model': model} for b in bubbles(text, 4)]}
 
 
 def make_morning(store, cfg, t, day):
@@ -1360,7 +1458,8 @@ def make_status(store, cfg):
               f"# 최근 Status (같은 걸 반복하지 말 것)\n{log}\n\n"
               f"{('# Status 대사 예시 (말투 참고)' + chr(10) + clip(ex, 1200) + chr(10) + chr(10)) if ex else ''}"
               f"{(('# 민정이 방금 자기 한 줄(상태 메시지)을 바꿨어 (이걸 보고 반응해)' if said.get('kind') == 'line' else '# 민정이 방금 집안일·요리·식사 기록을 남겼어 (이걸 보고 메시지처럼 칭찬하거나 장난치거나 챙겨 줘)' if said.get('src') in ('myhome', 'record') else '# 민정이 방금 옆에서 한 말 (여기에 대답해)') + chr(10) + said['text'] + chr(10) + chr(10)) if said else ''}"
-              f"# 말풍선 나누기 (line)\n{P(cfg, 'status_bubble', PROMPT_DEFAULTS['status_bubble'])}\n\n"
+              f"# 말풍선 나누기 (line)\n{P(cfg, 'status_bubble', PROMPT_DEFAULTS['status_bubble'])}\n"
+              f"- 줄(말풍선)은 꼭 {status_max(cfg)}개 이하. 넘는 줄은 잘려서 민정에게 안 보여.\n\n"
               "# 할 일\n시온이 지금 뭘 하고 있는지 자연스럽게 정하고, 민정에게 지금 건넬 말을 해. "
               "민정이 하는 일에 맞춰 옆에서 같이 하거나 챙겨 줘도 되고, 자기 일을 하고 있어도 돼. 행동은 자유롭게 정해. 지시사항이 있으면 따라.\n"
               f"그리고 지금 시온의 기분을 하나 골라 (시온은 차분한 편이라 대부분 calm, happy는 정말 행복할 때만): {', '.join(f'{k}={v}' for k, v in STATUS_MOODS.items())}\n"
@@ -1378,7 +1477,9 @@ def make_status(store, cfg):
     act = clip(re.sub(r'\s+', ' ', str(j.get('act') or '')).strip(), 40)
     rec = bool(said and said.get('src') in ('myhome', 'record'))
     raw = re.sub(r'[(（][^)）]*[)）]', '', clean(str(j.get('line') or '').replace('\\n', '\n')))
-    parts = status_bubbles(raw)   # 시온이 줄 바꾼 대로 말풍선 (한 칸에 최대 두 문장)
+    nmax = status_max(cfg)   # BANG에 적은 말풍선 최대 개수를 코드로도 지킴
+    parts = status_bubbles(raw, nmax)   # 시온이 줄 바꾼 대로 말풍선 (한 칸에 최대 두 문장)
+    print(f'[말풍선] 최대 {nmax}개 → {len(parts)}개')
     line = re.sub(r'\s{2,}', ' ', raw.replace('\n', ' ')).strip()
     if not act and not line:
         print('비어 있는 답이에요.')
@@ -1682,9 +1783,45 @@ def notify(patch, cfg):
 
 
 # ----------------------------------------------------------------
+CHECK_MODELS = ['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.5-flash-lite',
+                'gemini-4-argon', 'gemini-4-neon', 'gemini-4-carbon', 'gemini-4-hydrogen',
+                'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
+
+
+def vertex_check(cfg):
+    """설정에 있는 모델(+ 고를 수 있는 모델)이 Vertex AI에서 되는지 짧게 하나씩 물어봄. 저장은 안 함"""
+    key = os.environ.get(VERTEX_KEY, '').strip()
+    if not key:
+        sys.exit('VERTEX_API_KEY가 없어요.')
+    used = []
+    for v in (cfg.get('models') or {}).values():
+        used += [x.strip() for x in v.splitlines() if x.strip()] if isinstance(v, str) else [x for x in (v or []) if isinstance(x, str)]
+    used = list(dict.fromkeys(used))
+    print('설정에 있는 모델:', ', '.join(used) or '(없음)')
+    proj = os.environ.get('VERTEX_PROJECT', '').strip()
+    ways = [('지금 주소', api_url(VERTEX_KEY, '{m}'))]
+    if proj:
+        ways += [('global', f'https://aiplatform.googleapis.com/v1/projects/{proj}/locations/global/publishers/google/models/{{m}}:generateContent'),
+                 ('us-central1', f'https://us-central1-aiplatform.googleapis.com/v1/projects/{proj}/locations/us-central1/publishers/google/models/{{m}}:generateContent')]
+    for model in list(dict.fromkeys(used + CHECK_MODELS)):
+        tag = '설정' if model in used else '후보'
+        for way, url in ways:
+            body = {'contents': [{'role': 'user', 'parts': [{'text': 'hi'}]}], 'generationConfig': {'maxOutputTokens': 16}}
+            req = urllib.request.Request(url.replace('{m}', model), data=json.dumps(body).encode(), method='POST',
+                                         headers={'Content-Type': 'application/json', 'x-goog-api-key': key})
+            try:
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    r.read()
+                print(f'[OK]   {model} ({tag}) · {way}')
+            except urllib.error.HTTPError as e:
+                print(f'[{e.code}]  {model} ({tag}) · {way} · ' + ' '.join(e.read().decode(errors="replace").split())[:200])
+            except Exception as e:
+                print(f'[ERR]  {model} ({tag}) · {way} · {e}')
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('mode', choices=['digest', 'letter', 'message', 'chat', 'reply', 'weather', 'tick', 'remind', 'call', 'aftercall', 'receipt', 'status', 'apply', 'notify', 'preview'])
+    ap.add_argument('mode', choices=['digest', 'letter', 'message', 'chat', 'reply', 'weather', 'tick', 'remind', 'call', 'aftercall', 'receipt', 'status', 'apply', 'notify', 'preview', 'vertexcheck'])
     ap.add_argument('patch', nargs='?')
     ap.add_argument('--date')
     ap.add_argument('--slot', choices=list(SLOTS) + [''], default='')
@@ -1710,6 +1847,9 @@ def main():
     cfg = load(CONFIG, None)
     if not cfg:
         sys.exit(f'{CONFIG}을 읽지 못했어요.')
+    if a.mode == 'vertexcheck':
+        vertex_check(cfg)
+        return
     if a.mode == 'notify':
         patch = load(a.patch, None)
         if patch:
