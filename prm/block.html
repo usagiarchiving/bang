@@ -63,18 +63,21 @@
 
     /* ================================================================
        ⑤ 사진 — 비율 고정 (가로 3:2 / 세로 2:3)
-          사진 속 보이는 위치는 <img style="--pos: 50% 20%"> 로 조절
+          사진 속 보이는 위치는 <img style="--pos: 50% 20%"> 로 조절 (가로 % 세로 %)
+          확대는 --zoom 으로: <img style="--pos: 30% 25%; --zoom: 1.4"> = 그 위치를 중심으로 1.4배
+          좌우 뒤집기는 --flip: -1 (크게 보기에서는 원래 방향 그대로)
        ================================================================ */
     .prm-ph { position: relative; display: block; width: 100%; overflow: hidden; border-radius: var(--prm-radius); background: rgba(255,255,255,.5); box-shadow: 0 10px 28px rgba(40,40,60,.10); -webkit-tap-highlight-color: transparent; transition: transform 160ms var(--prm-out); }
     .prm-wide { aspect-ratio: 3 / 2; cursor: zoom-in; }
     .prm-tall { aspect-ratio: 2 / 3; }
     .prm-ph:active { transform: scale(.985); }
-    .prm-ph img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: var(--pos, 50% 50%); -webkit-user-drag: none; }
+    .prm-ph img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: var(--pos, 50% 50%); --k: 1; transform: scale(calc(var(--flip, 1) * var(--zoom, 1) * var(--k)), calc(var(--zoom, 1) * var(--k))); transform-origin: var(--pos, 50% 50%); -webkit-user-drag: none; }
 
     /* ================================================================
        ⑥ 캐릭터 줄 — 사진 | 이름 · 미리보기 · 버튼 (두 번째 캐릭터는 좌우 반대)
        ================================================================ */
     .prm-char { margin-top: var(--prm-gap-y); }
+    .prm-top + .prm-char { margin-top: 6px; }
     .prm-row { display: grid; grid-template-columns: var(--prm-photo) minmax(0, 1fr); gap: 14px; }
     .prm-flip .prm-row { grid-template-columns: minmax(0, 1fr) var(--prm-photo); }
     .prm-flip .prm-who { order: 2; }
@@ -219,7 +222,7 @@
     /* 마우스 올렸을 때 (PC만) */
     @media (hover: hover) and (pointer: fine) {
       .prm-done .prm-ph img, .prm-root:not(.prm-js) .prm-ph img { transition: transform 900ms var(--prm-out); }
-      .prm-done .prm-ph:hover img, .prm-root:not(.prm-js) .prm-ph:hover img { transform: scale(1.03); }
+      .prm-done .prm-ph:hover img, .prm-root:not(.prm-js) .prm-ph:hover img { --k: 1.03; }
       .prm-zoom:hover { color: var(--prm-tx) !important; }
       .prm-blk:hover { background: rgba(255,255,255,.85); }
       .prm-blk.prm-ok:hover { background: rgba(255,255,255,.96); }
@@ -239,13 +242,13 @@
     .prm-js .prm-rule { transform: scaleX(0); }
     .prm-js .prm-tag { opacity: 0; }
     .prm-js .prm-ph { clip-path: inset(100% 0 0 0 round var(--prm-radius)); }
-    .prm-js .prm-ph img { transform: scale(1.14); }
+    .prm-js .prm-ph img { --k: 1.14; }
     .prm-js .prm-side > * { opacity: 0; transform: translateY(8px); filter: blur(6px); }
 
     .prm-on .prm-rule { transform: scaleX(1); transition: transform 1000ms var(--prm-inout); }
     .prm-on .prm-tag { opacity: 1; transition: opacity 600ms ease 200ms; }
     .prm-on .prm-ph { clip-path: inset(0 0 0 0 round var(--prm-radius)); transition: clip-path 1100ms var(--prm-inout) 120ms, transform 160ms var(--prm-out); }
-    .prm-on .prm-ph img { transform: scale(1); transition: transform 1500ms var(--prm-out) 120ms; }
+    .prm-on .prm-ph img { --k: 1; transition: transform 1500ms var(--prm-out) 120ms; }
     .prm-on .prm-side > * { opacity: 1; transform: none; filter: blur(0); transition: opacity 700ms var(--prm-out), transform 700ms var(--prm-out), filter 700ms var(--prm-out); }
     .prm-on .prm-side > :nth-child(1) { transition-delay: 380ms; }
     .prm-on .prm-side > :nth-child(2) { transition-delay: 460ms; }
@@ -289,9 +292,10 @@
       .prm-js .prm-rule { transform: none; }
       .prm-js .prm-side > * { transform: none; filter: none; }
       .prm-js .prm-ph { clip-path: none; opacity: 0; }
-      .prm-js .prm-ph img { transform: none; }
+      .prm-js .prm-ph img { --k: 1 !important; }
       .prm-on .prm-ph { opacity: 1; transition: opacity 500ms ease; }
-      .prm-ph img, .prm-vtrack { transition: none !important; transform: none !important; }
+      .prm-ph img { transition: none !important; --k: 1 !important; }
+      .prm-vtrack { transition: none !important; transform: none !important; }
       .prm-panel { transition: none; }
       .prm-card.prm-pre > * { transform: none; filter: none; }
       .prm-toast, .prm-toast.prm-show { transform: translate(-50%, 0); }
@@ -313,7 +317,6 @@
   <section class="prm-pair" data-tab="BANG · YUI">
     <div class="prm-top">
       <div class="prm-head"><span class="prm-rule"></span><span class="prm-tag">FEARLESS</span></div>
-      <figure class="prm-ph prm-wide"><img data-slot="p1-pair" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/pair-example.webp" alt="Bang & Yui" style="--pos: 50% 30%"></figure>
     </div>
 
     <!-- ── Bang · 하시온 ──
@@ -402,7 +405,6 @@
   <section class="prm-pair" data-tab="JAVIER · INES" data-theme="dark">
     <div class="prm-top">
       <div class="prm-head"><span class="prm-rule"></span><span class="prm-tag">FULCRUM</span></div>
-      <figure class="prm-ph prm-wide"><img data-slot="p2-pair" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/pair-example.webp" alt="Javier & Ines" style="--pos: 50% 30%"></figure>
     </div>
 
     <!-- ── Javier · 하비에르 ──
@@ -417,7 +419,7 @@
           <img data-slot="p2-c1-g4" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@42851cf/prm/javier-4.webp" alt="하비에르 4">
           <img data-slot="p2-c1-g5" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@42851cf/prm/javier-5.webp" alt="하비에르 5">
         </div>
-        <button type="button" class="prm-ph prm-tall prm-who"><img data-slot="p2-c1" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@42851cf/prm/javier-2.webp" alt="하비에르" style="--pos: 50% 20%"></button>
+        <button type="button" class="prm-ph prm-tall prm-who"><img data-slot="p2-c1" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@42851cf/prm/javier-2.webp" alt="하비에르" style="--pos: 44% 0%; --zoom: 1.3; --flip: -1"></button>
         <div class="prm-side">
           <div class="prm-nm"><div><em>Javier</em><b>하비에르</b></div><button type="button" class="prm-zoom" aria-label="하비에르 그림 보기"></button></div>
           <p class="prm-peek">아무렇게나 흐트러진 검은 머리.
