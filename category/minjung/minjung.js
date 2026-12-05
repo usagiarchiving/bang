@@ -655,7 +655,7 @@ export function init() {
         const box = document.createElement('div');
         box.id = 'mj-status';
         box.className = 'mj-status';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re4" title="Status"></iframe>';
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re5" title="Status"></iframe>';
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)
@@ -1013,6 +1013,7 @@ export function init() {
         pickEl.dataset.for = title || '';
         const isRe = items.some(it => it.react != null);   // 말풍선 공감 메뉴: 카톡처럼 작고 하얗게
         if (isRe) pickEl.classList.add('re');
+        if (anchor.closest('.mj-win-sion')) pickEl.style.setProperty('--kk-font', getComputedStyle(anchor).fontFamily);   // 채팅방 메뉴도 채팅방 글꼴
         else if (anchor.closest('.mj-win-food, .mj-win-state, .mj-win-sion, .mj-win-bang')) pickEl.classList.add('dark');   // 블랙·핑크 창에서는 어둡게
         pickEl.innerHTML = `<div class="mj-pick">${title ? `<div class="mj-pick-title">${title}</div>` : ''}${items.map((it, i) => it.react != null
             ? `<div class="mj-react" data-i="${i}">${REACTS.concat(it.react && !REACTS.includes(it.react) ? [it.react] : []).map(e => `<button type="button" data-e="${esc(e)}" aria-pressed="${e === it.react}" aria-label="${esc(e)}">${emoImg(e)}</button>`).join('')}<button type="button" class="mj-re-plus" data-eplus aria-label="내 이모티콘으로"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>

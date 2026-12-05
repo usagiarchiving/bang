@@ -1225,3 +1225,7 @@ img.emo { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: 
 .sn-rerow.you, .sn-rerow.you.pic { margin-left: 0; }
 .sn-rerow.me { margin-right: 0; }
 .sn-row:has(+ .sn-rerow) { margin-bottom: 0; }
+
+/* 채팅방 글꼴(채팅방 설정에서 고른 것)을 채팅방 안 모든 글자에: 위 이름줄 · 말풍선 · 시간 · 날짜 · 공감 숫자 · 입력칸 · 검색 · 메뉴(수정·삭제) */
+.mj-win-sion .mj-win-body:has(.sn-chat), .mj-win-sion .mj-win-body:has(.sn-chat) *, .mj-win-sion .kk-head, .mj-win-sion .kk-head *,
+.mj-pick-bg[style*="--kk-font"] .mj-pick, .mj-pick-bg[style*="--kk-font"] .mj-pick * { font-family: var(--kk-font), 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif !important; }
