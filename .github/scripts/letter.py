@@ -966,6 +966,27 @@ def together():
     return 'home' if place == '집' and st.get('si') != 'out' else ''
 
 
+def last_contact(store, channel=None):
+    """마지막으로 말을 주고받은 때 (메시지 chat · Status 대화 talk 둘 다, 하는 일 기록 줄은 빼고). channel 로 한쪽만"""
+    rows = []
+    if channel in (None, 'chat'):
+        rows += [r for r in store.get('chat') or [] if r.get('kind') != 'call']
+    if channel in (None, 'talk'):
+        rows += [r for r in (store.get('status') or {}).get('talk') or [] if r.get('kind') != 'act']
+    ats = [r['at'] for r in rows if r.get('at')]
+    if not ats:
+        return None
+    try:
+        return datetime.fromisoformat(max(ats).replace('Z', '+00:00'))
+    except ValueError:
+        return None
+
+
+def mins_since(store, channel=None):
+    lc = last_contact(store, channel)
+    return (now() - lc).total_seconds() / 60 if lc else 1e9
+
+
 def together_note():
     w = together()
     if w == 'home':
@@ -986,6 +1007,9 @@ def make_message(store, cfg, slot):
         print(f'{day} {SLOTS[slot]} 메시지는 이미 있어요.')
         return None
     w = together()
+    if w and mins_since(store) < 25:   # 같이 있을 때: 메시지든 대화든 방금 말 나눴으면 선톡 안 함 (두 군데서 동시에 오지 않게)
+        print('방금 메시지·대화를 나눠서 선톡은 미룸')
+        return None
     if w and slot in ('lunch', 'evening', 'night', 'dawn'):
         talk = (store.get('status') or {}).get('talk') or []
         if any(r.get('slot') == slot and r['at'][:10] == day for r in talk):
@@ -1171,8 +1195,7 @@ def make_tick(store, cfg):
         if any(r.get('slot') == slot and (r['at'][:10] == day) for r in store['chat']):
             print(f'{SLOTS[slot]} 선톡은 오늘 이미 보냄')
             break
-        last = store['chat'][-1] if store['chat'] else None
-        if last and (t - datetime.fromisoformat(last['at'])).total_seconds() < 25 * 60:
+        if mins_since(store) < 25:   # 메시지든 Status 대화든 방금 말 나눴으면
             print('방금 대화 중이라 선톡은 미룸')
             break
         left = max(1, int((b - h) * 2))          # 이 창에 남은 확인 횟수 → 남은 동안 고르게 한 번
@@ -1215,8 +1238,7 @@ def make_miss(store, cfg, t):
     if sum(1 for r in chat if r.get('slot') == 'miss' and r['at'][:10] == day) >= num(AI(cfg, 'miss_max'), 3):
         print('보고 싶을 때 선톡은 오늘 다 보냄')
         return None
-    last = chat[-1] if chat else None
-    if last and (t - datetime.fromisoformat(last['at'])).total_seconds() < num(AI(cfg, 'miss_gap'), 2) * 3600:
+    if mins_since(store) < num(AI(cfg, 'miss_gap'), 2) * 60:   # 메시지·Status 대화 어느 쪽이든 최근에 말 나눴으면
         return None
     if random.random() >= num(AI(cfg, 'miss_chance'), 20) / 100:
         print('보고 싶을 때 선톡은 조금 이따가')
@@ -1568,6 +1590,9 @@ def make_status(store, cfg):
     rows = []
     if out['act'] and out['act'] != (st.get('sion') or {}).get('act'):   # 하는 일이 바뀌면 대화 기록에도
         rows.append({'id': new_id('a'), 'from': 'ai', 'kind': 'act', 'text': out['act'], 'at': out['at']})
+    if parts and not said and mins_since(store, 'chat') < 20:   # 방금 메시지로 얘기 중이면, 대화창엔 말 안 보냄 (메시지랑 대화로 동시에 2번 오지 않게)
+        print('방금 메시지로 얘기 중이라 대화창 말은 생략')
+        parts = []
     if parts:   # 시온이 한 말은 늘 대화 기록에, 말풍선마다 한 줄 (알림도 하나씩 · 대화창에서 말 걸었으면 그 답으로)
         rows += [dict({'id': new_id('t'), 'from': 'ai', 'text': b, 'at': out['at'], 'model': model}, **({'re': said.get('id')} if said else {})) for b in parts]
         out['line'] = ' '.join(parts)   # 대사창에는 전체를 한 번에
