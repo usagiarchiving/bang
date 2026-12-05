@@ -487,6 +487,19 @@ REACT_RULE = ('- 민정의 방금 말이 정말 마음에 닿을 때만, 아주 
 REACT_WORDS = {'♥': '❤️', '♡': '❤️', '❤': '❤️', '하트': '❤️', '좋아요': '👍', '웃': '😆', '놀람': '😮', '슬픔': '😢', '애틋': '🥺'}
 
 
+REACT_CHANCE = 0.2   # 공감은 코드로도 가끔만: 이번 답에 달 수 있는 확률
+REACT_GAP = 8        # 최근 민정 말 8개 안에 시온 공감이 있으면 이번엔 못 닮
+
+
+def react_ok(rows):
+    """이번 답에 공감을 달아도 되는지 (AI한테 고를 기회를 주는지): 최근에 단 적 없고, 5번에 1번 꼴"""
+    import random
+    mine = [r for r in rows if r.get('from') == 'me'][-REACT_GAP:]
+    if any(r.get('rs') for r in mine):
+        return False
+    return random.random() < REACT_CHANCE
+
+
 def react_rule(cfg):
     return P(cfg, 'react', REACT_RULE)
 
@@ -1393,6 +1406,7 @@ def make_chat(store, cfg):
     if today_ai >= int(cfg.get('max_chat_replies_per_day') or 60):
         print('오늘 답장 한도를 넘었어요.')
         return None
+    can_react = react_ok(store.get('chat_all') or chat)   # 공감은 가끔만 (이번엔 안 되면 프롬프트에도 안 넣음)
     imgs = new_photos(chat)   # 먼저 표시해 둬야 대화 기록에 '아래 첨부'가 붙음
     ringing = any(c.get('status') in ('ringing', 'live') for c in store.get('calls') or [])
     prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. 민정이 메시지를 보냈어. 이어서 답장해.\n\n"
@@ -1404,14 +1418,14 @@ def make_chat(store, cfg):
               f"# 대화 (마지막이 방금 온 메시지)\n{chat_history(store, 16)}\n\n"
               f"# 쓰는 법\n{P(cfg, 'chat', '짧은 말풍선 1~4개.')}\n- 말풍선마다 줄을 바꿔. 메시지 본문만.\n{photo_rule(cfg)}\n"
               + ('' if ringing else f"{P(cfg, 'callmsg', CALL_RULE)}\n")
-              + f"{react_rule(cfg)}\n- 공감을 달 때만 맨 첫 줄에 [반응: ❤️] 처럼 그 줄 하나만 따로 써 (민정의 마지막 메시지에 달림). 안 달면 쓰지 마.\n")
+              + (f"{react_rule(cfg)}\n- 공감을 달 때만 맨 첫 줄에 [반응: ❤️] 처럼 그 줄 하나만 따로 써 (민정의 마지막 메시지에 달림). 안 달면 쓰지 마.\n" if can_react else ''))
     if imgs:
         prompt += '\n- 민정이 사진을 보냈어 (첨부). 사진을 직접 보고 그 내용에 맞게 반응해.'
     text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, think=TH(cfg, 'chat'), images=imgs, cat='chat', cfg=cfg)
     at = stamp(t)
     ring = bool(re.search(r'\[\s*전화\s*\]', text)) and not ringing
     rm = REACT_RE.search(text)
-    react = react_of(rm.group(1)) if rm else ''
+    react = react_of(rm.group(1)) if rm and can_react else ''
     text = REACT_RE.sub('', text)
     text = re.sub(r'\[\s*전화\s*\]', '', text).strip() or '…잠깐만요.'
     patch = {'chat': [{'id': new_id('c'), 'from': 'ai', 'text': b, 'at': at, 'model': model} for b in bubbles(text, 4)]}
@@ -1502,7 +1516,7 @@ def make_status(store, cfg):
         said = dict(said, text=re.sub(r'[ \t]{2,}', ' ', OOC_RE.sub(' ', str(said.get('text') or ''))).strip())
         if not said['text'] and said.get('kind') is None:
             said = None   # 대화창에서 민정이 방금 한 말 (아직 대답 안 함)
-    can_react = bool(said and said.get('id') and said.get('kind') in (None, 'line') and not said.get('src'))   # 민정이 대화창에서 한 말·한 줄에만 공감
+    can_react = bool(said and said.get('id') and said.get('kind') in (None, 'line') and not said.get('src')) and react_ok(talk)   # 민정이 대화창에서 한 말·한 줄에만 공감
     prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. 시온과 민정은 부부로 같이 살고 있어. 지금은 둘의 평범한 생활 속 한 장면이야.\n\n"
               f"# 지금 상황\n- 장소: {STATUS_PLACE.get(ctx.get('mode'), '집')} · 방: {ctx.get('bg') or '-'} · 시간대: {({'dawn': '해 뜰 무렵(새벽)', 'day': '낮', 'eve': '저녁', 'dusk': '해 질 무렵(저녁)', 'night': '밤'}).get(ctx.get('ph'), '-')} · 날씨: {ctx.get('weather') or '-'}\n"
               f"- 시온: {where(ctx.get('si', 'home'))}\n- 민정: {where(ctx.get('me', 'home'))}{(' (' + ctx['place'] + ')') if ctx.get('place') and ctx.get('place') not in ('집', '외출') else ''} · 지금 하는 일: {doing}\n"
