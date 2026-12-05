@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>페어 탭 디자인 7가지</title>
+<style>
+  @import url("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,400;1,500&display=swap");
+  :root {
+    --out: cubic-bezier(.23,1,.32,1);
+    --inout: cubic-bezier(.77,0,.175,1);
+    --sans: "Pretendard", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    --serif: "Cormorant Garamond", "Times New Roman", serif;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f4f4f2; font-family: var(--sans); color: #3a3a3a; -webkit-font-smoothing: antialiased; }
+  main { max-width: 760px; margin: 0 auto; padding: 36px 16px 80px; }
+  h1 { margin: 0 0 4px; font: italic 500 30px/1.1 var(--serif); }
+  .lead { margin: 0 0 26px; font-size: 12px; line-height: 1.7; color: #8e8e93; word-break: keep-all; }
+  .grid { display: grid; gap: 22px; }
+  @media (min-width: 720px) { .grid { grid-template-columns: 1fr 1fr; } }
+
+  .card { margin: 0; }
+  .card h2 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+  .card h2 i { font: italic 500 20px/1 var(--serif); color: #8e8e93; }
+  .card p { margin: 8px 2px 0; font-size: 11.5px; line-height: 1.6; color: #8e8e93; word-break: keep-all; }
+
+  /* 미리보기 칸: 정원(밝음) ↔ 붉은 무대(어두움) */
+  .demo { position: relative; display: grid; place-items: center; height: 150px; border-radius: 14px; overflow: hidden; isolation: isolate; -webkit-mask-image: -webkit-radial-gradient(white, black); }
+  .demo .bg { position: absolute; inset: 0; z-index: -1; background-position: center; background-size: cover; }
+  .demo .bg::after { content: ""; position: absolute; inset: 0; }
+  .demo .bg-g { background-image: url("bg-garden-soft.webp"); }
+  .demo .bg-g::after { background: rgba(255,255,255,.55); }
+  .demo .bg-s { background-image: url("bg-stage.webp"); opacity: 0; transition: opacity 500ms ease; }
+  .demo .bg-s::after { background: rgba(8,4,4,.5); }
+  .demo.dark .bg-s { opacity: 1; }
+
+  /* ── 공통 탭 뼈대 ── */
+  .tb { --tx: #3a3a3a; --sub: #8e8e93; position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: min(100% - 32px, 300px); }
+  .dark .tb { --tx: #ece7df; --sub: #a39c91; }
+  .tb button { position: relative; z-index: 1; display: grid; place-items: center; min-height: 40px; margin: 0; padding: 0 10px; border: 0; background: none; font: 600 11px/1 var(--sans); letter-spacing: .12em; color: var(--sub); white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color 300ms ease, transform 160ms var(--out); }
+  .tb button[aria-selected="true"] { color: var(--tx); }
+  .tb button:active { transform: scale(.97); }
+  .tb button:focus-visible { outline: 2px solid var(--sub); outline-offset: -4px; border-radius: 999px; }
+  .ind { position: absolute; left: 0; pointer-events: none; }
+  .move .ind { transition: transform 420ms var(--inout), width 420ms var(--inout), background-color 400ms ease, border-color 400ms ease; }
+  /* 알약 위 글자 색: 똑같은 글자를 한 겹 더 얹고 알약 모양으로만 보이게 자름 (색이 경계에서 정확히 바뀜) */
+  .on { position: absolute; inset: 0; z-index: 2; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); pointer-events: none; }
+  .on > span { text-align: center; display: grid; place-items: center; min-height: 40px; padding: 0 10px; font: 600 11px/1 var(--sans); letter-spacing: .12em; white-space: nowrap; }
+  .move .on { transition: clip-path 420ms var(--inout), color 400ms ease; }
+
+  /* 1 · 글래스 알약 (지금) */
+  .v1 .tb { padding: 4px; border-radius: 999px; background: rgba(255,255,255,.42); border: 1px solid rgba(255,255,255,.65); box-shadow: 0 6px 24px rgba(40,40,60,.08); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); transition: background-color 400ms ease, border-color 400ms ease; }
+  .v1 .ind { top: 4px; bottom: 4px; border-radius: 999px; background: #fff; box-shadow: 0 2px 10px rgba(40,40,60,.10); }
+  .v1 .on { inset: 4px; color: var(--tx); }
+  .v1.dark .tb { background: rgba(20,18,16,.45); border-color: rgba(255,255,255,.12); }
+  .v1.dark .ind { background: rgba(236,231,223,.94); }
+  .v1.dark .on { color: #1d1b18; }
+
+  /* 2 · 밑줄 */
+  .v2 .tb { padding: 0 8px; border-bottom: 1px solid rgba(58,58,58,.12); }
+  .v2.dark .tb { border-bottom-color: rgba(236,231,223,.16); }
+  .v2 .ind { bottom: -1px; height: 1.5px; border-radius: 1px; background: var(--tx); }
+
+  /* 3 · 세리프 이름 + 점 */
+  .v3 .tb { gap: 4px; }
+  .v3 .tb button { min-height: 48px; padding-bottom: 6px; font: italic 500 22px/1 var(--serif); letter-spacing: 0; }
+  .v3 .tb button:not([aria-selected="true"]) { opacity: .7; }
+  .v3 .ind { bottom: 6px; width: 4px; height: 4px; border-radius: 50%; background: var(--tx); }
+
+  /* 4 · 가는 테두리 */
+  .v4 .tb { padding: 4px; border-radius: 999px; border: 1px solid rgba(58,58,58,.14); background: rgba(255,255,255,.2); transition: border-color 400ms ease, background-color 400ms ease; }
+  .v4 .ind { top: 4px; bottom: 4px; border-radius: 999px; border: 1px solid rgba(58,58,58,.55); }
+  .v4.dark .tb { border-color: rgba(236,231,223,.16); background: rgba(0,0,0,.18); }
+  .v4.dark .ind { border-color: rgba(236,231,223,.7); }
+
+  /* 5 · 태그 두 줄 카드 */
+  .v5 .tb { padding: 4px; border-radius: 15px; background: rgba(255,255,255,.42); border: 1px solid rgba(255,255,255,.65); box-shadow: 0 6px 24px rgba(40,40,60,.08); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
+  .v5 .tb button, .v5 .on > span { min-height: 52px; }
+  .v5 small { display: block; margin-bottom: 5px; font-size: 8.5px; font-weight: 600; letter-spacing: .16em; opacity: .6; }
+  .v5 .ind { top: 4px; bottom: 4px; border-radius: 11px; background: #fff; box-shadow: 0 2px 10px rgba(40,40,60,.10); }
+  .v5 .on { inset: 4px; color: var(--tx); }
+  .v5.dark .tb { background: rgba(20,18,16,.45); border-color: rgba(255,255,255,.12); }
+  .v5.dark .ind { background: rgba(236,231,223,.94); }
+  .v5.dark .on { color: #1d1b18; }
+
+  /* 6 · 먹색 알약 */
+  .v6 .tb { padding: 4px; border-radius: 999px; background: rgba(255,255,255,.42); border: 1px solid rgba(255,255,255,.65); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
+  .v6 .ind { top: 4px; bottom: 4px; border-radius: 999px; background: #2f2f31; box-shadow: 0 4px 14px rgba(20,20,30,.22); }
+  .v6 .on { inset: 4px; color: #fff; }
+  .v6.dark .tb { background: rgba(20,18,16,.45); border-color: rgba(255,255,255,.12); }
+  .v6.dark .ind { background: #d8c8a2; box-shadow: 0 4px 18px rgba(216,200,162,.25); }
+  .v6.dark .on { color: #1d1b18; }
+
+  /* 7 · 늘어나는 젤리 — 가는 쪽 끝이 먼저 가고, 뒤쪽 끝이 따라붙음 */
+  .v7 .tb { padding: 4px; border-radius: 999px; background: rgba(255,255,255,.42); border: 1px solid rgba(255,255,255,.65); box-shadow: 0 6px 24px rgba(40,40,60,.08); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
+  .v7 .ind { top: 4px; bottom: 4px; left: auto; border-radius: 999px; background: #fff; box-shadow: 0 2px 10px rgba(40,40,60,.10); }
+  .v7.move .ind { transition: none; }
+  .v7.dark .tb { background: rgba(20,18,16,.45); border-color: rgba(255,255,255,.12); }
+  .v7.dark .ind { background: rgba(236,231,223,.94); }
+  .v7.dark .tb button[aria-selected="true"] { color: #1d1b18; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .move .ind, .move .on, .v7 .ind { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Pair tabs</h1>
+  <p class="lead">위쪽 BANG · YUI / JAVIER · INES 알약 7가지예요. 눌러 보면 움직임이랑, 어두운 페어(붉은 무대)일 때 모습까지 같이 볼 수 있어요. 마음에 드는 번호 알려 주면 그대로 넣을게요.</p>
+  <div class="grid" id="grid"></div>
+</main>
+
+<template id="tpl">
+  <figure class="card">
+    <h2><i></i><span></span></h2>
+    <div class="demo"><span class="bg bg-g"></span><span class="bg bg-s"></span>
+      <div class="tb" role="tablist"><span class="ind"></span></div>
+    </div>
+    <p></p>
+  </figure>
+</template>
+
+<script>
+  {
+    const PAIRS = [
+      { name: 'BANG · YUI', serif: 'Bang & Yui', tag: 'FEARLESS' },
+      { name: 'JAVIER · INES', serif: 'Javier & Ines', tag: 'FULCRUM' }
+    ];
+    const VARIANTS = [
+      { t: '글래스 알약', d: '지금 쓰는 것. 반투명 바탕 위로 흰 알약이 미끄러지고, 알약 안 글자만 진하게 바뀜.', clip: true },
+      { t: '밑줄', d: '바탕 없이 글자만. 글자 폭에 맞춘 가는 선이 옆으로 이동. 제일 조용하고 잡지 같은 느낌.', fit: 'text' },
+      { t: '세리프 이름 + 점', d: '이름을 Bang & Yui 처럼 기울어진 세리프로. 작은 점 하나가 고른 쪽 아래로 이동.', fit: 'dot', serif: true },
+      { t: '가는 테두리', d: '채우지 않고 1px 선으로 된 알약만 이동. 가볍고 깔끔함.', },
+      { t: '태그 두 줄', d: '위에 FEARLESS / FULCRUM 작은 글씨 + 아래 이름. 둥근 네모 카드가 이동.', clip: true, tag: true },
+      { t: '먹색 알약', d: '알약을 진한 회색으로 채워서 고른 쪽이 확실히 보임. 어두운 페어에선 샴페인 골드.', clip: true },
+      { t: '늘어나는 젤리', d: '가는 쪽 끝이 먼저 뻗고 뒤쪽 끝이 따라붙어서, 쭉 늘어났다가 줄어드는 움직임.', jelly: true }
+    ];
+    const grid = document.getElementById('grid'), tpl = document.getElementById('tpl');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    VARIANTS.forEach((v, n) => {
+      const card = tpl.content.firstElementChild.cloneNode(true);
+      card.querySelector('h2 i').textContent = n + 1;
+      card.querySelector('h2 span').textContent = v.t;
+      card.querySelector('p').textContent = v.d;
+      const demo = card.querySelector('.demo'), tb = card.querySelector('.tb'), ind = card.querySelector('.ind');
+      demo.classList.add('v' + (n + 1));
+      const label = p => v.serif ? p.serif : v.tag ? '<small>' + p.tag + '</small>' + p.name : p.name;
+      const tabs = PAIRS.map((p, i) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.setAttribute('role', 'tab');
+        b.innerHTML = '<span>' + label(p) + '</span>';
+        b.addEventListener('click', () => go(i));
+        tb.appendChild(b);
+        return b;
+      });
+      let on = null;
+      if (v.clip) {
+        on = document.createElement('div');
+        on.className = 'on'; on.setAttribute('aria-hidden', 'true');
+        on.innerHTML = PAIRS.map(p => '<span><span>' + label(p) + '</span></span>').join('');
+        tb.appendChild(on);
+      }
+      grid.appendChild(card);
+
+      let cur = 0;
+      function place(i) {
+        const tr = tb.getBoundingClientRect(), padL = tr.left + tb.clientLeft;
+        const ref = v.fit ? tabs[i].querySelector('span') : tabs[i];
+        const r = ref.getBoundingClientRect();
+        let x = r.left - padL, w = r.width;
+        const W = tb.clientWidth;
+        if (v.fit === 'dot') { x = x + w / 2 - 2; w = 4; }
+        if (v.jelly) {
+          /* 앞쪽 끝은 빨리, 뒤쪽 끝은 조금 늦게 */
+          const right = i > cur, lead = 'cubic-bezier(.23,1,.32,1)';
+          const fast = reduce ? 'none' : '320ms ' + lead, slow = reduce ? 'none' : '420ms ' + lead + ' 90ms';
+          ind.style.transition = reduce ? 'none' : (right ? 'right ' + fast + ', left ' + slow : 'left ' + fast + ', right ' + slow) + ', background-color 400ms ease';
+          ind.style.left = x + 'px';
+          ind.style.right = (W - x - w) + 'px';
+        } else {
+          ind.style.transform = 'translateX(' + x + 'px)';
+          if (v.fit !== 'dot') ind.style.width = w + 'px';
+        }
+        if (on) {
+          const inset = (tb.clientWidth - on.clientWidth) / 2;
+          const L = x - inset, R = on.clientWidth - L - w;
+          on.style.clipPath = 'inset(0 ' + R + 'px 0 ' + L + 'px round ' + (n === 4 ? 11 : 999) + 'px)';
+        }
+        tabs.forEach((t, j) => t.setAttribute('aria-selected', j === i ? 'true' : 'false'));
+        demo.classList.toggle('dark', i === 1);
+        cur = i;
+      }
+      function go(i) { if (i !== cur) place(i); }
+      requestAnimationFrame(() => { place(0); requestAnimationFrame(() => demo.classList.add('move')); });
+      addEventListener('resize', () => { demo.classList.remove('move'); place(cur); requestAnimationFrame(() => demo.classList.add('move')); });
+      document.fonts && document.fonts.ready.then(() => place(cur));
+    });
+  }
+</script>
+</body>
+</html>
