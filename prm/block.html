@@ -44,8 +44,8 @@
     .prm-tabs { position: sticky; top: 10px; z-index: 30; display: flex; justify-content: center; margin: 0 0 16px; }
     .prm-tabs-in { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; width: min(100%, 320px); padding: 0 8px; border-radius: 999px; }
     /* 스크롤해서 위에 붙으면 뒤에 옅은 유리판이 생김 (글자가 사진 위에 겹쳐도 읽히게) */
-    .prm-tabs-in::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(255,255,255,.55); border: 1px solid rgba(255,255,255,.6); box-shadow: 0 6px 24px rgba(40,40,60,.08); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); opacity: 0; transition: opacity 300ms ease, background-color 400ms ease, border-color 400ms ease; }
-    .prm-stuck .prm-tabs-in::before { opacity: 1; }
+    .prm-tabs-in::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(255,255,255,.55); border: 1px solid rgba(255,255,255,.6); box-shadow: 0 6px 24px rgba(40,40,60,.08); opacity: 0; visibility: hidden; transition: opacity 300ms ease, visibility 0s 300ms, background-color 400ms ease, border-color 400ms ease; }
+    .prm-stuck .prm-tabs-in::before { opacity: 1; visibility: visible; -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); transition-delay: 0s; }
     /* 고른 쪽 이름 밑 작은 점 — 옆으로 밀면 손가락 따라 이동 */
     .prm-ind { position: absolute; left: 0; bottom: 7px; width: 4px; height: 4px; border-radius: 50%; background: var(--prm-tx); will-change: transform; transition: background-color 400ms ease; }
     .prm-root .prm-tab { position: relative; display: grid; place-items: center; min-height: 50px; padding: 0 6px 8px; font: italic 500 22px/1 var(--prm-serif); letter-spacing: 0; white-space: nowrap; color: var(--prm-sub); opacity: .75; transition: color 300ms ease, opacity 300ms ease, transform 160ms var(--prm-out); }
@@ -56,7 +56,7 @@
     /* ================================================================
        ④ 페어 넘기기 (옆으로 밀기 · 탭 누르기)
        ================================================================ */
-    .prm-track { position: relative; display: flex; gap: 0; margin: 0 -16px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; scroll-margin-top: 76px; }
+    .prm-track { position: relative; display: flex; gap: 0; margin: 0 -16px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; scroll-margin-top: 76px; }
     .prm-track::-webkit-scrollbar { display: none; }
     .prm-pair { flex: 0 0 100%; padding: 0 16px 20px; scroll-snap-align: start; scroll-snap-stop: always; align-self: flex-start; }
 
@@ -103,8 +103,9 @@
     }
 
     /* Prompt 버튼 (열리면 ⌄ 가 뒤집힘) */
-    .prm-more { display: flex !important; align-items: center; justify-content: space-between; gap: 8px; width: 100%; height: 40px; padding: 0 14px 0 16px !important; border-radius: 999px; background: var(--prm-glass) !important; border: 1px solid rgba(255,255,255,.75) !important; box-shadow: 0 4px 16px rgba(40,40,60,.07); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); font-size: 12px !important; font-weight: 600; letter-spacing: .06em; transition: transform 160ms var(--prm-out), background-color 200ms ease; }
+    .prm-more { display: flex !important; align-items: center; justify-content: space-between; gap: 8px; width: 100%; height: 40px; padding: 0 14px 0 16px !important; border-radius: 999px; background: rgba(255,255,255,.7) !important; border: 1px solid rgba(255,255,255,.8) !important; box-shadow: 0 4px 16px rgba(40,40,60,.07); font-size: 12px !important; font-weight: 600; letter-spacing: .06em; transition: transform 160ms var(--prm-out), background-color 200ms ease; }
     .prm-more:active { transform: scale(.97); }
+    .prm-who { cursor: zoom-in; }
     .prm-more svg { width: 12px; height: 12px; flex: none; transition: transform 300ms var(--prm-out); }
     .prm-more[aria-expanded="true"] svg { transform: rotate(180deg); }
     .prm-sw { display: grid; }
@@ -117,7 +118,7 @@
        ================================================================ */
     .prm-panel { height: 0; overflow: hidden; transition: height 420ms var(--prm-drawer); }
     .prm-panel.prm-closing { transition-duration: 280ms; transition-timing-function: var(--prm-out); }
-    .prm-card { margin-top: 10px; padding: 4px 8px 8px; border-radius: 14px; background: linear-gradient(135deg, rgba(255,255,255,.6), rgba(255,255,255,.4)); border: 1px solid rgba(255,255,255,.65); box-shadow: 0 8px 28px rgba(40,40,60,.08), inset 0 1px 0 rgba(255,255,255,.7); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
+    .prm-card { margin-top: 10px; padding: 4px 8px 8px; border-radius: 14px; background: linear-gradient(135deg, rgba(255,255,255,.8), rgba(255,255,255,.66)); border: 1px solid rgba(255,255,255,.7); box-shadow: 0 8px 28px rgba(40,40,60,.08), inset 0 1px 0 rgba(255,255,255,.7); }
 
     /* 프롬프트 칸 = 통째로 복사 버튼 */
     .prm-blk { position: relative; display: block; margin-top: 4px; padding: 7px 32px 8px 10px; border-radius: 10px; background: rgba(255,255,255,.62); border: 1px solid rgba(0,0,0,.045); cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; transition: background-color 240ms ease, transform 160ms var(--prm-out); }
@@ -172,7 +173,7 @@
     .prm-root .prm-chip { position: relative; flex: none; height: 30px; padding: 0 11px; border-radius: 8px; font-size: 11px; font-weight: 600; color: var(--prm-sub); white-space: nowrap; transition: color 200ms ease, transform 160ms var(--prm-out); }
     .prm-root .prm-chip:active { transform: scale(.96); }
     .prm-root .prm-chip[aria-selected="true"] { color: var(--prm-tx); }
-    .prm-ovp { display: flex; align-items: flex-start; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+    .prm-ovp { display: flex; align-items: flex-start; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; }
     .prm-ovp::-webkit-scrollbar { display: none; }
     .prm-ovp > .prm-blk { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; will-change: opacity, filter; }
     .prm-ovp > .prm-blk:focus-visible { outline-offset: -2px; }
@@ -198,17 +199,17 @@
        ================================================================ */
     .prm-pair[data-theme="dark"] {
       --prm-tx: #ece7df; --prm-sub: #a39c91; --prm-line: rgba(255,255,255,.14);
-      --prm-chip: rgba(255,255,255,.1); --prm-amp: #d8c8a2; --prm-glass: rgba(22,20,18,.5);
+      --prm-chip: rgba(255,255,255,.1); --prm-amp: #d4b679; --prm-glass: rgba(22,20,18,.5);
       color: var(--prm-tx);
     }
     [data-theme="dark"] .prm-ph { background: rgba(0,0,0,.3); box-shadow: 0 12px 32px rgba(0,0,0,.45); }
-    [data-theme="dark"] .prm-more { border-color: rgba(255,255,255,.12) !important; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
-    [data-theme="dark"] .prm-card { background: linear-gradient(135deg, rgba(26,24,22,.66), rgba(26,24,22,.48)); border-color: rgba(255,255,255,.1); box-shadow: 0 10px 32px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06); }
+    [data-theme="dark"] .prm-more { background: rgba(24,22,20,.68) !important; border-color: rgba(255,255,255,.12) !important; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+    [data-theme="dark"] .prm-card { background: linear-gradient(135deg, rgba(26,24,22,.84), rgba(26,24,22,.74)); border-color: rgba(255,255,255,.1); box-shadow: 0 10px 32px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06); }
     [data-theme="dark"] .prm-blk { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.08); }
-    [data-theme="dark"] .prm-blk.prm-ok { background: rgba(216,200,162,.14); border-color: rgba(216,200,162,.5); }
+    [data-theme="dark"] .prm-blk.prm-ok { background: rgba(201,168,106,.15); border-color: rgba(212,182,121,.55); }
     [data-theme="dark"] .prm-txt { color: #d5cfc5; }
-    [data-theme="dark"] .prm-all { background: rgba(216,200,162,.92) !important; color: #1d1b18 !important; }
-    [data-theme="dark"] .prm-all .prm-ic-ok { color: #1d1b18; }
+    [data-theme="dark"] .prm-all { background: linear-gradient(135deg, #e0c88f, #c9a96a 52%, #b08f55) !important; color: #221c12 !important; box-shadow: inset 0 1px 0 rgba(255,244,214,.45), inset 0 -1px 0 rgba(90,64,24,.25), 0 6px 18px rgba(0,0,0,.28); }
+    [data-theme="dark"] .prm-all .prm-ic-ok { color: #221c12; }
     [data-theme="dark"] .prm-none, [data-theme="dark"] .prm-blk.prm-empty { background: transparent; border-color: rgba(255,255,255,.16); }
     [data-theme="dark"] .prm-chips { background: rgba(255,255,255,.07); }
     [data-theme="dark"] .prm-cind { background: rgba(255,255,255,.16); box-shadow: none; }
@@ -219,7 +220,7 @@
     .prm-view.prm-dark .prm-dots i { background: rgba(255,255,255,.22); }
     .prm-view.prm-dark .prm-dots i.prm-cur { background: rgba(255,255,255,.7); }
     .prm-toast.prm-dark { background: rgba(30,28,25,.88); border-color: rgba(255,255,255,.1); color: #ece7df; }
-    .prm-toast.prm-dark svg { color: #d8c8a2; }
+    .prm-toast.prm-dark svg { color: #d4b679; }
 
     /* 마우스 올렸을 때 (PC만) */
     @media (hover: hover) and (pointer: fine) {
@@ -228,13 +229,13 @@
       .prm-zoom:hover { color: var(--prm-tx) !important; }
       .prm-blk:hover { background: rgba(255,255,255,.85); }
       .prm-blk.prm-ok:hover { background: rgba(255,255,255,.96); }
-      .prm-more:hover { background: rgba(255,255,255,.75) !important; }
+      .prm-more:hover { background: rgba(255,255,255,.86) !important; }
       .prm-all:hover { background: rgba(40,40,40,.94) !important; }
       .prm-tab:hover { color: var(--prm-tx); }
       [data-theme="dark"] .prm-blk:hover { background: rgba(255,255,255,.1); }
-      [data-theme="dark"] .prm-blk.prm-ok:hover { background: rgba(216,200,162,.14); }
-      [data-theme="dark"] .prm-more:hover { background: rgba(40,37,34,.6) !important; }
-      [data-theme="dark"] .prm-all:hover { background: rgba(226,212,178,.96) !important; }
+      [data-theme="dark"] .prm-blk.prm-ok:hover { background: rgba(201,168,106,.15); }
+      [data-theme="dark"] .prm-more:hover { background: rgba(40,37,34,.78) !important; }
+      [data-theme="dark"] .prm-all:hover { background: linear-gradient(135deg, #e6d09b, #d0b175 52%, #b8975c) !important; }
     }
 
     /* ================================================================
@@ -270,7 +271,7 @@
     .prm-view.prm-open .prm-vtrack { transform: scale(1); transition-duration: 380ms; }
     .prm-slide { flex: 0 0 100%; display: grid; place-items: center; padding: 28px 24px 52px; scroll-snap-align: center; scroll-snap-stop: always; }
     .prm-vfig { position: relative; margin: 0; max-width: 100%; overflow: hidden; border-radius: 10px; box-shadow: 0 24px 60px rgba(40,40,60,.22); }
-    .prm-vfig img { display: block; max-width: min(calc(100vw - 48px), 900px); max-height: calc(100vh - 110px); max-height: calc(100dvh - 110px); }
+    .prm-vfig img { display: block; max-width: min(calc(100vw - 48px), 900px); max-height: calc(100vh - 110px); max-height: calc(var(--prm-vh, 100dvh) - 110px); }
     /* 점: 지금 몇 번째인지 */
     .prm-dots { position: absolute; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); display: flex; gap: 6px; transform: translateX(-50%); pointer-events: none; }
     .prm-dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(58,58,58,.22); transition: width 260ms cubic-bezier(.23,1,.32,1), background-color 200ms ease; }
@@ -519,6 +520,19 @@ delicate marigold blossom pinned in hair</p></div>
       var ICON_DOWN = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg>';
       var ICONS = '<span class="prm-ics"><span class="prm-ic prm-ic-cp">' + ICON_COPY + '</span><span class="prm-ic prm-ic-ok">' + ICON_OK + '</span></span>';
       var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      /* 다른 사이트 안 틀(iframe)에 들어가 있으면: 틀이 글 길이만큼 길어서 화면 고정이 안 먹음
+         → 지금 화면에 실제로 보이는 부분을 재서 그 자리에 띄움 */
+      var framed = (function () { try { return window.self !== window.top; } catch (e) { return true; } })();
+      function seen(cb) {
+        if (!framed || !window.IntersectionObserver) return cb(null);
+        var done = false, io = new IntersectionObserver(function (es) {
+          if (done) return; done = true; io.disconnect();
+          var r = es[0].intersectionRect;
+          cb(r.height > 80 && r.height < window.innerHeight - 4 ? { top: r.top, h: r.height } : null);
+        });
+        io.observe(document.documentElement);
+        setTimeout(function () { if (!done) { done = true; io.disconnect(); cb(null); } }, 250);
+      }
 
       /* ── 화면 전체에 하나만 있는 것: 사진 크게 보기 · 복사 알림 ── */
       var view = document.querySelector('.prm-view'), toast = document.querySelector('.prm-toast');
@@ -587,12 +601,18 @@ delicate marigold blossom pinned in hair</p></div>
         });
         view.classList.toggle('prm-many', total > 1);
         view.classList.toggle('prm-dark', !!document.querySelector('.prm-root.prm-dark'));
-        lastOverflow = document.documentElement.style.overflow;
-        document.documentElement.style.overflow = 'hidden';
-        view.classList.add('prm-open');
-        vTrack.scrollLeft = 0;
-        mark(0);
-        view.dispatchEvent(new CustomEvent('prm:open'));
+        seen(function (v) {
+          view.style.top = v ? v.top + 'px' : '';
+          view.style.bottom = v ? 'auto' : '';
+          view.style.height = v ? v.h + 'px' : '';
+          view.style.setProperty('--prm-vh', v ? v.h + 'px' : '100dvh');
+          lastOverflow = document.documentElement.style.overflow;
+          if (!v) document.documentElement.style.overflow = 'hidden';
+          view.classList.add('prm-open');
+          vTrack.scrollLeft = 0;
+          mark(0);
+          view.dispatchEvent(new CustomEvent('prm:open'));
+        });
       }
       function closeView() {
         if (!view.classList.contains('prm-open')) return;
@@ -602,6 +622,7 @@ delicate marigold blossom pinned in hair</p></div>
       function showToast(msg) {
         toast.classList.toggle('prm-dark', !!document.querySelector('.prm-root.prm-dark'));
         toast.querySelector('span').textContent = msg;
+        seen(function (v) { toast.style.bottom = v ? (window.innerHeight - v.top - v.h + 28) + 'px' : ''; });
         toast.classList.add('prm-show');
         clearTimeout(toast._t);
         toast._t = setTimeout(function () { toast.classList.remove('prm-show'); }, 1500);
@@ -680,6 +701,7 @@ delicate marigold blossom pinned in hair</p></div>
         /* 알약 위치 = 스크롤 위치 (밀고 있는 중에도 따라옴) */
         function paint() {
           var f = Math.max(0, Math.min(pairs.length - 1, track.scrollLeft / (stride() || 1)));
+          if (Math.abs(f - Math.round(f)) < .02) f = Math.round(f);
           var a = Math.floor(f), b = Math.min(a + 1, pairs.length - 1), k = f - a;
           var mid = function (t) { var sp = t.firstChild; return t.offsetLeft + sp.offsetLeft + sp.offsetWidth / 2; };
           var x = mid(tabs[a]) + (mid(tabs[b]) - mid(tabs[a])) * k - 2;
@@ -770,37 +792,42 @@ delicate marigold blossom pinned in hair</p></div>
           });
           ch.querySelector('.prm-zoom').innerHTML = ICON_ZOOM;
           more.innerHTML = '<span>Prompt</span>' + ICON_DOWN;
-          who.setAttribute('aria-label', name + ' 프롬프트 열기');
+          who.setAttribute('aria-label', name + ' 사진 크게 보기');
 
           var open = false;
           function toggle() {
             open = !open;
             more.setAttribute('aria-expanded', open ? 'true' : 'false');
-            who.setAttribute('aria-expanded', open ? 'true' : 'false');
             var from = panel.getBoundingClientRect().height;
             if (open) card.classList.add('prm-pre');
             var to = open ? card.getBoundingClientRect().height : 0;
             panel.classList.toggle('prm-closing', !open);
             if (reduce) { panel.style.height = open ? 'auto' : '0px'; card.classList.remove('prm-pre'); return; }
+            /* 틀 안에서는 높이를 한 번에 바꾸고 내용만 부드럽게 나타남 (틀 크기가 매 순간 바뀌면 지지직거림) */
+            if (framed && window.innerHeight > (screen.height || 900) + 100) {
+              panel.style.height = open ? 'auto' : '0px';
+              if (open) requestAnimationFrame(function () { requestAnimationFrame(function () { card.classList.remove('prm-pre'); }); });
+              return;
+            }
+            /* 움직이는 동안은 페어 줄의 자석 멈춤을 잠깐 끔 (아이폰이 다시 맞추면서 흔들리지 않게) */
+            track.style.scrollSnapType = 'none';
+            clearTimeout(track._snap);
+            track._snap = setTimeout(function () { track.style.scrollSnapType = ''; }, 480);
             panel.style.height = from + 'px';
             panel.offsetHeight; /* 한 번 그려서 from → to 로 움직이게 */
             panel.style.height = to + 'px';
             if (open) requestAnimationFrame(function () { requestAnimationFrame(function () { card.classList.remove('prm-pre'); }); });
             clearTimeout(panel._t);
             panel._t = setTimeout(function () { if (open) panel.style.height = 'auto'; }, 440);
-            /* 카드가 화면 아래로 많이 벗어나 있으면 살짝 내려 줌 */
-            if (open) setTimeout(function () {
-              var r = panel.getBoundingClientRect();
-              if (r.top > window.innerHeight * 0.72) window.scrollBy({ top: r.top - window.innerHeight * 0.4, behavior: reduce ? 'auto' : 'smooth' });
-            }, 160);
           }
-          who.addEventListener('click', toggle);
           more.addEventListener('click', toggle);
-          /* 돋보기: 그림 모음이 있으면 그걸 넘겨 보기, 없으면 사진 한 장 */
-          ch.querySelector('.prm-zoom').addEventListener('click', function () {
+          /* 대표사진 · 돋보기: 그림 모음이 있으면 그걸 넘겨 보기, 없으면 사진 한 장 */
+          function gallery() {
             var gal = ch.querySelectorAll('.prm-gal img');
             openView(gal.length ? Array.prototype.slice.call(gal) : who.querySelector('img'));
-          });
+          }
+          who.addEventListener('click', gallery);
+          ch.querySelector('.prm-zoom').addEventListener('click', gallery);
 
           ch.querySelectorAll('.prm-blk').forEach(function (blk) { makeCopyable(blk, name); });
           /* 기본 의상 여러 벌: 위 버튼 누르거나 옆으로 밀어서 넘김 */
