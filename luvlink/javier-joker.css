@@ -165,11 +165,12 @@ body {
 }
 #page #profile .phandle::before, #page #profile .phandle::after {
   display: block; text-align: center; white-space: nowrap;
-  font-family: var(--jk-mono); color: var(--jk-tape); -webkit-text-fill-color: var(--jk-tape);
-  text-shadow: 0 0 6px rgba(205,176,78,.75);
+  font-family: var(--jk-mono) !important; font-style: normal !important; font-synthesis: none;  /* 사이트 글꼴이 덮어쓰지 않게 */
+  color: var(--jk-tape); -webkit-text-fill-color: var(--jk-tape);
+  text-shadow: 0 0 4px rgba(205,176,78,.45);
 }
-#page #profile .phandle::before { content: "WILD CARD"; font-size: 10.5px; line-height: 13px; font-weight: 500; letter-spacing: .12em; }
-#page #profile .phandle::after { content: "DO NOT BET AGAINST"; margin-top: 1px; font-size: 5.8px; line-height: 7px; font-weight: 700; letter-spacing: .15em; }
+#page #profile .phandle::before { content: "WILD CARD"; font-size: 10.5px; line-height: 13px; font-weight: 700 !important; letter-spacing: .12em; }
+#page #profile .phandle::after { content: "DO NOT BET AGAINST"; margin-top: 1px; font-size: 5.8px; line-height: 7px; font-weight: 700 !important; letter-spacing: .15em; }
 
 /* 이름: 첫 단어 = 흰 글씨 + 금 · 회색 그림자 / 둘째 단어 = 흰 테두리 */
 #page #profile .pname {
