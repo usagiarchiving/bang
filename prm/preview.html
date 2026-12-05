@@ -11,14 +11,15 @@
   :root { color-scheme: light; }
   html { background: #f3f5ef; }
   body { margin: 0; min-height: 100vh; overflow-x: clip; }
-  /* 배경 2장: 정원(밝음) / 카지노(어두움) — 어두운 페어로 넘기는 만큼 카지노가 겹쳐 보임 */
+  /* 배경 2장: 정원(밝음) / 붉은 무대(어두움) — 어두운 페어로 넘기는 만큼 무대가 겹쳐 보임
+     흐림은 사진 파일에 미리 넣어 둠 (화면에서 흐리면 아이폰에서 가장자리가 하얗게 빛남) */
   .bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-  .bg i { position: absolute; inset: -60px; background-position: center; background-size: cover; background-repeat: no-repeat; }
+  .bg i { position: absolute; inset: 0; background-position: center; background-size: cover; background-repeat: no-repeat; }
   .bg i::after { content: ""; position: absolute; inset: 0; }
-  .bg-garden { background-image: url("bg-garden.webp"); filter: blur(14px) saturate(.9); }
+  .bg-garden { background-image: url("bg-garden-soft.webp"); }
   .bg-garden::after { background: linear-gradient(180deg, rgba(255,255,255,.52), rgba(255,255,255,.62)); }
-  .bg-casino { background-image: url("bg-casino.webp"); filter: blur(10px) saturate(.85); opacity: 0; will-change: opacity; }
-  .bg-casino::after { background: linear-gradient(180deg, rgba(12,10,8,.48), rgba(12,10,8,.64)); }
+  .bg-casino { background-image: url("bg-stage.webp"); opacity: 0; will-change: opacity; background-color: #0b0606; }
+  .bg-casino::after { background: linear-gradient(180deg, rgba(8,4,4,.42), rgba(8,4,4,.6)); }
   .note { transition: color 400ms ease; }
   .is-dark .note { color: rgba(236,231,223,.5); }
   main { padding: 40px 18px 96px; }
@@ -202,7 +203,7 @@
       const d = Math.max(0, Math.min(1, e.detail.dark));
       casino.style.opacity = d.toFixed(3);
       document.body.classList.toggle('is-dark', d > .5);
-      document.documentElement.style.background = d > .5 ? '#16130f' : '';
+      document.documentElement.style.background = d > .5 ? '#0b0606' : '';
     });
 
     fetch('block.html')
