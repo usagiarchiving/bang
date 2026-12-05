@@ -514,11 +514,17 @@ def bubble_max(rule, default=3):
     rule = re.sub(r'한두\s*(?=개)', '1~2', rule)   # 한글 숫자도: 한두 개 · 두 개 · 세 개
     for k, v in (('한', '1'), ('두', '2'), ('세', '3'), ('네', '4'), ('다섯', '5')):
         rule = re.sub(k + r'\s*(?=개)', v, rule)
-    for pat in (r'말풍선[^\n]{0,12}?\d+\s*개?\s*(?:[~～\-–]|에서|부터)\s*(\d+)\s*개', r'최대\s*(\d+)\s*개', r'말풍선[^\n]{0,12}?(\d+)\s*개\s*(?:까지|이하|이내|만)'):
+    for pat in (r'말풍선[^\n]{0,12}?\d+\s*개?\s*(?:[~～\-–]|에서|부터)\s*(\d+)\s*개', r'말풍선[^\n]{0,15}?\d+\s*(?:[~～\-–]|에서|부터)\s*(\d+)', r'최대\s*(\d+)\s*개', r'말풍선[^\n]{0,12}?(\d+)\s*개\s*(?:까지|이하|이내|만)'):
         m = re.search(pat, rule)
         if m and 1 <= int(m.group(1)) <= 10:
             return int(m.group(1))
     return default
+
+
+def status_max(cfg):
+    """Status 말풍선 최대 개수: BANG에 직접 적은 규칙이 있으면 거기서, 비어 있으면 4개 (예전과 같게)"""
+    own = str(P(cfg, 'status_bubble', '') or '')
+    return bubble_max(own, 4) if own.strip() else 4
 
 
 def enforce_bubbles(parts, limit=4):
@@ -941,11 +947,11 @@ def make_message(store, cfg, slot):
                   f"# 오늘 지금까지 민정의 기록\n{clip(gather(day, upto=t.strftime('%H:%M')), 1200) or '(아직 없음)'}\n\n"
                   f"{('# Status 대사 예시' + chr(10) + clip(P(cfg, 'status'), 800) + chr(10) + chr(10)) if P(cfg, 'status') else ''}"
                   f"# 말풍선 나누기\n{P(cfg, 'status_bubble', PROMPT_DEFAULTS['status_bubble'])}\n"
-                  f"- 줄(말풍선)은 꼭 {bubble_max(P(cfg, 'status_bubble', PROMPT_DEFAULTS['status_bubble']))}개 이하. 넘는 줄은 잘려서 민정에게 안 보여.\n\n"
+                  f"- 줄(말풍선)은 꼭 {status_max(cfg)}개 이하. 넘는 줄은 잘려서 민정에게 안 보여.\n\n"
                   "# 쓰는 법\n- 옆에서 하는 말만. 괄호·행동 묘사 없이. 위 말풍선 나누기대로 줄을 바꿔.")
         text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=2048, think=TH(cfg, 'status'), cat='status', cfg=cfg)
         raw = re.sub(r'[(（][^)）]*[)）]', '', clean(text))
-        nmax = bubble_max(P(cfg, 'status_bubble', PROMPT_DEFAULTS['status_bubble']))
+        nmax = status_max(cfg)
         parts = status_bubbles(raw, nmax)   # Status 대화처럼 말풍선 나누기 (한 칸에 최대 두 문장, 최대 개수는 BANG 규칙대로)
         print(f'[말풍선] 최대 {nmax}개 → {len(parts)}개')
         if not parts:
@@ -1453,7 +1459,7 @@ def make_status(store, cfg):
               f"{('# Status 대사 예시 (말투 참고)' + chr(10) + clip(ex, 1200) + chr(10) + chr(10)) if ex else ''}"
               f"{(('# 민정이 방금 자기 한 줄(상태 메시지)을 바꿨어 (이걸 보고 반응해)' if said.get('kind') == 'line' else '# 민정이 방금 집안일·요리·식사 기록을 남겼어 (이걸 보고 메시지처럼 칭찬하거나 장난치거나 챙겨 줘)' if said.get('src') in ('myhome', 'record') else '# 민정이 방금 옆에서 한 말 (여기에 대답해)') + chr(10) + said['text'] + chr(10) + chr(10)) if said else ''}"
               f"# 말풍선 나누기 (line)\n{P(cfg, 'status_bubble', PROMPT_DEFAULTS['status_bubble'])}\n"
-              f"- 줄(말풍선)은 꼭 {bubble_max(P(cfg, 'status_bubble', PROMPT_DEFAULTS['status_bubble']))}개 이하. 넘는 줄은 잘려서 민정에게 안 보여.\n\n"
+              f"- 줄(말풍선)은 꼭 {status_max(cfg)}개 이하. 넘는 줄은 잘려서 민정에게 안 보여.\n\n"
               "# 할 일\n시온이 지금 뭘 하고 있는지 자연스럽게 정하고, 민정에게 지금 건넬 말을 해. "
               "민정이 하는 일에 맞춰 옆에서 같이 하거나 챙겨 줘도 되고, 자기 일을 하고 있어도 돼. 행동은 자유롭게 정해. 지시사항이 있으면 따라.\n"
               f"그리고 지금 시온의 기분을 하나 골라 (시온은 차분한 편이라 대부분 calm, happy는 정말 행복할 때만): {', '.join(f'{k}={v}' for k, v in STATUS_MOODS.items())}\n"
@@ -1471,7 +1477,7 @@ def make_status(store, cfg):
     act = clip(re.sub(r'\s+', ' ', str(j.get('act') or '')).strip(), 40)
     rec = bool(said and said.get('src') in ('myhome', 'record'))
     raw = re.sub(r'[(（][^)）]*[)）]', '', clean(str(j.get('line') or '').replace('\\n', '\n')))
-    nmax = bubble_max(P(cfg, 'status_bubble', PROMPT_DEFAULTS['status_bubble']))   # BANG에 적은 말풍선 최대 개수를 코드로도 지킴
+    nmax = status_max(cfg)   # BANG에 적은 말풍선 최대 개수를 코드로도 지킴
     parts = status_bubbles(raw, nmax)   # 시온이 줄 바꾼 대로 말풍선 (한 칸에 최대 두 문장)
     print(f'[말풍선] 최대 {nmax}개 → {len(parts)}개')
     line = re.sub(r'\s{2,}', ' ', raw.replace('\n', ' ')).strip()
