@@ -908,7 +908,13 @@ ${logText(list)}`;
                 ${c ? `<div id="jv-memlist">${memListHtml(c)}</div>
                 <label class="jv-field jv-memfixed"><span class="jv-label">고정 요약 <small>직접 적는 요약 · 항상 보냄</small></span><textarea class="jv-ta" name="summary" placeholder="지금까지 있었던 일을 짧게 적어 두면, 오래된 메시지를 잊어도 이어갈 수 있어요.">${esc(c.summary || '')}</textarea></label>
                 <div class="jv-field"><button type="button" class="jv-btn block" data-summarize>${I.spark}AI로 고정 요약 만들기</button></div>` : '<div class="jv-none">기억은 채팅방마다 따로 저장돼요.<br>먼저 채팅방을 만들어 주세요.<br><button type="button" class="jv-btn pri" data-memchat style="margin-top:12px">' + I.plusc + '채팅방 만들기</button></div>'}`; },
-            auto: true   // 고치는 대로 바로 저장
+            save: f => {
+                const c = curChat(); if (!c) return;
+                if (f.summary) c.summary = f.summary.value;
+                (c.stm || []).forEach(e => { const t = f.querySelector(`[data-memtext="${e.id}"]`); if (t) e.text = t.value.trim(); });
+                const lt = f.querySelector('[data-memtext="__lt"]'); if (lt) ltOf(c).text = lt.value.trim();
+                return c;
+            }
         },
         note: {
             title: '유저 노트', html: () => `
@@ -990,27 +996,20 @@ ${logText(list)}`;
             <p class="jv-help">최근 ${S.mem.recent}턴은 남기고, 그 앞의 요약 안 된 대화를 바로 요약해요.</p></div>
             <div class="jv-sec"><h3 class="jv-sec-t">장기 기억 <small>${ltTurns}턴 정리됨 · 전부 보냄</small></h3>
                 <textarea class="jv-ta tall" data-memtext="__lt" spellcheck="false" style="min-height:320px" placeholder="지금까지의 서사를 여기에 붙여 넣으세요.&#10;[MM/DD]&#10;내용&#10;&#10;단기 기억으로 넘어간 대화가 ${LONG_EVERY}턴 쌓이면 이 글 끝에 날짜별로 이어서 정리돼요.">${esc(lt.text)}</textarea>
-                <p class="jv-help">날짜별로 쭉 이어지는 글 하나예요. 고치거나 붙여 넣으면 바로 저장돼요.</p></div>
-            <div class="jv-sec"><h3 class="jv-sec-t">단기 기억 <small>최근 ${act}개 보냄 · 고치면 바로 저장</small></h3>
+                <p class="jv-help">날짜별로 쭉 이어지는 글 하나예요. 고치거나 붙여 넣은 뒤 오른쪽 위 저장을 눌러 주세요.</p></div>
+            <div class="jv-sec"><h3 class="jv-sec-t">단기 기억 <small>최근 ${act}개 보냄</small></h3>
                 <div class="jv-field" style="margin-bottom:12px"><button type="button" class="jv-btn sm" data-memadd>${I.plus}단기 기억 직접 추가</button></div>
                 ${st.length ? st.map((e, i) => item(e, i, st, 'stm')).reverse().join('') : '<p class="jv-help">아직 없어요.</p>'}</div>`;
     }
     function refreshMemList(sub) {
         const box = sub.querySelector('#jv-memlist'), c = curChat();
         if (!box || !c) return;
+        const typed = {};   // 아직 저장 안 한 글은 지키기
+        box.querySelectorAll('[data-memtext]').forEach(t => { typed[t.dataset.memtext] = t.value; });
         const f = document.activeElement, focus = f && f.dataset && f.dataset.memtext, pos = focus ? f.selectionStart : 0;
-        box.innerHTML = memListHtml(c);   // 고친 글은 이미 저장돼 있음
+        box.innerHTML = memListHtml(c);
+        box.querySelectorAll('[data-memtext]').forEach(t => { if (typed[t.dataset.memtext] != null) t.value = typed[t.dataset.memtext]; });
         if (focus) { const t = box.querySelector(`[data-memtext="${focus}"]`); if (t) { t.focus(); try { t.setSelectionRange(pos, pos); } catch (e) {} } }
-    }
-    // 기억 · 고정 요약: 고치는 대로 저장 (잠깐 모았다가)
-    let memEditT = 0;
-    function memEdit(t) {
-        const c = curChat(); if (!c) return;
-        const k = t.dataset.memtext;
-        if (t.name === 'summary') c.summary = t.value;
-        else if (k === '__lt') ltOf(c).text = t.value;
-        else { const e = (c.stm || []).find(x => x.id === k); if (e) e.text = t.value; }
-        clearTimeout(memEditT); memEditT = setTimeout(() => touch(c), 600);
     }
     function pairHtml(p) {
         return `<div class="jv-pair"><input class="jv-in" name="from" value="${esc(p.from)}" placeholder="바꿀 말"><span class="arrow">→</span><input class="jv-in" name="to" value="${esc(p.to)}" placeholder="바뀔 말"><button class="x" data-delpair aria-label="지우기">${I.x}</button></div>`;
@@ -1020,7 +1019,7 @@ ${logText(list)}`;
         const panel = drawer.querySelector('.jv-panel');
         const el = document.createElement('form');
         el.className = 'jv-sub'; el.dataset.sub = k;
-        el.innerHTML = `<div class="jv-ph"><button type="button" class="jv-ibtn" data-subback aria-label="뒤로">${I.back}</button><h2>${esc(sh.title)}</h2>${sh.noSave || sh.auto || k === 'viewer' ? '' : '<button type="submit" class="jv-txtbtn">저장</button>'}</div><div class="jv-pb">${sh.html()}</div>`;
+        el.innerHTML = `<div class="jv-ph"><button type="button" class="jv-ibtn" data-subback aria-label="뒤로">${I.back}</button><h2>${esc(sh.title)}</h2>${sh.noSave || k === 'viewer' ? '' : '<button type="submit" class="jv-txtbtn">저장</button>'}</div><div class="jv-pb">${sh.html()}</div>`;
         el.addEventListener('submit', e => {
             e.preventDefault();
             const chat = sh.save && sh.save(el);
@@ -1050,7 +1049,13 @@ ${logText(list)}`;
         if (q('[data-x]')) return closeDrawer();
         if (q('[data-tab]')) { tab = q('[data-tab]').dataset.tab; return drawPanel(); }
         if (q('[data-sheet]')) return openSheet(q('[data-sheet]').dataset.sheet);
-        if (q('[data-subback]')) return closeSheet(q('.jv-sub'));
+        if (q('[data-subback]')) {
+            const sub = q('.jv-sub');
+            if (sub.dataset.dirty && sub.querySelector('[type=submit]')) {
+                if (await ask('고친 내용을 저장할까요?', '저장')) return sub.requestSubmit();
+            }
+            return closeSheet(sub);
+        }
         if (q('[data-new]')) {
             if (gen) return toast('답을 받는 중이에요');
             const name = await ask('새 채팅방 이름', '만들기', { input: '새 채팅 ' + (S.chats.length + 1) });
@@ -1133,8 +1138,8 @@ ${logText(list)}`;
                 if (tx.length > 120000) tx = tx.slice(-120000);
                 const sumPrompt = `아래 롤플레잉 대화를 다음 장면을 이어 쓰는 데 필요한 기억 위주로 한국어로 요약해 줘.\n- 주요 사건을 시간 순서대로 짧은 문장 목록으로\n- 두 사람의 관계·감정 변화, 약속, 호칭, 중요한 디테일(장소·물건·이름)\n- 마지막 장면의 상황\n전체 600~1200자. 요약만 써.\n\n${c.summary ? '[기존 요약]\n' + c.summary + '\n\n' : ''}[대화]\n${tx}`;
                 const r = await once(bodyOf('', [{ role: 'user', parts: [{ text: sumPrompt }] }], { temperature: 0.4 }));
-                const ta = drawer.querySelector('.jv-sub [name=summary]'); if (ta) { ta.value = r.trim(); memEdit(ta); }
-                toast('고정 요약을 만들었어요');
+                const ta = drawer.querySelector('.jv-sub [name=summary]'); if (ta) { ta.value = r.trim(); q('.jv-sub').dataset.dirty = '1'; }
+                toast('고정 요약을 만들었어요 — 저장을 눌러 주세요');
             } catch (err) { ask('요약하지 못했어요.\n\n' + err.message, '확인'); }
             b.disabled = false; b.innerHTML = I.spark + 'AI로 고정 요약 만들기'; return;
         }
@@ -1183,7 +1188,7 @@ ${logText(list)}`;
             if (o) o.textContent = (t.dataset.pre || '') + (t.dataset.f ? val.toFixed(+t.dataset.f) : val >= 1000 ? val.toLocaleString() : val) + (t.dataset.u || '');
         }
         if (t.id === 'jv-key') setKey(t.value.trim());
-        if (t.dataset.memtext || (t.name === 'summary' && t.closest('.jv-sub[data-sub="summary"]'))) memEdit(t);
+        { const sub = t.closest && t.closest('.jv-sub'); if (sub && !t.classList.contains('jv-range') && !t.dataset.mem) sub.dataset.dirty = '1'; }
         if (t.classList.contains('jv-range')) fillRange(t);
     });
     drawer.addEventListener('change', async e => {
