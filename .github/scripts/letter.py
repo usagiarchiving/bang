@@ -511,6 +511,9 @@ def status_bubbles(text, limit=4):
 def bubble_max(rule, default=3):
     """말풍선 나누기 규칙 글에서 최대 개수 읽기: '말풍선은 1~2개' · '최대 2개' · '말풍선 2개까지' → 2. 못 찾으면 default"""
     rule = rule or ''
+    rule = re.sub(r'한두\s*(?=개)', '1~2', rule)   # 한글 숫자도: 한두 개 · 두 개 · 세 개
+    for k, v in (('한', '1'), ('두', '2'), ('세', '3'), ('네', '4'), ('다섯', '5')):
+        rule = re.sub(k + r'\s*(?=개)', v, rule)
     for pat in (r'말풍선[^\n]{0,12}?\d+\s*[~～\-–]\s*(\d+)\s*개', r'최대\s*(\d+)\s*개', r'말풍선[^\n]{0,12}?(\d+)\s*개\s*(?:까지|이하|이내|만)'):
         m = re.search(pat, rule)
         if m and 1 <= int(m.group(1)) <= 10:
