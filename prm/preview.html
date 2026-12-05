@@ -5,34 +5,162 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>프롬프트 · 미리보기</title>
 <style>
-  /* 미리보기 페이지 = 배경(정원) + block.html 그대로
+  /* 미리보기 페이지 = 정원 배경(흐림 + 흰 막) + block.html 그대로
+     + Claude 안에서만: 사진을 꾹 눌러 다른 사진으로 바꾸기 (바꾼 사진은 저장됨)
      block.html 안의 jsDelivr 사진 주소는 같은 폴더 파일로 바꿔서 불러옴 */
   :root { color-scheme: light; }
-  html { background: #eef2e6; }
-  body { margin: 0; min-height: 100vh; }
-  body::before { content: ""; position: fixed; inset: 0; z-index: -2; background: url("bg-garden.webp") center / cover no-repeat; }
-  body::after  { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(255,255,255,.26), rgba(255,255,255,.4)); }
-  main { padding: 32px 18px 96px; }
-  .note { margin: 40px auto 0; max-width: 360px; text-align: center; font: 11px/1.6 "Pretendard", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; color: rgba(58,58,58,.55); }
+  html { background: #f3f5ef; }
+  body { margin: 0; min-height: 100vh; overflow-x: clip; }
+  body::before { content: ""; position: fixed; inset: -60px; z-index: -2; background: url("bg-garden.webp") center / cover no-repeat; filter: blur(14px) saturate(.9); }
+  body::after  { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(255,255,255,.52), rgba(255,255,255,.62)); }
+  main { padding: 40px 18px 96px; }
+  .note { margin: 28px auto 0; max-width: 340px; text-align: center; font: 11px/1.7 "Pretendard", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; color: rgba(58,58,58,.5); }
+
+  /* ── 꾹 누르기: 아래에서 위로 차오르고, 다 차면 놓았을 때 사진 고르기 ── */
+  .prm-ph img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .ed-hold { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; pointer-events: none; background: rgba(255,255,255,.5); clip-path: inset(100% 0 0 0); transition: clip-path 200ms cubic-bezier(.23,1,.32,1); }
+  .ed-hold span { display: flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: rgba(255,255,255,.85); font: 600 11px/1 "Pretendard", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; color: #3a3a3a; opacity: 0; transform: translateY(4px); transition: opacity 160ms ease, transform 200ms cubic-bezier(.23,1,.32,1); }
+  .ed-hold svg { width: 13px; height: 13px; }
+  .ed-holding .ed-hold { clip-path: inset(0 0 0 0); transition: clip-path 520ms linear; }
+  .ed-armed .ed-hold span, .ed-busy .ed-hold span { opacity: 1; transform: none; }
+  .ed-busy .ed-hold { clip-path: inset(0 0 0 0); }
+  .ed-busy .ed-hold span::after { content: ""; width: 10px; height: 10px; margin-left: 2px; border-radius: 50%; border: 1.5px solid currentColor; border-right-color: transparent; animation: ed-spin .7s linear infinite; }
+  @keyframes ed-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .ed-holding .ed-hold { transition: none; } }
 </style>
 </head>
 <body>
 <main>
   <div id="slot"></div>
-  <p class="note">사진·프롬프트는 예시예요</p>
+  <p class="note" id="note">사진·프롬프트는 예시예요</p>
 </main>
+<input type="file" id="pick" accept="image/*" hidden>
 <script>
   {
     const slot = document.getElementById('slot');
+    const note = document.getElementById('note');
+    const pick = document.getElementById('pick');
+    const HOLD_MS = 520;
+    const MAX_SIDE = 2000;
+    let db = null, assets = null;
+
+    function toast(msg) {
+      const t = document.querySelector('.prm-toast');
+      if (!t) return;
+      t.querySelector('span').textContent = msg;
+      t.classList.add('prm-show');
+      clearTimeout(t._t);
+      t._t = setTimeout(() => t.classList.remove('prm-show'), 1800);
+    }
+
+    /* 사진을 새로 그려서 저장 → 메타데이터(촬영 정보·AI 프롬프트 등)는 전부 빠짐 */
+    async function reencode(file) {
+      const bmp = await createImageBitmap(file);
+      const k = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+      const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      c.getContext('2d').drawImage(bmp, 0, 0, w, h);
+      bmp.close && bmp.close();
+      let blob = await new Promise(r => c.toBlob(r, 'image/webp', 0.9));
+      if (!blob || blob.type !== 'image/webp') blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
+      return { blob, w, h };
+    }
+
+    async function replace(ph, file) {
+      const img = ph.querySelector('img');
+      const key = img.dataset.slot;
+      const label = ph.querySelector('.ed-hold b');
+      ph.classList.add('ed-busy');
+      label.textContent = '올리는 중';
+      try {
+        const { blob, w, h } = await reencode(file);
+        if (assets && db) {
+          const up = await assets.upload(blob);
+          await db.doc('photos/' + key).set({ asset: up.id, w, h, type: up.contentType, at: new Date().toISOString() });
+          img.src = up.url;
+          toast('사진 바꿨어요 · 저장됨');
+        } else {
+          img.src = URL.createObjectURL(blob);
+          toast('이 화면에서만 바뀌어요 (저장은 Claude 안에서만)');
+        }
+      } catch (e) {
+        toast('사진을 못 바꿨어요' + (e && e.code ? ' (' + e.code + ')' : ''));
+      } finally {
+        ph.classList.remove('ed-busy');
+        label.textContent = '놓으면 사진 고르기';
+      }
+    }
+
+    function enableEditing() {
+      const ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="m2.5 11 3.5-3.5 3 3 2-2 2.5 2.5"/><circle cx="10.5" cy="6" r="1"/></svg>';
+      let target = null;
+      pick.addEventListener('change', () => {
+        const f = pick.files && pick.files[0];
+        if (f && target) replace(target, f);
+        pick.value = '';
+      });
+
+      slot.querySelectorAll('.prm-ph').forEach(ph => {
+        if (!ph.querySelector('img[data-slot]')) return;
+        const hold = document.createElement('span');
+        hold.className = 'ed-hold';
+        hold.innerHTML = '<span>' + ICON + '<b style="font-weight:600">놓으면 사진 고르기</b></span>';
+        ph.appendChild(hold);
+
+        let timer = 0, armed = false, sx = 0, sy = 0, swallow = false;
+        const stop = () => { clearTimeout(timer); timer = 0; ph.classList.remove('ed-holding', 'ed-armed'); };
+        ph.addEventListener('pointerdown', e => {
+          if (e.button !== 0 || ph.classList.contains('ed-busy')) return;
+          armed = false; sx = e.clientX; sy = e.clientY;
+          ph.classList.add('ed-holding');
+          timer = setTimeout(() => { armed = true; ph.classList.add('ed-armed'); if (navigator.vibrate) navigator.vibrate(8); }, HOLD_MS);
+        });
+        ph.addEventListener('pointermove', e => {
+          if (!timer || armed) return;
+          if (Math.abs(e.clientX - sx) > 8 || Math.abs(e.clientY - sy) > 8) stop();
+        });
+        ph.addEventListener('pointerup', () => {
+          const was = armed;
+          stop(); armed = false;
+          if (was) { swallow = true; target = ph; pick.click(); setTimeout(() => { swallow = false; }, 400); }
+        });
+        ph.addEventListener('pointercancel', () => { stop(); armed = false; });
+        ph.addEventListener('pointerleave', () => { if (!armed) stop(); });
+        ph.addEventListener('contextmenu', e => e.preventDefault());
+        /* 꾹 누른 뒤 손 뗄 때 카드 열기·크게 보기가 같이 눌리지 않게 */
+        ph.addEventListener('click', e => { if (swallow) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+      });
+    }
+
+    /* 저장해 둔 사진 불러오기 */
+    async function loadSaved() {
+      try {
+        const snap = await db.collection('photos').get();
+        snap.docs.forEach(d => {
+          const v = d.data() || {};
+          const img = slot.querySelector('img[data-slot="' + CSS.escape(d.id) + '"]');
+          if (img && typeof v.asset === 'string' && /^[A-Za-z0-9_-]+$/.test(v.asset)) img.src = '/_blob/' + v.asset;
+        });
+      } catch (e) { /* 저장된 게 없거나 못 읽으면 예시 사진 그대로 */ }
+    }
+
     fetch('block.html')
       .then(r => r.text())
-      .then(html => {
+      .then(async html => {
         slot.innerHTML = html.replace(/https:\/\/cdn\.jsdelivr\.net\/gh\/usagiarchiving\/white@[^/]+\/prm\//g, '');
         slot.querySelectorAll('script').forEach(old => {
           const s = document.createElement('script');
           s.textContent = old.textContent;
           old.replaceWith(s);
         });
+        enableEditing();
+        note.textContent = '사진을 꾹 누르면 다른 사진으로 바꿀 수 있어요 · 프롬프트는 예시예요';
+        if (window.claude && claude.use) {
+          [db, assets] = await Promise.all([claude.use('db'), claude.use('assets')]);
+          if (db) await loadSaved();
+          if (db && assets) note.textContent = '사진을 꾹 누르면 다른 사진으로 바꿀 수 있어요 · 바꾼 사진은 저장돼요';
+        }
       })
       .catch(() => { slot.textContent = '블록을 불러오지 못했어요.'; });
   }

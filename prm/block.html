@@ -1,6 +1,6 @@
 <!-- 프롬프트 페이지 페어 블록 (prm) — 톤 참고: lvb/concept-ref.png
-     페어 1개 = 가로 사진(3:2) 1장 + 캐릭터 세로 사진(2:3) 2장
-     캐릭터 사진을 누르면 아래에 프롬프트 카드가 열림 (외형 · 의상 · 사복 + 복사 버튼)
+     위쪽 탭(BANG · YUI / JAVIER · INES)을 누르거나 옆으로 밀면 페어가 바뀜
+     페어 1개 = 가로 사진(3:2) + 캐릭터 2명(세로 사진 2:3 + 이름 + 프롬프트 카드)
      사진은 비율이 달라도 자동으로 3:2 / 2:3 으로 잘려서 맞춰집니다. -->
 <div class="prm-root">
   <style>
@@ -10,232 +10,239 @@
        ① 설정값 — 숫자만 바꾸면 됩니다
        ================================================================ */
     .prm-root {
-      --prm-w: 360px;          /* 블록 최대 폭 (모바일) */
-      --prm-gap: 10px;         /* 세로 사진 두 장 사이 간격 */
+      --prm-w: 380px;          /* 블록 최대 폭 (모바일) */
       --prm-radius: 8px;       /* 사진 모서리 둥글기 */
-      --prm-pair-gap: 72px;    /* 페어와 페어 사이 간격 */
+      --prm-photo: 46%;        /* 캐릭터 세로 사진 폭 (줄 폭 대비) */
       --prm-tx: #3a3a3a;       /* 기본 글자색 */
       --prm-sub: #8e8e93;      /* 연한 회색 글자 */
-      --prm-line: rgba(0,0,0,.14);
+      --prm-line: rgba(0,0,0,.12);
       --prm-pink: rgb(252,226,236);   /* 태그 칩 분홍 */
-      --prm-amp: rgb(190,140,160);    /* & · 복사 완료 체크 색 */
-      --prm-glass-a: .62;      /* 프롬프트 카드 유리 진하기 위쪽 */
-      --prm-glass-b: .42;      /* 프롬프트 카드 유리 진하기 아래쪽 */
+      --prm-amp: rgb(190,140,160);    /* 복사 완료 체크 색 */
+      --prm-glass: rgba(255,255,255,.58);
       /* 움직임 곡선 (바꾸지 않는 걸 추천) */
       --prm-out: cubic-bezier(.23,1,.32,1);
       --prm-inout: cubic-bezier(.77,0,.175,1);
       --prm-drawer: cubic-bezier(.32,.72,0,1);
+      --prm-sans: "Pretendard", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      --prm-serif: "Cormorant Garamond", "Times New Roman", serif;
     }
-    @media (min-width: 700px) {
-      .prm-root { --prm-w: 540px; --prm-gap: 14px; }   /* PC */
-    }
+    @media (min-width: 700px) { .prm-root { --prm-w: 560px; } }
 
     /* ================================================================
        ② 틀
        ================================================================ */
-    .prm-root { box-sizing: border-box; width: 100%; max-width: var(--prm-w); margin: 0 auto; padding: 24px 0 32px; font-family: "Pretendard", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; font-size: 12px; line-height: 1.7; color: var(--prm-tx); -webkit-font-smoothing: antialiased; }
-    .prm-root *, .prm-view *, .prm-toast * { box-sizing: border-box; }
-    .prm-pair + .prm-pair { margin-top: var(--prm-pair-gap); }
-    .prm-root figure { margin: 0; }
+    .prm-root { box-sizing: border-box; width: 100%; max-width: var(--prm-w); margin: 0 auto; padding: 0 0 24px; font-family: var(--prm-sans); font-size: 12px; line-height: 1.7; color: var(--prm-tx); -webkit-font-smoothing: antialiased; }
+    .prm-root *, .prm-view *, .prm-toast * { box-sizing: border-box; min-width: 0; }
+    .prm-root figure, .prm-root p { margin: 0; }
     .prm-root button { margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; -webkit-appearance: none; appearance: none; -webkit-tap-highlight-color: transparent; }
     .prm-root button:focus-visible { outline: 2px solid var(--prm-amp); outline-offset: 2px; }
 
-    /* 페어 머리: 01 ───── FEARLESS */
-    .prm-head { display: flex; align-items: center; gap: 10px; font-size: 10px; letter-spacing: .14em; color: var(--prm-sub); }
+    /* ================================================================
+       ③ 페어 탭 — 흰 알약이 좌우로 미끄러짐 (옆으로 밀어도 따라옴)
+       ================================================================ */
+    .prm-tabs { position: sticky; top: 12px; z-index: 30; display: flex; justify-content: center; margin: 0 0 22px; }
+    .prm-tabs-in { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: min(100%, 320px); padding: 4px; border-radius: 999px; background: rgba(255,255,255,.42); border: 1px solid rgba(255,255,255,.65); box-shadow: 0 6px 24px rgba(40,40,60,.08); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
+    .prm-ind { position: absolute; top: 4px; bottom: 4px; left: 0; width: 0; border-radius: 999px; background: #fff; box-shadow: 0 2px 10px rgba(40,40,60,.10); will-change: transform; }
+    .prm-root .prm-tab, .prm-root .prm-tabs-on span { position: relative; display: grid; place-items: center; min-height: 40px; padding: 0 10px; font: 600 11px/1 var(--prm-sans); letter-spacing: .12em; white-space: nowrap; }
+    .prm-root .prm-tab { color: var(--prm-sub); }
+    .prm-tabs-on { position: absolute; inset: 4px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); pointer-events: none; color: var(--prm-tx); }
+    .prm-tab:active { transform: scale(.97); transition: transform 160ms var(--prm-out); }
+
+    /* ================================================================
+       ④ 페어 넘기기 (옆으로 밀기 · 탭 누르기)
+       ================================================================ */
+    .prm-track { position: relative; display: flex; gap: 0; margin: 0 -16px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; scroll-margin-top: 76px; }
+    .prm-track::-webkit-scrollbar { display: none; }
+    .prm-pair { flex: 0 0 100%; padding: 0 16px 20px; scroll-snap-align: start; scroll-snap-stop: always; align-self: flex-start; }
+
+    /* 페어 머리줄: ───── FEARLESS */
+    .prm-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 10px; letter-spacing: .14em; color: var(--prm-sub); }
     .prm-rule { flex: 1; height: 1px; background: var(--prm-line); transform-origin: left center; }
     .prm-tag { padding: 0 6px; border-radius: 3px; background: var(--prm-pink); color: var(--prm-tx); letter-spacing: .08em; }
 
-    /* 이름: Bang & Yui */
-    .prm-names { margin: 14px 0 0; font: italic 500 34px/1.05 "Cormorant Garamond", "Times New Roman", serif; letter-spacing: -.01em; color: var(--prm-tx); }
-    .prm-names i { margin: 0 .18em; font-weight: 400; color: var(--prm-amp); }
-    .prm-ko { margin: 4px 0 16px; font-size: 11px; color: var(--prm-sub); letter-spacing: .04em; }
-    @media (min-width: 700px) { .prm-names { font-size: 42px; } }
-
     /* ================================================================
-       ③ 사진 — 비율 고정 (가로 3:2 / 세로 2:3)
+       ⑤ 사진 — 비율 고정 (가로 3:2 / 세로 2:3)
           사진 속 보이는 위치는 <img style="--pos: 50% 20%"> 로 조절
-          (가로% 세로%, 기본 50% 50% = 정가운데)
        ================================================================ */
-    .prm-ph { position: relative; display: block; width: 100%; overflow: hidden; border-radius: var(--prm-radius); background: rgba(255,255,255,.5); box-shadow: 0 10px 30px rgba(40,40,60,.10); -webkit-tap-highlight-color: transparent; transition: transform 160ms var(--prm-out); }
+    .prm-ph { position: relative; display: block; width: 100%; overflow: hidden; border-radius: var(--prm-radius); background: rgba(255,255,255,.5); box-shadow: 0 10px 28px rgba(40,40,60,.10); -webkit-tap-highlight-color: transparent; transition: transform 160ms var(--prm-out); }
     .prm-wide { aspect-ratio: 3 / 2; cursor: zoom-in; }
     .prm-tall { aspect-ratio: 2 / 3; }
     .prm-ph:active { transform: scale(.985); }
-    .prm-ph img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: var(--pos, 50% 50%); }
-    .prm-duo { display: grid; grid-template-columns: 1fr 1fr; gap: var(--prm-gap); margin-top: var(--prm-gap); }
-
-    /* 캐릭터 이름 + "프롬프트 ⌄" */
-    .prm-cap { display: flex; align-items: baseline; gap: 6px; width: 100%; margin-top: 8px; text-align: left; }
-    .prm-cap b { font-size: 12px; font-weight: 600; }
-    .prm-cap span { font: italic 400 14px/1 "Cormorant Garamond", "Times New Roman", serif; color: var(--prm-sub); }
-    .prm-cap em { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; font-style: normal; font-size: 10px; letter-spacing: .04em; color: var(--prm-sub); }
-    .prm-cap em svg { width: 10px; height: 10px; transition: transform 300ms var(--prm-out); }
-    .prm-sel .prm-cap em { color: var(--prm-tx); }
-    .prm-sel .prm-cap em svg { transform: rotate(180deg); }
-
-    /* 한 명이 열려 있으면 다른 한 명은 살짝 물러남 */
-    .prm-who { transition: opacity 300ms ease, filter 300ms ease; }
-    .prm-duo.prm-has figure:not(.prm-sel) .prm-who { opacity: .5; filter: grayscale(.4); }
+    .prm-ph img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: var(--pos, 50% 50%); -webkit-user-drag: none; }
 
     /* ================================================================
-       ④ 프롬프트 카드 (사진 누르면 열림)
+       ⑥ 캐릭터 줄 — 사진 | 이름 · 미리보기 · 버튼 (두 번째 캐릭터는 좌우 반대)
+       ================================================================ */
+    .prm-char { margin-top: 18px; }
+    .prm-row { display: grid; grid-template-columns: var(--prm-photo) minmax(0, 1fr); gap: 14px; }
+    .prm-flip .prm-row { grid-template-columns: minmax(0, 1fr) var(--prm-photo); }
+    .prm-flip .prm-who { order: 2; }
+    .prm-side { display: flex; flex-direction: column; padding: 4px 0 2px; }
+    .prm-nm { display: flex; align-items: flex-start; gap: 6px; }
+    .prm-nm > div { flex: 1; }
+    .prm-nm em { display: block; font: italic 500 30px/1 var(--prm-serif); letter-spacing: -.01em; }
+    .prm-nm b { display: block; margin-top: 6px; font-size: 12px; font-weight: 600; }
+    .prm-zoom { width: 32px; height: 32px; margin: -4px -6px 0 0 !important; display: inline-grid; place-items: center; border-radius: 50%; color: var(--prm-sub) !important; transition: transform 160ms var(--prm-out), color 200ms ease; }
+    .prm-zoom svg { width: 15px; height: 15px; }
+    .prm-peek.prm-peek2 { display: none; }
+    .prm-peek { flex: 1; margin: 12px 0 14px !important; font-size: 11px; line-height: 1.6; color: var(--prm-sub); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; overflow-wrap: anywhere; }
+    @media (min-width: 700px) {
+      .prm-nm em { font-size: 38px; }
+      .prm-peek { flex: 0 1 auto; margin-bottom: 0 !important; -webkit-line-clamp: 7; font-size: 12px; }
+      .prm-peek.prm-peek2 { display: -webkit-box; flex: 1; margin-top: 12px !important; -webkit-line-clamp: 5; }   /* PC: 기본 의상도 미리보기 */
+    }
+
+    /* 프롬프트 보기 / 접기 */
+    .prm-more { display: flex !important; align-items: center; justify-content: space-between; gap: 8px; width: 100%; height: 40px; padding: 0 14px 0 16px !important; border-radius: 999px; background: var(--prm-glass) !important; border: 1px solid rgba(255,255,255,.75) !important; box-shadow: 0 4px 16px rgba(40,40,60,.07); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); font-size: 12px !important; font-weight: 600; transition: transform 160ms var(--prm-out), background-color 200ms ease; }
+    .prm-more:active { transform: scale(.97); }
+    .prm-more svg { width: 12px; height: 12px; flex: none; transition: transform 300ms var(--prm-out); }
+    .prm-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+    .prm-sw { display: grid; }
+    .prm-sw > * { grid-area: 1 / 1; transition: opacity 200ms ease, filter 200ms ease, transform 260ms var(--prm-out); }
+    .prm-sw > :last-child { opacity: 0; filter: blur(3px); transform: translateY(4px); }
+    .prm-more[aria-expanded="true"] .prm-sw > :first-child { opacity: 0; filter: blur(3px); transform: translateY(-4px); }
+    .prm-more[aria-expanded="true"] .prm-sw > :last-child { opacity: 1; filter: none; transform: none; }
+
+    /* ================================================================
+       ⑦ 프롬프트 카드 (열고 닫힘)
        ================================================================ */
     .prm-panel { height: 0; overflow: hidden; transition: height 420ms var(--prm-drawer); }
     .prm-panel.prm-closing { transition-duration: 280ms; transition-timing-function: var(--prm-out); }
-    .prm-card { margin-top: 12px; padding: 14px 16px 16px; border-radius: 14px; background: linear-gradient(135deg, rgba(255,255,255,var(--prm-glass-a)), rgba(255,255,255,var(--prm-glass-b))); border: 1px solid rgba(255,255,255,.6); box-shadow: 0 8px 32px rgba(40,40,60,.10), inset 0 1px 0 rgba(255,255,255,.7); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
-    .prm-sheet[hidden] { display: none; }
+    .prm-card { margin-top: 12px; padding: 4px 16px 16px; border-radius: 14px; background: linear-gradient(135deg, rgba(255,255,255,.66), rgba(255,255,255,.46)); border: 1px solid rgba(255,255,255,.65); box-shadow: 0 8px 32px rgba(40,40,60,.10), inset 0 1px 0 rgba(255,255,255,.7); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
 
-    .prm-sh-head { display: flex; align-items: center; gap: 6px; padding-bottom: 10px; margin-bottom: 4px; border-bottom: 1px solid var(--prm-line); }
-    .prm-sh-head b { font-size: 13px; }
-    .prm-sh-head span { font: italic 400 15px/1 "Cormorant Garamond", "Times New Roman", serif; color: var(--prm-sub); }
-    .prm-zoom { margin-left: auto !important; width: 28px; height: 28px; display: inline-grid; place-items: center; border-radius: 50%; color: var(--prm-sub) !important; transition: transform 160ms var(--prm-out), color 200ms ease; }
-    .prm-zoom svg { width: 14px; height: 14px; }
-
-    /* 블록 하나 = 제목 + 복사 버튼 + 프롬프트 글 */
     .prm-blk { margin-top: 12px; }
-    .prm-lab { display: flex; align-items: center; justify-content: space-between; min-height: 28px; font-size: 11px; font-weight: 600; letter-spacing: .06em; }
-    .prm-lab small { margin-left: 4px; font-size: 10px; font-weight: 400; color: var(--prm-sub); letter-spacing: 0; }
-    .prm-txt { margin: 4px 0 0; padding: 9px 11px; border-radius: 8px; background: rgba(255,255,255,.5); border: 1px solid rgba(0,0,0,.04); font-size: 11px; line-height: 1.65; color: #4a4a4a; white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal; -webkit-user-select: text; user-select: text; }
-    .prm-grp { margin-top: 18px; display: flex; align-items: center; gap: 8px; font-size: 10px; letter-spacing: .14em; color: var(--prm-sub); }
+    .prm-lab { display: flex; align-items: center; justify-content: space-between; min-height: 32px; font-size: 11px; font-weight: 600; letter-spacing: .06em; }
+    .prm-lab small { margin-left: 5px; font-size: 10px; font-weight: 400; color: var(--prm-sub); letter-spacing: 0; }
+    .prm-txt { margin: 2px 0 0 !important; padding: 9px 11px; border-radius: 8px; background: rgba(255,255,255,.55); border: 1px solid rgba(0,0,0,.04); font-size: 11px; line-height: 1.65; color: #4a4a4a; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+    .prm-grp { margin-top: 22px; display: flex; align-items: center; gap: 8px; font-size: 10px; letter-spacing: .14em; color: var(--prm-sub); }
     .prm-grp::after { content: ""; flex: 1; height: 1px; background: var(--prm-line); }
     .prm-grp + .prm-blk { margin-top: 6px; }
 
     /* 복사 버튼 (아이콘) — 누르면 체크로 바뀜 */
-    .prm-copy { position: relative; width: 28px; height: 28px; display: inline-grid; place-items: center; border-radius: 50%; color: var(--prm-sub) !important; transition: transform 160ms var(--prm-out), color 200ms ease; }
+    .prm-copy { width: 32px; height: 32px; margin-right: -6px !important; display: inline-grid; place-items: center; border-radius: 50%; color: var(--prm-sub) !important; transition: transform 160ms var(--prm-out), color 200ms ease; }
     .prm-copy:active, .prm-zoom:active, .prm-all:active { transform: scale(.94); }
+    .prm-ics { display: grid; place-items: center; }
     .prm-ic { grid-area: 1 / 1; display: grid; place-items: center; transition: opacity 200ms ease, transform 260ms var(--prm-out), filter 200ms ease; }
     .prm-ic svg { width: 15px; height: 15px; }
     .prm-ic-ok { opacity: 0; transform: scale(.6); filter: blur(2px); color: var(--prm-amp); }
     .prm-ok .prm-ic-cp { opacity: 0; transform: scale(.6); filter: blur(2px); }
     .prm-ok .prm-ic-ok { opacity: 1; transform: none; filter: none; }
 
-    /* 전체 복사 (알약 버튼) */
-    .prm-all { display: flex !important; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 38px; margin-top: 16px !important; border-radius: 999px; background: rgba(58,58,58,.88) !important; color: #fff !important; font-size: 12px !important; font-weight: 600; letter-spacing: .04em; transition: transform 160ms var(--prm-out), background-color 200ms ease; }
+    /* 전체 복사 (외형 + 기본 의상) */
+    .prm-all { display: flex !important; align-items: center; justify-content: center; gap: 7px; width: 100%; height: 42px; margin-top: 14px !important; border-radius: 999px; background: rgba(58,58,58,.9) !important; color: #fff !important; font-size: 12px !important; font-weight: 600; letter-spacing: .03em; transition: transform 160ms var(--prm-out), background-color 200ms ease; }
     .prm-all .prm-ic svg { width: 14px; height: 14px; }
     .prm-all .prm-ic-ok { color: #fff; }
-    .prm-all .prm-lbl { display: grid; }
-    .prm-all .prm-lbl > * { grid-area: 1 / 1; transition: opacity 200ms ease, filter 200ms ease, transform 260ms var(--prm-out); }
-    .prm-all .prm-lbl-ok { opacity: 0; filter: blur(3px); transform: translateY(4px); }
-    .prm-all.prm-ok .prm-lbl-cp { opacity: 0; filter: blur(3px); transform: translateY(-4px); }
-    .prm-all.prm-ok .prm-lbl-ok { opacity: 1; filter: none; transform: none; }
-    .prm-all.prm-ok { background: rgba(58,58,58,.78) !important; }
+    .prm-all small { font-size: 10px; font-weight: 400; opacity: .6; letter-spacing: 0; }
+    .prm-all .prm-sw > :last-child { opacity: 0; filter: blur(3px); transform: translateY(4px); }
+    .prm-all.prm-ok .prm-sw > :first-child { opacity: 0; filter: blur(3px); transform: translateY(-4px); }
+    .prm-all.prm-ok .prm-sw > :last-child { opacity: 1; filter: none; transform: none; }
 
     /* 카드 안 내용 등장 (순서대로) */
-    .prm-sheet > * { transition: opacity 360ms var(--prm-out), transform 360ms var(--prm-out), filter 360ms var(--prm-out); }
-    .prm-sheet.prm-pre > * { opacity: 0; transform: translateY(6px); filter: blur(3px); transition: none; }
-    .prm-sheet > :nth-child(2) { transition-delay: 40ms; }
-    .prm-sheet > :nth-child(3) { transition-delay: 80ms; }
-    .prm-sheet > :nth-child(4) { transition-delay: 110ms; }
-    .prm-sheet > :nth-child(5) { transition-delay: 140ms; }
-    .prm-sheet > :nth-child(n+6) { transition-delay: 165ms; }
+    .prm-card > * { transition: opacity 360ms var(--prm-out), transform 360ms var(--prm-out), filter 360ms var(--prm-out); }
+    .prm-card.prm-pre > * { opacity: 0; transform: translateY(6px); filter: blur(3px); transition: none; }
+    .prm-card > :nth-child(2) { transition-delay: 40ms; }
+    .prm-card > :nth-child(3) { transition-delay: 80ms; }
+    .prm-card > :nth-child(4) { transition-delay: 110ms; }
+    .prm-card > :nth-child(n+5) { transition-delay: 140ms; }
 
     /* 마우스 올렸을 때 (PC만) */
     @media (hover: hover) and (pointer: fine) {
       .prm-done .prm-ph img, .prm-root:not(.prm-js) .prm-ph img { transition: transform 900ms var(--prm-out); }
       .prm-done .prm-ph:hover img, .prm-root:not(.prm-js) .prm-ph:hover img { transform: scale(1.03); }
-      .prm-duo.prm-has figure:not(.prm-sel) .prm-who:hover { opacity: .8; filter: none; }
       .prm-copy:hover, .prm-zoom:hover { color: var(--prm-tx) !important; }
-      .prm-all:hover { background: rgba(40,40,40,.92) !important; }
+      .prm-more:hover { background: rgba(255,255,255,.75) !important; }
+      .prm-all:hover { background: rgba(40,40,40,.94) !important; }
+      .prm-tab:hover { color: var(--prm-tx); }
     }
 
     /* ================================================================
-       ⑤ 등장 애니메이션 — 페어가 화면에 들어올 때 한 번
+       ⑧ 등장 애니메이션 — 화면(또는 옆에서) 들어올 때 한 번
           (스크립트가 안 돌면 처음부터 다 보임)
        ================================================================ */
     .prm-js .prm-rule { transform: scaleX(0); }
-    .prm-js .prm-num, .prm-js .prm-tag { opacity: 0; }
-    .prm-js .prm-names, .prm-js .prm-ko, .prm-js .prm-cap { opacity: 0; transform: translateY(8px); filter: blur(6px); }
+    .prm-js .prm-tag { opacity: 0; }
     .prm-js .prm-ph { clip-path: inset(100% 0 0 0 round var(--prm-radius)); }
     .prm-js .prm-ph img { transform: scale(1.14); }
+    .prm-js .prm-side > * { opacity: 0; transform: translateY(8px); filter: blur(6px); }
 
     .prm-on .prm-rule { transform: scaleX(1); transition: transform 1000ms var(--prm-inout); }
-    .prm-on .prm-num, .prm-on .prm-tag { opacity: 1; transition: opacity 600ms ease 200ms; }
-    .prm-on .prm-names, .prm-on .prm-ko, .prm-on .prm-cap { opacity: 1; transform: none; filter: blur(0); transition: opacity 700ms var(--prm-out), transform 700ms var(--prm-out), filter 700ms var(--prm-out); }
-    .prm-on .prm-ph { clip-path: inset(0 0 0 0 round var(--prm-radius)); transition: clip-path 1100ms var(--prm-inout), transform 160ms var(--prm-out); }
-    .prm-on .prm-ph img { transform: scale(1); transition: transform 1500ms var(--prm-out); }
-
-    /* 순서대로 (간격은 일부러 고르지 않게) */
-    .prm-on .prm-names              { transition-delay: 80ms; }
-    .prm-on .prm-ko                 { transition-delay: 160ms; }
-    .prm-on .prm-wide               { transition-delay: 180ms, 0ms; }
-    .prm-on .prm-wide img           { transition-delay: 180ms; }
-    .prm-on .prm-c1 .prm-ph         { transition-delay: 420ms, 0ms; }
-    .prm-on .prm-c1 .prm-ph img     { transition-delay: 420ms; }
-    .prm-on .prm-c2 .prm-ph         { transition-delay: 510ms, 0ms; }
-    .prm-on .prm-c2 .prm-ph img     { transition-delay: 510ms; }
-    .prm-on .prm-c1 .prm-cap        { transition-delay: 780ms; }
-    .prm-on .prm-c2 .prm-cap        { transition-delay: 850ms; }
+    .prm-on .prm-tag { opacity: 1; transition: opacity 600ms ease 200ms; }
+    .prm-on .prm-ph { clip-path: inset(0 0 0 0 round var(--prm-radius)); transition: clip-path 1100ms var(--prm-inout) 120ms, transform 160ms var(--prm-out); }
+    .prm-on .prm-ph img { transform: scale(1); transition: transform 1500ms var(--prm-out) 120ms; }
+    .prm-on .prm-side > * { opacity: 1; transform: none; filter: blur(0); transition: opacity 700ms var(--prm-out), transform 700ms var(--prm-out), filter 700ms var(--prm-out); }
+    .prm-on .prm-side > :nth-child(1) { transition-delay: 380ms; }
+    .prm-on .prm-side > :nth-child(2) { transition-delay: 460ms; }
+    .prm-on .prm-side > :nth-child(3) { transition-delay: 520ms; }
+    .prm-on .prm-side > :nth-child(4) { transition-delay: 580ms; }
     /* 등장 끝난 뒤에는 반응이 늦지 않게 */
-    .prm-done .prm-ph, .prm-done .prm-ph img, .prm-done .prm-cap { transition-delay: 0ms !important; }
+    .prm-done .prm-ph, .prm-done .prm-ph img, .prm-done .prm-side > * { transition-delay: 0ms !important; }
 
     /* ================================================================
-       ⑥ 사진 크게 보기 · 복사 알림 (화면 아래에 잠깐 떴다 사라짐)
+       ⑨ 사진 크게 보기 · 복사 알림 (화면 아래에 잠깐 떴다 사라짐)
        ================================================================ */
-    .prm-view { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; background: rgba(250,247,248,.72); -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3); opacity: 0; visibility: hidden; cursor: zoom-out; transition: opacity 200ms cubic-bezier(.23,1,.32,1), visibility 0s linear 200ms; font-family: "Pretendard", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+    .prm-view { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; background: rgba(250,250,248,.72); -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3); opacity: 0; visibility: hidden; cursor: zoom-out; transition: opacity 200ms cubic-bezier(.23,1,.32,1), visibility 0s linear 200ms; font-family: "Pretendard", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
     .prm-view img { display: block; max-width: min(92vw, 900px); max-height: 82vh; border-radius: 10px; box-shadow: 0 24px 60px rgba(40,40,60,.22); transform: scale(.96); transition: transform 200ms cubic-bezier(.23,1,.32,1); }
     .prm-view p { margin: 0; font: italic 400 18px/1 "Cormorant Garamond", "Times New Roman", serif; color: #6b6b70; opacity: 0; transition: opacity 200ms ease; }
     .prm-view.prm-open { opacity: 1; visibility: visible; transition: opacity 320ms cubic-bezier(.23,1,.32,1), visibility 0s; }
     .prm-view.prm-open img { transform: scale(1); transition-duration: 380ms; }
     .prm-view.prm-open p { opacity: 1; transition: opacity 400ms ease 120ms; }
 
-    .prm-toast { position: fixed; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); z-index: 10000; display: flex; align-items: center; gap: 7px; padding: 9px 15px 9px 12px; border-radius: 999px; background: rgba(255,255,255,.82); border: 1px solid rgba(255,255,255,.7); box-shadow: 0 10px 30px rgba(40,40,60,.16); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); font: 600 12px/1.2 "Pretendard", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; color: #3a3a3a; white-space: nowrap; pointer-events: none; opacity: 0; transform: translate(-50%, 10px) scale(.97); transition: opacity 200ms ease, transform 200ms cubic-bezier(.23,1,.32,1); }
-    .prm-toast svg { width: 14px; height: 14px; color: rgb(190,140,160); }
+    .prm-toast { position: fixed; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); z-index: 10000; display: flex; align-items: center; gap: 7px; max-width: calc(100vw - 32px); padding: 10px 16px 10px 13px; border-radius: 999px; background: rgba(255,255,255,.86); border: 1px solid rgba(255,255,255,.7); box-shadow: 0 10px 30px rgba(40,40,60,.16); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); font: 600 12px/1.3 "Pretendard", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; color: #3a3a3a; pointer-events: none; opacity: 0; transform: translate(-50%, 10px) scale(.97); transition: opacity 200ms ease, transform 200ms cubic-bezier(.23,1,.32,1); }
+    .prm-toast svg { width: 14px; height: 14px; flex: none; color: rgb(190,140,160); }
     .prm-toast.prm-show { opacity: 1; transform: translate(-50%, 0) scale(1); transition: opacity 400ms ease, transform 400ms cubic-bezier(.23,1,.32,1); }
 
     /* 움직임 줄이기 설정한 기기: 이동·확대 없이 흐릿하게만 */
     @media (prefers-reduced-motion: reduce) {
       .prm-js .prm-rule { transform: none; }
-      .prm-js .prm-names, .prm-js .prm-ko, .prm-js .prm-cap { transform: none; filter: none; }
+      .prm-js .prm-side > * { transform: none; filter: none; }
       .prm-js .prm-ph { clip-path: none; opacity: 0; }
       .prm-js .prm-ph img { transform: none; }
       .prm-on .prm-ph { opacity: 1; transition: opacity 500ms ease; }
       .prm-ph img, .prm-view img { transition: none !important; transform: none !important; }
       .prm-panel { transition: none; }
-      .prm-sheet.prm-pre > * { transform: none; filter: none; }
+      .prm-card.prm-pre > * { transform: none; filter: none; }
       .prm-toast, .prm-toast.prm-show { transform: translate(-50%, 0); }
     }
   </style>
+
+  <!-- 탭은 아래 페어들의 data-tab 글자로 자동으로 만들어짐 -->
+  <nav class="prm-tabs" aria-label="페어"><div class="prm-tabs-in" role="tablist"><span class="prm-ind" aria-hidden="true"></span></div></nav>
+
+  <div class="prm-track">
 
   <!-- ================================================================
        페어 1 — 뱅 & 유이
        사진 바꾸기: src="…" 주소만 교체
        프롬프트 바꾸기: <p class="prm-txt"> … </p> 안의 글만 교체
-       사복 추가: <div class="prm-blk"> … </div> 한 덩어리를 복사해서 아래에 붙이기
-       전체 복사 = data-all 이 붙은 블록(외형 + 의상)을 이어 붙여 복사
+       사복 추가: 사복 <div class="prm-blk"> … </div> 한 덩어리를 복사해서 아래에 붙이기
+       전체 복사 = 외형 + 기본 의상 (data-all 붙은 칸)
        ================================================================ -->
-  <section class="prm-pair">
-    <div class="prm-head"><span class="prm-num">01</span><span class="prm-rule"></span><span class="prm-tag">FEARLESS</span></div>
-    <h2 class="prm-names">Bang<i>&amp;</i>Yui</h2>
-    <div class="prm-ko">뱅 · 유이</div>
-
-    <figure class="prm-ph prm-wide"><img src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/pair-example.webp" alt="뱅 & 유이" style="--pos: 50% 30%"></figure>
-
-    <div class="prm-duo">
-      <figure class="prm-c1">
-        <button type="button" class="prm-who" data-who="1" aria-expanded="false">
-          <span class="prm-ph prm-tall"><img src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/m-example.webp" alt="뱅" style="--pos: 50% 20%"></span>
-          <span class="prm-cap"><b>뱅</b><span>Bang</span><em>프롬프트<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg></em></span>
-        </button>
-      </figure>
-      <figure class="prm-c2">
-        <button type="button" class="prm-who" data-who="2" aria-expanded="false">
-          <span class="prm-ph prm-tall"><img src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/f-example.webp" alt="유이" style="--pos: 50% 20%"></span>
-          <span class="prm-cap"><b>유이</b><span>Yui</span><em>프롬프트<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg></em></span>
-        </button>
-      </figure>
+  <section class="prm-pair" data-tab="BANG · YUI">
+    <div class="prm-top">
+      <div class="prm-head"><span class="prm-rule"></span><span class="prm-tag">FEARLESS</span></div>
+      <figure class="prm-ph prm-wide"><img data-slot="p1-pair" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/pair-example.webp" alt="뱅 & 유이" style="--pos: 50% 30%"></figure>
     </div>
 
-    <div class="prm-panel"><div class="prm-card">
-      <!-- ── 뱅 ── -->
-      <div class="prm-sheet" data-who="1" hidden>
-        <div class="prm-sh-head"><b>뱅</b><span>Bang</span><button type="button" class="prm-zoom" aria-label="사진 크게 보기"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg></button></div>
+    <!-- ── 뱅 ── -->
+    <article class="prm-char">
+      <div class="prm-row">
+        <button type="button" class="prm-ph prm-tall prm-who"><img data-slot="p1-c1" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/m-example.webp" alt="뱅" style="--pos: 50% 20%"></button>
+        <div class="prm-side">
+          <div class="prm-nm"><div><em>Bang</em><b>뱅</b></div><button type="button" class="prm-zoom" aria-label="뱅 사진 크게 보기"></button></div>
+          <p class="prm-peek"></p>
+          <button type="button" class="prm-more" aria-expanded="false"></button>
+        </div>
+      </div>
+      <div class="prm-panel"><div class="prm-card">
         <div class="prm-blk" data-all>
           <div class="prm-lab">외형<button type="button" class="prm-copy" aria-label="외형 복사"></button></div>
           <p class="prm-txt">1boy, adult male, black hair, messy hair, hair over one eye, black eyes, pale skin, lean body, neck tattoo, skull tattoo, snake tattoo, black flower tattoo on chest, smirk</p>
         </div>
         <div class="prm-blk" data-all>
-          <div class="prm-lab">의상<button type="button" class="prm-copy" aria-label="의상 복사"></button></div>
+          <div class="prm-lab">기본 의상<button type="button" class="prm-copy" aria-label="기본 의상 복사"></button></div>
           <p class="prm-txt">charcoal gray loose-fit long sleeve shirt, wide neckline, gray sweatpants</p>
         </div>
+        <button type="button" class="prm-all"></button>
         <div class="prm-grp">사복</div>
         <div class="prm-blk">
           <div class="prm-lab"><span>사복 1<small>겨울</small></span><button type="button" class="prm-copy" aria-label="사복 1 복사"></button></div>
@@ -245,20 +252,29 @@
           <div class="prm-lab"><span>사복 2<small>외출</small></span><button type="button" class="prm-copy" aria-label="사복 2 복사"></button></div>
           <p class="prm-txt">white dress shirt, unbuttoned collar, rolled up sleeves, black slacks, silver ring</p>
         </div>
-        <button type="button" class="prm-all"></button>
-      </div>
+      </div></div>
+    </article>
 
-      <!-- ── 유이 ── -->
-      <div class="prm-sheet" data-who="2" hidden>
-        <div class="prm-sh-head"><b>유이</b><span>Yui</span><button type="button" class="prm-zoom" aria-label="사진 크게 보기"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg></button></div>
+    <!-- ── 유이 (좌우 반대: prm-flip) ── -->
+    <article class="prm-char prm-flip">
+      <div class="prm-row">
+        <button type="button" class="prm-ph prm-tall prm-who"><img data-slot="p1-c2" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/f-example.webp" alt="유이" style="--pos: 50% 20%"></button>
+        <div class="prm-side">
+          <div class="prm-nm"><div><em>Yui</em><b>유이</b></div><button type="button" class="prm-zoom" aria-label="유이 사진 크게 보기"></button></div>
+          <p class="prm-peek"></p>
+          <button type="button" class="prm-more" aria-expanded="false"></button>
+        </div>
+      </div>
+      <div class="prm-panel"><div class="prm-card">
         <div class="prm-blk" data-all>
           <div class="prm-lab">외형<button type="button" class="prm-copy" aria-label="외형 복사"></button></div>
           <p class="prm-txt">1girl, adult female, light brown hair, long hair, messy hair, hair between eyes, light blue eyes, mole under mouth, pale skin, blush</p>
         </div>
         <div class="prm-blk" data-all>
-          <div class="prm-lab">의상<button type="button" class="prm-copy" aria-label="의상 복사"></button></div>
+          <div class="prm-lab">기본 의상<button type="button" class="prm-copy" aria-label="기본 의상 복사"></button></div>
           <p class="prm-txt">oversized white shirt, off shoulder, white camisole, lace trim, sleeves past wrists</p>
         </div>
+        <button type="button" class="prm-all"></button>
         <div class="prm-grp">사복</div>
         <div class="prm-blk">
           <div class="prm-lab"><span>사복 1<small>겨울</small></span><button type="button" class="prm-copy" aria-label="사복 1 복사"></button></div>
@@ -268,84 +284,88 @@
           <div class="prm-lab"><span>사복 2<small>집</small></span><button type="button" class="prm-copy" aria-label="사복 2 복사"></button></div>
           <p class="prm-txt">cream knit sweater, off shoulder, white shorts, white thighhighs</p>
         </div>
-        <button type="button" class="prm-all"></button>
-      </div>
-    </div></div>
+      </div></div>
+    </article>
   </section>
 
   <!-- ================================================================
        페어 2 — 하비에르 & 이네스 (사진은 예시, 프롬프트는 빈칸)
        ================================================================ -->
-  <section class="prm-pair">
-    <div class="prm-head"><span class="prm-num">02</span><span class="prm-rule"></span><span class="prm-tag">FULCRUM</span></div>
-    <h2 class="prm-names">Javier<i>&amp;</i>Inès</h2>
-    <div class="prm-ko">하비에르 · 이네스</div>
-
-    <figure class="prm-ph prm-wide"><img src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/pair-example.webp" alt="하비에르 & 이네스" style="--pos: 50% 30%"></figure>
-
-    <div class="prm-duo">
-      <figure class="prm-c1">
-        <button type="button" class="prm-who" data-who="1" aria-expanded="false">
-          <span class="prm-ph prm-tall"><img src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/m-example.webp" alt="하비에르" style="--pos: 50% 20%"></span>
-          <span class="prm-cap"><b>하비에르</b><span>Javier</span><em>프롬프트<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg></em></span>
-        </button>
-      </figure>
-      <figure class="prm-c2">
-        <button type="button" class="prm-who" data-who="2" aria-expanded="false">
-          <span class="prm-ph prm-tall"><img src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/f-example.webp" alt="이네스" style="--pos: 50% 20%"></span>
-          <span class="prm-cap"><b>이네스</b><span>Inès</span><em>프롬프트<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg></em></span>
-        </button>
-      </figure>
+  <section class="prm-pair" data-tab="JAVIER · INES">
+    <div class="prm-top">
+      <div class="prm-head"><span class="prm-rule"></span><span class="prm-tag">FULCRUM</span></div>
+      <figure class="prm-ph prm-wide"><img data-slot="p2-pair" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/pair-example.webp" alt="하비에르 & 이네스" style="--pos: 50% 30%"></figure>
     </div>
 
-    <div class="prm-panel"><div class="prm-card">
-      <!-- ── 하비에르 ── -->
-      <div class="prm-sheet" data-who="1" hidden>
-        <div class="prm-sh-head"><b>하비에르</b><span>Javier</span><button type="button" class="prm-zoom" aria-label="사진 크게 보기"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg></button></div>
+    <!-- ── 하비에르 ── -->
+    <article class="prm-char">
+      <div class="prm-row">
+        <button type="button" class="prm-ph prm-tall prm-who"><img data-slot="p2-c1" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/m-example.webp" alt="하비에르" style="--pos: 50% 20%"></button>
+        <div class="prm-side">
+          <div class="prm-nm"><div><em>Javier</em><b>하비에르</b></div><button type="button" class="prm-zoom" aria-label="하비에르 사진 크게 보기"></button></div>
+          <p class="prm-peek"></p>
+          <button type="button" class="prm-more" aria-expanded="false"></button>
+        </div>
+      </div>
+      <div class="prm-panel"><div class="prm-card">
         <div class="prm-blk" data-all>
           <div class="prm-lab">외형<button type="button" class="prm-copy" aria-label="외형 복사"></button></div>
           <p class="prm-txt">하비에르 외형 프롬프트</p>
         </div>
         <div class="prm-blk" data-all>
-          <div class="prm-lab">의상<button type="button" class="prm-copy" aria-label="의상 복사"></button></div>
-          <p class="prm-txt">하비에르 의상 프롬프트</p>
+          <div class="prm-lab">기본 의상<button type="button" class="prm-copy" aria-label="기본 의상 복사"></button></div>
+          <p class="prm-txt">하비에르 기본 의상 프롬프트</p>
         </div>
+        <button type="button" class="prm-all"></button>
         <div class="prm-grp">사복</div>
         <div class="prm-blk">
           <div class="prm-lab"><span>사복 1<small></small></span><button type="button" class="prm-copy" aria-label="사복 1 복사"></button></div>
           <p class="prm-txt">하비에르 사복 1 프롬프트</p>
         </div>
-        <button type="button" class="prm-all"></button>
-      </div>
+      </div></div>
+    </article>
 
-      <!-- ── 이네스 ── -->
-      <div class="prm-sheet" data-who="2" hidden>
-        <div class="prm-sh-head"><b>이네스</b><span>Inès</span><button type="button" class="prm-zoom" aria-label="사진 크게 보기"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg></button></div>
+    <!-- ── 이네스 ── -->
+    <article class="prm-char prm-flip">
+      <div class="prm-row">
+        <button type="button" class="prm-ph prm-tall prm-who"><img data-slot="p2-c2" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/f-example.webp" alt="이네스" style="--pos: 50% 20%"></button>
+        <div class="prm-side">
+          <div class="prm-nm"><div><em>Ines</em><b>이네스</b></div><button type="button" class="prm-zoom" aria-label="이네스 사진 크게 보기"></button></div>
+          <p class="prm-peek"></p>
+          <button type="button" class="prm-more" aria-expanded="false"></button>
+        </div>
+      </div>
+      <div class="prm-panel"><div class="prm-card">
         <div class="prm-blk" data-all>
           <div class="prm-lab">외형<button type="button" class="prm-copy" aria-label="외형 복사"></button></div>
           <p class="prm-txt">이네스 외형 프롬프트</p>
         </div>
         <div class="prm-blk" data-all>
-          <div class="prm-lab">의상<button type="button" class="prm-copy" aria-label="의상 복사"></button></div>
-          <p class="prm-txt">이네스 의상 프롬프트</p>
+          <div class="prm-lab">기본 의상<button type="button" class="prm-copy" aria-label="기본 의상 복사"></button></div>
+          <p class="prm-txt">이네스 기본 의상 프롬프트</p>
         </div>
+        <button type="button" class="prm-all"></button>
         <div class="prm-grp">사복</div>
         <div class="prm-blk">
           <div class="prm-lab"><span>사복 1<small></small></span><button type="button" class="prm-copy" aria-label="사복 1 복사"></button></div>
           <p class="prm-txt">이네스 사복 1 프롬프트</p>
         </div>
-        <button type="button" class="prm-all"></button>
-      </div>
-    </div></div>
+      </div></div>
+    </article>
   </section>
+
+  </div>
 
   <script>
     (function () {
-      /* 전체 복사할 때 블록 사이에 넣을 글 (기본: 쉼표 + 빈 줄) */
+      /* 전체 복사할 때 외형과 기본 의상 사이에 넣을 글 (기본: 쉼표 + 빈 줄) */
       var JOIN = ',\n\n';
 
       var ICON_COPY = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="2"/><path d="M10.5 3.5v-.2c0-1-.8-1.8-1.8-1.8H4.3c-1 0-1.8.8-1.8 1.8v4.4c0 1 .8 1.8 1.8 1.8h.2"/></svg>';
       var ICON_OK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 8.5 3 3 6-7"/></svg>';
+      var ICON_ZOOM = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>';
+      var ICON_DOWN = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg>';
+      var ICONS = '<span class="prm-ics"><span class="prm-ic prm-ic-cp">' + ICON_COPY + '</span><span class="prm-ic prm-ic-ok">' + ICON_OK + '</span></span>';
       var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
       /* ── 화면 전체에 하나만 있는 것: 사진 크게 보기 · 복사 알림 ── */
@@ -366,7 +386,7 @@
         view.addEventListener('click', closeView);
         document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeView(); });
       }
-      var vImg = view.querySelector('img'), vCap = view.querySelector('p'), lastOverflow = '', toastTimer;
+      var vImg = view.querySelector('img'), vCap = view.querySelector('p'), lastOverflow = '';
 
       function openView(img) {
         vImg.src = img.currentSrc || img.src;
@@ -384,11 +404,11 @@
       function showToast(msg) {
         toast.querySelector('span').textContent = msg;
         toast.classList.add('prm-show');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(function () { toast.classList.remove('prm-show'); }, 1500);
+        clearTimeout(toast._t);
+        toast._t = setTimeout(function () { toast.classList.remove('prm-show'); }, 1500);
       }
 
-      /* ── 복사 (https 가 아니거나 막혀 있으면 예전 방식으로) ── */
+      /* ── 복사 (막혀 있으면 예전 방식으로) ── */
       function fallbackCopy(text) {
         var ta = document.createElement('textarea');
         ta.value = text;
@@ -408,7 +428,7 @@
         }
         return Promise.resolve(fallbackCopy(text));
       }
-      function clean(t) { return t.replace(/\s+$/, '').replace(/^\s+/, ''); }
+      function clean(t) { return t.replace(/^\s+|\s+$/g, ''); }
       function flash(btn, msg, text) {
         copy(text).then(function (ok) {
           if (!ok) { showToast('복사가 안 됐어요 · 글을 길게 눌러 복사해 주세요'); return; }
@@ -422,20 +442,79 @@
       document.querySelectorAll('.prm-root').forEach(function (root) {
         if (root.getAttribute('data-ready')) return;
         root.setAttribute('data-ready', '1');
-        var pairs = root.querySelectorAll('.prm-pair');
+        var track = root.querySelector('.prm-track');
+        var pairs = Array.prototype.slice.call(root.querySelectorAll('.prm-pair'));
 
-        /* ── 등장: 페어가 화면에 들어오면 한 번 재생 ── */
-        function show(p) {
-          if (p.classList.contains('prm-on')) return;
-          p.classList.add('prm-on');
-          setTimeout(function () { p.classList.add('prm-done'); }, 2000);
+        /* ── 탭 만들기 ── */
+        var tabsIn = root.querySelector('.prm-tabs-in'), ind = root.querySelector('.prm-ind');
+        var on = document.createElement('div');
+        on.className = 'prm-tabs-on';
+        on.setAttribute('aria-hidden', 'true');
+        var tabs = pairs.map(function (p, i) {
+          var t = document.createElement('button');
+          t.type = 'button';
+          t.className = 'prm-tab';
+          t.setAttribute('role', 'tab');
+          t.textContent = p.getAttribute('data-tab');
+          t.addEventListener('click', function () { go(i); });
+          tabsIn.insertBefore(t, on.parentNode ? on : null);
+          var s = document.createElement('span');
+          s.textContent = p.getAttribute('data-tab');
+          on.appendChild(s);
+          return t;
+        });
+        tabsIn.appendChild(on);
+        tabsIn.addEventListener('keydown', function (e) {
+          if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+          var n = Math.max(0, Math.min(pairs.length - 1, active + (e.key === 'ArrowRight' ? 1 : -1)));
+          go(n); tabs[n].focus();
+        });
+
+        var active = 0;
+        function stride() { return pairs.length > 1 ? pairs[1].offsetLeft - pairs[0].offsetLeft : track.clientWidth; }
+        function go(i) {
+          track.scrollTo({ left: pairs[i].offsetLeft - pairs[0].offsetLeft, behavior: reduce ? 'auto' : 'smooth' });
+          if (track.getBoundingClientRect().top < 0) track.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+        }
+        /* 알약 위치 = 스크롤 위치 (밀고 있는 중에도 따라옴) */
+        function paint() {
+          var f = Math.max(0, Math.min(pairs.length - 1, track.scrollLeft / (stride() || 1)));
+          var a = Math.floor(f), b = Math.min(a + 1, pairs.length - 1), k = f - a;
+          var x = tabs[a].offsetLeft + (tabs[b].offsetLeft - tabs[a].offsetLeft) * k;
+          var w = tabs[a].offsetWidth + (tabs[b].offsetWidth - tabs[a].offsetWidth) * k;
+          ind.style.width = w + 'px';
+          ind.style.transform = 'translateX(' + x + 'px)';
+          var inL = x - 4, inR = tabsIn.clientWidth - 8 - inL - w;
+          on.style.clipPath = 'inset(0 ' + inR + 'px 0 ' + inL + 'px round 999px)';
+          var now = Math.round(f);
+          if (now !== active) { active = now; fit(); }
+          tabs.forEach(function (t, i) { t.setAttribute('aria-selected', i === active ? 'true' : 'false'); t.tabIndex = i === active ? 0 : -1; });
+        }
+        /* 높이 = 지금 보이는 페어 높이 (다른 페어 때문에 빈 공간 안 생기게) */
+        function fit() { track.style.height = pairs[active].offsetHeight + 'px'; }
+        var raf = 0;
+        track.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(function () { raf = 0; paint(); }); }, { passive: true });
+        if (window.ResizeObserver) {
+          var ro = new ResizeObserver(function () { fit(); paint(); });
+          pairs.forEach(function (p) { ro.observe(p); });
+          ro.observe(tabsIn);
+        }
+        window.addEventListener('resize', function () { fit(); paint(); });
+        paint(); fit();
+
+        /* ── 등장: 화면에 들어오면 한 번 재생 ── */
+        var units = root.querySelectorAll('.prm-top, .prm-char');
+        function show(u) {
+          if (u.classList.contains('prm-on')) return;
+          u.classList.add('prm-on');
+          setTimeout(function () { u.classList.add('prm-done'); }, 2000);
         }
         if ('IntersectionObserver' in window) {
           root.classList.add('prm-js');
           var io = new IntersectionObserver(function (es) {
             es.forEach(function (e) { if (e.isIntersecting) { show(e.target); io.unobserve(e.target); } });
-          }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
-          pairs.forEach(function (p) { io.observe(p); });
+          }, { threshold: 0.12 });
+          units.forEach(function (u) { io.observe(u); });
         }
 
         /* ── 가로 사진: 누르면 크게 ── */
@@ -447,100 +526,66 @@
           ph.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openView(ph.querySelector('img')); } });
         });
 
-        pairs.forEach(function (pair) {
-          var duo = pair.querySelector('.prm-duo');
-          var panel = pair.querySelector('.prm-panel');
-          var card = pair.querySelector('.prm-card');
-          var whos = pair.querySelectorAll('.prm-who');
-          var current = null;
+        /* ── 캐릭터마다: 미리보기 글 · 카드 열고 닫기 · 복사 ── */
+        root.querySelectorAll('.prm-char').forEach(function (ch) {
+          var name = ch.querySelector('.prm-nm b').textContent;
+          var who = ch.querySelector('.prm-who'), more = ch.querySelector('.prm-more');
+          var panel = ch.querySelector('.prm-panel'), card = ch.querySelector('.prm-card');
+          /* 옆 미리보기 = 외형 (PC는 기본 의상까지) · 길면 말줄임 */
+          var peek = ch.querySelector('.prm-peek'), src = ch.querySelectorAll('.prm-blk[data-all] .prm-txt');
+          peek.textContent = src[0] ? clean(src[0].textContent) : '';
+          if (src[1]) { var p2 = document.createElement('p'); p2.className = 'prm-peek prm-peek2'; p2.textContent = clean(src[1].textContent); peek.after(p2); }
+          ch.querySelector('.prm-zoom').innerHTML = ICON_ZOOM;
+          more.innerHTML = '<span class="prm-sw"><span>프롬프트 보기</span><span>접기</span></span>' + ICON_DOWN;
+          who.setAttribute('aria-label', name + ' 프롬프트 열기');
 
-          /* 카드 안 버튼 채우기 */
-          pair.querySelectorAll('.prm-copy').forEach(function (b) {
-            b.innerHTML = '<span class="prm-ic prm-ic-cp">' + ICON_COPY + '</span><span class="prm-ic prm-ic-ok">' + ICON_OK + '</span>';
-          });
-          pair.querySelectorAll('.prm-all').forEach(function (b) {
-            b.innerHTML = '<span class="prm-ic-wrap" style="display:grid"><span class="prm-ic prm-ic-cp">' + ICON_COPY + '</span><span class="prm-ic prm-ic-ok">' + ICON_OK + '</span></span><span class="prm-lbl"><span class="prm-lbl-cp">전체 복사</span><span class="prm-lbl-ok">복사됐어요</span></span>';
-          });
-
-          /* 높이를 부드럽게 바꾸기 (열기·바꾸기·닫기) */
-          function animateHeight(change, closing) {
+          var open = false;
+          function toggle() {
+            open = !open;
+            more.setAttribute('aria-expanded', open ? 'true' : 'false');
+            who.setAttribute('aria-expanded', open ? 'true' : 'false');
             var from = panel.getBoundingClientRect().height;
-            change();
-            var to = closing ? 0 : card.getBoundingClientRect().height;
-            if (reduce) { panel.style.height = closing ? '0px' : 'auto'; if (closing) end(); return; }
-            panel.classList.toggle('prm-closing', !!closing);
+            if (open) card.classList.add('prm-pre');
+            var to = open ? card.getBoundingClientRect().height : 0;
+            panel.classList.toggle('prm-closing', !open);
+            if (reduce) { panel.style.height = open ? 'auto' : '0px'; card.classList.remove('prm-pre'); return; }
             panel.style.height = from + 'px';
-            panel.offsetHeight; /* 강제로 한 번 그려서 from → to 로 움직이게 */
+            panel.offsetHeight; /* 한 번 그려서 from → to 로 움직이게 */
             panel.style.height = to + 'px';
+            if (open) requestAnimationFrame(function () { requestAnimationFrame(function () { card.classList.remove('prm-pre'); }); });
             clearTimeout(panel._t);
-            panel._t = setTimeout(end, closing ? 300 : 440);
-            function end() {
-              if (closing) {
-                pair.querySelectorAll('.prm-sheet').forEach(function (s) { s.hidden = true; });
-              } else {
-                panel.style.height = 'auto';
-              }
-            }
-          }
-
-          function select(who) {
-            var sheet = pair.querySelector('.prm-sheet[data-who="' + who + '"]');
-            whos.forEach(function (w) {
-              var on = w.getAttribute('data-who') === who;
-              w.setAttribute('aria-expanded', on ? 'true' : 'false');
-              w.closest('figure').classList.toggle('prm-sel', on);
-            });
-            duo.classList.add('prm-has');
-            animateHeight(function () {
-              pair.querySelectorAll('.prm-sheet').forEach(function (s) { s.hidden = s !== sheet; });
-              sheet.classList.add('prm-pre');
-            });
-            requestAnimationFrame(function () { requestAnimationFrame(function () { sheet.classList.remove('prm-pre'); }); });
-            current = who;
+            panel._t = setTimeout(function () { if (open) panel.style.height = 'auto'; }, 440);
             /* 카드가 화면 아래로 많이 벗어나 있으면 살짝 내려 줌 */
-            setTimeout(function () {
+            if (open) setTimeout(function () {
               var r = panel.getBoundingClientRect();
-              if (r.top > window.innerHeight * 0.78) panel.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
-            }, 120);
+              if (r.top > window.innerHeight * 0.72) window.scrollBy({ top: r.top - window.innerHeight * 0.4, behavior: reduce ? 'auto' : 'smooth' });
+            }, 160);
           }
-          function closePanel() {
-            whos.forEach(function (w) { w.setAttribute('aria-expanded', 'false'); w.closest('figure').classList.remove('prm-sel'); });
-            duo.classList.remove('prm-has');
-            animateHeight(function () {}, true);
-            current = null;
-          }
+          who.addEventListener('click', toggle);
+          more.addEventListener('click', toggle);
+          ch.querySelector('.prm-zoom').addEventListener('click', function () { openView(who.querySelector('img')); });
 
-          whos.forEach(function (w) {
-            w.addEventListener('click', function () {
-              var who = w.getAttribute('data-who');
-              if (current === who) closePanel(); else select(who);
+          ch.querySelectorAll('.prm-blk').forEach(function (blk) {
+            var btn = blk.querySelector('.prm-copy');
+            btn.innerHTML = ICONS;
+            var lab = blk.querySelector('.prm-lab');
+            var label = clean((lab.firstElementChild && lab.firstElementChild.tagName === 'SPAN' ? lab.firstElementChild.firstChild : lab.firstChild).textContent);
+            btn.addEventListener('click', function () {
+              flash(btn, name + ' ' + label + ' 복사됐어요', clean(blk.querySelector('.prm-txt').textContent));
             });
           });
-
-          /* 복사 버튼들 */
-          pair.querySelectorAll('.prm-sheet').forEach(function (sheet) {
-            var name = sheet.querySelector('.prm-sh-head b').textContent;
-            var who = sheet.getAttribute('data-who');
-            sheet.querySelectorAll('.prm-blk').forEach(function (blk) {
-              var btn = blk.querySelector('.prm-copy');
-              var label = clean(blk.querySelector('.prm-lab').firstChild.textContent || blk.querySelector('.prm-lab').textContent);
-              btn.addEventListener('click', function () {
-                flash(btn, name + ' ' + label + ' 복사됐어요', clean(blk.querySelector('.prm-txt').textContent));
-              });
-            });
-            sheet.querySelector('.prm-all').addEventListener('click', function () {
+          var all = ch.querySelector('.prm-all');
+          if (all) {
+            all.innerHTML = ICONS + '<span class="prm-sw"><span>전체 복사 <small>외형 + 기본 의상</small></span><span>복사됐어요</span></span>';
+            all.addEventListener('click', function () {
               var parts = [];
-              sheet.querySelectorAll('.prm-blk[data-all] .prm-txt').forEach(function (t) {
+              ch.querySelectorAll('.prm-blk[data-all] .prm-txt').forEach(function (t) {
                 var s = clean(t.textContent).replace(/,\s*$/, '');
                 if (s) parts.push(s);
               });
-              flash(this, name + ' 전체 복사됐어요', parts.join(JOIN));
+              flash(all, name + ' 전체 복사됐어요', parts.join(JOIN));
             });
-            var zoom = sheet.querySelector('.prm-zoom');
-            if (zoom) zoom.addEventListener('click', function () {
-              openView(pair.querySelector('.prm-who[data-who="' + who + '"] img'));
-            });
-          });
+          }
         });
       });
     })();
