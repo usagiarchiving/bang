@@ -804,6 +804,11 @@ body.st-clean .st-deskview { opacity: .35; }
 .st-sess.edit * { pointer-events: none; }
 @keyframes stSessWig { from { rotate: -1deg; } to { rotate: 1deg; } }
 
+/* 하트 색 = 지금 하는 일의 카테고리 색 */
+.st-sess[data-g="sleep"] { --sp: #5b4a86; } .st-sess[data-g="study"] { --sp: #d9534f; } .st-sess[data-g="work"] { --sp: #34407a; }
+.st-sess[data-g="mind"] { --sp: #6aae5c; } .st-sess[data-g="body"] { --sp: #4a7fc1; } .st-sess[data-g="life"] { --sp: #e0b628; }
+.st-sess[data-g="fun"] { --sp: #e58fb0; } .st-sess[data-g="etc"] { --sp: #9aa0a6; }
+
 /* 1. 미니 캡슐 (기본): 하트 · 이름 · 시간 · 동그란 버튼 */
 .st-sess[data-look="cap"] { gap: 6px; padding: 4px 4px 4px 10px; border-radius: 99px; background: rgba(255,250,252,.82);
   border: 1.5px solid rgba(255,255,255,.93); box-shadow: inset 0 0 0 1px #e8d6df, 0 3px 10px rgba(130,104,121,.12); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }

@@ -684,7 +684,7 @@
     sessBar.querySelector('.tm').textContent = (h ? h + ':' : '') + pad(Math.floor(sec / 60) % 60) + ':' + pad(sec % 60);
     const sp = sessBar.querySelector('[data-sp]'); sp.firstChild.textContent = x.paused ? '▶' : 'Ⅱ'; sp.lastChild.textContent = x.paused ? '계속' : '잠깐';
     sessBar.querySelector('.cap').textContent = x.paused ? '잠깐 쉬는 중' : (x.act === '숙면' ? 'GOOD NIGHT' : 'WITH SION');
-    sessBar.classList.toggle('paused', !!x.paused);
+    sessBar.classList.toggle('paused', !!x.paused); sessBar.dataset.g = actGroup(x.act);
     if (was || sessBar.dataset.look !== sessUi().look) placeSess();
   }
   setInterval(drawSess, 1000);
