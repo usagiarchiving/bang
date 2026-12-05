@@ -1,3 +1,4 @@
+import { mountSess } from '../minjung/status/sess-bar.js?v=1';   // 같이 하기 타이머 (Status 와 같은 것)
 /* ==========================================================================
    마이홈 — 내 방 디오라마 + 가구별 해빗 트래커
    - 방: three.js (vendor/three), 좌우 360도 회전, 카메라 쪽 벽은 자동으로 숨김
@@ -55,6 +56,7 @@ let PLACE = Object.assign({}, HOME);
 // 메뉴에 들어올 때마다 새로 그림 (index.html의 작은 스크립트가 부름)
 export function init() {
     const DATA = 'myhome/myhome.json';
+    try { mountSess(document.getElementById('mh-wrap')); } catch (e) { console.warn(e); }
     const repo = window.ghdb.repo();
     let db = { log: {} };
 
