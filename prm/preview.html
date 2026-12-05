@@ -32,7 +32,7 @@
 <body>
 <main>
   <div id="slot"></div>
-  <p class="note" id="note">사진·프롬프트는 예시예요</p>
+  <p class="note" id="note"></p>
 </main>
 <input type="file" id="pick" accept="image/*" hidden>
 <script>
@@ -155,7 +155,7 @@
           old.replaceWith(s);
         });
         enableEditing();
-        note.textContent = '사진을 꾹 누르면 다른 사진으로 바꿀 수 있어요 · 프롬프트는 예시예요';
+        note.textContent = '사진을 꾹 누르면 다른 사진으로 바꿀 수 있어요';
         if (window.claude && claude.use) {
           [db, assets] = await Promise.all([claude.use('db'), claude.use('assets')]);
           if (db) await loadSaved();

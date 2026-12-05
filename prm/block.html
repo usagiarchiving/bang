@@ -16,8 +16,8 @@
       --prm-tx: #3a3a3a;       /* 기본 글자색 */
       --prm-sub: #8e8e93;      /* 연한 회색 글자 */
       --prm-line: rgba(0,0,0,.12);
-      --prm-pink: rgb(252,226,236);   /* 태그 칩 분홍 */
-      --prm-amp: rgb(190,140,160);    /* 복사 완료 체크 색 */
+      --prm-chip: rgba(255,255,255,.7);  /* 태그 칩 배경 */
+      --prm-amp: #5a5a5f;               /* 포커스 테두리 · 복사 완료 체크 색 */
       --prm-glass: rgba(255,255,255,.58);
       /* 움직임 곡선 (바꾸지 않는 걸 추천) */
       --prm-out: cubic-bezier(.23,1,.32,1);
@@ -58,7 +58,7 @@
     /* 페어 머리줄: ───── FEARLESS */
     .prm-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 10px; letter-spacing: .14em; color: var(--prm-sub); }
     .prm-rule { flex: 1; height: 1px; background: var(--prm-line); transform-origin: left center; }
-    .prm-tag { padding: 0 6px; border-radius: 3px; background: var(--prm-pink); color: var(--prm-tx); letter-spacing: .08em; }
+    .prm-tag { padding: 0 6px; border-radius: 3px; background: var(--prm-chip); color: var(--prm-tx); letter-spacing: .08em; }
 
     /* ================================================================
        ⑤ 사진 — 비율 고정 (가로 3:2 / 세로 2:3)
@@ -73,7 +73,8 @@
     /* ================================================================
        ⑥ 캐릭터 줄 — 사진 | 이름 · 미리보기 · 버튼 (두 번째 캐릭터는 좌우 반대)
        ================================================================ */
-    .prm-char { margin-top: 18px; }
+    .prm-char { margin-top: 22px; }
+    .prm-char + .prm-char { margin-top: 52px; }   /* 두 캐릭터 사이 간격 */
     .prm-row { display: grid; grid-template-columns: var(--prm-photo) minmax(0, 1fr); gap: 14px; }
     .prm-flip .prm-row { grid-template-columns: minmax(0, 1fr) var(--prm-photo); }
     .prm-flip .prm-who { order: 2; }
@@ -84,24 +85,20 @@
     .prm-nm b { display: block; margin-top: 6px; font-size: 12px; font-weight: 600; }
     .prm-zoom { width: 32px; height: 32px; margin: -4px -6px 0 0 !important; display: inline-grid; place-items: center; border-radius: 50%; color: var(--prm-sub) !important; transition: transform 160ms var(--prm-out), color 200ms ease; }
     .prm-zoom svg { width: 15px; height: 15px; }
-    .prm-peek.prm-peek2 { display: none; }
-    .prm-peek { flex: 1; margin: 12px 0 14px !important; font-size: 11px; line-height: 1.6; color: var(--prm-sub); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; overflow-wrap: anywhere; }
+    .prm-peek { flex: 1; margin: 12px 0 14px !important; font-size: 11px; line-height: 1.6; color: var(--prm-sub); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; overflow: hidden; word-break: keep-all; overflow-wrap: anywhere; }
     @media (min-width: 700px) {
       .prm-nm em { font-size: 38px; }
-      .prm-peek { flex: 0 1 auto; margin-bottom: 0 !important; -webkit-line-clamp: 7; font-size: 12px; }
-      .prm-peek.prm-peek2 { display: -webkit-box; flex: 1; margin-top: 12px !important; -webkit-line-clamp: 5; }   /* PC: 기본 의상도 미리보기 */
+      .prm-peek { -webkit-line-clamp: 11; font-size: 12px; line-height: 1.7; }
     }
 
-    /* 프롬프트 보기 / 접기 */
-    .prm-more { display: flex !important; align-items: center; justify-content: space-between; gap: 8px; width: 100%; height: 40px; padding: 0 14px 0 16px !important; border-radius: 999px; background: var(--prm-glass) !important; border: 1px solid rgba(255,255,255,.75) !important; box-shadow: 0 4px 16px rgba(40,40,60,.07); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); font-size: 12px !important; font-weight: 600; transition: transform 160ms var(--prm-out), background-color 200ms ease; }
+    /* Prompt 버튼 (열리면 ⌄ 가 뒤집힘) */
+    .prm-more { display: flex !important; align-items: center; justify-content: space-between; gap: 8px; width: 100%; height: 40px; padding: 0 14px 0 16px !important; border-radius: 999px; background: var(--prm-glass) !important; border: 1px solid rgba(255,255,255,.75) !important; box-shadow: 0 4px 16px rgba(40,40,60,.07); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); font-size: 12px !important; font-weight: 600; letter-spacing: .06em; transition: transform 160ms var(--prm-out), background-color 200ms ease; }
     .prm-more:active { transform: scale(.97); }
     .prm-more svg { width: 12px; height: 12px; flex: none; transition: transform 300ms var(--prm-out); }
     .prm-more[aria-expanded="true"] svg { transform: rotate(180deg); }
     .prm-sw { display: grid; }
     .prm-sw > * { grid-area: 1 / 1; transition: opacity 200ms ease, filter 200ms ease, transform 260ms var(--prm-out); }
     .prm-sw > :last-child { opacity: 0; filter: blur(3px); transform: translateY(4px); }
-    .prm-more[aria-expanded="true"] .prm-sw > :first-child { opacity: 0; filter: blur(3px); transform: translateY(-4px); }
-    .prm-more[aria-expanded="true"] .prm-sw > :last-child { opacity: 1; filter: none; transform: none; }
 
     /* ================================================================
        ⑦ 프롬프트 카드 (열고 닫힘)
@@ -115,7 +112,7 @@
     .prm-blk { position: relative; display: block; margin-top: 4px; padding: 7px 32px 8px 10px; border-radius: 10px; background: rgba(255,255,255,.62); border: 1px solid rgba(0,0,0,.045); cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; transition: background-color 240ms ease, transform 160ms var(--prm-out); }
     .prm-blk:active { transform: scale(.985); }
     .prm-blk:focus-visible { outline: 2px solid var(--prm-amp); outline-offset: 2px; }
-    .prm-blk.prm-ok { background: rgba(252,226,236,.7); }
+    .prm-blk.prm-ok { background: rgba(255,255,255,.96); border-color: rgba(0,0,0,.16); }
     .prm-blk > b { display: block; margin-bottom: 1px; font-size: 10px; font-weight: 600; letter-spacing: .04em; color: var(--prm-sub); }
     .prm-blk > b small { margin-left: 4px; font-size: 10px; font-weight: 400; letter-spacing: 0; }
     .prm-txt { margin: 0 !important; font-size: 11px; line-height: 1.55; color: #4a4a4a; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -154,6 +151,12 @@
     .prm-cname em { font: italic 500 18px/1 var(--prm-serif); }
     .prm-cname b { font-size: 11px; font-weight: 600; }
     @media (min-width: 700px) { .prm-cgrid { grid-template-columns: 1fr 1fr; gap: 14px; } }
+    .prm-none { margin: 4px 0 0 !important; padding: 8px 10px; border-radius: 10px; border: 1px dashed rgba(0,0,0,.12); font-size: 11px; color: var(--prm-sub); }
+
+    /* 버전 묶음 (NAI V4.5 / NAI V5) */
+    .prm-vlab { margin: 8px 2px 0; font-size: 10px; font-weight: 600; letter-spacing: .12em; color: var(--prm-sub); }
+    .prm-ver + .prm-ver { margin-top: 14px; padding-top: 6px; border-top: 1px solid var(--prm-line); }
+
     .prm-js .prm-casual .prm-cgrid { opacity: 0; transform: translateY(8px); filter: blur(6px); }
     .prm-on.prm-casual .prm-cgrid { opacity: 1; transform: none; filter: none; transition: opacity 700ms var(--prm-out) 200ms, transform 700ms var(--prm-out) 200ms, filter 700ms var(--prm-out) 200ms; }
 
@@ -163,7 +166,7 @@
       .prm-done .prm-ph:hover img, .prm-root:not(.prm-js) .prm-ph:hover img { transform: scale(1.03); }
       .prm-zoom:hover { color: var(--prm-tx) !important; }
       .prm-blk:hover { background: rgba(255,255,255,.85); }
-      .prm-blk.prm-ok:hover { background: rgba(252,226,236,.7); }
+      .prm-blk.prm-ok:hover { background: rgba(255,255,255,.96); }
       .prm-more:hover { background: rgba(255,255,255,.75) !important; }
       .prm-all:hover { background: rgba(40,40,40,.94) !important; }
       .prm-tab:hover { color: var(--prm-tx); }
@@ -201,8 +204,8 @@
     .prm-view.prm-open img { transform: scale(1); transition-duration: 380ms; }
     .prm-view.prm-open p { opacity: 1; transition: opacity 400ms ease 120ms; }
 
-    .prm-toast { position: fixed; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); z-index: 10000; display: flex; align-items: center; gap: 7px; max-width: calc(100vw - 32px); padding: 10px 16px 10px 13px; border-radius: 999px; background: rgba(255,255,255,.86); border: 1px solid rgba(255,255,255,.7); box-shadow: 0 10px 30px rgba(40,40,60,.16); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); font: 600 12px/1.3 "Pretendard", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; color: #3a3a3a; pointer-events: none; opacity: 0; transform: translate(-50%, 10px) scale(.97); transition: opacity 200ms ease, transform 200ms cubic-bezier(.23,1,.32,1); }
-    .prm-toast svg { width: 14px; height: 14px; flex: none; color: rgb(190,140,160); }
+    .prm-toast { position: fixed; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); z-index: 10000; display: flex; align-items: center; gap: 7px; width: max-content; max-width: calc(100vw - 32px); padding: 10px 16px 10px 13px; white-space: nowrap; border-radius: 999px; background: rgba(255,255,255,.86); border: 1px solid rgba(255,255,255,.7); box-shadow: 0 10px 30px rgba(40,40,60,.16); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); font: 600 12px/1.3 "Pretendard", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; color: #3a3a3a; pointer-events: none; opacity: 0; transform: translate(-50%, 10px) scale(.97); transition: opacity 200ms ease, transform 200ms cubic-bezier(.23,1,.32,1); }
+    .prm-toast svg { width: 14px; height: 14px; flex: none; color: #5a5a5f; }
     .prm-toast.prm-show { opacity: 1; transform: translate(-50%, 0) scale(1); transition: opacity 400ms ease, transform 400ms cubic-bezier(.23,1,.32,1); }
 
     /* 움직임 줄이기 설정한 기기: 이동·확대 없이 흐릿하게만 */
@@ -237,20 +240,30 @@
       <figure class="prm-ph prm-wide"><img data-slot="p1-pair" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/pair-example.webp" alt="Bang & Yui" style="--pos: 50% 30%"></figure>
     </div>
 
-    <!-- ── Bang · 하시온 ── -->
+    <!-- ── Bang · 하시온 ──
+         버전이 여러 개면 <div class="prm-ver"> 덩어리로 나눔 (전체 복사는 그 버전 안의 외형 + 기본 의상) -->
     <article class="prm-char">
       <div class="prm-row">
         <button type="button" class="prm-ph prm-tall prm-who"><img data-slot="p1-c1" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/m-example.webp" alt="하시온" style="--pos: 50% 20%"></button>
         <div class="prm-side">
           <div class="prm-nm"><div><em>Bang</em><b>하시온</b></div><button type="button" class="prm-zoom" aria-label="하시온 사진 크게 보기"></button></div>
-          <p class="prm-peek"></p>
+          <p class="prm-peek">키 183cm. 슬림하고 탄탄한 몸. 빛에 따라 미묘하게 달라지는 옅은 민트색 머리. 맑은 회녹빛 눈동자. 살짝 아래로 깔리면 은근히 위협적. 은은하게 웃는 입꼬리와 반쯤 감긴 눈. 시선은 게으르지만, 금방이라도 누군가를 겨눌 듯한 집중력이 깃들어 있음. 전신 전투복+방탄 하네스. 검은 전술장갑을 착용. 가까이서 보면 미소 아래엔 감정이 없다.</p>
           <button type="button" class="prm-more" aria-expanded="false"></button>
         </div>
       </div>
       <div class="prm-panel"><div class="prm-card">
-        <div class="prm-blk" data-all><b>외형</b><p class="prm-txt">1boy, adult male, black hair, messy hair, hair over one eye, black eyes, pale skin, lean body, neck tattoo, skull tattoo, snake tattoo, black flower tattoo on chest, smirk</p></div>
-        <div class="prm-blk" data-all><b>기본 의상</b><p class="prm-txt">charcoal gray loose-fit long sleeve shirt, wide neckline, gray sweatpants</p></div>
-        <button type="button" class="prm-all"></button>
+        <div class="prm-ver" data-ver="V4.5">
+          <div class="prm-vlab">NAI V4.5</div>
+          <div class="prm-blk" data-all><b>외형</b><p class="prm-txt">boy, handsome mature male, dominant, tall man, fit body, v-taper ,pale skin, calm smile, cool expression, smirk, -1.5::blush::, 1.5::straight eyebrows, colored eyebrows::, -1::thick eyebrows::, 1.5::sharp gray eyes::, no highlights, 1.7:: half-closed eyes::, messy hair, short hair, 1.4:: mint grey hair, grey hair:: ,2:8 ::asymmetrical parted bangs::, pixie cut , natural flow hair, 0.4::straight hair::, textured hair, -1.0::spiked hair, under cut, wolf cut, wave hair,center part bangs,hair behind ear ::,</p></div>
+          <div class="prm-blk" data-all><b>기본 의상</b><p class="prm-txt">black technical jacket, ballistic harness, black tactical gloves,dark khaki cargo pants, black Combat boots</p></div>
+          <button type="button" class="prm-all"></button>
+        </div>
+        <div class="prm-ver" data-ver="V5">
+          <div class="prm-vlab">NAI V5</div>
+          <div class="prm-blk" data-all><b>외형</b><p class="prm-txt">handsome male, tall man,pale skin, 1.2::dominant::, calm smile, cool expression, smirk, -1.5::blush::, 1.5::straight eyebrows, colored eyebrows::, -1::thick eyebrows::, jitome, 1.5::sharp grey eyes, half-closed eyes::, no highlights ,short hair, 1.4:: mint grey hair:: , 2.0::soft asymmetrical parted bang::, 0.4::straight hair::, textured hair, ::messy hair::,-1.0::spiked hair, under cut, wolf cut, wave hair,center part bangs,hair behind ear ::,</p></div>
+          <div class="prm-blk" data-all><b>기본 의상</b><p class="prm-txt">black technical jacket, ballistic harness, black tactical gloves,dark khaki cargo pants, black Combat boots</p></div>
+          <button type="button" class="prm-all"></button>
+        </div>
       </div></div>
     </article>
 
@@ -260,30 +273,28 @@
         <button type="button" class="prm-ph prm-tall prm-who"><img data-slot="p1-c2" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/f-example.webp" alt="김민정" style="--pos: 50% 20%"></button>
         <div class="prm-side">
           <div class="prm-nm"><div><em>Yui</em><b>김민정</b></div><button type="button" class="prm-zoom" aria-label="김민정 사진 크게 보기"></button></div>
-          <p class="prm-peek"></p>
+          <p class="prm-peek">키 160cm. 보호 본능을 자극하는 가녀린 체구. 갈색 머리카락이 허리까지 내려온다. 눈꼬리가 살짝 처진 갈색 눈동자는 순하고 겁 많은 토끼를 연상시킨다. 평소엔 단정한 검은색 제복을 입으며, 여성스러운 옷 스타일을 선호한다. 전체적으로 부드러운 인상이지만 총을 쥘 때만큼은 자세가 흐트러지지 않으며 눈빛이 차분하게 가라앉는다.</p>
           <button type="button" class="prm-more" aria-expanded="false"></button>
         </div>
       </div>
       <div class="prm-panel"><div class="prm-card">
-        <div class="prm-blk" data-all><b>외형</b><p class="prm-txt">1girl, adult female, light brown hair, long hair, messy hair, hair between eyes, light blue eyes, mole under mouth, pale skin, blush</p></div>
-        <div class="prm-blk" data-all><b>기본 의상</b><p class="prm-txt">oversized white shirt, off shoulder, white camisole, lace trim, sleeves past wrists</p></div>
+        <div class="prm-blk" data-all><b>외형</b><p class="prm-txt">girl, 0.7::milf::, 160cm, pretty, beautiful delicate girl, 1.5::shy face::, innocent, 0.4:: calm smile::, gentle, dark brown eyes, loving eyes , lowered eyebrows, rosy cheeks, pale skin, long hair, brown hair, side locks, swept bangs, soft hair, medium breast,-1:: earring ::,</p></div>
+        <div class="prm-blk" data-all><b>기본 의상</b><p class="prm-txt">black military uniform,black Straight lowleg skirt, translucent over kneehighs, garter belt, pumps,</p></div>
         <button type="button" class="prm-all"></button>
       </div></div>
     </article>
 
-    <!-- ── 사복 (페어 맨 아래) ── -->
+    <!-- ── 사복 (페어 맨 아래) — 아직 없으면 <p class="prm-none">아직 없어요</p> ── -->
     <div class="prm-casual">
       <div class="prm-head"><span class="prm-ctitle">사복</span><span class="prm-rule"></span></div>
       <div class="prm-cgrid">
         <div class="prm-cset">
           <div class="prm-cname"><em>Bang</em><b>하시온</b></div>
-          <div class="prm-blk"><b>사복 1<small>겨울</small></b><p class="prm-txt">black leather jacket, black turtleneck, silver chain necklace, black slacks</p></div>
-          <div class="prm-blk"><b>사복 2<small>외출</small></b><p class="prm-txt">white dress shirt, unbuttoned collar, rolled up sleeves, black slacks, silver ring</p></div>
+          <p class="prm-none">아직 없어요</p>
         </div>
         <div class="prm-cset">
           <div class="prm-cname"><em>Yui</em><b>김민정</b></div>
-          <div class="prm-blk"><b>사복 1<small>겨울</small></b><p class="prm-txt">white puffer jacket, white hoodie, white scarf, black skirt</p></div>
-          <div class="prm-blk"><b>사복 2<small>집</small></b><p class="prm-txt">cream knit sweater, off shoulder, white shorts, white thighhighs</p></div>
+          <div class="prm-blk"><b>오피스룩</b><p class="prm-txt">dress shirt, white blouse, white chiffon ribbon, large bow on chest, long sleeves, sheer sleeves, black pencil skirt, short skirt, black sheer pantyhose,</p></div>
         </div>
       </div>
     </div>
@@ -304,7 +315,7 @@
         <button type="button" class="prm-ph prm-tall prm-who"><img data-slot="p2-c1" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/m-example.webp" alt="하비에르" style="--pos: 50% 20%"></button>
         <div class="prm-side">
           <div class="prm-nm"><div><em>Javier</em><b>하비에르</b></div><button type="button" class="prm-zoom" aria-label="하비에르 사진 크게 보기"></button></div>
-          <p class="prm-peek"></p>
+          <p class="prm-peek">하비에르 외형 묘사 (한국어)</p>
           <button type="button" class="prm-more" aria-expanded="false"></button>
         </div>
       </div>
@@ -321,7 +332,7 @@
         <button type="button" class="prm-ph prm-tall prm-who"><img data-slot="p2-c2" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/f-example.webp" alt="이네스" style="--pos: 50% 20%"></button>
         <div class="prm-side">
           <div class="prm-nm"><div><em>Ines</em><b>이네스</b></div><button type="button" class="prm-zoom" aria-label="이네스 사진 크게 보기"></button></div>
-          <p class="prm-peek"></p>
+          <p class="prm-peek">이네스 외형 묘사 (한국어)</p>
           <button type="button" class="prm-more" aria-expanded="false"></button>
         </div>
       </div>
@@ -525,7 +536,8 @@
           blk.setAttribute('role', 'button');
           blk.setAttribute('tabindex', '0');
           blk.insertAdjacentHTML('beforeend', ICONS);
-          var label = clean(blk.querySelector('b').firstChild.textContent);
+          var ver = blk.closest('.prm-ver');
+          var label = (ver ? ver.getAttribute('data-ver') + ' ' : '') + clean(blk.querySelector('b').firstChild.textContent);
           blk.setAttribute('aria-label', name + ' ' + label + ' 복사');
           function go() { flash(blk, name + ' ' + label + ' 복사됐어요', clean(blk.querySelector('.prm-txt').textContent)); }
           blk.addEventListener('click', go);
@@ -543,12 +555,8 @@
           var name = ch.querySelector('.prm-nm b').textContent;
           var who = ch.querySelector('.prm-who'), more = ch.querySelector('.prm-more');
           var panel = ch.querySelector('.prm-panel'), card = ch.querySelector('.prm-card');
-          /* 옆 미리보기 = 외형 (PC는 기본 의상까지) · 길면 말줄임 */
-          var peek = ch.querySelector('.prm-peek'), src = ch.querySelectorAll('.prm-blk[data-all] .prm-txt');
-          peek.textContent = src[0] ? clean(src[0].textContent) : '';
-          if (src[1]) { var p2 = document.createElement('p'); p2.className = 'prm-peek prm-peek2'; p2.textContent = clean(src[1].textContent); peek.after(p2); }
           ch.querySelector('.prm-zoom').innerHTML = ICON_ZOOM;
-          more.innerHTML = '<span class="prm-sw"><span>프롬프트 보기</span><span>접기</span></span>' + ICON_DOWN;
+          more.innerHTML = '<span>Prompt</span>' + ICON_DOWN;
           who.setAttribute('aria-label', name + ' 프롬프트 열기');
 
           var open = false;
@@ -578,18 +586,20 @@
           ch.querySelector('.prm-zoom').addEventListener('click', function () { openView(who.querySelector('img')); });
 
           ch.querySelectorAll('.prm-blk').forEach(function (blk) { makeCopyable(blk, name); });
-          var all = ch.querySelector('.prm-all');
-          if (all) {
+          /* 전체 복사 = 같은 버전 안(없으면 카드 전체)의 외형 + 기본 의상 */
+          ch.querySelectorAll('.prm-all').forEach(function (all) {
+            var scope = all.closest('.prm-ver') || card;
+            var ver = scope.getAttribute('data-ver');
             all.innerHTML = ICONS + '<span class="prm-sw"><span>전체 복사</span><span>복사됐어요</span></span>';
             all.addEventListener('click', function () {
               var parts = [];
-              ch.querySelectorAll('.prm-blk[data-all] .prm-txt').forEach(function (t) {
+              scope.querySelectorAll('.prm-blk[data-all] .prm-txt').forEach(function (t) {
                 var s = clean(t.textContent).replace(/,\s*$/, '');
                 if (s) parts.push(s);
               });
-              flash(all, name + ' 전체 복사됐어요', parts.join(JOIN));
+              flash(all, name + (ver ? ' ' + ver : '') + ' 전체 복사됐어요', parts.join(JOIN));
             });
-          }
+          });
         });
       });
     })();
