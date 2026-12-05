@@ -1039,3 +1039,6 @@ img.emo { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: 
 .hm-talk.tf-galmuri { font-family: 'Galmuri11', sans-serif; }
 .hm-talk.tf-system { font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif; }
 .hm-talk.tf-mine { font-family: 'STMine', 'Pretendard Variable', Pretendard, sans-serif; }
+
+/* 시온 이름(프사 옆): 흐린 말풍선 색 말고 테마 글자색(위 이름줄 색)으로 또렷하게 */
+.hm-talk.show-name .st-talk-row.si .st-nm { color: var(--kt-head-fg, #222); opacity: 1; }

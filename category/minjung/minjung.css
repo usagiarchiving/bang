@@ -1229,3 +1229,5 @@ img.emo { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: 
 /* 채팅방 글꼴(채팅방 설정에서 고른 것)을 채팅방 안 모든 글자에: 위 이름줄 · 말풍선 · 시간 · 날짜 · 공감 숫자 · 입력칸 · 검색 · 메뉴(수정·삭제) */
 .mj-win-sion .mj-win-body:has(.sn-chat), .mj-win-sion .mj-win-body:has(.sn-chat) *, .mj-win-sion .kk-head, .mj-win-sion .kk-head *,
 .mj-pick-bg[style*="--kk-font"] .mj-pick, .mj-pick-bg[style*="--kk-font"] .mj-pick * { font-family: var(--kk-font), 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif !important; }
+/* 시온 이름(프사 옆): 테마 글자색으로 또렷하게 */
+.sn-row.kk-p .kk-nm { color: var(--kk-head, var(--mj-ink)); }
