@@ -514,7 +514,7 @@ def bubble_max(rule, default=3):
     rule = re.sub(r'한두\s*(?=개)', '1~2', rule)   # 한글 숫자도: 한두 개 · 두 개 · 세 개
     for k, v in (('한', '1'), ('두', '2'), ('세', '3'), ('네', '4'), ('다섯', '5')):
         rule = re.sub(k + r'\s*(?=개)', v, rule)
-    for pat in (r'말풍선[^\n]{0,12}?\d+\s*[~～\-–]\s*(\d+)\s*개', r'최대\s*(\d+)\s*개', r'말풍선[^\n]{0,12}?(\d+)\s*개\s*(?:까지|이하|이내|만)'):
+    for pat in (r'말풍선[^\n]{0,12}?\d+\s*개?\s*(?:[~～\-–]|에서|부터)\s*(\d+)\s*개', r'최대\s*(\d+)\s*개', r'말풍선[^\n]{0,12}?(\d+)\s*개\s*(?:까지|이하|이내|만)'):
         m = re.search(pat, rule)
         if m and 1 <= int(m.group(1)) <= 10:
             return int(m.group(1))
@@ -940,13 +940,20 @@ def make_message(store, cfg, slot):
                   f"{P(cfg, slot, '')}\n\n# 기억\n{memory(store)}\n\n# 최근 대화\n{chat_history(store, 10, days=0.5) or '(없음)'}\n\n"
                   f"# 오늘 지금까지 민정의 기록\n{clip(gather(day, upto=t.strftime('%H:%M')), 1200) or '(아직 없음)'}\n\n"
                   f"{('# Status 대사 예시' + chr(10) + clip(P(cfg, 'status'), 800) + chr(10) + chr(10)) if P(cfg, 'status') else ''}"
-                  "# 쓰는 법\n- 옆에서 하는 말 한두 문장만. 괄호·행동 묘사 없이.")
+                  f"# 말풍선 나누기\n{P(cfg, 'status_bubble', PROMPT_DEFAULTS['status_bubble'])}\n"
+                  f"- 줄(말풍선)은 꼭 {bubble_max(P(cfg, 'status_bubble', PROMPT_DEFAULTS['status_bubble']))}개 이하. 넘는 줄은 잘려서 민정에게 안 보여.\n\n"
+                  "# 쓰는 법\n- 옆에서 하는 말만. 괄호·행동 묘사 없이. 위 말풍선 나누기대로 줄을 바꿔.")
         text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=2048, think=TH(cfg, 'status'), cat='status', cfg=cfg)
-        line = re.sub(r'\s{2,}', ' ', re.sub(r'[(（][^)）]*[)）]', '', clean(text)).replace('\n', ' ')).strip()
-        if not line:
+        raw = re.sub(r'[(（][^)）]*[)）]', '', clean(text))
+        nmax = bubble_max(P(cfg, 'status_bubble', PROMPT_DEFAULTS['status_bubble']))
+        parts = status_bubbles(raw, nmax)   # Status 대화처럼 말풍선 나누기 (한 칸에 최대 두 문장, 최대 개수는 BANG 규칙대로)
+        print(f'[말풍선] 최대 {nmax}개 → {len(parts)}개')
+        if not parts:
             return None
         at = stamp(t)
-        return {'status_talk': [{'id': new_id('t'), 'from': 'ai', 'text': line, 'at': at, 'slot': slot, 'model': model}], 'status_line': {'line': line, 'at': at, 'model': model}}
+        line = ' '.join(parts)
+        return {'status_talk': [{'id': new_id('t'), 'from': 'ai', 'text': b, 'at': at, 'slot': slot, 'model': model} for b in parts],
+                'status_line': {'line': line, 'at': at, 'model': model}}
     yesterday = (t - timedelta(days=1)).strftime('%Y-%m-%d')
     focus = P(cfg, slot, {'lunch': '점심 무렵 안부.', 'evening': '저녁 안부.', 'night': '밤 안부.', 'dawn': '새벽에 문득.', 'tripam': '여행 중인 민정에게 아침 연락.'}.get(slot, ''))
     prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. 민정에게 {SLOTS[slot]} 메시지를 먼저 보내 (선톡).\n{focus}\n"
