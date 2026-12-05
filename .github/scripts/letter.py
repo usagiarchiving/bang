@@ -477,6 +477,42 @@ def photo_rule(cfg):
     return P(cfg, 'photo', PHOTO_RULE)
 
 
+# 공감(반응) 이모티콘: 카톡처럼 말풍선에 하나 — 사이트(메시지 · Status 대화)와 같은 목록
+# 민정 반응 = fav(❤️) 또는 rm · 시온 반응 = rs (시온이 가끔 민정 말에 닮)
+REACTS = ['❤️', '👍', '😆', '😮', '😢', '🥺']
+REACT_RULE = ('- 민정의 방금 말이 정말 마음에 닿을 때만, 아주 가끔(답장 네다섯 번에 한 번 이하) 카톡 공감처럼 그 말풍선에 이모티콘 하나를 달 수 있어. '
+              '고를 수 있는 것: ' + ' '.join(REACTS) + ' (❤️ 사랑스러움·고마움 · 👍 잘했어·좋아 · 😆 웃김 · 😮 놀람 · 😢 슬픔·안쓰러움 · 🥺 귀여움·애틋함). '
+              '안 달아도 돼. 달아도 답장은 평소처럼 해.')
+REACT_WORDS = {'♥': '❤️', '♡': '❤️', '❤': '❤️', '하트': '❤️', '좋아요': '👍', '웃': '😆', '놀람': '😮', '슬픔': '😢', '애틋': '🥺'}
+
+
+def react_rule(cfg):
+    return P(cfg, 'react', REACT_RULE)
+
+
+def react_of(v):
+    """AI가 고른 반응 → 목록에 있는 이모티콘 하나 (없거나 '없음'이면 '')"""
+    t = str(v or '').strip()
+    if not t:
+        return ''
+    bare = t.replace('\ufe0f', '')
+    for e in REACTS:
+        if e.replace('\ufe0f', '') in bare:
+            return e
+    return next((e for w, e in REACT_WORDS.items() if w in t), '')
+
+
+def react_note(r):
+    """대화 기록 뒤에 붙는 반응 (AI가 보는 글)"""
+    me = r.get('rm') or ('❤️' if r.get('fav') else '')
+    out = []
+    if me:
+        out.append(f'민정이 {me} 공감')
+    if r.get('rs'):
+        out.append(f"시온이 {r['rs']} 공감")
+    return f" [{' · '.join(out)}]" if out else ''
+
+
 def clean(text):
     """행동 묘사(*…*, 사진이 아닌 괄호 줄)를 지우고 말만 남김"""
     text = re.sub(r'\*[^*\n]+\*', '', text)
@@ -559,13 +595,13 @@ def chat_history(store, n=24, days=3):
             if r.get('kind') == 'act':
                 return f"[{r['at'][5:16].replace('T', ' ')}] ({who(r)} 하는 일: {r.get('text') or ''})"
             t = re.sub(r'[ \t]{2,}', ' ', OOC_RE.sub(' ', str(r.get('text') or ''))).strip()
-            return f"[{r['at'][5:16].replace('T', ' ')}] (옆에서) {who(r)}: {t}" if t else ''
+            return f"[{r['at'][5:16].replace('T', ' ')}] (옆에서) {who(r)}: {t}{react_note(r)}" if t else ''
         if r.get('kind') == 'call':   # 통화 기록
             what = '부재중 전화' if r.get('status') == 'missed' else f"통화 {r.get('text', '')}"
             return f"[{r['at'][5:16].replace('T', ' ')}] ({who(r)}이(가) 건 {what})"
         if r.get('img'):
-            return f"[{r['at'][5:16].replace('T', ' ')}] {who(r)}: (사진을 보냄{' — 아래 첨부' if r.get('_new') else ''}) {r.get('text') or ''}".rstrip()
-        return f"[{r['at'][5:16].replace('T', ' ')}] {who(r)}: {r['text']}"
+            return f"[{r['at'][5:16].replace('T', ' ')}] {who(r)}: (사진을 보냄{' — 아래 첨부' if r.get('_new') else ''}) {r.get('text') or ''}".rstrip() + react_note(r)
+        return f"[{r['at'][5:16].replace('T', ' ')}] {who(r)}: {r['text']}{react_note(r)}"
     return '\n'.join(line(r) for r in rows)
 
 
@@ -1366,17 +1402,28 @@ def make_chat(store, cfg):
               f"# 오늘의 알림·다가오는 일정\n{brief_text((store.get('briefs') or {}).get(day) or {})}\n{upcoming(day)}\n\n"
               f"# 대화 (마지막이 방금 온 메시지)\n{chat_history(store, 16)}\n\n"
               f"# 쓰는 법\n{P(cfg, 'chat', '짧은 말풍선 1~4개.')}\n- 말풍선마다 줄을 바꿔. 메시지 본문만.\n{photo_rule(cfg)}\n"
-              + ('' if ringing else f"{P(cfg, 'callmsg', CALL_RULE)}\n"))
+              + ('' if ringing else f"{P(cfg, 'callmsg', CALL_RULE)}\n")
+              + f"{react_rule(cfg)}\n- 공감을 달 때만 맨 첫 줄에 [반응: ❤️] 처럼 그 줄 하나만 따로 써 (민정의 마지막 메시지에 달림). 안 달면 쓰지 마.\n")
     if imgs:
         prompt += '\n- 민정이 사진을 보냈어 (첨부). 사진을 직접 보고 그 내용에 맞게 반응해.'
     text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, think=TH(cfg, 'chat'), images=imgs, cat='chat', cfg=cfg)
     at = stamp(t)
     ring = bool(re.search(r'\[\s*전화\s*\]', text)) and not ringing
+    rm = REACT_RE.search(text)
+    react = react_of(rm.group(1)) if rm else ''
+    text = REACT_RE.sub('', text)
     text = re.sub(r'\[\s*전화\s*\]', '', text).strip() or '…잠깐만요.'
     patch = {'chat': [{'id': new_id('c'), 'from': 'ai', 'text': b, 'at': at, 'model': model} for b in bubbles(text, 4)]}
+    mine = next((r for r in reversed(chat) if r['from'] == 'me' and r.get('kind') != 'call'), None)
+    if react and mine:   # 방금 온 민정 말풍선(마지막 것)에 시온 공감
+        patch['react'] = [{'in': 'chat', 'id': mine['id'], 'e': react}]
+        print(f'[공감] {react}')
     if ring:
         patch['call_new'] = {'id': new_id('k'), 'dir': 'in', 'status': 'ringing', 'at': stamp(), 'lines': []}
     return patch
+
+
+REACT_RE = re.compile(r'\[\s*(?:반응|공감)\s*[:：]?\s*([^\]\n]{0,12}?)\s*\]')
 
 
 # ---------------------------------------------------------------- 전화 (말은 글자로: 시온 대사를 만들고, 화면이 띄우거나 읽어 줌)
@@ -1444,6 +1491,7 @@ def make_status(store, cfg):
         said = dict(said, text=re.sub(r'[ \t]{2,}', ' ', OOC_RE.sub(' ', str(said.get('text') or ''))).strip())
         if not said['text'] and said.get('kind') is None:
             said = None   # 대화창에서 민정이 방금 한 말 (아직 대답 안 함)
+    can_react = bool(said and said.get('id') and said.get('kind') in (None, 'line') and not said.get('src'))   # 민정이 대화창에서 한 말·한 줄에만 공감
     prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. 민정이 'Status'(둘이 사는 작은 3D 집) 화면을 보고 있어.\n\n"
               f"# 지금 상황\n- 장소: {STATUS_PLACE.get(ctx.get('mode'), '집')} · 방: {ctx.get('bg') or '-'} · 시간대: {({'dawn': '해 뜰 무렵(새벽)', 'day': '낮', 'eve': '저녁', 'dusk': '해 질 무렵(저녁)', 'night': '밤'}).get(ctx.get('ph'), '-')} · 날씨: {ctx.get('weather') or '-'}\n"
               f"- 시온: {where(ctx.get('si', 'home'))}\n- 민정: {where(ctx.get('me', 'home'))}{(' (' + ctx['place'] + ')') if ctx.get('place') and ctx.get('place') not in ('집', '외출') else ''} · 지금 하는 일: {doing}\n"
@@ -1465,7 +1513,9 @@ def make_status(store, cfg):
               f"그리고 지금 시온의 기분을 하나 골라 (시온은 차분한 편이라 대부분 calm, happy는 정말 행복할 때만): {', '.join(f'{k}={v}' for k, v in STATUS_MOODS.items())}\n"
               '마지막으로 지금 민정(토끼)의 상태·기분에 어울리는 카오모지를 하나 골라 (민정이 하는 일·메모·한 줄·최근 말을 보고, 예: (｡•ᴗ•｡) ( ˘ω˘ ) (ง •̀_•́)ง (｡>﹏<｡)). 15자 이내, 글자 없이 기호만.\n'
               '둘이 집에 같이 있으면 지금 있을 방도 하나 골라 (민정·시온이 하는 일, 메모, 방금 한 말을 보고 판단): living=거실(기본·쉬기·놀기), kitchen=부엌(요리·밥·저녁 준비·간식), study=서재(공부·작업·독서·과제), bedroom=침실(잘 자·자러 감·누워 쉬기·숙면). 애매하면 living.\n'
-              '아래 JSON만 출력: {"act": "시온이 지금 하는 일 (20자 안팎, 예: 소파에서 책 읽는 중)", "line": "민정에게 하는 말 (괄호·행동 묘사 없이, 위 말풍선 나누기대로 줄바꿈으로 나눠서)", "mood": "기분 이름 하나", "mj_kao": "민정 카오모지", "room": "living|kitchen|study|bedroom 중 하나"}')
+              + (f"{react_rule(cfg)} 달 거면 \"react\"에 이모티콘 하나, 아니면 빈 글자.\n" if can_react else '')
+              + '아래 JSON만 출력: {"act": "시온이 지금 하는 일 (20자 안팎, 예: 소파에서 책 읽는 중)", "line": "민정에게 하는 말 (괄호·행동 묘사 없이, 위 말풍선 나누기대로 줄바꿈으로 나눠서)", "mood": "기분 이름 하나", "mj_kao": "민정 카오모지", "room": "living|kitchen|study|bedroom 중 하나"'
+              + (', "react": "민정의 방금 말에 달 공감 이모티콘 (안 달면 빈 글자)"' if can_react else '') + '}')
     # Status: 3번 키부터 (BANG → AI 의 status_key 로 바꿀 수 있음), 막히면 기다리지 않고 바로 다른 모델로
     kn = str(AI(cfg, 'status_key', '3'))
     models = list(dict.fromkeys(cfg['models']['light'] + cfg['models']['letter']))
@@ -1496,7 +1546,12 @@ def make_status(store, cfg):
     if parts:   # 시온이 한 말은 늘 대화 기록에, 말풍선마다 한 줄 (알림도 하나씩 · 대화창에서 말 걸었으면 그 답으로)
         rows += [dict({'id': new_id('t'), 'from': 'ai', 'text': b, 'at': out['at'], 'model': model}, **({'re': said.get('id')} if said else {})) for b in parts]
         out['line'] = ' '.join(parts)   # 대사창에는 전체를 한 번에
-    return {'status': out, 'status_talk': rows} if rows else {'status': out}
+    res = {'status': out, 'status_talk': rows} if rows else {'status': out}
+    react = react_of(j.get('react')) if can_react else ''
+    if react:   # 민정이 방금 한 말에 시온 공감
+        res['react'] = [{'in': 'talk', 'id': said['id'], 'e': react}]
+        print(f'[공감] {react}')
+    return res
 
 
 # ---------------------------------------------------------------- 통화를 끊은 뒤: 통화 내용을 이어서 메시지
@@ -1626,6 +1681,11 @@ def apply(store, patch):
         st = store.setdefault('status', {})
         ids = {r.get('id') for r in st.get('talk') or []}
         st['talk'] = ((st.get('talk') or []) + [r for r in patch['status_talk'] if r['id'] not in ids])[-200:]
+    for rc in patch.get('react') or []:   # 시온 공감 (말풍선에 이모티콘)
+        rows = store['chat'] if rc.get('in') == 'chat' else (store.get('status') or {}).get('talk') or []
+        for r in rows:
+            if r.get('id') == rc.get('id') and rc.get('e') in REACTS:
+                r['rs'] = rc['e']
     if patch.get('status_line'):
         st = store.setdefault('status', {})
         st['sion'] = dict(st.get('sion') or {}, **patch['status_line'])

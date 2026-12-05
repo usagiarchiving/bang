@@ -954,3 +954,31 @@ body.talk-full .hm-side, body.talk-full .hm-top, body.talk-full .hm-bottom, body
 /* MENU 를 펼치면 위로 올라오는 메뉴가 대사창보다 위에 */
 .hm-side:has(.hm-menu-list:not([hidden])) { z-index: 12; }
 .hm-side.open { z-index: 12; }
+
+/* ==========================================================================
+   대화창 글씨: 폰 화면처럼 또렷하게
+   방(Status)은 갈무리 픽셀 글꼴 때문에 -webkit-font-smoothing: none 인데, 그게 대화창 프리텐다드까지 물려서
+   글자가 계단처럼 깨져 보였음 → 대화창 · 대화 메뉴 · 채팅방 설정은 보통 폰 글씨처럼 (갈무리 고르면 그대로 또렷)
+   ========================================================================== */
+.hm-talk, .st-pick, .st-pick-bg { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+.hm-talk.tf-galmuri { -webkit-font-smoothing: none; -moz-osx-font-smoothing: auto; text-rendering: optimizeSpeed; }
+
+/* 공감(반응) 이모티콘: 카톡처럼 말풍선 아래 모서리에 작은 알약 (시온 말은 오른쪽 · 내 말은 왼쪽) */
+.st-talk-b { position: relative; }
+.st-talk-row.re { margin-bottom: 16px; }
+.st-re {
+  position: absolute; bottom: -14px; z-index: 2; display: inline-flex; align-items: center; gap: 1px; height: 22px; padding: 0 6px; border-radius: 11px;
+  background: #fff; border: 1px solid rgba(0, 0, 0, .07); box-shadow: 0 2px 6px rgba(80, 50, 40, .14); color: #897164; text-shadow: none;
+  font: normal 12px/1 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; letter-spacing: 0; white-space: nowrap; pointer-events: none;
+}
+.st-re small { font: 600 10px/1 -apple-system, BlinkMacSystemFont, sans-serif; margin-left: 2px; color: #a58a7c; }
+.st-talk-row.si .st-re { right: 6px; }
+.st-talk-row.mj .st-re { left: 6px; }
+.hm-talk .st-talk-row .st-talk-b .st-re { font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
+/* 두 번 누르기 메뉴: 위는 이모티콘 줄, 아래는 수정 · 삭제 · 선택 */
+.st-pick.re { flex-direction: column; gap: 4px; padding: 6px; }
+.st-re-bar { display: flex; gap: 2px; padding-bottom: 5px; border-bottom: 1px solid rgba(255, 255, 255, .14); }
+.st-re-acts { display: flex; gap: 2px; }
+.st-pick .st-re-bar button { flex: 1; width: 38px; height: 38px; padding: 0; border-radius: 19px; font: 22px/1 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; transition: transform .12s; }
+.st-pick .st-re-bar button:active { transform: scale(1.25); }
+.st-pick .st-re-bar button[aria-pressed="true"] { background: rgba(255, 255, 255, .2); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .5); }

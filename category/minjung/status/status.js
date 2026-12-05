@@ -1669,6 +1669,15 @@
     if (openSheet === 'talk') drawTalk(true);
   }
   let talkQ = null, talkFav = false;   // 검색어 (null = 검색 안 함) · 하트 모아 보기
+  // 공감(반응) 이모티콘: 메시지와 같은 목록 · 민정 = fav(❤️) 또는 rm · 시온 = rs (시온 AI가 가끔 민정 말에)
+  const REACTS = ['❤️', '👍', '😆', '😮', '😢', '🥺'];
+  const myReact = r => (r && (r.rm || (r.fav ? '❤️' : ''))) || '';
+  function reactPill(r, sname) {
+    const m = myReact(r), s2 = r.rs || '';
+    if (!m && !s2) return '';
+    const who = [m && '나 ' + m, s2 && sname + ' ' + s2].filter(Boolean).join(' · ');
+    return `<i class="st-re" title="${esc(who)}" aria-label="${esc(who)}">${m && s2 && m === s2 ? `${m}<small>2</small>` : esc(s2) + esc(m)}</i>`;
+  }
   // 채팅방 설정 (Status 설정 cfg.talk): 글꼴 · 글씨 크기 · 프사 · 행동 줄 보이기
   const TALK_DEF = { font: 'pretendard', size: 'm', pic: true, name: true, act: true };
   const talkOpt = () => Object.assign({}, TALK_DEF, cfg.talk || {});
@@ -1805,12 +1814,12 @@
       const me = r.from === 'me', who = me ? 'mj' : 'si';
       if (r.kind === 'act') { prev = ''; return `${sep}<p class="st-talk-act ${who}" data-tid="${esc(r.id)}"><b>${me ? '🐰' : '🐱'}</b>${mark(r.text || '')}<span>${hm(d)}</span></p>`; }
       const first = prev !== who; prev = who;
-      const heart = r.fav ? '<i class="st-heart">♥</i>' : '';
-      if (r.kind === 'line') return `${sep}<div class="st-talk-row mj${first ? ' first' : ''}" data-tid="${esc(r.id)}"><p class="st-talk-b line">${mark(r.text || '')}</p>${heart}<span class="st-talk-t">${hm(d)}</span></div>`;
+      const pill = reactPill(r, sname), re = pill ? ' re' : '';
+      if (r.kind === 'line') return `${sep}<div class="st-talk-row mj${first ? ' first' : ''}${re}" data-tid="${esc(r.id)}"><p class="st-talk-b line">${mark(r.text || '')}${pill}</p><span class="st-talk-t">${hm(d)}</span></div>`;
       const shown = noOoc(r.text);
       if (!shown) { prev = prev === who ? who : ''; return sep; }   // OOC 만 있는 말은 안 보임
       const prof = who === 'si' && first ? `<span class="st-av">${av}</span><span class="st-nm">${esc(sname)}</span>` : '';
-      return `${sep}<div class="st-talk-row ${who}${first ? ' first' : ''}" data-tid="${esc(r.id)}">${prof}<p class="st-talk-b">${mark(shown)}</p>${heart}<span class="st-talk-t">${hm(d)}</span></div>`;
+      return `${sep}<div class="st-talk-row ${who}${first ? ' first' : ''}${re}" data-tid="${esc(r.id)}">${prof}<p class="st-talk-b">${mark(shown)}${pill}</p><span class="st-talk-t">${hm(d)}</span></div>`;
     }).join('') + (filtering && !rows.length ? `<p class="st-talk-empty">${talkFav ? '하트를 누른 대화가 없어요' : '찾는 대화가 없어요'}</p>` : '') + (thinking && !filtering ? `<div class="st-talk-row si${prev !== 'si' ? ' first' : ''}"><p class="st-talk-b wait"><span class="st-dots"><i></i><i></i><i></i></span></p></div>` : '');
     box.classList.add('kt');   // 카톡 테마 (김민정 → 하시온 메시지처럼)
     if (!box.querySelector('.st-talk-list')) {
@@ -1917,20 +1926,32 @@
     if (navigator.vibrate) try { navigator.vibrate(10); } catch (er) {}
     const items = [];
     if (row.kind !== 'act') items.push(['수정', () => openExtra('tedit', { id, text: row.text || '' })]);
-    if (row.kind !== 'act') items.push([row.fav ? '하트 빼기' : '하트', () => talkFix(st => { (st.talk || []).forEach(r => { if (r.id === id) { r.fav = !r.fav || undefined; r.edited = new Date().toISOString(); } }); }, 'Status: 대화 하트')]);
+    const cur = row.kind !== 'act' ? myReact(row) : null;
+    const react = e => talkFix(st => { (st.talk || []).forEach(r => {
+      if (r.id !== id) return;
+      delete r.rm; r.fav = undefined;   // 같은 걸 다시 누르면 빼기 · ❤️ 는 예전 하트(fav) 그대로
+      if (e !== cur) { if (e === '❤️') r.fav = true; else r.rm = e; }
+      r.edited = new Date().toISOString();
+    }); }, e === cur ? 'Status: 대화 반응 빼기' : 'Status: 대화 반응 ' + e);
     items.push(['삭제', async () => { if (!await stConfirm(row.kind === 'act' ? '이 기록을 지울까요?\n하는 일도 그 전으로 돌아가요.' : '이 기록을 지울까요?', '삭제', true)) return; talkDelete([id], 'Status: 대화 삭제'); }]);
     items.push(['선택', () => { talkSel = new Set([id]); drawTalk(); }]);
     if (row.kind === 'act' && row.mins && row.act) items.unshift(['시간 고치기', () => openExtra('sfix', { id })]);   // 같이 하기 ■ 끝 줄
     closePick();
     pickEl = document.createElement('div');
     pickEl.className = 'st-pick-bg';
-    pickEl.innerHTML = `<div class="st-pick">${items.map(([l], i) => `<button type="button" data-i="${i}">${l}</button>`).join('')}</div>`;
+    const btns = items.map(([l], i) => `<button type="button" data-i="${i}">${l}</button>`).join('');
+    pickEl.innerHTML = cur == null ? `<div class="st-pick">${btns}</div>`
+      : `<div class="st-pick re"><div class="st-re-bar">${REACTS.map(e => `<button type="button" data-e="${e}" aria-pressed="${e === cur}" aria-label="${e}">${e}</button>`).join('')}</div><div class="st-re-acts">${btns}</div></div>`;
     document.body.appendChild(pickEl);
     talkPickFont(pickEl.querySelector('.st-pick'));
     const box = pickEl.querySelector('.st-pick'), a = el.getBoundingClientRect(), bw = box.offsetWidth, bh = box.offsetHeight;
     box.style.left = Math.max(8, Math.min(innerWidth - bw - 8, (el.classList.contains('mj') ? a.right - bw : a.left))) + 'px';
     box.style.top = (a.top - bh - 6 > 8 ? a.top - bh - 6 : Math.min(innerHeight - bh - 8, a.bottom + 6)) + 'px';
-    pickEl.addEventListener('click', e => { const b = e.target.closest('[data-i]'); closePick(); if (b) items[+b.dataset.i][1](); });
+    pickEl.addEventListener('click', e => {
+      const em = e.target.closest('[data-e]'), b = e.target.closest('[data-i]');
+      if (!em && !b && e.target.closest('.st-pick')) return;   // 메뉴 안 빈칸
+      closePick(); if (em) react(em.dataset.e); else if (b) items[+b.dataset.i][1]();
+    });
   }
   function sendTalk(asAct) {
     let text = talkDraft.trim();

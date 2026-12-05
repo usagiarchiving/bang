@@ -657,6 +657,27 @@
 .sn-heart svg { width: 12px; height: 12px; }
 .sn-row.you .sn-heart { right: -12px; }
 .sn-row.me .sn-heart { left: -12px; }
+/* 공감(반응) 이모티콘: 카톡처럼 말풍선 아래 모서리에 작은 알약 (시온 말은 오른쪽 · 내 말은 왼쪽) */
+.sn-row.re { margin-bottom: 18px; }
+.mj-re {
+    position: absolute; bottom: -13px; z-index: 2; display: inline-flex; align-items: center; gap: 1px; height: 22px; padding: 0 6px; border-radius: 11px;
+    background: #fff; border: 1px solid rgba(0, 0, 0, .07); box-shadow: 0 2px 6px rgba(0, 0, 0, .12); color: #6e5a62; text-shadow: none;
+    font: normal 12px/1 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; letter-spacing: 0; white-space: nowrap;
+    -webkit-user-select: none; user-select: none; pointer-events: none;
+}
+.mj-re small { font: 600 10px/1 -apple-system, BlinkMacSystemFont, sans-serif; margin-left: 2px; color: #a08791; }
+.sn-row.you .mj-re { right: 6px; }
+.sn-row.me .mj-re { left: 6px; }
+.mj-win-sion:not(.kk-themed) .mj-re { background: #2e282c; border-color: #54474d; color: #f7e9ee; }
+/* 사진: 사진 밖 아래 모서리에 겹쳐서 */
+.mj-re.out { position: relative; bottom: auto; align-self: flex-end; margin-bottom: -11px; }
+.sn-row.you .mj-re.out { right: auto; margin-left: -16px; }
+.sn-row.me .mj-re.out { left: auto; order: -1; margin-right: -16px; }
+/* 두 번 누르기 메뉴 맨 위: 이모티콘 줄 */
+.mj-react { display: flex; gap: 2px; padding: 2px 2px 6px; margin-bottom: 3px; border-bottom: 1px dotted var(--mj-line); }
+.mj-pick .mj-react button { flex: 1; justify-content: center; width: 38px; height: 38px; padding: 0; border-radius: 19px; font: 22px/1 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; transition: transform .12s; }
+.mj-pick .mj-react button:active { transform: scale(1.25); }
+.mj-pick .mj-react button[aria-pressed="true"] { background: var(--mj-on); box-shadow: inset 0 0 0 1.5px #f3b3c5; }
 /* 입력 중 … */
 .sn-typing { display: inline-flex; gap: 4px; padding: 12px 14px; }
 .sn-typing i { width: 7px; height: 7px; border-radius: 50%; background: #9c8c92; animation: snDot 1.2s infinite; }
