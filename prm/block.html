@@ -44,8 +44,8 @@
     .prm-tabs { position: sticky; top: 10px; z-index: 30; display: flex; justify-content: center; margin: 0 0 16px; }
     .prm-tabs-in { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; width: min(100%, 320px); padding: 0 8px; border-radius: 999px; }
     /* 스크롤해서 위에 붙으면 뒤에 옅은 유리판이 생김 (글자가 사진 위에 겹쳐도 읽히게) */
-    .prm-tabs-in::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(255,255,255,.55); border: 1px solid rgba(255,255,255,.6); box-shadow: 0 6px 24px rgba(40,40,60,.08); opacity: 0; visibility: hidden; transition: opacity 300ms ease, visibility 0s 300ms, background-color 400ms ease, border-color 400ms ease; }
-    .prm-stuck .prm-tabs-in::before { opacity: 1; visibility: visible; -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); transition-delay: 0s; }
+    .prm-tabs-in::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(246,246,242,.9); border: 1px solid rgba(255,255,255,.7); box-shadow: 0 6px 24px rgba(40,40,60,.1); opacity: 0; visibility: hidden; transition: opacity 300ms ease, visibility 0s 300ms, background-color 400ms ease, border-color 400ms ease; }
+    .prm-stuck .prm-tabs-in::before { opacity: 1; visibility: visible; transition-delay: 0s; }
     /* 고른 쪽 이름 밑 작은 점 — 옆으로 밀면 손가락 따라 이동 */
     .prm-ind { position: absolute; left: 0; bottom: 7px; width: 4px; height: 4px; border-radius: 50%; background: var(--prm-tx); will-change: transform; transition: background-color 400ms ease; }
     .prm-root .prm-tab { position: relative; display: grid; place-items: center; min-height: 50px; padding: 0 6px 8px; font: italic 500 22px/1 var(--prm-serif); letter-spacing: 0; white-space: nowrap; color: var(--prm-sub); opacity: .75; transition: color 300ms ease, opacity 300ms ease, transform 160ms var(--prm-out); }
@@ -91,7 +91,7 @@
     .prm-flip .prm-row { grid-template-columns: minmax(0, 1fr) var(--prm-photo); }
     .prm-flip .prm-who { order: 2; }
     .prm-row { align-items: start; }
-    .prm-side { align-self: stretch; display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding: 4px 0 2px; }
+    .prm-side { align-self: stretch; display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding: 4px 0 2px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
     .prm-side .prm-more { margin-top: auto !important; }
     .prm-nm { display: flex; align-items: flex-start; gap: 6px; }
     .prm-nm > div { flex: 1; }
@@ -119,7 +119,7 @@
        ⑦ 프롬프트 카드 (열고 닫힘)
           칸 아무 데나 누르면 복사 → 칸이 분홍빛으로 반짝 + 체크
        ================================================================ */
-    .prm-panel { height: 0; overflow: hidden; transition: height 420ms var(--prm-drawer); }
+    .prm-panel { height: 0; overflow: hidden; transition: height 340ms var(--prm-drawer); }
     .prm-panel.prm-closing { transition-duration: 280ms; transition-timing-function: var(--prm-out); }
     .prm-card { margin-top: 10px; padding: 4px 8px 8px; border-radius: 14px; background: linear-gradient(135deg, rgba(255,255,255,.8), rgba(255,255,255,.66)); border: 1px solid rgba(255,255,255,.7); box-shadow: 0 8px 28px rgba(40,40,60,.08), inset 0 1px 0 rgba(255,255,255,.7); }
 
@@ -150,10 +150,10 @@
     .prm-all.prm-ok .prm-sw > :last-child { opacity: 1; filter: none; transform: none; }
 
     /* 카드 안 내용 등장 (순서대로) */
-    .prm-card > * { transition: opacity 360ms var(--prm-out), transform 360ms var(--prm-out), filter 360ms var(--prm-out), background-color 240ms ease; }
-    .prm-card.prm-pre > * { opacity: 0; transform: translateY(6px); filter: blur(3px); transition: none; }
-    .prm-card > :nth-child(2) { transition-delay: 40ms, 40ms, 40ms, 0ms; }
-    .prm-card > :nth-child(3) { transition-delay: 80ms, 80ms, 80ms, 0ms; }
+    .prm-card > * { transition: opacity 320ms var(--prm-out), transform 320ms var(--prm-out), background-color 240ms ease; }
+    .prm-card.prm-pre > * { opacity: 0; transform: translateY(6px); transition: none; }
+    .prm-card > :nth-child(2) { transition-delay: 40ms, 40ms, 0ms; }
+    .prm-card > :nth-child(3) { transition-delay: 80ms, 80ms, 0ms; }
 
     /* ================================================================
        ⑦-2 사복 — 페어 맨 아래 (캐릭터별로 칸 나열)
@@ -218,7 +218,7 @@
     [data-theme="dark"] .prm-cind { background: rgba(255,255,255,.16); box-shadow: none; }
     /* 위 탭: 어두운 페어로 반쯤 넘어가면 같이 어두워짐 */
     .prm-dark .prm-tabs { --prm-tx: #ece7df; --prm-sub: #a39c91; }
-    .prm-dark .prm-tabs-in::before { background: rgba(20,18,16,.5); border-color: rgba(255,255,255,.1); box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+    .prm-dark .prm-tabs-in::before { background: rgba(22,16,15,.88); border-color: rgba(255,255,255,.1); box-shadow: 0 6px 24px rgba(0,0,0,.3); }
     .prm-view.prm-dark { background: rgba(14,12,10,.74); }
     .prm-view.prm-dark .prm-dots i { background: rgba(255,255,255,.22); }
     .prm-view.prm-dark .prm-dots i.prm-cur { background: rgba(255,255,255,.7); }
@@ -755,12 +755,14 @@ delicate marigold blossom pinned in hair</p></div>
         }
         function fit() { if (!swiping) rest(); }
         var touching = false;
-        track.addEventListener('touchstart', function () { touching = true; if (!swiping) wake(); }, { passive: true });
+        track.addEventListener('touchstart', function () { touching = true; }, { passive: true });
         track.addEventListener('touchend', function () { touching = false; settle(); }, { passive: true });
         track.addEventListener('touchcancel', function () { touching = false; settle(); }, { passive: true });
-        track.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'touch' && !swiping) wake(); });
         var raf = 0;
+        var lastX = track.scrollLeft;
         track.addEventListener('scroll', function () {
+          if (Math.abs(track.scrollLeft - lastX) < 1) return; /* 가로로 안 움직였으면 무시 */
+          lastX = track.scrollLeft;
           if (!swiping) wake(); else settle();
           if (!raf) raf = requestAnimationFrame(function () { raf = 0; paint(); });
         }, { passive: true });
@@ -860,9 +862,11 @@ delicate marigold blossom pinned in hair</p></div>
             panel.style.height = to + 'px';
             if (open) requestAnimationFrame(function () { requestAnimationFrame(function () { card.classList.remove('prm-pre'); }); });
             clearTimeout(panel._t);
-            panel._t = setTimeout(function () { if (open) panel.style.height = 'auto'; }, 440);
+            panel._t = setTimeout(function () { if (open) panel.style.height = 'auto'; }, 360);
           }
           more.addEventListener('click', toggle);
+          /* 설명 칸(이름·미리보기 글) 아무 데나 눌러도 열고 닫힘 — 버튼(돋보기·Prompt)은 각자 할 일 */
+          side.addEventListener('click', function (e) { if (!e.target.closest('button')) toggle(); });
           /* 대표사진 · 돋보기: 그림 모음이 있으면 그걸 넘겨 보기, 없으면 사진 한 장 */
           function gallery() {
             var gal = ch.querySelectorAll('.prm-gal img');
