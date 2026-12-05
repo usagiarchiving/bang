@@ -83,7 +83,7 @@ body {
 #profile { position: relative; }
 #profile .pcard {
   position: relative !important; isolation: isolate; overflow: hidden;
-  max-width: 100% !important; box-sizing: border-box !important;
+  max-width: 100% !important; box-sizing: border-box !important; zoom: 1 !important;
   margin: 0 !important; padding: 0 !important;
   border: 1px solid #1d1d24 !important; border-radius: 0 !important;
   box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
@@ -93,7 +93,7 @@ body {
     var(--jk-bg) !important;
   color: var(--jk-ink) !important; text-align: left !important;
 }
-#profile .p-glass { background-color: transparent !important; border: 0 !important; box-shadow: none !important; }
+#profile .p-glass { zoom: 1 !important; background-color: transparent !important; border: 0 !important; box-shadow: none !important; }
 #profile .pcard * { position: static !important; }      /* 안쪽 자리를 카드 기준으로 맞춤 */
 #profile .pcard > *, #profile .pcard .p-glass > * { margin: 0 !important; }
 #profile .pcard .p-glass, #profile .pcard:not(.p-glass) > :not(.pcover) {
@@ -103,11 +103,11 @@ body {
 
 /* 머리말: ◆ APOGEE INTERNAL // DOSSIER ACCESS GRANTED / FILE 005 */
 #profile .pcard::before {
-  content: "◆ APOGEE INTERNAL // DOSSIER ACCESS GRANTED";
+  content: "◆ APOGEE INTERNAL // DOSSIER ACCESS GRANTED\A FILE 005";
   position: absolute; top: 26px; left: 21px; right: 40px; z-index: 2; pointer-events: none;
   white-space: pre-line;
-  font: 400 11px/15.6px var(--jk-mono); letter-spacing: .14em; text-transform: uppercase;
-  background: linear-gradient(var(--jk-tape), var(--jk-tape)) 0 0 / 1.1ch 15.6px no-repeat, var(--jk-gray);
+  font: 400 11px/18px var(--jk-mono); letter-spacing: .14em; text-transform: uppercase;
+  background: linear-gradient(var(--jk-tape), var(--jk-tape)) 0 0 / 1.9ch 18px no-repeat, var(--jk-gray);
   -webkit-background-clip: text; background-clip: text;
   color: transparent; -webkit-text-fill-color: transparent;
 }
@@ -148,11 +148,6 @@ body {
   background: rgba(6,6,8,.62) !important; box-shadow: none !important;
 }
 #profile .pav > * { display: none !important; }
-/* FILE 005 (ODDS 꼬리표에 붙여 머리말 아래로) */
-#profile .pav::after {
-  content: "FILE 005"; position: absolute; left: 7px; top: -45px; white-space: nowrap;
-  font: 400 11px/15.6px var(--jk-mono); letter-spacing: .14em; color: var(--jk-gray);
-}
 #profile .pav::before {
   content: "ODDS UNKNOWN"; display: block; padding: 0 7px;
   font: 400 8.5px/17px var(--jk-mono); letter-spacing: .18em; color: var(--jk-tape);
@@ -208,14 +203,14 @@ body {
   box-shadow: 0 0 12px rgba(205,176,78,.28);
 }
 
-/* THE JOKER PICK + 바코드 */
-#profile::before {
+/* THE JOKER PICK + 바코드 (소개글 칸에 붙어 있어서 소개글을 비우면 같이 사라져요) */
+#profile .pbio::before {
   content: "THE JOKER PICK";
   position: absolute; z-index: 3; top: 373px; left: 22px; pointer-events: none;
   font: 400 14px/18px var(--jk-num); letter-spacing: .4em; white-space: nowrap;
-  color: var(--jk-tape); text-shadow: 0 0 10px rgba(205,176,78,.45);
+  color: var(--jk-tape); -webkit-text-fill-color: var(--jk-tape); text-shadow: 0 0 10px rgba(205,176,78,.45);
 }
-#profile::after {
+#profile .pbio::after {
   content: ""; position: absolute; z-index: 3; top: 374px; right: 22px; pointer-events: none;
   width: min(118px, calc(100% - 232px)); height: 19px;
   background: repeating-linear-gradient(90deg,
@@ -225,7 +220,7 @@ body {
 
 /* 소개글 */
 #profile .pbio {
-  display: block !important; position: relative !important; z-index: 2;
+  display: block !important; position: static !important;
   margin: 0 !important; padding: 0 !important; background: none !important; border: 0 !important;
   font: 400 13px/1.6 var(--jk-sans) !important; letter-spacing: -.01em !important;
   color: #9696a0 !important; -webkit-text-fill-color: #9696a0 !important; white-space: pre-line;
