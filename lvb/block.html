@@ -1,0 +1,195 @@
+<!-- 러브로그 프로필 블록 (lvb) — 컨셉 참고: lvb/concept-ref.png -->
+<div class="lvb-root">
+  <style>
+    /* ================================================================
+       ① 설정값 — 크기·색·투명도는 여기 숫자만 바꾸면 됩니다
+       ================================================================ */
+    .lvb-root {
+      --lvb-w: 340px;        /* 블록 전체 최대 폭 (모바일) */
+      --lvb-img: 350px;      /* 이미지 폭 (모바일) ← 이미지 크기 */
+      --lvb-card-w: 330px;   /* 카드 최대 폭 (모바일) */
+      --lvb-dot-off: 22px;   /* [번호]가 이미지 모서리 바깥으로 벗어나는 정도 */
+      --lvb-tx: #3a3a3a;     /* 기본 글자색 (회색-검정 사이) */
+      --lvb-sub: #8e8e93;    /* 연한 회색 글자 (성인 여성 | 극이입 … 줄) */
+      --lvb-line: rgba(0,0,0,.13); /* 가름선 색 */
+      --lvb-glass-a: .60;    /* 유리 진하기 위쪽 (0~1, 낮을수록 투명) */
+      --lvb-glass-b: .40;    /* 유리 진하기 아래쪽 (0~1, 낮을수록 투명) */
+      --lvb-blur: 18px;      /* 유리 뒤 흐림 정도 (글씨가 안 읽히면 키우기) */
+    }
+    /* PC 화면(폭 700px 이상)일 때 크기 — 이미지를 더 크게 */
+    @media (min-width: 700px) {
+      .lvb-root {
+        --lvb-w: 520px;      /* 블록 전체 최대 폭 (PC) */
+        --lvb-img: 400px;    /* 이미지 폭 (PC) ← 이미지 크기 */
+        --lvb-card-w: 340px; /* 카드 최대 폭 (PC) */
+      }
+    }
+
+    /* ================================================================
+       ② 바깥 틀 · 이미지
+       ================================================================ */
+    .lvb-root { position: relative; box-sizing: border-box; width: 100%; max-width: var(--lvb-w); margin: 0 auto; padding: 16px 0; font-family: "Pretendard", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; font-size: 12px; line-height: 1.75; color: var(--lvb-tx); }
+    .lvb-root * { box-sizing: border-box; }
+    .lvb-stage { position: relative; transition: padding-bottom .25s ease; } /* 아래로 열린 카드가 길면 아래 공간이 자동으로 늘어남 */
+    .lvb-frame { position: relative; }  /* 번호·카드 위치의 기준 = 이미지 높이 */
+    .lvb-img { display: block; margin: 0 auto; width: var(--lvb-img); max-width: 100%; height: auto; border-radius: 6px; position: relative; z-index: 1; }
+
+    /* ================================================================
+       ③ [1] [2] [3] [4] — 테두리·배경 없이 글씨만
+       ================================================================ */
+    .lvb-dot { position: absolute; z-index: 5; margin: 0; padding: 6px; border: 0; outline: 0; background: none; -webkit-appearance: none; appearance: none; font: inherit; font-size: 12px; line-height: 1.4; color: var(--lvb-tx); opacity: .7; cursor: pointer; -webkit-tap-highlight-color: transparent; text-shadow: 0 0 5px rgba(255,255,255,.95), 0 0 2px rgba(255,255,255,.9); transition: opacity .2s; }
+    .lvb-dot:focus-visible { text-decoration: underline; }
+    .lvb-dot.lvb-l { left: max(2px, calc(50% - min(var(--lvb-img), 100%) / 2 - var(--lvb-dot-off))); }   /* 왼쪽 번호: 이미지 왼쪽 모서리 기준 */
+    .lvb-dot.lvb-r { right: max(2px, calc(50% - min(var(--lvb-img), 100%) / 2 - var(--lvb-dot-off))); }  /* 오른쪽 번호: 이미지 오른쪽 모서리 기준 */
+    .lvb-dot.lvb-on { opacity: 1; font-weight: 600; z-index: 7; }  /* 열려 있는 번호 */
+    .lvb-dot.lvb-hid { opacity: 0; pointer-events: none; }         /* 열린 카드 뒤에 가려지는 번호는 숨김 */
+
+    /* ================================================================
+       ④ 유리 카드
+       ================================================================ */
+    .lvb-card { position: absolute; z-index: 6; width: 80%; max-width: var(--lvb-card-w); max-height: 70vh; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px; border-radius: 14px; color: var(--lvb-tx); background: linear-gradient(135deg, rgba(255,255,255,var(--lvb-glass-a)), rgba(255,255,255,var(--lvb-glass-b))); border: 1px solid rgba(255,255,255,.6); box-shadow: 0 8px 32px rgba(40,40,60,.12), inset 0 1px 0 rgba(255,255,255,.7); -webkit-backdrop-filter: blur(var(--lvb-blur)) saturate(1.4); backdrop-filter: blur(var(--lvb-blur)) saturate(1.4); word-break: keep-all; overflow-wrap: anywhere; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .3s ease, visibility .3s ease; }
+    .lvb-card.lvb-l { left: 0; }    /* 왼쪽에서 열리는 카드 */
+    .lvb-card.lvb-r { right: 0; }   /* 오른쪽에서 열리는 카드 */
+    .lvb-card.lvb-on { opacity: 1; visibility: visible; pointer-events: auto; }
+    .lvb-card::-webkit-scrollbar { width: 4px; }
+    .lvb-card::-webkit-scrollbar-thumb { background: rgba(0,0,0,.15); border-radius: 4px; }
+
+    /* ⑤ 카드 안 글자 모양 (원문 서식 그대로) */
+    .lvb-t   { font-size: 12px; }                         /* 이름 줄 */
+    .lvb-t.lvb-big { font-size: 13px; }                   /* 유이 · 토끼 (+1px) */
+    .lvb-sub { font-size: 10px; color: var(--lvb-sub); }  /* 연한 회색 작은 줄 */
+    .lvb-sp  { height: 14px; }                            /* 문단 사이 간격 */
+    .lvb-hr  { height: 0; margin: 9px 0 10px; border-top: 1px solid var(--lvb-line); }  /* 가름선 */
+    .lvb-tag { display: inline-block; font-size: 9px; line-height: 1.5; padding: 0 3px; margin-right: 3px; border-radius: 2px; }  /* 태그 칩 */
+    .lvb-pink { background: rgb(252,226,236); }           /* 옅은 분홍 칩 */
+    .lvb-gray { background: rgb(235,235,235); color: rgb(153,153,153); }
+    .lvb-hl  { color: rgb(155,62,97); background: rgb(253,242,246); padding: 0 2px; border-radius: 3px; }  /* 분홍 강조 */
+    .lvb-ng  { color: rgb(181,26,0); font-weight: 700; }  /* NG 제목 빨강 */
+  </style>
+
+  <div class="lvb-stage">
+    <div class="lvb-frame">
+      <!-- 이미지 (GitHub + jsDelivr, WebP) -->
+      <img class="lvb-img" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@c12b9a4/lvb/IMG_4689.webp" alt="">
+
+      <!-- [번호] 버튼: lvb-l = 왼쪽, lvb-r = 오른쪽 / top 값(%)으로 세로 위치 조절
+           data-dir="up" 을 붙이면 카드가 번호 위쪽으로 열림 (없으면 아래쪽) -->
+      <button type="button" class="lvb-dot lvb-l" data-n="1" style="top:5%"  aria-expanded="false">[1]</button>
+      <button type="button" class="lvb-dot lvb-r" data-n="2" style="top:30%" aria-expanded="false">[2]</button>
+      <button type="button" class="lvb-dot lvb-l" data-n="3" style="top:55%" aria-expanded="false">[3]</button>
+      <button type="button" class="lvb-dot lvb-r" data-n="4" data-dir="up" style="top:80%" aria-expanded="false">[4]</button>
+
+      <!-- ===== 카드 1 (왼쪽): 프로필 + INFO ===== -->
+      <div class="lvb-card lvb-l" data-n="1">
+        <div class="lvb-t lvb-big"><b>유이 · 토끼</b></div>
+        <div class="lvb-sub">성인 여성 | 극이입 | 동담불가 | ONLY</div>
+        <div class="lvb-hr"></div>
+        <b>INFO</b><br>
+        메인 드림(1~2) <u>1T1D</u>, 뱅과 하비 둘 다 배려 필요로 합니다. <br>자연발생, 트친소 등으로 <span class="lvb-hl">제가 아닌 뱅 오시와 연결하실 경우 이별 부탁드립니다. </span>상대의 서브 드림, 찍먹도 수용 불가능합니다.<br>모든 사담 및 답멘은 주기적으로 삭제하고 있습니다.<br>nsfw 트윗은 텍스트 🔞포함 + 쿠션용 이미지 + 민감한 컨텐츠 업로드<br>교류 없고 계정 잘 쓰지 않으시는 분들 정리합니다. 다시 사용하실 때 재연결 OK<br><br>
+        가부장남, 집착통제소유, 정신병자, 최악다죽여살육기계, 무서운 남자, 사이코패스 남자 좋아하고, 근친, 성인미자, 오지콤, 정신병, 가스라이팅, 강압적인 관계, DV, BDSM, 가해자x피해자, 스톡홀름 증후군 등 온갖 비윤리적인 소재 소비합니다.
+      </div>
+
+      <!-- ===== 카드 2 (오른쪽): 뱅 / 하비에르 ===== -->
+      <div class="lvb-card lvb-r" data-n="2">
+        <div class="lvb-t"><b>FEARLESS</b> 뱅</div>
+        <div><span class="lvb-tag lvb-pink">케이브덕</span><span class="lvb-tag lvb-gray">로판AI</span><span class="lvb-tag lvb-gray">플레이툰</span></div>
+        <div class="lvb-hr"></div>
+        <div class="lvb-t"><b>FULCRUM</b> 하비에르</div>
+        <div><span class="lvb-tag lvb-pink">티팟</span></div>
+      </div>
+
+      <!-- ===== 카드 3 (왼쪽): NG ===== -->
+      <div class="lvb-card lvb-l" data-n="3">
+        <span class="lvb-ng">NG</span><br>
+        <u>✕ Aftermess 4 채팅 하셨거나 서브/메인 Aftermess 세계관 언급 있으신 분들 팔로우 정중히 거절합니다. </u><br>✕ 동담절대거부. 남성, 미성년자 안 받아요. 인신공격, 사이버 불링, 조롱 싫어합니다. 장르판 이슈에 관심 없어요.
+      </div>
+
+      <!-- ===== 카드 4 (오른쪽, 위로 열림): 배려리스트 ===== -->
+      <div class="lvb-card lvb-r" data-n="4">
+        <b>배려리스트</b>
+        <div class="lvb-sp"></div>
+        <b>FEARLESS</b><br>아울, 레기온, 바이퍼, 제스테, 다이브, 하츠, 블랑<br><br>
+        <b>ARCH</b><br><u>신드롬, 코드, 산타,  애쉬</u>, 아모레, 스트레이<br><br>
+        <b>MO1</b><br><u>나인</u>, 데몬, 제로, 이반 <br><br>
+        <b>FULCRUM</b><br><u>요한</u>, 레이몬드<br><br>
+        <b>CATMOON</b><br>주세페, 단테, 엘리아스<br><br>
+        <b>etc.</b><br>캘런 오코너, <u><b>(kit)</b> 류보민, 서미르</u> <u><b>(ACCORD)</b> 6</u>, <b>(meom_meo)</b> 매그넘, <b>아틀라스</b> 사울 <b>(퍼펙트 게임)</b> 사쿠라바 쿄헤이<b> (seita)</b> 싱클레어
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      /* 동작: 번호를 누르면 카드 열림 / 같은 번호를 또 누르거나 빈 곳을 누르면 닫힘 (한 번에 카드 하나) */
+      document.querySelectorAll('.lvb-root').forEach(function (root) {
+        var stage = root.querySelector('.lvb-stage');
+        var frame = root.querySelector('.lvb-frame');
+        var dots = root.querySelectorAll('.lvb-dot');
+        var cards = root.querySelectorAll('.lvb-card');
+        var current = null;
+
+        function closeAll() {
+          dots.forEach(function (d) { d.classList.remove('lvb-on', 'lvb-hid'); d.setAttribute('aria-expanded', 'false'); });
+          cards.forEach(function (c) { c.classList.remove('lvb-on'); });
+          stage.style.paddingBottom = '0px';
+          current = null;
+        }
+
+        /* 카드 뒤에 가려지는 다른 번호는 숨김 */
+        function hideCovered(card, activeDot) {
+          var cl = card.offsetLeft, ct = card.offsetTop, cr = cl + card.offsetWidth, cb = ct + card.offsetHeight;
+          dots.forEach(function (d) {
+            d.classList.remove('lvb-hid');
+            if (d === activeDot) return;
+            var l = d.offsetLeft, t = d.offsetTop, r = l + d.offsetWidth, b = t + d.offsetHeight;
+            if (l < cr && r > cl && t < cb && b > ct) d.classList.add('lvb-hid');
+          });
+        }
+
+        /* 카드 위치: 기본은 번호 바로 아래(넘치면 아래 공간을 늘림) / data-dir="up"이면 번호 바로 위 */
+        function place(dot, card) {
+          var gap = 6, top;
+          card.style.maxHeight = '';
+          if (dot.getAttribute('data-dir') === 'up') {
+            var avail = dot.offsetTop - gap;  /* 번호 위쪽에 남은 공간 */
+            card.style.maxHeight = Math.max(120, Math.min(window.innerHeight * 0.7, avail)) + 'px';  /* 공간보다 길면 카드 안에서 스크롤 */
+            top = Math.max(0, dot.offsetTop - gap - card.offsetHeight);
+            stage.style.paddingBottom = '0px';
+          } else {
+            top = dot.offsetTop + dot.offsetHeight + gap;
+            var over = top + card.offsetHeight - frame.clientHeight;
+            stage.style.paddingBottom = over > 0 ? (over + 12) + 'px' : '0px';
+          }
+          card.style.top = top + 'px';
+          hideCovered(card, dot);
+        }
+
+        dots.forEach(function (dot) {
+          dot.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var card = root.querySelector('.lvb-card[data-n="' + dot.getAttribute('data-n') + '"]');
+            var wasOpen = card.classList.contains('lvb-on');
+            closeAll();
+            if (!wasOpen) {
+              place(dot, card);
+              dot.classList.add('lvb-on');
+              dot.setAttribute('aria-expanded', 'true');
+              card.classList.add('lvb-on');
+              current = { dot: dot, card: card };
+            }
+          });
+        });
+
+        /* 화면 크기가 바뀌면(폰↔PC 등) 열려 있는 카드 위치를 다시 잡음 */
+        if (window.ResizeObserver) {
+          new ResizeObserver(function () { if (current) place(current.dot, current.card); }).observe(frame);
+        }
+
+        /* 카드 밖(빈 곳)을 누르면 닫힘 */
+        root.addEventListener('click', function (e) {
+          if (!e.target.closest('.lvb-card')) closeAll();
+        });
+      });
+    })();
+  </script>
+</div>
