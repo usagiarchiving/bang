@@ -631,7 +631,7 @@ export function init() {
                     if (mine.talk || mine.talkDel) {
                         const del = new Set(mine.talkDel || []), ids = new Set((st.talk || []).map(r => r.id));
                         const my = new Map((mine.talk || []).filter(r => r.edited).map(r => [r.id, r]));
-                        st.talk = (st.talk || []).map(r => { const m = my.get(r.id); return m && m.edited !== r.edited ? Object.assign({}, r, { text: m.text, fav: m.fav, rm: m.rm, edited: m.edited }, m.mins != null ? { mins: m.mins, start: m.start, at: m.at } : {}) : r; })   // 고친 말·하트 · 같이 하기 시간
+                        st.talk = (st.talk || []).map(r => { const m = my.get(r.id); return m && m.edited !== r.edited ? Object.assign({}, r, { text: m.text, fav: m.fav, rm: m.rm, edited: m.edited }, m.mins != null ? { mins: m.mins, start: m.start, at: m.at } : {}, m.sess ? { sess: m.sess, at: m.at } : {}, m.prevSess ? { prevSess: m.prevSess } : {}) : r; })   // 고친 말·하트 · 같이 하기 시간
                             .concat((mine.talk || []).filter(r => !ids.has(r.id))).filter(r => !del.has(r.id)).slice(-200);   // 지운 말은 빼고
                     }
                     ['sion_note', 'examples'].forEach(k => { if (mine[k]) st[k] = mine[k]; else delete st[k]; });
@@ -655,7 +655,7 @@ export function init() {
         const box = document.createElement('div');
         box.id = 'mj-status';
         box.className = 'mj-status';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re5" title="Status"></iframe>';
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re6" title="Status"></iframe>';
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)

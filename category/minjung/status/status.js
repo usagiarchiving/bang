@@ -1171,11 +1171,19 @@
     if (card.kind === 'sfix') {
       const S = Date.parse(card.s), E = Date.parse(card.e);
       if (!(E > S)) return;
-      if (e.target.closest('[data-sf-start]')) { setCfg({ session: Object.assign({}, cfg.session, { at: new Date(S).toISOString() }) }, 'Status: 같이 하기 시작 시간 고침'); closeCard(); apply(); drawSess(); return; }
-      if (e.target.closest('[data-sf-end]')) { if (S !== Date.parse(cfg.session.at)) setCfg({ session: Object.assign({}, cfg.session, { at: new Date(S).toISOString() }) }); closeCard(); sessEnd(E); return; }
+      // ▶ 시작 줄도 같이 옮김 (대화에 보이는 시작 시각)
+      const moveStart = (old, nu) => { if (old === nu) return; talkFix(st => { (st.talk || []).forEach(r => {
+        if (r.sess === old) { r.sess = nu; r.at = nu; r.edited = new Date().toISOString(); }
+        if (r.prevSess && r.prevSess.at === old) { r.prevSess = Object.assign({}, r.prevSess, { at: nu }); r.edited = new Date().toISOString(); } }); }, 'Status: 같이 하기 시작 시간 고침'); };
+      if (e.target.closest('[data-sf-start]')) { const old = cfg.session.at, nu = new Date(S).toISOString(); setCfg({ session: Object.assign({}, cfg.session, { at: nu }) }, 'Status: 같이 하기 시작 시간 고침'); moveStart(old, nu); closeCard(); apply(); drawSess(); return; }
+      if (e.target.closest('[data-sf-end]')) { if (S !== Date.parse(cfg.session.at)) { const old = cfg.session.at, nu = new Date(S).toISOString(); setCfg({ session: Object.assign({}, cfg.session, { at: nu }) }); moveStart(old, nu); } closeCard(); sessEnd(E); return; }
       if (e.target.closest('[data-sf-save]')) {
         const id = card.id, ms = E - S; closeCard();
-        talkFix(st => { (st.talk || []).forEach(r => { if (r.id !== id) return;
+        const er = (ai().talk || []).find(r => r.id === id), oldS = er && (er.start || (er.prevSess && er.prevSess.at)), nuS = new Date(S).toISOString();
+        talkFix(st => { (st.talk || []).forEach(r => {
+          if (oldS && oldS !== nuS && r.sess === oldS) { r.sess = nuS; r.at = nuS; r.edited = new Date().toISOString(); }   // ▶ 시작 줄도 같이
+          if (r.id !== id) return;
+          if (r.prevSess && oldS) r.prevSess = Object.assign({}, r.prevSess, { at: nuS });
           r.start = new Date(S).toISOString(); r.at = new Date(E).toISOString(); r.mins = Math.round(ms / 60000);
           r.text = r.act === '숙면' ? '■ ' + durTxt(ms) + ' 잠 · 일어남' : '■ ' + (r.name || r.act) + ' ' + durTxt(ms) + ' 끝';
           r.edited = new Date().toISOString(); }); }, 'Status: 같이 하기 시간 고침');
@@ -1964,6 +1972,11 @@
     items.push(['삭제', async () => { if (!await stConfirm(row.kind === 'act' ? '이 기록을 지울까요?\n하는 일도 그 전으로 돌아가요.' : '이 기록을 지울까요?', '삭제', true)) return; talkDelete([id], 'Status: 대화 삭제'); }]);
     items.push(['선택', () => { talkSel = new Set([id]); drawTalk(); }]);
     if (row.kind === 'act' && row.mins && row.act) items.unshift(['시간 고치기', () => openExtra('sfix', { id })]);   // 같이 하기 ■ 끝 줄
+    else if (row.kind === 'act' && row.sess) {   // 같이 하기 ▶ 시작 줄: 하는 중이면 지금 것, 끝났으면 그 끝 줄로
+      const endRow = (ai().talk || []).find(x => x.prevSess && x.prevSess.at === row.sess && x.mins != null);
+      if (cfg.session && cfg.session.at === row.sess) items.unshift(['시간 고치기', () => openExtra('sfix', { live: true })]);
+      else if (endRow) items.unshift(['시간 고치기', () => openExtra('sfix', { id: endRow.id })]);
+    }
     closePick();
     pickEl = document.createElement('div');
     pickEl.className = 'st-pick-bg';
