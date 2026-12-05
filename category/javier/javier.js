@@ -599,6 +599,8 @@ ${logText(list)}`;
         let msg = 'HTTP ' + res.status;
         try { const j = await res.json(); if (j && j.error && j.error.message) msg = j.error.message; } catch (e) {}
         if (res.status === 400 && /API key/i.test(msg)) msg = 'API 키가 맞지 않아요. 모델 설정에서 확인해 주세요.';
+        if (/are blocked/i.test(msg) && /Requests to this API/i.test(msg)) msg = '이 API 키는 Gemini(Generative Language API)를 못 쓰게 막혀 있어요.\nGoogle Cloud 콘솔 → API 및 서비스 → 사용자 인증 정보 → 이 키 → API 제한사항에서 Generative Language API를 허용하거나, AI Studio에서 새 키를 받아 주세요.\n' + msg;
+        else if (/referer/i.test(msg) && /blocked/i.test(msg)) msg = '이 API 키에 웹사이트 제한이 걸려 있어요. 키 설정의 웹사이트 제한에 usagiarchiving.github.io/* 를 넣거나 제한을 없애 주세요.\n' + msg;
         if (res.status === 404) msg = '모델 이름을 찾을 수 없어요 (' + S.model.id + '). 모델 설정에서 바꿔 주세요.\n' + msg;
         if (res.status === 429) msg = '한도를 넘었어요. 잠시 뒤에 다시 하거나 다른 모델·키를 써 주세요.\n' + msg;
         return new Error(msg);
