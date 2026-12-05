@@ -633,7 +633,7 @@ export function init() {
                             .concat((mine.talk || []).filter(r => !ids.has(r.id))).filter(r => !del.has(r.id)).slice(-200);   // 지운 말은 빼고
                     }
                     ['sion_note', 'examples'].forEach(k => { if (mine[k]) st[k] = mine[k]; else delete st[k]; });
-                });
+                }, undefined, dishExtra(mine.me));
             },
             // 시온 AI 실행 (GitHub Actions letter.yml status) → 끝나면 새 letters.json 을 받아 둠
             run: () => sionRun('status'),
@@ -3849,11 +3849,31 @@ export function init() {
         sionCommit('Status 기록 ' + text, cur => { const st = cur.status = cur.status || {}; st.talk = (st.talk || []).concat([row]).slice(-200); })
             .then(() => sionRun('status')).catch(e => console.warn('sion record', e));
     }
-    function sionCommit(message, fn, files) {
+    // Status 에서 설거지를 하면 → 마이홈 싱크대(설거지)에도 오늘 체크 (같은 커밋으로 myhome/myhome.json)
+    //   민정 하는 일(하는 일·etc.·메모)에 '설거지'가 들어 있으면 한 번. 2시간 안에 또 저장하면(시작 → 끝) 횟수는 안 늘림
+    //   마이홈에서 기록해서 Status 로 넘어온 것(src: myhome)은 이미 마이홈에 있으니 건너뜀
+    const MYHOME_DATA = 'myhome/myhome.json', DISH_SEEN = 'mh_dish_seen';
+    function dishExtra(me) {
+        if (!me || me.src === 'myhome' || me.auto || !me.row) return null;
+        const text = [me.memo, me.etc].concat(me.acts || []).filter(Boolean).join(' ');
+        if (!/설거지/.test(text)) return null;
+        let seen = {}; try { seen = JSON.parse(localStorage.getItem(DISH_SEEN) || '{}') || {}; } catch (e) {}
+        if (seen.row === me.row) return null;
+        const again = seen.at && Date.now() - seen.at < 2 * 3600000 && seen.day === todayKey();
+        try { localStorage.setItem(DISH_SEEN, JSON.stringify({ row: me.row, at: again ? seen.at : Date.now(), day: todayKey() })); } catch (e) {}
+        return { [MYHOME_DATA]: { fallback: { log: {} }, mutate: cur => {
+            cur = cur && typeof cur === 'object' ? cur : {}; cur.log = cur.log || {};
+            const day = todayKey(), L = cur.log.sink = cur.log.sink || {}, r = Object.assign({}, L[day] || {});
+            const was = r.count || (r.done || r.d ? 1 : 0);
+            r.count = again && was ? was : was + 1; r.done = true; r.at = stamp();
+            L[day] = r; cur.updated_at = stamp();
+            return cur; } } };
+    }
+    function sionCommit(message, fn, files, more) {
         sion.writeAt = Date.now();
-        const job = sion.last.then(() => repo.commit('김민정: ' + message, files || {}, {
+        const job = sion.last.then(() => repo.commit('김민정: ' + message, files || {}, Object.assign({}, more || {}, {
             [SION_DATA]: { fallback: { letters: {}, chat: [] }, mutate: cur => { cur = Object.assign({ letters: {}, chat: [] }, cur); fn(cur); return cur; } }
-        })).then(res => { sion.writeAt = Date.now(); return res; });
+        }))).then(res => { sion.writeAt = Date.now(); return res; });
         sion.last = job.catch(() => {});
         return job;
     }
