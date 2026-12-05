@@ -1804,6 +1804,25 @@
     box.style.top = Math.min(innerHeight - box.offsetHeight - 8, a.bottom + 6) + 'px';
     pickEl.addEventListener('click', e => { const b = e.target.closest('[data-i]'); closePick(); if (b) items[+b.dataset.i][1](); });
   }
+  // 공감 알약을 말풍선 '진짜 테두리' 바로 밑에: 테마 말풍선은 그림(토끼·케이크 등)까지 칸에 들어 있어서,
+  // 글자 칸 기준으로 위로 끌어올리고 옆도 글자 시작 쪽에 맞춤 (그림 여백은 안 셈)
+  function placeRe(box) {
+    if (!box) return;
+    const rows = [...box.querySelectorAll('.sn-rerow, .st-rerow')];
+    rows.forEach(el => { el.style.marginTop = ''; el.style.marginBottom = ''; el.style.paddingLeft = ''; el.style.paddingRight = ''; });
+    const plan = rows.map(el => {
+      const row = el.previousElementSibling, bub = row && row.querySelector('.st-talk-b, .sn-b, .sn-img');
+      if (!bub) return null;
+      const cs = getComputedStyle(bub), b = bub.getBoundingClientRect(), r = el.getBoundingClientRect();
+      const img = cs.borderImageSource && cs.borderImageSource !== 'none';
+      const pb = parseFloat(cs.paddingBottom) || 0, pl = parseFloat(cs.paddingLeft) || 0, pr = parseFloat(cs.paddingRight) || 0;
+      const bottom = img ? b.bottom - Math.max(0, pb - 10) : b.bottom;   // 테두리 = 글자 밑 10px 쯤
+      const you = el.classList.contains('you') || el.classList.contains('si');
+      const left = img ? b.left + Math.max(0, pl - 12) : b.left, right = img ? b.right - Math.max(0, pr - 12) : b.right;
+      return { el, dy: bottom + 3 - r.top, you, pad: you ? left - r.left : r.right - right };
+    });
+    plan.forEach(p => { if (!p) return; p.el.style.marginTop = p.dy + 'px'; if (p.dy < 0) p.el.style.marginBottom = (-p.dy + 4) + 'px';   /* 끌어올린 만큼 아래는 비워 둠 (다음 말풍선이 그림에 안 겹치게) */ if (p.you) p.el.style.paddingLeft = Math.max(0, p.pad) + 'px'; else p.el.style.paddingRight = Math.max(0, p.pad) + 'px'; });
+  }
   function drawTalk(jump) {
     const box = SHEETS.talk;
     if (!box) return;
@@ -1874,6 +1893,7 @@
     box.classList.toggle('full', talkFull); document.body.classList.toggle('talk-full', talkFull);
     const nl = box.querySelector('.st-talk-list'), sb = box.querySelector('.st-talk-selbar');
     nl.innerHTML = items;
+    placeRe(nl);
     nl.classList.toggle('selecting', !!talkSel);
     if (talkSel) nl.querySelectorAll('[data-tid]').forEach(x => x.classList.toggle('sel', talkSel.has(x.dataset.tid)));
     sb.hidden = !talkSel;

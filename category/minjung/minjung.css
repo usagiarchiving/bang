@@ -1220,3 +1220,8 @@ img.emo { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: 
 .mj-pick-bg.re .mj-re-own button { height: 32px; padding: 0 10px; font-size: 12px; }
 .mj-pick-bg.re .mj-pick { font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, sans-serif; -webkit-font-smoothing: antialiased; }
 .mj-pick-bg.re .mj-pick button { color: #3a3235; }
+/* 공감 줄: 자리는 placeRe 가 말풍선 테두리 기준으로 (여기선 기본값만) */
+.sn-rerow { position: relative; z-index: 3; margin: 3px 0 8px; padding: 0; }
+.sn-rerow.you, .sn-rerow.you.pic { margin-left: 0; }
+.sn-rerow.me { margin-right: 0; }
+.sn-row:has(+ .sn-rerow) { margin-bottom: 0; }

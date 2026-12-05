@@ -1028,3 +1028,7 @@ img.emo { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: 
 .st-pick.re .st-re-acts button:hover, .st-pick.re .st-re-acts button:active { background: rgba(0, 0, 0, .06); }
 .st-pick.re .st-re-own input { min-width: 170px; height: 32px; border: 1px solid rgba(0, 0, 0, .1); background: #fff; font-size: 16px; }
 .st-pick.re .st-re-own button { height: 32px; padding: 0 10px; color: #3a3235; background: rgba(0, 0, 0, .06); font-size: 12px; }
+/* 공감 줄: 자리는 placeRe 가 말풍선 테두리 기준으로 */
+.st-rerow { position: relative; z-index: 3; align-self: stretch; margin: 3px 0 4px; }
+.st-rerow.si, .hm-talk.show-pic .st-rerow.si { margin-left: 0; justify-content: flex-start; }
+.st-rerow.mj { margin-right: 0; justify-content: flex-end; }

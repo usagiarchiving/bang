@@ -655,7 +655,7 @@ export function init() {
         const box = document.createElement('div');
         box.id = 'mj-status';
         box.className = 'mj-status';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re3" title="Status"></iframe>';
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re4" title="Status"></iframe>';
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)
@@ -2505,8 +2505,28 @@ export function init() {
         renderWin('diary');
         if (!sion.data) loadSion();
     }
+    // 공감 알약을 말풍선 '진짜 테두리' 바로 밑에: 테마 말풍선은 그림(토끼·케이크 등)까지 칸에 들어 있어서,
+    // 글자 칸 기준으로 위로 끌어올리고 옆도 글자 시작 쪽에 맞춤 (그림 여백은 안 셈)
+    function placeRe(box) {
+      if (!box) return;
+      const rows = [...box.querySelectorAll('.sn-rerow, .st-rerow')];
+      rows.forEach(el => { el.style.marginTop = ''; el.style.marginBottom = ''; el.style.paddingLeft = ''; el.style.paddingRight = ''; });
+      const plan = rows.map(el => {
+        const row = el.previousElementSibling, bub = row && row.querySelector('.st-talk-b, .sn-b, .sn-img');
+        if (!bub) return null;
+        const cs = getComputedStyle(bub), b = bub.getBoundingClientRect(), r = el.getBoundingClientRect();
+        const img = cs.borderImageSource && cs.borderImageSource !== 'none';
+        const pb = parseFloat(cs.paddingBottom) || 0, pl = parseFloat(cs.paddingLeft) || 0, pr = parseFloat(cs.paddingRight) || 0;
+        const bottom = img ? b.bottom - Math.max(0, pb - 10) : b.bottom;   // 테두리 = 글자 밑 10px 쯤
+        const you = el.classList.contains('you') || el.classList.contains('si');
+        const left = img ? b.left + Math.max(0, pl - 12) : b.left, right = img ? b.right - Math.max(0, pr - 12) : b.right;
+        return { el, dy: bottom + 3 - r.top, you, pad: you ? left - r.left : r.right - right };
+      });
+      plan.forEach(p => { if (!p) return; p.el.style.marginTop = p.dy + 'px'; if (p.dy < 0) p.el.style.marginBottom = (-p.dy + 4) + 'px';   /* 끌어올린 만큼 아래는 비워 둠 (다음 말풍선이 그림에 안 겹치게) */ if (p.you) p.el.style.paddingLeft = Math.max(0, p.pad) + 'px'; else p.el.style.paddingRight = Math.max(0, p.pad) + 'px'; });
+    }
     function sionAfterRender(w) {
         const c = w.el.querySelector('.sn-chat');
+        placeRe(c);
         if (c && w.st.stick === false && w.st.chatFromBottom != null) c.scrollTop = c.scrollHeight - c.clientHeight - w.st.chatFromBottom;
         if (c && w.st.stick !== false) {
             c.scrollTop = c.scrollHeight;
