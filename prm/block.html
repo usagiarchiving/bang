@@ -59,6 +59,9 @@
     .prm-track { position: relative; display: flex; gap: 0; margin: 0 -16px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; scroll-margin-top: 76px; }
     .prm-track::-webkit-scrollbar { display: none; }
     .prm-pair { flex: 0 0 100%; padding: 0 16px 20px; scroll-snap-align: start; scroll-snap-stop: always; align-self: flex-start; }
+    /* 지금 안 보는 페어: 높이 0 → 줄 높이 = 보고 있는 페어 높이 (프롬프트 열어도 안 잘림) */
+    .prm-pair.prm-rest { max-height: 0; padding-bottom: 0; overflow: hidden; overflow: clip; visibility: hidden; }
+    .prm-pair.prm-peekp { overflow: hidden; overflow: clip; }
 
     /* 페어 머리줄: ───── FEARLESS */
     .prm-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 10px; letter-spacing: .14em; color: var(--prm-sub); }
@@ -208,8 +211,8 @@
     [data-theme="dark"] .prm-blk { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.08); }
     [data-theme="dark"] .prm-blk.prm-ok { background: rgba(201,168,106,.15); border-color: rgba(212,182,121,.55); }
     [data-theme="dark"] .prm-txt { color: #d5cfc5; }
-    [data-theme="dark"] .prm-all { background: linear-gradient(135deg, #e0c88f, #c9a96a 52%, #b08f55) !important; color: #221c12 !important; box-shadow: inset 0 1px 0 rgba(255,244,214,.45), inset 0 -1px 0 rgba(90,64,24,.25), 0 6px 18px rgba(0,0,0,.28); }
-    [data-theme="dark"] .prm-all .prm-ic-ok { color: #221c12; }
+    [data-theme="dark"] .prm-all { background: linear-gradient(135deg, #7d2128, #621820 55%, #4d1218) !important; color: #f3e6d0 !important; box-shadow: inset 0 1px 0 rgba(255,214,190,.16), inset 0 0 0 1px rgba(212,182,121,.18), 0 6px 18px rgba(0,0,0,.35); }
+    [data-theme="dark"] .prm-all .prm-ic-ok { color: #e6cf9c; }
     [data-theme="dark"] .prm-none, [data-theme="dark"] .prm-blk.prm-empty { background: transparent; border-color: rgba(255,255,255,.16); }
     [data-theme="dark"] .prm-chips { background: rgba(255,255,255,.07); }
     [data-theme="dark"] .prm-cind { background: rgba(255,255,255,.16); box-shadow: none; }
@@ -235,7 +238,7 @@
       [data-theme="dark"] .prm-blk:hover { background: rgba(255,255,255,.1); }
       [data-theme="dark"] .prm-blk.prm-ok:hover { background: rgba(201,168,106,.15); }
       [data-theme="dark"] .prm-more:hover { background: rgba(40,37,34,.78) !important; }
-      [data-theme="dark"] .prm-all:hover { background: linear-gradient(135deg, #e6d09b, #d0b175 52%, #b8975c) !important; }
+      [data-theme="dark"] .prm-all:hover { background: linear-gradient(135deg, #8a262e, #6c1b23 55%, #55141b) !important; }
     }
 
     /* ================================================================
@@ -695,6 +698,7 @@ delicate marigold blossom pinned in hair</p></div>
         var active = 0;
         function stride() { return pairs.length > 1 ? pairs[1].offsetLeft - pairs[0].offsetLeft : track.clientWidth; }
         function go(i) {
+          wake();
           track.scrollTo({ left: pairs[i].offsetLeft - pairs[0].offsetLeft, behavior: reduce ? 'auto' : 'smooth' });
           if (track.getBoundingClientRect().top < 0) track.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
         }
@@ -718,12 +722,50 @@ delicate marigold blossom pinned in hair</p></div>
         /* 높이 = 지금 보이는 페어 높이 (다른 페어 때문에 빈 공간 안 생기게) */
         var fitters = [];
         function fitAll() { fitters.forEach(function (f) { f(); }); }
-        function fit() { track.style.height = pairs[active].offsetHeight + 'px'; }
+        /* 높이는 자바스크립트로 고정하지 않음: 안 보는 페어를 접어 두면 줄이 알아서 보는 페어만큼 커지고 작아짐
+           옆으로 밀기 시작하면 옆 페어를 지금 높이만큼만 펼쳐서 보여 주고, 멈추면 다시 접음 */
+        var swiping = false, settleT = 0;
+        function rest() {
+          swiping = false;
+          pairs.forEach(function (p, i) {
+            p.classList.toggle('prm-rest', i !== active);
+            p.classList.remove('prm-peekp');
+            p.style.maxHeight = '';
+          });
+        }
+        function wake() {
+          var h = pairs[active].offsetHeight;
+          swiping = true;
+          pairs.forEach(function (p, i) {
+            if (i === active) return;
+            p.style.maxHeight = h + 'px';
+            p.classList.add('prm-peekp');
+            p.classList.remove('prm-rest');
+          });
+          settle();
+        }
+        function settle() {
+          clearTimeout(settleT);
+          settleT = setTimeout(function () {
+            if (touching) return settle();
+            var f = track.scrollLeft / (stride() || 1);
+            if (Math.abs(f - Math.round(f)) > .02) return settle(); /* 아직 멈추는 중 */
+            paint(); rest();
+          }, 160);
+        }
+        function fit() { if (!swiping) rest(); }
+        var touching = false;
+        track.addEventListener('touchstart', function () { touching = true; if (!swiping) wake(); }, { passive: true });
+        track.addEventListener('touchend', function () { touching = false; settle(); }, { passive: true });
+        track.addEventListener('touchcancel', function () { touching = false; settle(); }, { passive: true });
+        track.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'touch' && !swiping) wake(); });
         var raf = 0;
-        track.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(function () { raf = 0; paint(); }); }, { passive: true });
+        track.addEventListener('scroll', function () {
+          if (!swiping) wake(); else settle();
+          if (!raf) raf = requestAnimationFrame(function () { raf = 0; paint(); });
+        }, { passive: true });
         if (window.ResizeObserver) {
-          var ro = new ResizeObserver(function () { fit(); paint(); });
-          pairs.forEach(function (p) { ro.observe(p); });
+          var ro = new ResizeObserver(function () { paint(); });
           ro.observe(tabsIn);
         }
         window.addEventListener('resize', function () { fit(); paint(); });
