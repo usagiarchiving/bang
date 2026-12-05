@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>prm 미리보기</title>
+<style>
+  /* 미리보기용 배경 (블록 자체에는 포함되지 않음) */
+  body { margin: 0; min-height: 100vh; background: #f6f2f3; }
+  body::before { content: ""; position: fixed; inset: -40px; z-index: -1; background: url("pair-example.webp") center / cover; filter: blur(28px) saturate(.6); opacity: .28; }
+  main { padding: 24px 18px 80px; }
+</style>
+</head>
+<body>
+<main id="slot"></main>
+<script>
+  /* block.html 을 그대로 불러와 끼워 넣음 */
+  fetch('block.html').then(function (r) { return r.text(); }).then(function (html) {
+    var slot = document.getElementById('slot');
+    slot.innerHTML = html;
+    slot.querySelectorAll('script').forEach(function (old) {
+      var s = document.createElement('script'); s.textContent = old.textContent; old.replaceWith(s);
+    });
+  });
+</script>
+</body>
+</html>

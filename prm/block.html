@@ -1,0 +1,221 @@
+<!-- 프롬프트 페이지 페어 블록 (prm) — 톤 참고: lvb/concept-ref.png
+     페어 1개 = 가로 사진(3:2) 1장 + 캐릭터 세로 사진(2:3) 2장
+     사진은 비율이 달라도 자동으로 3:2 / 2:3 으로 잘려서 맞춰집니다. -->
+<div class="prm-root">
+  <style>
+    @import url("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,400;1,500&display=swap");
+
+    /* ================================================================
+       ① 설정값 — 숫자만 바꾸면 됩니다
+       ================================================================ */
+    .prm-root {
+      --prm-w: 360px;          /* 블록 최대 폭 (모바일) */
+      --prm-gap: 10px;         /* 세로 사진 두 장 사이 간격 */
+      --prm-radius: 8px;       /* 사진 모서리 둥글기 */
+      --prm-pair-gap: 72px;    /* 페어와 페어 사이 간격 */
+      --prm-tx: #3a3a3a;       /* 기본 글자색 */
+      --prm-sub: #8e8e93;      /* 연한 회색 글자 */
+      --prm-line: rgba(0,0,0,.14);
+      --prm-pink: rgb(252,226,236);   /* 태그 칩 분홍 */
+      --prm-amp: rgb(190,140,160);    /* & 색 */
+      /* 움직임 곡선 (바꾸지 않는 걸 추천) */
+      --prm-out: cubic-bezier(.23,1,.32,1);
+      --prm-inout: cubic-bezier(.77,0,.175,1);
+    }
+    @media (min-width: 700px) {
+      .prm-root { --prm-w: 540px; --prm-gap: 14px; }   /* PC */
+    }
+
+    /* ================================================================
+       ② 틀
+       ================================================================ */
+    .prm-root { box-sizing: border-box; width: 100%; max-width: var(--prm-w); margin: 0 auto; padding: 24px 0 32px; font-family: "Pretendard", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; font-size: 12px; line-height: 1.7; color: var(--prm-tx); -webkit-font-smoothing: antialiased; }
+    .prm-root *, .prm-view * { box-sizing: border-box; }
+    .prm-pair + .prm-pair { margin-top: var(--prm-pair-gap); }
+    .prm-root figure { margin: 0; }
+
+    /* 페어 머리: 01 ───── FEARLESS */
+    .prm-head { display: flex; align-items: center; gap: 10px; font-size: 10px; letter-spacing: .14em; color: var(--prm-sub); }
+    .prm-rule { flex: 1; height: 1px; background: var(--prm-line); transform-origin: left center; }
+    .prm-tag { padding: 0 6px; border-radius: 3px; background: var(--prm-pink); color: var(--prm-tx); letter-spacing: .08em; }
+
+    /* 이름: Bang & Yui */
+    .prm-names { margin: 14px 0 0; font: italic 500 34px/1.05 "Cormorant Garamond", "Times New Roman", serif; letter-spacing: -.01em; color: var(--prm-tx); }
+    .prm-names i { margin: 0 .18em; font-weight: 400; color: var(--prm-amp); }
+    .prm-ko { margin: 4px 0 16px; font-size: 11px; color: var(--prm-sub); letter-spacing: .04em; }
+    @media (min-width: 700px) { .prm-names { font-size: 42px; } }
+
+    /* ================================================================
+       ③ 사진 — 비율 고정 (가로 3:2 / 세로 2:3)
+          사진 속 보이는 위치는 <img style="--pos: 50% 20%"> 로 조절
+          (가로% 세로%, 기본 50% 50% = 정가운데)
+       ================================================================ */
+    .prm-ph { position: relative; overflow: hidden; border-radius: var(--prm-radius); background: rgba(255,255,255,.5); box-shadow: 0 10px 30px rgba(40,40,60,.10); cursor: zoom-in; -webkit-tap-highlight-color: transparent; transition: transform 160ms var(--prm-out); }
+    .prm-ph:active { transform: scale(.985); }
+    .prm-ph img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: var(--pos, 50% 50%); }
+    .prm-wide { aspect-ratio: 3 / 2; }
+    .prm-tall { aspect-ratio: 2 / 3; }
+    .prm-duo { display: grid; grid-template-columns: 1fr 1fr; gap: var(--prm-gap); margin-top: var(--prm-gap); }
+
+    /* 캐릭터 이름 */
+    .prm-cap { display: flex; align-items: baseline; gap: 6px; margin-top: 8px; }
+    .prm-cap b { font-size: 12px; font-weight: 600; }
+    .prm-cap span { font: italic 400 14px/1 "Cormorant Garamond", "Times New Roman", serif; color: var(--prm-sub); }
+
+    /* ================================================================
+       ④ 등장 애니메이션 — 화면에 들어올 때 한 번
+          (스크립트가 안 돌면 처음부터 다 보임)
+       ================================================================ */
+    .prm-js .prm-rule { transform: scaleX(0); }
+    .prm-js .prm-num, .prm-js .prm-tag { opacity: 0; }
+    .prm-js .prm-names, .prm-js .prm-ko, .prm-js .prm-cap { opacity: 0; transform: translateY(8px); filter: blur(6px); }
+    .prm-js .prm-ph { clip-path: inset(100% 0 0 0 round var(--prm-radius)); }
+    .prm-js .prm-ph img { transform: scale(1.14); }
+
+    .prm-on .prm-rule { transform: scaleX(1); transition: transform 1000ms var(--prm-inout); }
+    .prm-on .prm-num, .prm-on .prm-tag { opacity: 1; transition: opacity 600ms ease 200ms; }
+    .prm-on .prm-names, .prm-on .prm-ko, .prm-on .prm-cap { opacity: 1; transform: none; filter: blur(0); transition: opacity 700ms var(--prm-out), transform 700ms var(--prm-out), filter 700ms var(--prm-out); }
+    .prm-on .prm-ph { clip-path: inset(0 0 0 0 round var(--prm-radius)); transition: clip-path 1100ms var(--prm-inout), transform 160ms var(--prm-out); }
+    .prm-on .prm-ph img { transform: scale(1); transition: transform 1500ms var(--prm-out); }
+
+    /* 순서대로 (간격은 일부러 고르지 않게) */
+    .prm-on .prm-names              { transition-delay: 80ms; }
+    .prm-on .prm-ko                 { transition-delay: 160ms; }
+    .prm-on .prm-wide               { transition-delay: 180ms, 0ms; }
+    .prm-on .prm-wide img           { transition-delay: 180ms; }
+    .prm-on .prm-c1 .prm-ph         { transition-delay: 420ms, 0ms; }
+    .prm-on .prm-c1 .prm-ph img     { transition-delay: 420ms; }
+    .prm-on .prm-c2 .prm-ph         { transition-delay: 510ms, 0ms; }
+    .prm-on .prm-c2 .prm-ph img     { transition-delay: 510ms; }
+    .prm-on .prm-c1 .prm-cap        { transition-delay: 780ms; }
+    .prm-on .prm-c2 .prm-cap        { transition-delay: 850ms; }
+    /* 등장 끝난 뒤 hover 반응이 늦지 않게 */
+    .prm-done .prm-ph, .prm-done .prm-ph img { transition-delay: 0ms !important; }
+
+    /* 마우스 올리면 사진이 아주 살짝 가까워짐 (PC만, 등장 끝난 뒤) */
+    @media (hover: hover) and (pointer: fine) {
+      .prm-done .prm-ph img, .prm-root:not(.prm-js) .prm-ph img { transition: transform 900ms var(--prm-out); }
+      .prm-done .prm-ph:hover img, .prm-root:not(.prm-js) .prm-ph:hover img { transform: scale(1.03); }
+    }
+
+    /* ================================================================
+       ⑤ 사진 크게 보기 (누르면 열림 · 아무 데나 누르거나 Esc로 닫힘)
+       ================================================================ */
+    .prm-view { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; background: rgba(250,247,248,.72); -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3); opacity: 0; visibility: hidden; cursor: zoom-out; transition: opacity 200ms var(--prm-out, ease), visibility 0s linear 200ms; font-family: "Pretendard", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+    .prm-view img { display: block; max-width: min(92vw, 900px); max-height: 82vh; border-radius: 10px; box-shadow: 0 24px 60px rgba(40,40,60,.22); transform: scale(.96); transition: transform 200ms cubic-bezier(.23,1,.32,1); }
+    .prm-view p { margin: 0; font: italic 400 18px/1 "Cormorant Garamond", "Times New Roman", serif; color: #6b6b70; opacity: 0; transition: opacity 200ms ease; }
+    .prm-view.prm-open { opacity: 1; visibility: visible; transition: opacity 320ms cubic-bezier(.23,1,.32,1), visibility 0s; }
+    .prm-view.prm-open img { transform: scale(1); transition-duration: 380ms; }
+    .prm-view.prm-open p { opacity: 1; transition: opacity 400ms ease 120ms; }
+
+    /* 움직임 줄이기 설정한 기기: 이동·확대 없이 흐릿하게만 */
+    @media (prefers-reduced-motion: reduce) {
+      .prm-js .prm-rule { transform: none; }
+      .prm-js .prm-names, .prm-js .prm-ko, .prm-js .prm-cap { transform: none; filter: none; }
+      .prm-js .prm-ph { clip-path: none; opacity: 0; }
+      .prm-js .prm-ph img { transform: none; }
+      .prm-on .prm-ph { opacity: 1; transition: opacity 500ms ease; }
+      .prm-ph img, .prm-view img { transition: none !important; transform: none !important; }
+    }
+  </style>
+
+  <!-- ================================================================
+       페어 1 — 뱅 & 유이
+       사진 바꾸기: src="…" 주소만 교체 (가로 사진 / 뱅 / 유이 순서)
+       ================================================================ -->
+  <section class="prm-pair">
+    <div class="prm-head"><span class="prm-num">01</span><span class="prm-rule"></span><span class="prm-tag">FEARLESS</span></div>
+    <h2 class="prm-names">Bang<i>&amp;</i>Yui</h2>
+    <div class="prm-ko">뱅 · 유이</div>
+
+    <figure class="prm-ph prm-wide"><img src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/pair-example.webp" alt="뱅 & 유이" style="--pos: 50% 30%"></figure>
+
+    <div class="prm-duo">
+      <figure class="prm-c1">
+        <div class="prm-ph prm-tall"><img src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/m-example.webp" alt="뱅" style="--pos: 50% 20%"></div>
+        <figcaption class="prm-cap"><b>뱅</b><span>Bang</span></figcaption>
+      </figure>
+      <figure class="prm-c2">
+        <div class="prm-ph prm-tall"><img src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/f-example.webp" alt="유이" style="--pos: 50% 20%"></div>
+        <figcaption class="prm-cap"><b>유이</b><span>Yui</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ================================================================
+       페어 2 — 하비에르 & 이네스 (지금은 예시 사진)
+       ================================================================ -->
+  <section class="prm-pair">
+    <div class="prm-head"><span class="prm-num">02</span><span class="prm-rule"></span><span class="prm-tag">FULCRUM</span></div>
+    <h2 class="prm-names">Javier<i>&amp;</i>Inès</h2>
+    <div class="prm-ko">하비에르 · 이네스</div>
+
+    <figure class="prm-ph prm-wide"><img src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/pair-example.webp" alt="하비에르 & 이네스" style="--pos: 50% 30%"></figure>
+
+    <div class="prm-duo">
+      <figure class="prm-c1">
+        <div class="prm-ph prm-tall"><img src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/m-example.webp" alt="하비에르" style="--pos: 50% 20%"></div>
+        <figcaption class="prm-cap"><b>하비에르</b><span>Javier</span></figcaption>
+      </figure>
+      <figure class="prm-c2">
+        <div class="prm-ph prm-tall"><img src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/f-example.webp" alt="이네스" style="--pos: 50% 20%"></div>
+        <figcaption class="prm-cap"><b>이네스</b><span>Inès</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <script>
+    (function () {
+      document.querySelectorAll('.prm-root').forEach(function (root) {
+        if (root.getAttribute('data-ready')) return;
+        root.setAttribute('data-ready', '1');
+        var pairs = root.querySelectorAll('.prm-pair');
+
+        /* ── 등장: 페어가 화면에 들어오면 한 번 재생 ── */
+        function show(p) {
+          if (p.classList.contains('prm-on')) return;
+          p.classList.add('prm-on');
+          setTimeout(function () { p.classList.add('prm-done'); }, 2000);
+        }
+        if ('IntersectionObserver' in window) {
+          root.classList.add('prm-js');
+          var io = new IntersectionObserver(function (es) {
+            es.forEach(function (e) { if (e.isIntersecting) { show(e.target); io.unobserve(e.target); } });
+          }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
+          pairs.forEach(function (p) { io.observe(p); });
+        }
+
+        /* ── 사진 크게 보기 (body에 붙여서 어떤 틀 안에서도 화면 전체로 뜸) ── */
+        var view = document.createElement('div');
+        view.className = 'prm-view';
+        view.setAttribute('role', 'dialog');
+        view.setAttribute('aria-modal', 'true');
+        view.innerHTML = '<img alt=""><p></p>';
+        document.body.appendChild(view);
+        var vImg = view.querySelector('img'), vCap = view.querySelector('p'), lastOverflow = '';
+
+        function open(img) {
+          vImg.src = img.currentSrc || img.src;
+          vImg.alt = img.alt;
+          vCap.textContent = img.alt;
+          lastOverflow = document.documentElement.style.overflow;
+          document.documentElement.style.overflow = 'hidden';
+          view.classList.add('prm-open');
+        }
+        function close() {
+          if (!view.classList.contains('prm-open')) return;
+          view.classList.remove('prm-open');
+          document.documentElement.style.overflow = lastOverflow;
+        }
+        root.querySelectorAll('.prm-ph').forEach(function (ph) {
+          ph.setAttribute('tabindex', '0');
+          ph.setAttribute('role', 'button');
+          ph.addEventListener('click', function () { open(ph.querySelector('img')); });
+          ph.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(ph.querySelector('img')); } });
+        });
+        view.addEventListener('click', close);
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+      });
+    })();
+  </script>
+</div>
