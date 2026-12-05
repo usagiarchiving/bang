@@ -69,6 +69,8 @@
        ================================================================ */
     .prm-ph { position: relative; display: block; width: 100%; overflow: hidden; border-radius: var(--prm-radius); background: rgba(255,255,255,.5); box-shadow: 0 10px 28px rgba(40,40,60,.10); -webkit-tap-highlight-color: transparent; transition: transform 160ms var(--prm-out); }
     .prm-wide { aspect-ratio: 3 / 2; cursor: zoom-in; }
+    /* 아이폰 사파리: 확대·움직이는 사진이 둥근 모서리 밖으로 삐져나와 모서리가 번쩍이는 것 막기 */
+    .prm-ph { -webkit-mask-image: -webkit-radial-gradient(white, black); isolation: isolate; }
     .prm-tall { aspect-ratio: 2 / 3; }
     .prm-ph:active { transform: scale(.985); }
     .prm-ph img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: var(--pos, 50% 50%); --k: 1; transform: scale(calc(var(--flip, 1) * var(--zoom, 1) * var(--k)), calc(var(--zoom, 1) * var(--k))); transform-origin: var(--pos, 50% 50%); -webkit-user-drag: none; }
@@ -419,7 +421,7 @@
           <img data-slot="p2-c1-g4" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@42851cf/prm/javier-4.webp" alt="하비에르 4">
           <img data-slot="p2-c1-g5" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@42851cf/prm/javier-5.webp" alt="하비에르 5">
         </div>
-        <button type="button" class="prm-ph prm-tall prm-who"><img data-slot="p2-c1" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@d7c4794/prm/javier-p.webp" alt="하비에르" style="--pos: 34% 0%; --zoom: 1.25"></button>
+        <button type="button" class="prm-ph prm-tall prm-who"><img data-slot="p2-c1" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@42851cf/prm/javier-1.webp" alt="하비에르" style="--pos: 46% 0%"></button>
         <div class="prm-side">
           <div class="prm-nm"><div><em>Javier</em><b>하비에르</b></div><button type="button" class="prm-zoom" aria-label="하비에르 그림 보기"></button></div>
           <p class="prm-peek">아무렇게나 흐트러진 검은 머리.
