@@ -415,7 +415,31 @@ export function init() {
     function pruneMem(chat) {      // 지운 메시지를 가리키는 기억은 버림
         const ids = new Set(chat.messages.map(m => m.id));
         chat.stm = (chat.stm || []).filter(e => ids.has(e.to));
-        chat.ltm = (chat.ltm || []).filter(e => ids.has(e.to));
+    }
+    // 장기 기억 = 날짜별로 이어 쓰는 글 하나. lt.to = 어디까지 정리했는지
+    function ltOf(chat) {
+        if (!chat.lt) {   // 예전(목록) 형식이면 합치기
+            const old = chat.ltm || [];
+            chat.lt = { text: old.reduce((a, e) => mergeDated(a, e.text), ''), to: old.length ? old[old.length - 1].to : '', at: '' };
+            delete chat.ltm;
+        }
+        return chat.lt;
+    }
+    function ltCut(msgs, chat) { const to = ltOf(chat).to; if (!to) return -1; for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i].id === to) return i; return -1; }
+    function clampLt(chat, keepIdx) {   // 되돌리기 · 삭제로 정리한 지점이 사라지면 남는 지점으로
+        const lt = ltOf(chat), i = ltCut(chat.messages, chat);
+        if (lt.to && i > keepIdx) lt.to = keepIdx >= 0 ? chat.messages[keepIdx].id : '';
+    }
+    // 새 정리를 날짜별 글에 붙임: 같은 날짜면 그 날짜 아래로 이어서, 새 날짜면 [MM/DD]부터
+    function mergeDated(a, b) {
+        a = String(a || '').trim(); b = String(b || '').trim();
+        if (!a) return b; if (!b) return a;
+        const H = /^\[(\d{1,2})\/(\d{1,2})\]\s*$/;
+        const key = l => { const m = l.trim().match(H); return m ? (+m[1]) + '/' + (+m[2]) : ''; };
+        const aLines = a.split('\n'), bLines = b.split('\n');
+        let lastA = ''; aLines.forEach(l => { lastA = key(l) || lastA; });
+        if (lastA && key(bLines[0]) === lastA) bLines.shift();
+        return (a + '\n' + bLines.join('\n')).replace(/\n{2,}/g, '\n').trim();
     }
     // AI에게 원문으로 보낼 메시지: 단기 기억이 안 덮은 것 전부 (최소 '최근 대화 기억' 턴)
     function rawWindow(msgs, chat) {
@@ -495,7 +519,7 @@ ${logText(list)}`;
         let made = 0, err = '';
         try {
             for (let k = 0; k < 6; k++) {
-                chat.stm = chat.stm || []; chat.ltm = chat.ltm || [];
+                chat.stm = chat.stm || []; const lt = ltOf(chat);
                 const msgs = chat.messages, every = Math.max(1, S.mem.every | 0), recent = Math.max(1, S.mem.recent | 0);
                 const sCut = cutOf(msgs, chat.stm), sEnds = endsAfter(msgs, sCut);
                 if (sEnds.length >= recent + every || (force && k === 0 && sEnds.length > recent)) {
@@ -505,12 +529,12 @@ ${logText(list)}`;
                     chat.stm.push({ id: uid('s'), to: msgs[to].id, turns: n, text, at: stamp() });
                     made++; touch(chat); continue;
                 }
-                const lCut = cutOf(msgs, chat.ltm), sNow = cutOf(msgs, chat.stm);
+                const lCut = ltCut(msgs, chat), sNow = cutOf(msgs, chat.stm);
                 const lEnds = endsAfter(msgs, lCut).filter(i => i <= sNow);
                 if (lEnds.length >= LONG_EVERY) {
                     const to = lEnds[LONG_EVERY - 1];
                     const text = await memAsk(ltmPrompt(msgs.slice(lCut + 1, to + 1)));
-                    chat.ltm.push({ id: uid('l'), to: msgs[to].id, turns: LONG_EVERY, text, at: stamp() });
+                    lt.text = mergeDated(lt.text, text); lt.to = msgs[to].id; lt.at = stamp();
                     made++; touch(chat); continue;
                 }
                 break;
@@ -532,8 +556,8 @@ ${logText(list)}`;
         if (per) p.push('[{{user}} 정보]\n'.replace('{{user}}', S.persona.name || 'User') + macro(per));
         if (chat && chat.summary && chat.summary.trim()) p.push('[지금까지의 이야기 요약]\n' + macro(chat.summary).trim());
         if (chat && S.mem.on) {
-            const lt = (chat.ltm || []).map(e => e.text.trim()).filter(Boolean);
-            if (lt.length) p.push('[장기 기억]\n' + lt.join('\n'));
+            const lt = ltOf(chat).text.trim();
+            if (lt) p.push('[장기 기억]\n' + lt);
             const st = (chat.stm || []).slice(-Math.max(1, S.mem.active | 0)).map(e => e.text.trim()).filter(Boolean);
             if (st.length) p.push('[단기 기억 — 최근 사건]\n' + st.join('\n'));
         }
@@ -567,7 +591,7 @@ ${logText(list)}`;
         if (m.think !== '' && m.think != null) cfg.thinkingConfig = { thinkingBudget: m.think | 0 };
         const b = { contents, generationConfig: Object.assign(cfg, over || {}) };
         if (system) b.systemInstruction = { parts: [{ text: system }] };
-        if (m.safety) b.safetySettings = ['HARM_CATEGORY_HARASSMENT', 'HARM_CATEGORY_HATE_SPEECH', 'HARM_CATEGORY_SEXUALLY_EXPLICIT', 'HARM_CATEGORY_DANGEROUS_CONTENT']
+        if (m.safety) b.safetySettings = ['HARM_CATEGORY_HARASSMENT', 'HARM_CATEGORY_HATE_SPEECH', 'HARM_CATEGORY_SEXUALLY_EXPLICIT', 'HARM_CATEGORY_DANGEROUS_CONTENT', 'HARM_CATEGORY_CIVIC_INTEGRITY']
             .map(category => ({ category, threshold: 'BLOCK_NONE' }));
         return b;
     }
@@ -763,10 +787,10 @@ ${logText(list)}`;
             case 'bm': m.bm = !m.bm; sel = ''; touch(chat); toast(m.bm ? '북마크했어요' : '북마크를 뺐어요'); return render();
             case 'rewind':
                 if (!(await ask('이 메시지 뒤의 대화 ' + (chat.messages.length - i - 1) + '개를 지울까요?', '지우기', { danger: true }))) return;
-                chat.messages = chat.messages.slice(0, i + 1); pruneMem(chat); sel = ''; touch(chat); return render();
+                clampLt(chat, i); chat.messages = chat.messages.slice(0, i + 1); pruneMem(chat); sel = ''; touch(chat); return render();
             case 'del':
                 if (!(await ask('이 메시지를 지울까요?', '삭제', { danger: true }))) return;
-                chat.messages.splice(i, 1); pruneMem(chat); sel = ''; touch(chat); return render();
+                if (ltOf(chat).to === m.id) clampLt(chat, i - 1); chat.messages.splice(i, 1); pruneMem(chat); sel = ''; touch(chat); return render();
         }
     });
 
@@ -864,7 +888,7 @@ ${logText(list)}`;
                     <div class="jv-meminfo" hidden>
                         <p>답이 끝날 때마다 확인해요. 요약 안 된 원문이 <b>최근 대화 기억 + 생성 주기</b>만큼 쌓이면, 가장 오래된 <b>생성 주기</b>만큼을 영어 단기 기억으로 요약해요.</p>
                         <p>그래서 AI는 매번 <b>최근 원문 ${m.recent}~${m.recent + m.every - 1}턴</b> + <b>단기 기억 최근 ${m.active}개</b> + <b>장기 기억 전부</b>를 같이 봐요. 빠지는 턴은 없어요.</p>
-                        <p>장기 기억은 단기 기억으로 넘어간 대화가 ${LONG_EVERY}턴 쌓일 때마다 한국어 화살표 형식으로 정리해요. (${esc(n.a)}=${esc(n.u)}, ${esc(n.b)}=${esc(n.c)})</p>
+                        <p>장기 기억은 단기 기억으로 넘어간 대화가 ${LONG_EVERY}턴 쌓일 때마다 한국어 화살표 형식으로 정리해서, 날짜별로 한 글에 쭉 이어 붙여요. (${esc(n.a)}=${esc(n.u)}, ${esc(n.b)}=${esc(n.c)})</p>
                         <p>기억은 채팅방마다 따로, 대화와 같이 저장돼요. 아래에서 직접 고칠 수 있어요.</p>
                     </div>
                     <div class="jv-rowbox"><span class="lbl" style="color:var(--jv-ink)">자동 기억</span><button type="button" class="jv-switch" role="switch" aria-checked="${!!m.on}" data-memon aria-label="자동 기억"></button></div>
@@ -888,10 +912,9 @@ ${logText(list)}`;
                 const c = curChat(); if (!c) return;
                 if (f.summary) c.summary = f.summary.value;
                 const gone = new Set((f.dataset.gone || '').split(',').filter(Boolean));
-                ['stm', 'ltm'].forEach(k => {
-                    c[k] = (c[k] || []).filter(e => !gone.has(e.id));
-                    c[k].forEach(e => { const t = f.querySelector(`[data-memtext="${e.id}"]`); if (t) e.text = t.value.trim(); });
-                });
+                c.stm = (c.stm || []).filter(e => !gone.has(e.id));
+                c.stm.forEach(e => { const t = f.querySelector(`[data-memtext="${e.id}"]`); if (t) e.text = t.value.trim(); });
+                const lt = f.querySelector('[data-memtext="__lt"]'); if (lt) ltOf(c).text = lt.value.trim();
                 return c;
             }
         },
@@ -960,19 +983,22 @@ ${logText(list)}`;
         }
     };
     function memListHtml(c) {
-        const msgs = c.messages, st = c.stm || [], lt = c.ltm || [], act = Math.max(1, S.mem.active | 0);
+        const msgs = c.messages, st = c.stm || [], lt = ltOf(c), act = Math.max(1, S.mem.active | 0);
         const raw = rawWindow(msgs, c).filter(isTurnEnd).length;
         const pending = endsAfter(msgs, cutOf(msgs, st)).length;
+        const ltTurns = endsAfter(msgs, -1).filter(i => i <= ltCut(msgs, c)).length;
         const item = (e, i, list, kind) => {
             const on = kind === 'stm' && i >= list.length - act;
             return `<div class="jv-mem${on ? ' on' : ''}" data-memid="${e.id}">
                 <div class="jv-mem-h"><span>${kind === 'stm' ? (on ? '참고 중' : '쉬는 중') + ' · ' : ''}${e.turns || '?'}턴 · ${when(e.at)}</span><button type="button" class="x" data-memdel="${e.id}" aria-label="이 기억 지우기">${I.x}</button></div>
                 <textarea class="jv-ta" data-memtext="${e.id}" spellcheck="false">${esc(e.text)}</textarea></div>`;
         };
-        return `<div class="jv-memstat">원문 ${raw}턴 · 단기 ${st.length}개 · 장기 ${lt.length}개${S.mem.on ? '' : ' · 자동 기억 꺼짐'}</div>
+        return `<div class="jv-memstat">원문 ${raw}턴 · 단기 ${st.length}개 · 장기 ${ltTurns}턴${S.mem.on ? '' : ' · 자동 기억 꺼짐'}</div>
             <div class="jv-field"><button type="button" class="jv-btn block" data-memnow ${pending > (S.mem.recent | 0) ? '' : 'disabled'}>${I.spark}지금 단기 기억 만들기</button>
             <p class="jv-help">최근 ${S.mem.recent}턴은 남기고, 그 앞의 요약 안 된 대화를 바로 요약해요.</p></div>
-            <div class="jv-sec"><h3 class="jv-sec-t">장기 기억 <small>${lt.length}개 · 전부 보냄</small></h3>${lt.length ? lt.map((e, i) => item(e, i, lt, 'ltm')).join('') : '<p class="jv-help">아직 없어요. 단기 기억으로 넘어간 대화가 ' + LONG_EVERY + '턴 쌓이면 만들어져요.</p>'}</div>
+            <div class="jv-sec"><h3 class="jv-sec-t">장기 기억 <small>${ltTurns}턴 정리됨 · 전부 보냄</small></h3>
+                <textarea class="jv-ta tall" data-memtext="__lt" spellcheck="false" placeholder="단기 기억으로 넘어간 대화가 ${LONG_EVERY}턴 쌓이면 날짜별로 여기에 이어서 정리돼요. 직접 적거나 붙여 넣어도 돼요.">${esc(lt.text)}</textarea>
+                <p class="jv-help">날짜별로 쭉 이어지는 글 하나예요. 고친 뒤 저장을 눌러 주세요.</p></div>
             <div class="jv-sec"><h3 class="jv-sec-t">단기 기억 <small>최근 ${act}개 보냄</small></h3>${st.length ? st.map((e, i) => item(e, i, st, 'stm')).reverse().join('') : '<p class="jv-help">아직 없어요.</p>'}</div>`;
     }
     function refreshMemList(sub) {
