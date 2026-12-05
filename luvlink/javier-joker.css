@@ -153,17 +153,8 @@ body {
   font: 400 8.5px/17px var(--jk-mono); letter-spacing: .18em; color: var(--jk-tape);
 }
 
-/* ♪ 브금 — 곡이 재생 중일 때만 ODDS 꼬리표 아래에 곡 이름이 뜨고 WILD CARD 도장이 숨 쉬듯 빛남
+/* ♪ 브금 — 곡이 재생 중일 때만 맨 아래 FULCRUM 위에 곡 이름 한 줄 + WILD CARD 도장이 숨 쉬듯 빛남
    (곡은 러브링크 편집에서 넣어요. 멈추면 사라져요) */
-body.ll-playing #profile .pav::after {
-  content: "▶ NOW PLAYING\A" var(--ll-track);
-  position: absolute; left: -1px; top: calc(100% + 5px);
-  display: block; max-width: 190px; padding: 4px 7px 5px;
-  white-space: pre; overflow: hidden; text-overflow: ellipsis;
-  background: rgba(6,6,8,.72); border-left: 2px solid var(--jk-tape);
-  font: 400 8.5px/12px var(--jk-mono); letter-spacing: .12em; color: #d9d6cc;
-  animation: jk-in 260ms cubic-bezier(.23,1,.32,1);
-}
 body.ll-playing #page #profile .phandle { animation: jk-glow 2.4s ease-in-out infinite; }
 @keyframes jk-in { from { opacity: 0; translate: 0 -4px; } }
 @keyframes jk-glow {
@@ -171,7 +162,7 @@ body.ll-playing #page #profile .phandle { animation: jk-glow 2.4s ease-in-out in
   50%      { box-shadow: 0 0 20px rgba(205,176,78,.8), inset 0 0 10px rgba(205,176,78,.4); }
 }
 @media (prefers-reduced-motion: reduce) {
-  body.ll-playing #page #profile .phandle, body.ll-playing #profile .pav::after { animation: none; }
+  body.ll-playing #page #profile .phandle, body.ll-playing #foot::after { animation: none; }
 }
 
 /* WILD CARD 도장 (@아이디 자리) */
@@ -255,13 +246,13 @@ body.ll-playing #page #profile .phandle { animation: jk-glow 2.4s ease-in-out in
 /* ③ 링크 카드 */
 #page .carousel { position: relative; gap: 14px; padding-top: 22px; min-width: 0; }
 #page .carousel::before {
-  content: "SELECTED LOG"; position: absolute; top: 0; left: 0; right: 0; pointer-events: none;
+  content: "PICK A CARD"; position: absolute; top: 0; left: 0; right: 0; pointer-events: none;
   font: 500 9px/1 var(--jk-num); letter-spacing: .2em; color: var(--jk-edge);
   background: linear-gradient(rgba(139,128,93,.5), rgba(139,128,93,.5)) right center / calc(100% - 96px) 1px no-repeat;
 }
 #stage:not(.vertical):not(.pagerdev) {
   --card-w: 204px; --card-h: 315px;  /* 카드 크기 */
-  --jk-gap: 16px;                    /* 카드 사이 */
+  --jk-step: calc(var(--card-w) * .84);  /* 카드 간격: 작을수록 많이 겹침 (1 = 안 겹침) */
   --jk-a: 0;
   --jk-deal: cubic-bezier(.32,.72,0,1);   /* 넘김 곡선: 빨리 출발해서 부드럽게 멈춤 */
   --jk-t: 440ms;                          /* 넘김 시간 */
@@ -280,7 +271,7 @@ body.ll-playing #page #profile .phandle { animation: jk-glow 2.4s ease-in-out in
   display: flex; flex-direction: column; padding: 10px 10px 12px !important;
   color: var(--jk-ink) !important; text-decoration: none;
   background: var(--jk-grad) !important;
-  transform: translateX(calc(var(--jk-d) * (var(--card-w) + var(--jk-gap)))) !important;
+  transform: translateX(calc(var(--jk-d) * var(--jk-step))) !important;
   /* 옆 카드: 살짝 작고, 손에 쥔 패처럼 바깥쪽으로 기울고, 조금 내려가 있음 */
   scale: .9;
   rotate: calc(var(--jk-side) * 3deg);
@@ -292,7 +283,8 @@ body.ll-playing #page #profile .phandle { animation: jk-glow 2.4s ease-in-out in
     scale var(--jk-t) var(--jk-deal),
     rotate var(--jk-t) var(--jk-deal),
     translate var(--jk-t) var(--jk-deal) !important;
-  pointer-events: auto !important; z-index: 1;
+  pointer-events: auto !important;
+  z-index: calc(3 - min(2, max(var(--jk-d), -1 * var(--jk-d))));   /* 가운데가 맨 위, 멀수록 아래 */
 }
 #stage .card::before { background: var(--jk-glass-on); }
 /* 어둡게 하는 막 */
@@ -303,7 +295,7 @@ body.ll-playing #page #profile .phandle { animation: jk-glow 2.4s ease-in-out in
   transition: opacity 320ms ease;
 }
 /* 가운데(선택) 카드 — 똑바로 서고 막이 걷힘 */
-#stage .card.is-active { scale: 1; rotate: 0deg; translate: 0 0; z-index: 2; }
+#stage .card.is-active { scale: 1; rotate: 0deg; translate: 0 0; z-index: 3; }
 #stage .card.is-active::after { opacity: 0; }
 /* 누르는 느낌 */
 #stage .card.is-active:active { scale: .98; transition-duration: 160ms !important; }
@@ -420,6 +412,17 @@ body.ll-playing #page #profile .phandle { animation: jk-glow 2.4s ease-in-out in
 /* ⑥ 맨 아래 — FULCRUM 줄
    러브링크 바닥글 칸에 기대지 않고 페이지(#page) 맨 끝에 붙입니다. */
 #sns a { color: var(--jk-gold) !important; }
+#foot { display: block !important; text-align: center; }
+/* 브금 곡 이름 (재생 중일 때만) */
+body.ll-playing #foot::after {
+  content: "▶  " var(--ll-track);
+  display: block; margin: 16px auto 0; max-width: 100%;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font: 400 10px/14px var(--jk-mono); letter-spacing: .14em; text-align: center;
+  color: var(--jk-tape); -webkit-text-fill-color: var(--jk-tape);
+  text-shadow: 0 0 8px rgba(205,176,78,.4);
+  animation: jk-in 260ms cubic-bezier(.23,1,.32,1);
+}
 #foot, #foot * { color: #4a4a52 !important; font-family: var(--jk-mono) !important; font-size: 9.5px !important; letter-spacing: .12em !important; }
 #page { position: relative !important; padding-bottom: 26px !important; }
 /* 화면 끝까지 줄무늬 + FULCRUM */
