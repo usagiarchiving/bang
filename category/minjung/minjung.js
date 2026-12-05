@@ -570,7 +570,9 @@ export function init() {
         // 시온 프사·이름 (메시지·전화와 같은 것) · 대화에서도 바꿀 수 있게
         sionProfile: {
             get: () => ({ photo: sion.cfg && sion.cfg.call_photo || '', emoji: (sion.cfg && sion.cfg.call_emoji) || '🐱', name: contact() }),
-            open: p => pageOpenImg(p).catch(() => imgSrc(p)),
+            // Status(iframe)에는 data: 주소로 넘김 — 이 창에서 만든 blob: 주소는 아이폰 사파리 iframe 에서 깨질 때가 있음 (프사 ? 표시)
+            open: p => (/^https?:/.test(p) ? Promise.resolve(p) : pageOpenImg(p).then(u => fetch(u)).then(r => r.blob()).then(b => new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(b); })))
+                .catch(e => { console.warn('sion photo', p, e); return ''; }),
             setPhoto: f => callCfgSave('call_photo', f)
         },
         // 글꼴 파일 올리기 (저장은 테마와 같이)
@@ -653,7 +655,7 @@ export function init() {
         const box = document.createElement('div');
         box.id = 'mj-status';
         box.className = 'mj-status';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re2" title="Status"></iframe>';
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re3" title="Status"></iframe>';
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)
@@ -1009,7 +1011,9 @@ export function init() {
         pickEl = document.createElement('div');
         pickEl.className = 'mj-pick-bg';
         pickEl.dataset.for = title || '';
-        if (anchor.closest('.mj-win-food, .mj-win-state, .mj-win-sion, .mj-win-bang')) pickEl.classList.add('dark');   // 블랙·핑크 창에서는 어둡게
+        const isRe = items.some(it => it.react != null);   // 말풍선 공감 메뉴: 카톡처럼 작고 하얗게
+        if (isRe) pickEl.classList.add('re');
+        else if (anchor.closest('.mj-win-food, .mj-win-state, .mj-win-sion, .mj-win-bang')) pickEl.classList.add('dark');   // 블랙·핑크 창에서는 어둡게
         pickEl.innerHTML = `<div class="mj-pick">${title ? `<div class="mj-pick-title">${title}</div>` : ''}${items.map((it, i) => it.react != null
             ? `<div class="mj-react" data-i="${i}">${REACTS.concat(it.react && !REACTS.includes(it.react) ? [it.react] : []).map(e => `<button type="button" data-e="${esc(e)}" aria-pressed="${e === it.react}" aria-label="${esc(e)}">${emoImg(e)}</button>`).join('')}<button type="button" class="mj-re-plus" data-eplus aria-label="내 이모티콘으로"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
                <form class="mj-re-own" data-i="${i}" hidden><input type="text" enterkeyhint="done" autocomplete="off" aria-label="이모티콘" placeholder="🙂 키보드에서 이모티콘 골라요"><button type="submit">달기</button></form>`
@@ -1020,6 +1024,10 @@ export function init() {
         let left, top;
         if (anchor.closest('.mj-icons')) { left = a.left - r.left - bw - 8; top = a.top - r.top; }                       // PC: 아이콘 왼쪽
         else if (anchor.closest('.mj-nav')) { left = a.left - r.left + a.width / 2 - bw / 2; top = a.top - r.top - bh - 6; }   // 모바일: 아이콘 바로 위
+        else if (isRe) {   // 말풍선을 가리지 않게: 위에 자리 있으면 위, 없으면 아래
+            left = anchor.closest('.sn-row.you') ? a.left : a.right - bw;
+            top = a.top - bh - 6 > 6 ? a.top - bh - 6 : a.bottom + 6;
+        }
         else { left = a.right - r.left - bw; top = a.bottom - r.top + 4; }                                                // 창 안 + 버튼: 아래
         left = Math.max(6, Math.min(left, r.width - bw - 6));
         top = Math.max(6, Math.min(top, r.height - bh - 6));
@@ -2287,7 +2295,8 @@ export function init() {
         const m = myReact(r), s = r.rs || '';
         if (!m && !s) return '';
         const who = [m && '나 ' + m, s && contact() + ' ' + s].filter(Boolean).join(' · ');
-        return `<i class="mj-re" title="${esc(who)}" aria-label="${esc(who)}">${m && s && m === s ? `${emoImg(m)}<small>2</small>` : (s ? emoImg(s) : '') + (m ? emoImg(m) : '')}</i>`;
+        const list = [...new Set([s, m].filter(Boolean))];   // 카톡처럼: 말풍선 밑 회색 알약 [이모티콘 숫자]
+        return `<i class="mj-re" title="${esc(who)}" aria-label="${esc(who)}">${list.map(emoImg).join('')}<small>${(m ? 1 : 0) + (s ? 1 : 0)}</small></i>`;
     }
     // 새벽 5시 전은 아직 '어제' 밤 (스크립트와 같은 규칙)
     const sionLetterDay = () => keyOf(new Date(Date.now() - 5 * 3600000));
@@ -2627,25 +2636,33 @@ export function init() {
         const [y, mo, d, h, mi] = (at.match(/\d+/g) || []).map(Number);
         return `<b>${mo}월 ${d}일 (${KDOW[new Date(y, mo - 1, d).getDay()]})</b> ${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${pad(mi)}`;
     }
+    const kkTime = at => { const [, , , h, mi] = (at.match(/\d+/g) || []).map(Number); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${pad(mi)}`; };
+    const kkDay = at => { const [y, mo, d] = (at.match(/\d+/g) || []).map(Number); return `${y}년 ${mo}월 ${d}일 ${KDOW[new Date(y, mo - 1, d).getDay()]}요일`; };
     const snMark = (s, q) => { const t = esc(s); if (!q) return t; const qq = esc(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return t.replace(new RegExp(qq, 'gi'), x => `<mark>${x}</mark>`); };
     function sionBubbles(st) {
         const all = sion.data.chat || [], q = (st.q || '').trim().toLowerCase();
         const filtered = st.favs || q;
         const c = all.filter(r => (r.img || r.kind || noOoc(r.text)) && (!st.favs || r.fav) && (!q || noOoc(r.text).toLowerCase().includes(q)));
         const t = r => new Date(r.at).getTime();
+        // 테마를 쓰면 카톡처럼: 날이 바뀔 때만 '2026년 12월 6일 일요일 >' · 시간은 말풍선 옆 (같은 사람·같은 분이면 마지막에만)
+        const kk = !!KT.theme && !filtered;
         let html = '';
+        const reRow = (r, you, pic) => { const p = reactPill(r); return p ? `<div class="sn-rerow ${you ? 'you' : 'me'}${pic ? ' pic' : ''}">${p}</div>` : ''; };
         c.forEach((r, i) => {
             const prev = c[i - 1], next = c[i + 1];
-            const head = filtered || !prev || t(r) - t(prev) > 3600000;
-            const tail = filtered || !next || next.from !== r.from || t(next) - t(r) > 3600000;
-            if (head) html += `<div class="sn-when">${sionStamp(r.at)}</div>`;
+            const newDay = !prev || r.at.slice(0, 10) !== prev.at.slice(0, 10);
+            const head = filtered || !prev || t(r) - t(prev) > 3600000 || (kk && newDay);
+            const tail = filtered || !next || next.from !== r.from || t(next) - t(r) > 3600000 || (kk && next.at.slice(0, 10) !== r.at.slice(0, 10));
+            const tm = kk && (!next || next.from !== r.from || next.at.slice(0, 16) !== r.at.slice(0, 16)) ? `<span class="sn-t">${kkTime(r.at)}</span>` : '';
+            if (kk) { if (newDay) html += `<div class="sn-day">${kkDay(r.at)}<svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`; }
+            else if (head) html += `<div class="sn-when">${sionStamp(r.at)}</div>`;
             if (r.kind === 'call') {   // 통화 기록 말풍선 (부재중이면 눌러서 다시 걸기)
                 const missed = r.status === 'missed';
-                html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row ${r.from === 'me' ? 'me' : 'you'} tail"><button class="sn-b sn-callb${missed ? ' missed' : ''}" data-act="${missed ? 'sn-callback' : 'call-log'}" data-v="${esc(r.call || '')}">${KK.phone}<span><b>${missed ? '부재중 전화' : r.from === 'me' ? '보이스톡' : '보이스톡'}</b><small>${missed ? '눌러서 다시 걸기' : r.status === 'noanswer' ? '응답 없음' : '통화 ' + esc(r.text || '')}</small></span></button></div>`;
+                html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row ${r.from === 'me' ? 'me' : 'you'} tail"><button class="sn-b sn-callb${missed ? ' missed' : ''}" data-act="${missed ? 'sn-callback' : 'call-log'}" data-v="${esc(r.call || '')}">${KK.phone}<span><b>${missed ? '부재중 전화' : r.from === 'me' ? '보이스톡' : '보이스톡'}</b><small>${missed ? '눌러서 다시 걸기' : r.status === 'noanswer' ? '응답 없음' : '통화 ' + esc(r.text || '')}</small></span></button>${tm}</div>`;
                 return;
             }
             if (r.img) {   // 내가 보낸 사진 (누르면 크게)
-                html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row ${r.from === 'me' ? 'me' : 'you'} tail${reactPill(r) ? ' re' : ''}"><div class="sn-img${r.land ? ' land' : ''}" data-lb-group>${imgTag(r.img, 'sn-imgi').replace(' loading="lazy"', r.land == null ? ' onload="this.parentNode.classList.toggle(\'land\',this.naturalWidth>this.naturalHeight)"' : '')}</div>${reactPill(r).replace('class="mj-re"', 'class="mj-re out"')}</div>`;
+                html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row ${r.from === 'me' ? 'me' : 'you'} tail"><div class="sn-img${r.land ? ' land' : ''}" data-lb-group>${imgTag(r.img, 'sn-imgi').replace(' loading="lazy"', r.land == null ? ' onload="this.parentNode.classList.toggle(\'land\',this.naturalWidth>this.naturalHeight)"' : '')}</div>${tm}</div>${reRow(r, r.from !== 'me', false)}`;
                 return;
             }
             const shown = noOoc(r.text);
@@ -2653,10 +2670,10 @@ export function init() {
             const inner = ph ? `<span class="ph">${IMG_SVG}</span><span class="cap">${snMark(ph[1], q)}</span>` : snMark(shown, q);
             const first = head || !prev || prev.from !== r.from || prev.kind === 'call';
             const you = r.from !== 'me', prof = you && (KT.opt.showPic || KT.opt.showName);
-            html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row ${you ? 'you' : 'me'}${tail && !ph ? ' tail' : ''}${first ? ' first' : ''}${reactPill(r) ? ' re' : ''}${ph ? ' photo' : ''}${prof ? ' kk-p' + (KT.opt.showPic ? ' pic' : '') : ''}">
+            html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row ${you ? 'you' : 'me'}${tail && !ph ? ' tail' : ''}${first ? ' first' : ''}${ph ? ' photo' : ''}${prof ? ' kk-p' + (KT.opt.showPic ? ' pic' : '') : ''}">
                 ${prof && first && KT.opt.showPic ? `<span class="kk-av">${kkAvatar()}</span>` : ''}
                 ${prof && first && KT.opt.showName ? `<span class="kk-nm">${esc(contact())}</span>` : ''}
-                <div class="sn-b${ph ? ' sn-photo' : ''}" data-id="${esc(r.id)}">${inner}${reactPill(r)}</div></div>`;
+                <div class="sn-b${ph ? ' sn-photo' : ''}" data-id="${esc(r.id)}">${inner}</div>${tm}</div>${reRow(r, you, prof && KT.opt.showPic)}`;
         });
         if (!filtered && (sion.wait.chat || sion.wait.aftercall)) html += '<div class="sn-row you tail"><div class="sn-b sn-typing"><i></i><i></i><i></i></div></div>';
         if (!filtered && !q && !st.favs) html += withChip();
@@ -3518,7 +3535,7 @@ export function init() {
                 const R = b.R != null ? b.R : b.w / b.scale - b.L - 1, B = b.B != null ? b.B : b.h / b.scale - b.T - 1;
                 const sl = [b.T * b.scale, R * b.scale, B * b.scale, b.L * b.scale].map(Math.round).join(' ');
                 return `${S} ${sel} { --bub: transparent; background: none; border-style: solid; border-width: 0; border-image: url(${url(b.path)}) ${sl} fill / ${b.T}px ${R}px ${B}px ${b.L}px stretch;
-                    padding: ${b.pad.t}px ${b.pad.r}px ${b.pad.b}px ${b.pad.l}px; min-width: ${Math.ceil(b.L + R + 1)}px; min-height: ${Math.ceil(b.T + B + 1)}px; max-width: 82%; box-sizing: border-box; color: ${color}; text-shadow: none; border-radius: 0; }
+                    padding: ${b.pad.t}px ${b.pad.r}px ${b.pad.b}px ${b.pad.l}px; min-width: ${Math.ceil(b.L + R + 1)}px; min-height: ${Math.ceil(b.T + B + 1)}px; max-width: min(82%, calc(100% - 58px)); box-sizing: border-box; color: ${color}; text-shadow: none; border-radius: 0; }
                     ${S} ${sel}::before, ${S} ${sel}::after { display: none; }\n`;
             };
             const bb = th.bubbles || {};

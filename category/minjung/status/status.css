@@ -1002,3 +1002,29 @@ img.emo { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: 
 }
 .hm-talk .st-talk-list .st-talk-day svg { flex: none; opacity: .85; }
 .hm-talk .st-talk-list .st-talk-day:first-child { margin-top: 6px; }
+
+/* ---- 다시: 카톡처럼 공감은 말풍선 밑 회색 알약 [이모티콘 숫자] · 날짜 줄 작게 · 고르는 창 작고 하얗게 ---- */
+.st-talk-row.re { margin-bottom: 0; }
+.st-rerow { display: flex; margin: 3px 0 2px; cursor: default; }
+.st-rerow.si { align-self: flex-start; margin-left: 13px; }
+.hm-talk.show-pic .st-rerow.si { margin-left: 59px; }
+.st-rerow.mj { align-self: flex-end; margin-right: 12px; }
+.st-rerow .st-re { position: static; height: 24px; padding: 0 9px 0 5px; gap: 3px; border: 0; border-radius: 12px; background: rgba(0, 0, 0, .08); box-shadow: none; }
+.st-rerow .st-re img.emo { width: 16px; height: 16px; }
+.st-rerow .st-re small { margin-left: 2px; font: 500 12px/1 'Pretendard Variable', Pretendard, -apple-system, sans-serif; color: #6b6264; }
+.st-talk-list.selecting .st-rerow.sel .st-re { outline: 2px solid #e0708f; }
+
+:is(.hm-talk.kt.custom, .hm-talk) .st-talk-list .st-talk-day { margin: 12px 0 8px; padding: 4px 8px 4px 11px; gap: 2px; font-size: 11px; font-weight: 500; }
+:is(.hm-talk.kt.custom, .hm-talk) .st-talk-list .st-talk-day svg { width: 11px; height: 11px; }
+
+.st-pick.re { gap: 2px; padding: 4px; border-radius: 14px; background: #fff; box-shadow: 0 4px 18px rgba(0, 0, 0, .16), 0 0 0 1px rgba(0, 0, 0, .04); }
+.st-pick.re .st-re-bar, .st-pick.re .st-re-own { gap: 0; padding: 0 0 3px; border-bottom: 1px solid rgba(0, 0, 0, .07); }
+.st-pick.re .st-re-bar button { flex: none; width: 32px; height: 32px; padding: 0; border-radius: 16px; }
+.st-pick.re .st-re-bar button img.emo { width: 21px; height: 21px; }
+.st-pick.re .st-re-bar button[aria-pressed="true"] { background: rgba(0, 0, 0, .07); box-shadow: none; }
+.st-pick.re .st-re-bar .st-re-plus { color: #8f8188; background: none; opacity: 1; }
+.st-pick.re .st-re-bar button:hover, .st-pick.re .st-re-bar button:active { background: rgba(0, 0, 0, .06); }
+.st-pick.re.st-talk-pick .st-re-acts button, .st-pick.re .st-re-acts button { padding: 5px 9px; font-size: 12px; color: #3a3235; border-radius: 8px; }
+.st-pick.re .st-re-acts button:hover, .st-pick.re .st-re-acts button:active { background: rgba(0, 0, 0, .06); }
+.st-pick.re .st-re-own input { min-width: 170px; height: 32px; border: 1px solid rgba(0, 0, 0, .1); background: #fff; font-size: 16px; }
+.st-pick.re .st-re-own button { height: 32px; padding: 0 10px; color: #3a3235; background: rgba(0, 0, 0, .06); font-size: 12px; }

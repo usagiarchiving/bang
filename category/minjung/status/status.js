@@ -1682,7 +1682,8 @@
     const m = myReact(r), s2 = r.rs || '';
     if (!m && !s2) return '';
     const who = [m && '나 ' + m, s2 && sname + ' ' + s2].filter(Boolean).join(' · ');
-    return `<i class="st-re" title="${esc(who)}" aria-label="${esc(who)}">${m && s2 && m === s2 ? `${emoImg(m)}<small>2</small>` : (s2 ? emoImg(s2) : '') + (m ? emoImg(m) : '')}</i>`;
+    const list = [...new Set([s2, m].filter(Boolean))];   // 카톡처럼: 말풍선 밑 회색 알약 [이모티콘 숫자]
+    return `<i class="st-re" title="${esc(who)}" aria-label="${esc(who)}">${list.map(emoImg).join('')}<small>${(m ? 1 : 0) + (s2 ? 1 : 0)}</small></i>`;
   }
   // 채팅방 설정 (Status 설정 cfg.talk): 글꼴 · 글씨 크기 · 프사 · 행동 줄 보이기
   const TALK_DEF = { font: 'pretendard', size: 'm', pic: true, name: true, act: true };
@@ -1715,7 +1716,7 @@
       if (pf.photo && P) P.sionProfile.open(pf.photo).then(x => { if (sionPicPath === pf.photo) { sionPic = x; if (openSheet === 'talk') drawTalk(); } });
     }
     const u = over !== undefined ? over : sionPic;
-    return u ? `<img src="${esc(u)}" alt="">` : `<i>${esc(pf.emoji)}</i>`;
+    return u ? `<img src="${esc(u)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('i'),{textContent:${esc(JSON.stringify(pf.emoji || '🐱'))}}))">` : `<i>${esc(pf.emoji)}</i>`;   // 못 불러오면 ? 대신 이모티콘
   }
   // 테마: msg = 메시지와 같게 · mint = 민트초코(기본 그림) · own = 따로 넣은 테마 (안 골랐으면: 따로 넣은 게 있으면 그것, 없으면 메시지와 같게)
   const themeMode = (o, own) => o.theme || (own && own.bubbles ? 'own' : 'msg');
@@ -1821,11 +1822,12 @@
       if (r.kind === 'act') { prev = ''; return `${sep}<p class="st-talk-act ${who}" data-tid="${esc(r.id)}"><b>${me ? '🐰' : '🐱'}</b>${mark(r.text || '')}<span>${hm(d)}</span></p>`; }
       const first = prev !== who; prev = who;
       const pill = reactPill(r, sname), re = pill ? ' re' : '';
-      if (r.kind === 'line') return `${sep}<div class="st-talk-row mj${first ? ' first' : ''}${re}" data-tid="${esc(r.id)}"><p class="st-talk-b line">${mark(r.text || '')}${pill}</p><span class="st-talk-t">${hm(d)}</span></div>`;
+      const reRow = w => pill ? `<div class="st-rerow ${w}" data-tid="${esc(r.id)}">${pill}</div>` : '';
+      if (r.kind === 'line') return `${sep}<div class="st-talk-row mj${first ? ' first' : ''}${re}" data-tid="${esc(r.id)}"><p class="st-talk-b line">${mark(r.text || '')}</p><span class="st-talk-t">${hm(d)}</span></div>${reRow('mj')}`;
       const shown = noOoc(r.text);
       if (!shown) { prev = prev === who ? who : ''; return sep; }   // OOC 만 있는 말은 안 보임
       const prof = who === 'si' && first ? `<span class="st-av">${av}</span><span class="st-nm">${esc(sname)}</span>` : '';
-      return `${sep}<div class="st-talk-row ${who}${first ? ' first' : ''}${re}" data-tid="${esc(r.id)}">${prof}<p class="st-talk-b">${mark(shown)}${pill}</p><span class="st-talk-t">${hm(d)}</span></div>`;
+      return `${sep}<div class="st-talk-row ${who}${first ? ' first' : ''}${re}" data-tid="${esc(r.id)}">${prof}<p class="st-talk-b">${mark(shown)}</p><span class="st-talk-t">${hm(d)}</span></div>${reRow(who)}`;
     }).join('') + (filtering && !rows.length ? `<p class="st-talk-empty">${talkFav ? '하트를 누른 대화가 없어요' : '찾는 대화가 없어요'}</p>` : '') + (thinking && !filtering ? `<div class="st-talk-row si${prev !== 'si' ? ' first' : ''}"><p class="st-talk-b wait"><span class="st-dots"><i></i><i></i><i></i></span></p></div>` : '');
     box.classList.add('kt');   // 카톡 테마 (김민정 → 하시온 메시지처럼)
     if (!box.querySelector('.st-talk-list')) {
@@ -1882,7 +1884,7 @@
     if (talkQ != null && document.activeElement !== fi) fi.value = talkQ;
     talkLook();
     if (talkSel) sb.innerHTML = `<button type="button" class="st-btn ghost" data-sel-x>취소</button><span>${talkSel.size ? talkSel.size + '개 골랐어요' : '지울 메시지를 눌러요'}</span><span class="hm-sp"></span><button type="button" class="st-btn ghost" data-sel-all>전체</button><button type="button" class="st-btn main danger" data-sel-del${talkSel.size ? '' : ' disabled'}>삭제</button>`;
-    box.querySelector('.st-send').disabled = thinking;
+    box.querySelector('.st-send').disabled = false;
     if (jump || keep) nl.scrollTop = nl.scrollHeight;
   }
   function logTalk(kind, text, msg) {
@@ -1951,9 +1953,12 @@
         <form class="st-re-own" hidden><input type="text" inputmode="text" enterkeyhint="done" autocomplete="off" aria-label="이모티콘" placeholder="🙂 키보드에서 이모티콘 골라요"><button type="submit">달기</button></form><div class="st-re-acts">${btns}</div></div>`;
     document.body.appendChild(pickEl);
     talkPickFont(pickEl.querySelector('.st-pick'));
-    const box = pickEl.querySelector('.st-pick'), a = el.getBoundingClientRect(), bw = box.offsetWidth, bh = box.offsetHeight;
+    // 말풍선(글자 부분)을 가리지 않게: 위에 자리 있으면 위, 없으면 아래
+    const bub = el.querySelector('.st-talk-b') || el, a = bub.getBoundingClientRect(), box = pickEl.querySelector('.st-pick'), bw = box.offsetWidth, bh = box.offsetHeight;
+    const cs = getComputedStyle(bub), padT = parseFloat(cs.paddingTop) || 0, padB = parseFloat(cs.paddingBottom) || 0;
+    const top = a.top + Math.max(0, padT - 12), bot = a.bottom - Math.max(0, padB - 12);   // 테마 그림 여백은 빼고 글자 칸 기준
     box.style.left = Math.max(8, Math.min(innerWidth - bw - 8, (el.classList.contains('mj') ? a.right - bw : a.left))) + 'px';
-    box.style.top = (a.top - bh - 6 > 8 ? a.top - bh - 6 : Math.min(innerHeight - bh - 8, a.bottom + 6)) + 'px';
+    box.style.top = (top - bh - 6 > 8 ? top - bh - 6 : bot + 6 + bh < innerHeight - 8 ? bot + 6 : 8) + 'px';
     const own = pickEl.querySelector('.st-re-own');
     if (own) own.addEventListener('submit', e => { e.preventDefault(); const v = firstEmo(own.querySelector('input').value); closePick(); if (v) react(v); });
     if (own) own.addEventListener('input', e => { const v = firstEmo(e.target.value); if (!e.isComposing && /\p{Extended_Pictographic}/u.test(v)) { closePick(); react(v); } });   // 이모티콘을 누르면 바로 달림
@@ -1971,7 +1976,7 @@
   }
   function sendTalk(asAct) {
     let text = talkDraft.trim();
-    if (!text || thinking) return;
+    if (!text) return;   // 시온이 생각 중이어도 보낼 수 있음 (다음 답에 같이)
     if (!P || !P.ai || !P.ai.hasToken()) { say('', 'GitHub 토큰이 있어야 시온이랑 대화할 수 있어요.', -1); return; }
     talkDraft = '';
     const ta0 = SHEETS.talk && SHEETS.talk.querySelector('textarea'); if (ta0) ta0.value = '';
@@ -1985,7 +1990,8 @@
       act = acts.filter(Boolean).join(' ');
     }
     const t0 = Date.now(), prev = snapMe();
-    askSion('대화', st => {
+    // 메시지처럼: 바로 저장만 하고, 마지막으로 보낸 뒤 1분 동안 더 안 보내면 그때 한 번에 답 받기
+    P.ai.write('Status: 대화', st => {
       const add = [];
       if (act) {
         const cur = st.me || {}, acts = ((cur.acts || []).filter(a => a !== 'etc.')).concat('etc.');
@@ -1994,9 +2000,22 @@
       }
       if (text) add.push({ id: 'm' + t0.toString(36), from: 'me', text, at: new Date(t0 + 1).toISOString() });
       st.talk = (st.talk || []).concat(add).slice(-200);
-    });
+    }).catch(er => { console.warn(er); say('', '저장하지 못했어요. 잠시 뒤 다시 보내 주세요.', -1); });
+    if (openSheet === 'talk') drawTalk(true);
     if (act) setTimeout(apply, 50);
+    talkReplyLater();
   }
+  const TALK_WAIT = 60000;
+  let talkTimer = null;
+  function talkReplyLater() { clearTimeout(talkTimer); talkTimer = setTimeout(talkReplyNow, TALK_WAIT); }
+  function talkReplyNow() {
+    if (!talkTimer) return;
+    clearTimeout(talkTimer); talkTimer = null;
+    if (thinking) { askLater = '대화'; return; }   // 생각 중이면 끝나고 바로
+    askSion('대화');
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && talkTimer) talkReplyNow(); });   // 1분 안에 나가면 나갈 때 바로
+  window.addEventListener('pagehide', () => { if (talkTimer) talkReplyNow(); });
 
   /* ---------------- 상황 창 ---------------- */
   function chips(name, opts, cur) {

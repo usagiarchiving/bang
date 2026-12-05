@@ -1487,6 +1487,16 @@ def make_status(store, cfg):
     says = [r for r in talk if r.get('kind') in (None, 'line') or r.get('src') in ('myhome', 'record')]   # kind 'act' = 하는 일 기록 (말 아님, 마이홈에서 온 건 반응), 'line' = 민정 한 줄 바뀜
     said = says[-1] if says and says[-1].get('from') == 'me' else None
     short_ooc = [m.strip() for m in OOC_RE.findall(str((said or {}).get('text') or '')) if m.strip()]   # 대화창 *OOC: …* = 이번 답에만
+    if said and said.get('kind') is None and not said.get('src'):   # 1분 동안 이어 보낸 말은 한 번에 (마지막 시온 말 뒤로 민정이 한 말 전부)
+        run = []
+        for r in reversed(says):
+            if r.get('from') != 'me' or r.get('kind') is not None or r.get('src'):
+                break
+            run.append(r)
+        if len(run) > 1:
+            run.reverse()
+            short_ooc = [m.strip() for r in run for m in OOC_RE.findall(str(r.get('text') or '')) if m.strip()]
+            said = dict(said, text='\n'.join(str(r.get('text') or '') for r in run))
     if said:
         said = dict(said, text=re.sub(r'[ \t]{2,}', ' ', OOC_RE.sub(' ', str(said.get('text') or ''))).strip())
         if not said['text'] and said.get('kind') is None:

@@ -1185,3 +1185,38 @@ img.emo { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: 
 .mj-re-own { display: flex; gap: 6px; padding: 2px 2px 6px; margin-bottom: 3px; border-bottom: 1px dotted var(--mj-line); }
 .mj-re-own input { flex: 1; min-width: 190px; height: 38px; padding: 0 12px; border: 1px solid var(--mj-line); border-radius: 19px; background: #fff; color: #3a3235; font: 16px/1 -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif; outline: none; }
 .mj-pick .mj-re-own button { flex: none; justify-content: center; height: 38px; padding: 0 14px; border-radius: 19px; background: var(--mj-on); }
+
+/* ---- 다시: 카톡처럼 공감은 말풍선 밑 회색 알약 [이모티콘 숫자] ---- */
+.sn-row.re { margin-bottom: 10px; }
+.sn-rerow { display: flex; margin: -6px 0 10px; }
+.sn-rerow.you { margin-left: 12px; }
+.sn-rerow.you.pic { margin-left: 58px; }
+.sn-rerow.me { justify-content: flex-end; margin-right: 6px; }
+.sn-rerow .mj-re { position: static; height: 24px; padding: 0 9px 0 5px; gap: 3px; border: 0; border-radius: 12px; background: rgba(0, 0, 0, .08); box-shadow: none; }
+.mj-win-sion:not(.kk-themed) .sn-rerow .mj-re { background: rgba(255, 255, 255, .1); border: 0; }
+.sn-rerow .mj-re img.emo { width: 16px; height: 16px; }
+.sn-rerow .mj-re small { margin-left: 2px; font: 500 12px/1 'Pretendard Variable', Pretendard, -apple-system, sans-serif; color: #6b6264; }
+.mj-win-sion:not(.kk-themed) .sn-rerow .mj-re small { color: #cdbfc5; }
+
+/* 테마: 카톡처럼 날짜 줄 · 말풍선 옆 시간 */
+.sn-day { align-self: center; display: inline-flex; align-items: center; gap: 2px; margin: 12px 0 8px; padding: 4px 8px 4px 11px; border-radius: 999px;
+    background: rgba(243, 243, 243, .94); color: #222; font-size: 11px; font-weight: 500; line-height: 1.2; letter-spacing: -0.01em; white-space: nowrap; }
+.sn-day svg { flex: none; opacity: .85; }
+.sn-chat > .sn-day:first-child { margin-top: 8px; }
+.sn-t { flex: none; align-self: flex-end; margin: 0 5px 2px; font-size: 10px; line-height: 1.2; color: var(--kk-sub, var(--mj-sub)); white-space: nowrap; }
+.sn-row.me .sn-t { order: -1; }
+.sn-row.kk-p .sn-t { margin-bottom: 2px; }
+
+/* 공감 고르는 창: 작고 하얗게 */
+.mj-pick-bg.re .mj-pick { min-width: 0; padding: 4px; gap: 0; border: 0; border-radius: 14px; background: #fff; color: #3a3235; box-shadow: 0 4px 18px rgba(0, 0, 0, .16), 0 0 0 1px rgba(0, 0, 0, .04); --mj-on: rgba(0, 0, 0, .06); --mj-line: rgba(0, 0, 0, .07); }
+.mj-pick-bg.re .mj-react, .mj-pick-bg.re .mj-re-own { gap: 0; padding: 0 0 3px; margin-bottom: 2px; border-bottom: 1px solid rgba(0, 0, 0, .07); }
+.mj-pick-bg.re .mj-react button { flex: none; width: 32px; height: 32px; border-radius: 16px; }
+.mj-pick-bg.re .mj-react button img.emo { width: 21px; height: 21px; }
+.mj-pick-bg.re .mj-react button[aria-pressed="true"] { background: rgba(0, 0, 0, .07); box-shadow: none; }
+.mj-pick-bg.re .mj-pick > button { display: inline-flex; padding: 5px 9px; font-size: 12px; border-radius: 8px; }
+.mj-pick-bg.re .mj-pick:has(> button) { flex-direction: row; flex-wrap: wrap; }
+.mj-pick-bg.re .mj-react, .mj-pick-bg.re .mj-re-own { flex-basis: 100%; }
+.mj-pick-bg.re .mj-re-own input { min-width: 170px; height: 32px; }
+.mj-pick-bg.re .mj-re-own button { height: 32px; padding: 0 10px; font-size: 12px; }
+.mj-pick-bg.re .mj-pick { font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, sans-serif; -webkit-font-smoothing: antialiased; }
+.mj-pick-bg.re .mj-pick button { color: #3a3235; }
