@@ -1,0 +1,334 @@
+/* ═══════════════════════════════════════════════
+   JAVIER · JOKER 컷 코너 — Black & Gold HUD
+   추천 설정: 배치 「가로 카드」 (세로 · 블록 배치는 손대지 않았어요)
+   ① 색만 바꾸면 전체가 따라와요.
+   글꼴: Oswald · Noto Sans KR · Noto Serif KR
+         → 러브링크 글꼴 목록에 없으면 뒤의 대체 글꼴로 보여요.
+   ═══════════════════════════════════════════════ */
+
+/* ① 색 */
+body {
+  --jk-gold:  #c7a641;               /* 금색 */
+  --jk-hi:    #efd685;               /* 금 밝은 쪽 */
+  --jk-lo:    #7d672a;               /* 금 어두운 쪽 */
+  --jk-edge:  #8b805d;               /* 가는 선 */
+  --jk-dim:   #6f5c2a;               /* 테두리 (평소) */
+  --jk-paper: #ebe7dc;               /* 눈금 */
+  --jk-ink:   #f5f3eb;               /* 글씨 */
+  --jk-sub:   #c9c2ac;               /* 작은 글씨 */
+  --jk-mute:  #8f8a7c;               /* 흐린 글씨 */
+  --jk-bg:    #0b0c0b;               /* 바탕 */
+  --jk-panel: #0d0c08;               /* 판 */
+
+  --jk-grad: linear-gradient(160deg, var(--jk-hi) 0%, var(--jk-gold) 28%, var(--jk-lo) 58%, #b8973a 82%, #e2c46a 100%);
+  --jk-glass: linear-gradient(155deg, rgba(199,166,65,.07), transparent 42%), var(--jk-panel);
+  --jk-glass-on: linear-gradient(170deg, rgba(199,166,65,.16), rgba(199,166,65,.03) 38%, transparent 60%), var(--jk-panel);
+  --jk-num:  "Oswald", "Bebas Neue", "Anton", Impact, sans-serif;
+  --jk-sans: "Noto Sans KR", "Pretendard", "Apple SD Gothic Neo", sans-serif;
+  --jk-serif:"Noto Serif KR", "Nanum Myeongjo", serif;
+
+  --fg: var(--jk-ink) !important; --muted: var(--jk-mute) !important;
+  --accent: var(--jk-gold) !important; --on-accent: var(--jk-bg) !important;
+  color-scheme: dark;
+  background: var(--jk-bg) !important;
+  color: var(--jk-ink) !important;
+  font-family: var(--jk-sans);
+}
+/* 위쪽에 아주 옅은 금빛 */
+body::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none;
+  background: radial-gradient(120% 60% at 50% -12%, rgba(199,166,65,.10), transparent 62%);
+}
+#glow, #bgimg { display: none !important; }
+#page {
+  max-width: 420px !important; margin: 0 auto; gap: 22px;
+  background: transparent !important; border: 0 !important; box-shadow: none !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+#page, #page *:not(.ms) { letter-spacing: -.01em; }
+
+/* ── 컷 코너 공통: 겉 = 금 테두리, ::before = 안쪽 판 ── */
+#profile .pcard, #stage .card, #now, #controls .nav {
+  --jk-c: 12px;                      /* 잘린 모서리 크기 */
+  --jk-w: 1px;                       /* 테두리 두께 */
+  position: relative; isolation: isolate; box-sizing: border-box !important;
+  border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  background: var(--jk-dim) !important;
+  clip-path: polygon(0 0, calc(100% - var(--jk-c)) 0, 100% var(--jk-c), 100% 100%, var(--jk-c) 100%, 0 calc(100% - var(--jk-c)));
+}
+#profile .pcard::before, #stage .card::before, #now::before, #controls .nav::before {
+  content: ""; position: absolute; inset: var(--jk-w); z-index: -1; pointer-events: none;
+  background: var(--jk-glass);
+  --jk-ci: calc(var(--jk-c) - var(--jk-w) * .6);
+  clip-path: polygon(0 0, calc(100% - var(--jk-ci)) 0, 100% var(--jk-ci), 100% 100%, var(--jk-ci) 100%, 0 calc(100% - var(--jk-ci)));
+}
+
+/* ② 프로필 */
+#profile .pcard { max-width: 100% !important; color: var(--jk-ink) !important; }
+#profile .p-glass {
+  display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center;
+  gap: 4px 12px; padding: 16px 16px 14px !important; text-align: left !important;
+  background: transparent !important; border: 0 !important; box-shadow: none !important;
+}
+#profile .pcard::after {
+  content: "JOKER"; position: absolute; top: 14px; right: 16px; pointer-events: none;
+  padding: 2px 6px; border: 1px solid var(--jk-gold);
+  font: 700 9px/1.2 var(--jk-num); letter-spacing: .16em; color: var(--jk-gold);
+}
+#profile .pcover { display: none !important; }   /* 머리 사진 띠를 쓰려면 이 줄을 지워 주세요 */
+#profile .pav {
+  width: 50px !important; height: 58px !important; margin: 0 !important;
+  border: 0 !important; border-radius: 0 !important; overflow: hidden;
+  background: #080806 !important;
+  box-shadow: 0 0 0 2px #080806, 0 0 0 3px var(--jk-gold) !important;
+  grid-row: span 3;
+}
+#profile .pav img { border-radius: 0 !important; object-fit: cover; }
+#profile .pav .ms { color: var(--jk-gold) !important; }
+#page #profile .pname {
+  margin: 0 !important; padding-right: 54px;
+  font: 700 22px/1 var(--jk-num) !important; text-transform: uppercase; letter-spacing: -.01em !important;
+  color: #f7f6f0 !important; -webkit-text-fill-color: #f7f6f0 !important;
+}
+#profile .prole {
+  margin: 0 !important;
+  font: 500 9.5px/1.3 var(--jk-num) !important; text-transform: uppercase; letter-spacing: .38em !important;
+  color: var(--jk-gold) !important; -webkit-text-fill-color: var(--jk-gold) !important;
+}
+#page #profile .phandle, #profile .psub {
+  margin: 0 !important; opacity: 1 !important; font-size: 10.5px !important;
+  color: var(--jk-mute) !important; -webkit-text-fill-color: var(--jk-mute) !important;
+}
+#profile :is(.pbio, .ptags, .psub) { grid-column: 1 / -1; }
+/* 소개글 = 금색 띠 대사. 첫 줄은 흰색, 둘째 줄부터 금색
+   예) “Okay, boss.”⏎(알겠어, 보스.) */
+#profile .pbio {
+  position: relative; margin: 10px 0 0 !important; padding: 8px 10px 8px 13px;
+  white-space: pre-line; font-size: 11.5px !important; line-height: 1.6;
+  background: rgba(199,166,65,.08);
+  border-left: 2px solid var(--jk-gold);
+  color: var(--jk-gold) !important; -webkit-text-fill-color: currentcolor !important;
+}
+#profile .pbio::first-line { color: #f4f1e6; }
+#profile .ptags { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 0 !important; justify-content: flex-start !important; }
+#profile .ptags > * {
+  margin: 0 !important; padding: 1px 6px !important; border: 0 !important; border-radius: 0 !important;
+  border-left: 1px solid var(--jk-edge) !important; border-bottom: 1px solid rgba(199,166,65,.35) !important;
+  background: rgba(7,9,8,.8) !important; box-shadow: none !important;
+  font-size: 9px !important; line-height: 14px !important; color: var(--jk-sub) !important;
+}
+#profile .ptags > :first-child { border-left: 2px solid var(--jk-gold) !important; color: var(--jk-gold) !important; }
+#profile .share {
+  position: absolute !important; top: auto !important; bottom: 12px !important; right: 14px !important; left: auto !important;
+  width: 24px !important; height: 24px !important; border-radius: 0 !important;
+  background: transparent !important; border: 1px solid var(--jk-edge) !important; box-shadow: none !important;
+}
+#profile .share .ms { font-size: 13px !important; color: var(--jk-gold) !important; }
+
+/* ③ 링크 카드 */
+#page .carousel { position: relative; gap: 14px; padding-top: 22px; min-width: 0; }
+#page .carousel::before {
+  content: "SELECTED LOG"; position: absolute; top: 0; left: 0; right: 0; pointer-events: none;
+  font: 500 9px/1 var(--jk-num); letter-spacing: .2em; color: var(--jk-edge);
+  background: linear-gradient(rgba(139,128,93,.5), rgba(139,128,93,.5)) right center / calc(100% - 96px) 1px no-repeat;
+}
+#stage:not(.vertical):not(.pagerdev) {
+  --card-w: 204px; --card-h: 352px;  /* 카드 크기 */
+  --jk-gap: 16px;                    /* 카드 사이 */
+  --jk-a: 0;
+  height: calc(var(--card-h) + 8px) !important;
+  perspective: none !important; overflow: hidden; border-radius: 0;
+  counter-reset: jk;
+}
+#stage .card {
+  --jk-i: 0;
+  counter-increment: jk;
+  position: absolute !important; top: 4px; left: 50%;
+  width: var(--card-w) !important; height: var(--card-h) !important; margin: 0 0 0 calc(var(--card-w) / -2) !important;
+  display: flex; flex-direction: column; padding: 32px 10px 12px !important;
+  color: var(--jk-ink) !important; text-decoration: none;
+  transform: translateX(calc((var(--jk-i) - var(--jk-a)) * (var(--card-w) + var(--jk-gap)))) !important;
+  scale: .9; opacity: .5 !important; filter: saturate(.7) brightness(.8);
+  transition: transform .5s cubic-bezier(.32,.72,0,1), scale .5s cubic-bezier(.32,.72,0,1), opacity .4s ease, filter .4s ease !important;
+  pointer-events: auto !important; z-index: 1;
+}
+/* 가운데(선택) 카드 — 두껍고 금 그라데이션 테두리 */
+#stage .card.is-active {
+  --jk-w: 2px;
+  background: var(--jk-grad) !important;
+  scale: 1; opacity: 1 !important; filter: none;
+  z-index: 2;
+}
+#stage .card.is-active::before { background: var(--jk-glass-on); }
+/* 번호 01 · 02 … */
+#stage .card::after {
+  content: counter(jk, decimal-leading-zero);
+  position: absolute; top: 9px; left: 10px; width: 26px; height: 16px; pointer-events: none;
+  border-left: 2px solid var(--jk-gold); border-right: 1px solid var(--jk-edge);
+  background: rgba(199,166,65,.12);
+  font: 500 10px/16px var(--jk-num); letter-spacing: .06em; text-align: center; color: var(--jk-gold);
+}
+/* 사진 칸 */
+#stage .card .visual {
+  position: relative; flex: 1; min-height: 0; margin: 0 !important; overflow: visible !important;
+  border: 1px solid var(--jk-lo) !important; border-radius: 0 !important; padding: 0;
+  background: #080806 !important; box-shadow: none !important;
+}
+#stage .card.is-active .visual { border-color: #a88a35 !important; }
+#stage .visual img {
+  position: absolute !important; inset: 3px !important;
+  width: calc(100% - 6px) !important; height: calc(100% - 6px) !important;
+  object-fit: cover; border-radius: 0 !important; filter: saturate(.85) brightness(.92);
+}
+#stage .visual .orb, #stage .visual .ms.big { display: none !important; }
+#stage .visual:not(:has(img))::after {
+  content: "JOKER"; position: absolute; inset: 3px; display: grid; place-items: center;
+  background: repeating-linear-gradient(125deg, rgba(199,166,65,.08) 0 2px, transparent 2px 7px), #0d0c08;
+  font: 700 26px/1 var(--jk-num); letter-spacing: .24em; color: rgba(199,166,65,.4);
+}
+/* 오른쪽 위 꼬리표 — 선택 카드는 금색으로 칠함 */
+#stage .visual::before {
+  content: "LOG"; position: absolute; top: -23px; right: -1px; pointer-events: none;
+  padding: 1px 6px; border-left: 1px solid var(--jk-edge); border-bottom: 1px solid rgba(199,166,65,.35);
+  font: 500 8.5px/13px var(--jk-num); letter-spacing: .1em; color: var(--jk-sub);
+}
+#stage .card.is-active .visual::before {
+  border: 0; padding: 2px 6px; background: var(--jk-grad);
+  font-weight: 700; line-height: 12px; color: var(--jk-bg);
+}
+/* 제목 · 설명 + 눈금 */
+#stage .card .meta {
+  position: relative; flex: none; display: flex; align-items: flex-start; gap: 6px;
+  min-height: 0; margin: 0 !important; padding: 10px 0 14px !important; border: 0 !important;
+  background: transparent !important;
+}
+#stage .meta .text { flex: 1; min-width: 0; }
+#stage .meta .title {
+  font: 700 13px/1.35 var(--jk-sans) !important; letter-spacing: -.02em !important;
+  color: #f7f6f0 !important; -webkit-text-fill-color: #f7f6f0 !important;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#stage .meta .desc {
+  margin-top: 3px !important; font: 400 10.5px/1.5 var(--jk-serif) !important;
+  color: var(--jk-sub) !important; -webkit-text-fill-color: var(--jk-sub) !important; opacity: 1 !important;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+#stage .meta > .ms { font-size: 14px !important; color: var(--jk-gold) !important; opacity: .8; }
+#stage .meta::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; opacity: .7; pointer-events: none;
+  background:
+    repeating-linear-gradient(125deg, var(--jk-paper) 0 2px, transparent 2px 5px) right center / 40px 3px no-repeat,
+    linear-gradient(var(--jk-edge), var(--jk-edge)) left center / calc(100% - 48px) 1px no-repeat;
+}
+
+/* ④ 넘기는 단추 */
+#controls { gap: 14px; min-height: 32px; align-items: center; }
+#controls .nav {
+  --jk-c: 7px;
+  width: 32px !important; height: 32px !important; padding: 0 !important;
+  color: var(--jk-gold) !important;
+  transition: transform .16s cubic-bezier(.23,1,.32,1) !important;
+}
+#controls .nav .ms { font-size: 16px !important; color: var(--jk-gold) !important; }
+#controls .nav:active { transform: scale(.94); }
+#dots { gap: 4px; align-items: center; }
+#dots .dot {
+  width: 5px !important; height: 2px !important; border: 0 !important; border-radius: 0 !important;
+  background: #4a3f22 !important; opacity: 1 !important; box-shadow: none !important; transform: none !important;
+  transition: width .3s cubic-bezier(.23,1,.32,1), background-color .3s ease !important;
+}
+#dots .dot.is-active { width: 14px !important; background: var(--jk-gold) !important; }
+#dots.ds-num .dot {
+  width: auto !important; height: auto !important; min-width: 18px; background: transparent !important;
+  font: 500 9.5px/1 var(--jk-num); letter-spacing: .1em; color: var(--jk-edge) !important;
+}
+#dots.ds-num .dot.is-active { color: var(--jk-gold) !important; }
+
+/* ⑤ 링크 바로가기 */
+#now {
+  width: 100%; margin: 0 auto; gap: 10px; min-height: 54px;
+  padding: 0 12px 0 10px !important; align-items: center;
+  color: var(--jk-ink) !important;
+}
+#now .badge {
+  flex: none; width: 30px !important; height: 30px !important; border-radius: 0 !important;
+  background: #080806 !important; color: var(--jk-gold) !important; overflow: hidden;
+  box-shadow: 0 0 0 2px #080806, 0 0 0 3px var(--jk-gold) !important; margin: 0 3px;
+}
+#now .badge img { border-radius: 0 !important; object-fit: cover; }
+#now .badge .ms { font-size: 16px !important; color: var(--jk-gold) !important; }
+#now .title {
+  font: 700 12px/1.3 var(--jk-sans) !important; color: #f7f6f0 !important; -webkit-text-fill-color: #f7f6f0 !important;
+}
+#now .url {
+  margin-top: 2px; font: 400 9.5px/1.2 var(--jk-num) !important; letter-spacing: .12em !important;
+  text-transform: uppercase; color: var(--jk-mute) !important; -webkit-text-fill-color: var(--jk-mute) !important;
+}
+#now .open {
+  flex: none; display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 9px !important; border: 1px solid var(--jk-gold) !important; border-radius: 0 !important;
+  background: transparent !important; box-shadow: none !important; color: var(--jk-gold) !important;
+  font-size: 0 !important; text-decoration: none !important;
+  transition: background-color .2s ease, color .2s ease !important;
+}
+#now .open::before { content: "OPEN"; font: 700 9.5px/1.2 var(--jk-num); letter-spacing: .18em; }
+#now .open .ms { display: none !important; }
+#now .open:active { background: var(--jk-gold) !important; color: var(--jk-bg) !important; }
+
+/* ⑥ 맨 아래 */
+#sns a { color: var(--jk-gold) !important; }
+#foot, #foot * {
+  color: #5f5a4e !important; font-family: var(--jk-num) !important; font-size: 9.5px !important;
+  letter-spacing: .16em !important; text-transform: uppercase;
+}
+#page :is(.card, .nav, .dot, .open, .share):focus-visible { outline: 1px solid var(--jk-hi) !important; outline-offset: 2px; }
+
+@media (max-width: 380px) {
+  #stage:not(.vertical):not(.pagerdev) { --card-w: 190px; --card-h: 334px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #stage .card, #dots .dot { transition: none !important; }
+}
+
+/* 카드 순서 ↔ 지금 선택 (건드리지 마세요, 40개까지) */
+#stage .card:nth-child(1){--jk-i:0} #stage:has(> .card:nth-child(1).is-active){--jk-a:0}
+#stage .card:nth-child(2){--jk-i:1} #stage:has(> .card:nth-child(2).is-active){--jk-a:1}
+#stage .card:nth-child(3){--jk-i:2} #stage:has(> .card:nth-child(3).is-active){--jk-a:2}
+#stage .card:nth-child(4){--jk-i:3} #stage:has(> .card:nth-child(4).is-active){--jk-a:3}
+#stage .card:nth-child(5){--jk-i:4} #stage:has(> .card:nth-child(5).is-active){--jk-a:4}
+#stage .card:nth-child(6){--jk-i:5} #stage:has(> .card:nth-child(6).is-active){--jk-a:5}
+#stage .card:nth-child(7){--jk-i:6} #stage:has(> .card:nth-child(7).is-active){--jk-a:6}
+#stage .card:nth-child(8){--jk-i:7} #stage:has(> .card:nth-child(8).is-active){--jk-a:7}
+#stage .card:nth-child(9){--jk-i:8} #stage:has(> .card:nth-child(9).is-active){--jk-a:8}
+#stage .card:nth-child(10){--jk-i:9} #stage:has(> .card:nth-child(10).is-active){--jk-a:9}
+#stage .card:nth-child(11){--jk-i:10} #stage:has(> .card:nth-child(11).is-active){--jk-a:10}
+#stage .card:nth-child(12){--jk-i:11} #stage:has(> .card:nth-child(12).is-active){--jk-a:11}
+#stage .card:nth-child(13){--jk-i:12} #stage:has(> .card:nth-child(13).is-active){--jk-a:12}
+#stage .card:nth-child(14){--jk-i:13} #stage:has(> .card:nth-child(14).is-active){--jk-a:13}
+#stage .card:nth-child(15){--jk-i:14} #stage:has(> .card:nth-child(15).is-active){--jk-a:14}
+#stage .card:nth-child(16){--jk-i:15} #stage:has(> .card:nth-child(16).is-active){--jk-a:15}
+#stage .card:nth-child(17){--jk-i:16} #stage:has(> .card:nth-child(17).is-active){--jk-a:16}
+#stage .card:nth-child(18){--jk-i:17} #stage:has(> .card:nth-child(18).is-active){--jk-a:17}
+#stage .card:nth-child(19){--jk-i:18} #stage:has(> .card:nth-child(19).is-active){--jk-a:18}
+#stage .card:nth-child(20){--jk-i:19} #stage:has(> .card:nth-child(20).is-active){--jk-a:19}
+#stage .card:nth-child(21){--jk-i:20} #stage:has(> .card:nth-child(21).is-active){--jk-a:20}
+#stage .card:nth-child(22){--jk-i:21} #stage:has(> .card:nth-child(22).is-active){--jk-a:21}
+#stage .card:nth-child(23){--jk-i:22} #stage:has(> .card:nth-child(23).is-active){--jk-a:22}
+#stage .card:nth-child(24){--jk-i:23} #stage:has(> .card:nth-child(24).is-active){--jk-a:23}
+#stage .card:nth-child(25){--jk-i:24} #stage:has(> .card:nth-child(25).is-active){--jk-a:24}
+#stage .card:nth-child(26){--jk-i:25} #stage:has(> .card:nth-child(26).is-active){--jk-a:25}
+#stage .card:nth-child(27){--jk-i:26} #stage:has(> .card:nth-child(27).is-active){--jk-a:26}
+#stage .card:nth-child(28){--jk-i:27} #stage:has(> .card:nth-child(28).is-active){--jk-a:27}
+#stage .card:nth-child(29){--jk-i:28} #stage:has(> .card:nth-child(29).is-active){--jk-a:28}
+#stage .card:nth-child(30){--jk-i:29} #stage:has(> .card:nth-child(30).is-active){--jk-a:29}
+#stage .card:nth-child(31){--jk-i:30} #stage:has(> .card:nth-child(31).is-active){--jk-a:30}
+#stage .card:nth-child(32){--jk-i:31} #stage:has(> .card:nth-child(32).is-active){--jk-a:31}
+#stage .card:nth-child(33){--jk-i:32} #stage:has(> .card:nth-child(33).is-active){--jk-a:32}
+#stage .card:nth-child(34){--jk-i:33} #stage:has(> .card:nth-child(34).is-active){--jk-a:33}
+#stage .card:nth-child(35){--jk-i:34} #stage:has(> .card:nth-child(35).is-active){--jk-a:34}
+#stage .card:nth-child(36){--jk-i:35} #stage:has(> .card:nth-child(36).is-active){--jk-a:35}
+#stage .card:nth-child(37){--jk-i:36} #stage:has(> .card:nth-child(37).is-active){--jk-a:36}
+#stage .card:nth-child(38){--jk-i:37} #stage:has(> .card:nth-child(38).is-active){--jk-a:37}
+#stage .card:nth-child(39){--jk-i:38} #stage:has(> .card:nth-child(39).is-active){--jk-a:38}
+#stage .card:nth-child(40){--jk-i:39} #stage:has(> .card:nth-child(40).is-active){--jk-a:39}
