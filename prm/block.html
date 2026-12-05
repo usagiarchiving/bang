@@ -13,6 +13,7 @@
       --prm-w: 380px;          /* 블록 최대 폭 (모바일) */
       --prm-radius: 8px;       /* 사진 모서리 둥글기 */
       --prm-photo: 46%;        /* 캐릭터 세로 사진 폭 (줄 폭 대비) */
+      --prm-gap-y: 30px;       /* 페어 사진 · 캐릭터 1 · 캐릭터 2 · 사복 사이 간격 (모두 같음) */
       --prm-tx: #3a3a3a;       /* 기본 글자색 */
       --prm-sub: #8e8e93;      /* 연한 회색 글자 */
       --prm-line: rgba(0,0,0,.12);
@@ -73,19 +74,20 @@
     /* ================================================================
        ⑥ 캐릭터 줄 — 사진 | 이름 · 미리보기 · 버튼 (두 번째 캐릭터는 좌우 반대)
        ================================================================ */
-    .prm-char { margin-top: 22px; }
-    .prm-char + .prm-char { margin-top: 52px; }   /* 두 캐릭터 사이 간격 */
+    .prm-char { margin-top: var(--prm-gap-y); }
     .prm-row { display: grid; grid-template-columns: var(--prm-photo) minmax(0, 1fr); gap: 14px; }
     .prm-flip .prm-row { grid-template-columns: minmax(0, 1fr) var(--prm-photo); }
     .prm-flip .prm-who { order: 2; }
-    .prm-side { display: flex; flex-direction: column; padding: 4px 0 2px; }
+    .prm-row { align-items: start; }
+    .prm-side { align-self: stretch; display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding: 4px 0 2px; }
+    .prm-side .prm-more { margin-top: auto !important; }
     .prm-nm { display: flex; align-items: flex-start; gap: 6px; }
     .prm-nm > div { flex: 1; }
     .prm-nm em { display: block; font: italic 500 30px/1 var(--prm-serif); letter-spacing: -.01em; }
     .prm-nm b { display: block; margin-top: 6px; font-size: 12px; font-weight: 600; }
     .prm-zoom { width: 32px; height: 32px; margin: -4px -6px 0 0 !important; display: inline-grid; place-items: center; border-radius: 50%; color: var(--prm-sub) !important; transition: transform 160ms var(--prm-out), color 200ms ease; }
     .prm-zoom svg { width: 15px; height: 15px; }
-    .prm-peek { flex: 1; margin: 12px 0 14px !important; font-size: 11px; line-height: 1.6; color: var(--prm-sub); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; overflow: hidden; word-break: keep-all; overflow-wrap: anywhere; }
+    .prm-peek { flex: none; margin: 12px 0 14px !important; white-space: pre-line; font-size: 11px; line-height: 1.6; color: var(--prm-sub); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; overflow: hidden; word-break: keep-all; overflow-wrap: anywhere; }
     @media (min-width: 700px) {
       .prm-nm em { font-size: 38px; }
       .prm-peek { -webkit-line-clamp: 11; font-size: 12px; line-height: 1.7; }
@@ -143,7 +145,7 @@
     /* ================================================================
        ⑦-2 사복 — 페어 맨 아래 (캐릭터별로 칸 나열)
        ================================================================ */
-    .prm-casual { margin-top: 30px; }
+    .prm-casual { margin-top: var(--prm-gap-y); }
     .prm-casual .prm-head { margin-bottom: 4px; }
     .prm-ctitle { font-size: 10px; letter-spacing: .14em; color: var(--prm-sub); }
     .prm-cgrid { display: grid; gap: 16px; }
@@ -247,7 +249,13 @@
         <button type="button" class="prm-ph prm-tall prm-who"><img data-slot="p1-c1" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/m-example.webp" alt="하시온" style="--pos: 50% 20%"></button>
         <div class="prm-side">
           <div class="prm-nm"><div><em>Bang</em><b>하시온</b></div><button type="button" class="prm-zoom" aria-label="하시온 사진 크게 보기"></button></div>
-          <p class="prm-peek">키 183cm. 슬림하고 탄탄한 몸. 빛에 따라 미묘하게 달라지는 옅은 민트색 머리. 맑은 회녹빛 눈동자. 살짝 아래로 깔리면 은근히 위협적. 은은하게 웃는 입꼬리와 반쯤 감긴 눈. 시선은 게으르지만, 금방이라도 누군가를 겨눌 듯한 집중력이 깃들어 있음. 전신 전투복+방탄 하네스. 검은 전술장갑을 착용. 가까이서 보면 미소 아래엔 감정이 없다.</p>
+          <p class="prm-peek">키 183cm. 슬림하고 탄탄한 몸.
+빛에 따라 미묘하게 달라지는 옅은 민트색 머리.
+맑은 회녹빛 눈동자. 살짝 아래로 깔리면 은근히 위협적.
+은은하게 웃는 입꼬리와 반쯤 감긴 눈.
+시선은 게으르지만, 금방이라도 누군가를 겨눌 듯한 집중력이 깃들어 있음.
+전신 전투복+방탄 하네스. 검은 전술장갑을 착용.
+가까이서 보면 미소 아래엔 감정이 없다.</p>
           <button type="button" class="prm-more" aria-expanded="false"></button>
         </div>
       </div>
@@ -273,7 +281,11 @@
         <button type="button" class="prm-ph prm-tall prm-who"><img data-slot="p1-c2" src="https://cdn.jsdelivr.net/gh/usagiarchiving/white@f8cdb7f/prm/f-example.webp" alt="김민정" style="--pos: 50% 20%"></button>
         <div class="prm-side">
           <div class="prm-nm"><div><em>Yui</em><b>김민정</b></div><button type="button" class="prm-zoom" aria-label="김민정 사진 크게 보기"></button></div>
-          <p class="prm-peek">키 160cm. 보호 본능을 자극하는 가녀린 체구. 갈색 머리카락이 허리까지 내려온다. 눈꼬리가 살짝 처진 갈색 눈동자는 순하고 겁 많은 토끼를 연상시킨다. 평소엔 단정한 검은색 제복을 입으며, 여성스러운 옷 스타일을 선호한다. 전체적으로 부드러운 인상이지만 총을 쥘 때만큼은 자세가 흐트러지지 않으며 눈빛이 차분하게 가라앉는다.</p>
+          <p class="prm-peek">키 160cm. 보호 본능을 자극하는 가녀린 체구.
+갈색 머리카락이 허리까지 내려온다.
+눈꼬리가 살짝 처진 갈색 눈동자는 순하고 겁 많은 토끼를 연상시킨다.
+평소엔 단정한 검은색 제복을 입으며, 여성스러운 옷 스타일을 선호한다.
+전체적으로 부드러운 인상이지만 총을 쥘 때만큼은 자세가 흐트러지지 않으며 눈빛이 차분하게 가라앉는다.</p>
           <button type="button" class="prm-more" aria-expanded="false"></button>
         </div>
       </div>
@@ -496,6 +508,8 @@
           tabs.forEach(function (t, i) { t.setAttribute('aria-selected', i === active ? 'true' : 'false'); t.tabIndex = i === active ? 0 : -1; });
         }
         /* 높이 = 지금 보이는 페어 높이 (다른 페어 때문에 빈 공간 안 생기게) */
+        var fitters = [];
+        function fitAll() { fitters.forEach(function (f) { f(); }); }
         function fit() { track.style.height = pairs[active].offsetHeight + 'px'; }
         var raf = 0;
         track.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(function () { raf = 0; paint(); }); }, { passive: true });
@@ -555,6 +569,17 @@
           var name = ch.querySelector('.prm-nm b').textContent;
           var who = ch.querySelector('.prm-who'), more = ch.querySelector('.prm-more');
           var panel = ch.querySelector('.prm-panel'), card = ch.querySelector('.prm-card');
+          /* 미리보기 글: 사진 높이에 딱 맞는 줄 수만 보이게 (잘린 줄 없이 … 로 끝남) */
+          var peek = ch.querySelector('.prm-peek'), side = ch.querySelector('.prm-side');
+          fitters.push(function () {
+            peek.style.webkitLineClamp = ''; peek.style.maxHeight = '';
+            var cs = getComputedStyle(peek), ss = getComputedStyle(side);
+            var lh = parseFloat(cs.lineHeight) || 18;
+            var avail = who.offsetHeight - parseFloat(ss.paddingTop) - parseFloat(ss.paddingBottom) - ch.querySelector('.prm-nm').offsetHeight - more.offsetHeight - parseFloat(cs.marginTop) - parseFloat(cs.marginBottom);
+            var n = Math.max(1, Math.floor(avail / lh));
+            peek.style.webkitLineClamp = String(n);
+            peek.style.maxHeight = (n * lh) + 'px';
+          });
           ch.querySelector('.prm-zoom').innerHTML = ICON_ZOOM;
           more.innerHTML = '<span>Prompt</span>' + ICON_DOWN;
           who.setAttribute('aria-label', name + ' 프롬프트 열기');
@@ -601,6 +626,11 @@
             });
           });
         });
+
+        fitAll(); fit();
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fitAll(); fit(); });
+        var lastW = 0;
+        if (window.ResizeObserver) new ResizeObserver(function () { if (track.clientWidth !== lastW) { lastW = track.clientWidth; fitAll(); fit(); } }).observe(track);
       });
     })();
   </script>
