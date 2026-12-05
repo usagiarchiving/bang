@@ -153,6 +153,27 @@ body {
   font: 400 8.5px/17px var(--jk-mono); letter-spacing: .18em; color: var(--jk-tape);
 }
 
+/* ♪ 브금 — 곡이 재생 중일 때만 ODDS 꼬리표 아래에 곡 이름이 뜨고 WILD CARD 도장이 숨 쉬듯 빛남
+   (곡은 러브링크 편집에서 넣어요. 멈추면 사라져요) */
+body.ll-playing #profile .pav::after {
+  content: "▶ NOW PLAYING\A" var(--ll-track);
+  position: absolute; left: -1px; top: calc(100% + 5px);
+  display: block; max-width: 190px; padding: 4px 7px 5px;
+  white-space: pre; overflow: hidden; text-overflow: ellipsis;
+  background: rgba(6,6,8,.72); border-left: 2px solid var(--jk-tape);
+  font: 400 8.5px/12px var(--jk-mono); letter-spacing: .12em; color: #d9d6cc;
+  animation: jk-in 260ms cubic-bezier(.23,1,.32,1);
+}
+body.ll-playing #page #profile .phandle { animation: jk-glow 2.4s ease-in-out infinite; }
+@keyframes jk-in { from { opacity: 0; translate: 0 -4px; } }
+@keyframes jk-glow {
+  0%, 100% { box-shadow: 0 0 12px rgba(205,176,78,.5), inset 0 0 8px rgba(205,176,78,.28); }
+  50%      { box-shadow: 0 0 20px rgba(205,176,78,.8), inset 0 0 10px rgba(205,176,78,.4); }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.ll-playing #page #profile .phandle, body.ll-playing #profile .pav::after { animation: none; }
+}
+
 /* WILD CARD 도장 (@아이디 자리) */
 #page #profile .phandle {
   display: block !important; position: absolute !important; z-index: 2;
