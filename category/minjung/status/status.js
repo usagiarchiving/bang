@@ -315,7 +315,16 @@
       K.who = who; } }
     applyFrames();
     applyFaces();
-    if (eatBar) eatBar.hidden = !(s.cook === 'eat' && !cfg.session);   // 같이 하기 '식사'면 위 같이 하기 줄의 End 로
+    if (eatBar) {   // 같이 하기 '식사'면 위 같이 하기 줄의 끝 으로
+      const show = s.cook === 'eat' && !cfg.session;
+      if (show && !eatBar.__since) {   // 언제부터 먹었나: 식사 기록 → 하는 일 '식사' → 지금
+        const meal = (ai().talk || []).filter(r => r.from === 'me' && /^(🍽️|🍳|🍚)/.test(r.text || '') && Date.now() - Date.parse(r.at) < 40 * 60000).slice(-1)[0];
+        const me = ai().me || {};
+        eatBar.__since = (meal && Date.parse(meal.at)) || ((me.acts || []).includes('식사') && Date.parse(me.at)) || Date.now();
+      }
+      if (!show) eatBar.__since = 0;
+      eatBar.hidden = !show; if (show && window.__drawEat) window.__drawEat();
+    }
     if (working(s) !== workOn) setTimeout(workTick, 300);
     drawTop(s);
     const k = s.key + s.inSi + s.inMj;
@@ -673,9 +682,19 @@
   document.addEventListener('pointerdown', e => { if (sessEdit && !e.target.closest('.st-sess, .st-sess-pick')) sessEditOff(); }, true);
   // 밥 먹는 중 (같이 하기가 아닐 때): 위에 '🍚 식사 중 · 그만' → 누르면 그때까지의 식사 신호는 무시 (새로 먹으면 다시)
   eatBar = document.createElement('div');
-  eatBar.className = 'st-sess st-eatbar'; eatBar.hidden = true;
-  eatBar.innerHTML = '<span class="n">🍚 식사 중</span><button type="button" data-eat-end>그만</button>';
+  eatBar.className = 'st-sess st-eatbar'; eatBar.hidden = true; eatBar.dataset.g = 'life';   // 같이 하기 타이머와 같은 모양 (고른 모양·자리 그대로)
+  eatBar.innerHTML = '<div class="hd"><i class="ht"></i><span class="n">식사 중</span></div><b class="tm"></b><small class="cap">밥 먹는 중</small><div class="bt"><button type="button" data-eat-end><i>■</i><span>다 먹음</span></button></div>';
   document.body.appendChild(eatBar);
+  window.__drawEat = () => {
+    if (eatBar.hidden) return;
+    const u = sessUi(); eatBar.dataset.look = ['cap', 'glass', 'clear'].includes(u.look) ? u.look : 'cap';
+    const sec = Math.max(0, Math.floor((Date.now() - (eatBar.__since || Date.now())) / 1000)), h = Math.floor(sec / 3600);
+    eatBar.querySelector('.tm').textContent = (h ? h + ':' : '') + pad(Math.floor(sec / 60) % 60) + ':' + pad(sec % 60);
+    if (u.x == null) { eatBar.classList.remove('moved'); eatBar.style.left = eatBar.style.top = ''; }
+    else { eatBar.classList.add('moved'); const w = eatBar.offsetWidth, hh = eatBar.offsetHeight;
+      eatBar.style.left = Math.max(4, Math.min(innerWidth - w - 4, u.x * innerWidth - w / 2)) + 'px'; eatBar.style.top = Math.max(4, Math.min(innerHeight - hh - 4, u.y * innerHeight)) + 'px'; }
+  };
+  setInterval(window.__drawEat, 1000);
   eatBar.addEventListener('click', e => { if (!e.target.closest('[data-eat-end]')) return; setCfg({ eatStop: new Date().toISOString() }, 'Status: 식사 그만'); apply(); });
   function drawSess() {
     const x = cfg.session, was = sessBar.hidden; sessBar.hidden = !x; if (!x) { sessEditOff(); return; }
