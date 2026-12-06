@@ -1876,6 +1876,7 @@
     const box = pickEl.querySelector('.st-pick'), a = btn.getBoundingClientRect();
     box.style.left = Math.max(8, Math.min(innerWidth - box.offsetWidth - 8, a.right - box.offsetWidth)) + 'px';
     box.style.top = Math.min(innerHeight - box.offsetHeight - 8, a.bottom + 6) + 'px';
+    if (window.PourFx) PourFx.open(box, btn);   // 메뉴 버튼에서 흘러나오듯 (버튼은 그대로)
     pickEl.addEventListener('click', e => { const b = e.target.closest('[data-i]'); closePick(); if (b) items[+b.dataset.i][1](); });
   }
   // 공감 알약을 말풍선 '진짜 테두리' 바로 밑에: 테마 말풍선은 그림(토끼·케이크 등)까지 칸에 들어 있어서,
@@ -2040,7 +2041,7 @@
     if (openSheet === 'talk') drawTalk();
   }
   let pickEl = null;
-  function closePick() { if (pickEl) { pickEl.remove(); pickEl = null; } }
+  function closePick() { if (pickEl) { const el = pickEl; pickEl = null; el.style.pointerEvents = 'none'; if (window.PourFx) PourFx.close(el.querySelector('.st-pick'), () => el.remove()); else el.remove(); } }   // 닫을 땐 누른 자리로 되돌아감
   function talkMenu(el) {
     const id = el.dataset.tid, row = (ai().talk || []).find(x => x.id === id); if (!row) return;
     if (navigator.vibrate) try { navigator.vibrate(10); } catch (er) {}
@@ -2076,6 +2077,7 @@
     const top = a.top + Math.max(0, padT - 12), bot = a.bottom - Math.max(0, padB - 12);   // 테마 그림 여백은 빼고 글자 칸 기준
     box.style.left = Math.max(8, Math.min(innerWidth - bw - 8, (el.classList.contains('mj') ? a.right - bw : a.left))) + 'px';
     box.style.top = (top - bh - 6 > 8 ? top - bh - 6 : bot + 6 + bh < innerHeight - 8 ? bot + 6 : 8) + 'px';
+    if (window.PourFx) PourFx.open(box, { left: a.left, right: a.right, top, bottom: bot, getBoundingClientRect: null, isConnected: true });   // 말풍선에서 흘러나오듯
     const own = pickEl.querySelector('.st-re-own');
     if (own) own.addEventListener('submit', e => { e.preventDefault(); const v = firstEmo(own.querySelector('input').value); closePick(); if (v) react(v); });
     if (own) own.addEventListener('input', e => { const v = firstEmo(e.target.value); if (!e.isComposing && /\p{Extended_Pictographic}/u.test(v)) { closePick(); react(v); } });   // 이모티콘을 누르면 바로 달림

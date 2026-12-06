@@ -85,4 +85,47 @@
         setTimeout(() => el.classList.remove('ff-grow'), 520);
     }
     window.FindFx = { attach, detach, grow };
+
+    /* 메뉴 · 꾹 눌러 여는 창: 누른 자리(버튼·말풍선)에서 유리가 흘러나오듯 열림 — 버튼은 그대로 둠
+       메뉴 쪽 가장자리가 먼저 달려가고 나머지가 따라옴 · 닫을 땐 같은 길로 되돌아감
+       PourFx.open(메뉴 상자, 누른 것) / PourFx.close(메뉴 상자, 다 닫힌 뒤 할 일) */
+    const insetTo = (box, a) => {   // 누른 것의 테두리를 메뉴 상자 기준 inset 으로
+        const b = box.getBoundingClientRect(), cl = v => Math.max(0, v);
+        const t = cl(Math.min(a.top - b.top, b.height - 8)), l = cl(Math.min(a.left - b.left, b.width - 8));
+        const r = cl(Math.min(b.right - a.right, b.width - l - 8)), bo = cl(Math.min(b.bottom - a.bottom, b.height - t - 8));
+        return [t, r, bo, l];
+    };
+    const rad = box => getComputedStyle(box).borderTopLeftRadius || '12px';
+    const ins = (v, r) => `inset(${v.map(x => x.toFixed(1) + 'px').join(' ')} round ${r})`;
+    function pourFrames(box, anchor) {
+        const a = anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : anchor, b = box.getBoundingClientRect();
+        const st = insetTo(box, a), R = rad(box);
+        // 메뉴가 어느 쪽에 있나: 그쪽 가장자리가 먼저
+        const cy = (a.top + a.bottom) / 2, cx = (a.left + a.right) / 2;
+        const lead = cy < b.top + 4 ? 2 : cy > b.bottom - 4 ? 0 : cx < b.left + 4 ? 1 : cx > b.right - 4 ? 3 : -1;
+        const mid = st.map((v, i) => v * (i === lead ? .1 : .55));
+        return [{ clipPath: ins(st, '999px'), opacity: .6 }, { clipPath: ins(mid, R), opacity: 1, offset: .42 }, { clipPath: ins([0, 0, 0, 0], R), opacity: 1 }];
+    }
+    function open(box, anchor) {
+        if (!box || !anchor || reduce() || !box.animate) return;
+        box.style.animation = 'none';
+        let f; try { f = pourFrames(box, anchor); } catch (e) { return; }
+        box.__pour = anchor;
+        box.animate(f, { duration: 460, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+        // 안의 글자는 유리가 덮은 뒤 차례로 또렷하게
+        [...box.children].forEach((c, i) => c.animate([{ opacity: 0, filter: 'blur(3px)', transform: 'translateY(-2px)' }, { opacity: 1, filter: 'blur(0)', transform: 'none' }],
+            { duration: 260, delay: 90 + Math.min(i, 8) * 24, easing: 'ease-out', fill: 'backwards' }));
+    }
+    function close(box, done) {
+        let fin = false; const end = () => { if (fin) return; fin = true; if (done) done(); };
+        if (!box || !box.isConnected || reduce() || !box.animate || !box.__pour) return end();
+        const anchor = box.__pour; box.__pour = null;
+        if (anchor.isConnected === false) { const an = box.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(.96)' }], { duration: 140, easing: 'ease-in' }); an.onfinish = end; return; }
+        let f; try { f = pourFrames(box, anchor).reverse().map((k, i, arr) => Object.assign({}, k, { offset: i === 1 ? .58 : i === 0 ? 0 : 1 })); } catch (e) { return end(); }
+        f[2].opacity = 0;
+        const an = box.animate(f, { duration: 220, easing: 'cubic-bezier(.4, 0, .7, .2)', fill: 'forwards' });
+        an.onfinish = end;
+        setTimeout(end, 400);
+    }
+    window.PourFx = { open, close };
 })();

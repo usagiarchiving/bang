@@ -1041,3 +1041,11 @@ img.emo { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: 
 
 /* 대화 전체화면(z 45)일 때도 채팅방 설정 · AI 설정 · 고치기 · 시간 고치기 창이 위에 뜨게 (확인 창 80 은 그대로 위) */
 .st-pop:not(.st-confirm) { z-index: 50; }
+
+/* 대화 메뉴 (⋮ · 꾹 눌러): 하얀 유리 카드, 둥글고 단정하게 — 여는 모션은 find-fx.js PourFx */
+.st-pick:not(.re) { gap: 0; padding: 5px; border-radius: 16px; background: rgba(255, 255, 255, .86); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6);
+  box-shadow: 0 14px 34px rgba(60, 30, 40, .16), 0 2px 6px rgba(60, 30, 40, .07), 0 0 0 .5px rgba(60, 30, 40, .12); }
+.st-pick.col:not(.re) { min-width: 170px; }
+.st-pick:not(.re) button, .st-pick.st-talk-pick:not(.re) button { padding: 10px 14px; border-radius: 11px; color: #3a2f33; font-size: 13.5px; transition: background .15s; }
+.st-pick:not(.re) button:hover, .st-pick:not(.re) button:active { background: rgba(236, 156, 180, .15); }
+.st-pick.re { -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); background: rgba(255, 255, 255, .9); }

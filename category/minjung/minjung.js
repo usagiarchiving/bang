@@ -656,7 +656,7 @@ export function init() {
         const box = document.createElement('div');
         box.id = 'mj-status';
         box.className = 'mj-status';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re13' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re14' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)
@@ -1005,7 +1005,7 @@ export function init() {
 
     /* 작은 고르기 팝업: 누른 아이콘 바로 위(모바일)·옆(PC)에 뜨고, 바깥을 누르면 닫힘 */
     let pickEl = null;
-    function closePick() { if (pickEl) { pickEl.remove(); pickEl = null; } }
+    function closePick() { if (pickEl) { const el = pickEl; pickEl = null; el.style.pointerEvents = 'none'; if (window.PourFx) PourFx.close(el.querySelector('.mj-pick'), () => el.remove()); else el.remove(); } }   // 닫을 땐 누른 자리로 되돌아감
     function showPick(anchor, items, title) {
         const same = pickEl && pickEl.dataset.for === (title || '');
         closePick();
@@ -1015,7 +1015,7 @@ export function init() {
         pickEl.dataset.for = title || '';
         const isRe = items.some(it => it.react != null);   // 말풍선 공감 메뉴: 카톡처럼 작고 하얗게
         if (isRe) pickEl.classList.add('re');
-        if (anchor.closest('.mj-win-sion')) pickEl.style.setProperty('--kk-font', getComputedStyle(anchor).fontFamily);   // 채팅방 메뉴도 채팅방 글꼴
+        if (anchor.closest('.mj-win-sion')) { pickEl.style.setProperty('--kk-font', getComputedStyle(anchor).fontFamily); pickEl.classList.add('chat'); }   // 채팅방 메뉴도 채팅방 글꼴
         else if (anchor.closest('.mj-win-food, .mj-win-state, .mj-win-sion, .mj-win-bang')) pickEl.classList.add('dark');   // 블랙·핑크 창에서는 어둡게
         pickEl.innerHTML = `<div class="mj-pick">${title ? `<div class="mj-pick-title">${title}</div>` : ''}${items.map((it, i) => it.react != null
             ? `<div class="mj-react" data-i="${i}">${REACTS.concat(it.react && !REACTS.includes(it.react) ? [it.react] : []).map(e => `<button type="button" data-e="${esc(e)}" aria-pressed="${e === it.react}" aria-label="${esc(e)}">${emoImg(e)}</button>`).join('')}<button type="button" class="mj-re-plus" data-eplus aria-label="내 이모티콘으로"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
@@ -1035,6 +1035,7 @@ export function init() {
         left = Math.max(6, Math.min(left, r.width - bw - 6));
         top = Math.max(6, Math.min(top, r.height - bh - 6));
         box.style.left = left + 'px'; box.style.top = top + 'px';
+        if (window.PourFx) PourFx.open(box, isRe ? (anchor.querySelector('.sn-b, .sn-img') || anchor) : anchor);   // 누른 버튼·말풍선에서 흘러나오듯 (버튼은 그대로)
         // + : 내 폰 키보드 이모티콘으로 (첫 글자 하나만 · 이모티콘을 누르면 바로 달림)
         const own = pickEl.querySelector('.mj-re-own');
         if (own) {

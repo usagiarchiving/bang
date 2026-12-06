@@ -1239,3 +1239,14 @@ img.emo { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: 
 .mj-talk { top: 102px; padding: 4px 8px; font-family: 'Apple SD Gothic Neo', 'Noto Sans', system-ui, sans-serif; font-size: 11px; letter-spacing: 0; white-space: nowrap; }
 @media (min-width: 744px) { .mj-talk { top: 110px; } }
 .mj-game.editing .mj-talk { opacity: .3; pointer-events: none; }
+
+/* 채팅방 메뉴 (꾹 눌러 · ⋮): 하얀 유리 카드, 둥글고 단정하게 — 여는 모션은 find-fx.js PourFx */
+.mj-pick-bg.chat:not(.re) .mj-pick { min-width: 170px; padding: 5px; gap: 0; border: 0; border-radius: 16px; color: #3a3235;
+    background: rgba(255, 255, 255, .86); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6);
+    box-shadow: 0 14px 34px rgba(60, 30, 40, .16), 0 2px 6px rgba(60, 30, 40, .07), 0 0 0 .5px rgba(60, 30, 40, .12); }
+.mj-pick-bg.chat:not(.re) .mj-pick > button { gap: 10px; padding: 10px 12px; border-radius: 11px; font-size: 14px; color: #3a3235; transition: background .15s; }
+.mj-pick-bg.chat:not(.re) .mj-pick > button:hover, .mj-pick-bg.chat:not(.re) .mj-pick > button:active { background: rgba(236, 156, 180, .15); }
+.mj-pick-bg.chat:not(.re) .mj-pick > button .mj-ico { color: #b78596; }
+.mj-pick-bg.chat:not(.re) .mj-pick-title { font-size: 11px; letter-spacing: 0; text-transform: none; color: #a8979d; padding: 6px 12px 4px; }
+.mj-pick-bg.chat:not(.re) .mj-pick > button.small { font-size: 12px; color: #a8979d; border-top: .5px solid rgba(60, 30, 40, .1); border-radius: 0 0 11px 11px; margin-top: 3px; padding-top: 9px; }
+.mj-pick-bg.re .mj-pick { -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); background: rgba(255, 255, 255, .9); }
