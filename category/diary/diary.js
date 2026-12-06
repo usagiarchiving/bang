@@ -1,4 +1,5 @@
-import { mountSess } from '../minjung/status/sess-bar.js?v=4';   // 같이 하기 타이머 (Status 와 같은 것)
+// 같이 하기 타이머 (sess-bar.js · Status 와 같은 것) — 같이 하기 할 때만 뜸
+function withSessBar(fn) { if (window.SessBar) return fn(); const sc = document.createElement('script'); sc.src = 'category/minjung/status/sess-bar.js?v=5'; sc.onload = fn; document.head.appendChild(sc); }
 /* ==========================================================================
    다이어리 — 바탕화면 + 창(다이어리 / 할 일 / 영수증 / 메모) + 꾸미기
    - 기록: 이 저장소의 diary/diary.json (마이홈처럼 GitHub에 커밋)
@@ -204,7 +205,7 @@ export function init() {
     window.__dyCleanup = () => offs.splice(0).forEach(f => f());
 
     const wrap = document.getElementById('dy-wrap');
-    try { mountSess(wrap); } catch (e) { console.warn(e); }
+    withSessBar(() => { try { SessBar.mount(wrap); } catch (e) { console.warn(e); } });
     const desk = document.getElementById('dy-desk');
     if (!wrap || !desk) return;
     const repo = window.ghdb.repo();

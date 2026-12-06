@@ -8,8 +8,9 @@
    ========================================================================== */
 
 /* ---------------- 설정 ---------------- */
-import { mountSess, reloadSess } from './status/sess-bar.js?v=4';   // 같이 하기 타이머 (Status 와 같은 것)
 const DATA = 'minjung/minjung.json';
+// 같이 하기 타이머 (sess-bar.js · Status 와 같은 것) — 없으면 불러서
+function withSessBar(fn) { if (window.SessBar) return fn(); const sc = document.createElement('script'); sc.src = 'category/minjung/status/sess-bar.js?v=5'; sc.onload = fn; document.head.appendChild(sc); }
 const TT_URL = {}, TT_P = {};   // Status 대화 테마 그림: 경로 → 풀어 둔 주소 (iframe 을 다시 열어도 바로)
 const IMG_DIR = 'minjung/images/';
 /* 하시온(Sion) 메시지·편지: GitHub Actions(.github/workflows/letter.yml)가 Gemini로 쓰고 minjung/letters.json 에 저장 */
@@ -322,9 +323,14 @@ export function init() {
     // 메인 화면에도 같이 하기 타이머 (Status 와 같은 모양·자리) — 이 화면이 들고 있는 설정으로, 바꾸면 같이 고침
     let sessOn = false;
     function sessMount() {
-        if (sessOn) return reloadSess();
+        if (sessOn) return window.SessBar && SessBar.reload();
         sessOn = true;
-        try { mountSess(root, { peek: () => (db.settings || {}).status || {}, local: fn => { db.settings = db.settings || {}; db.settings.status = Object.assign({}, db.settings.status || {}); fn(db.settings.status); }, letters: fn => { if (sion.data) fn(sion.data); }, after: () => { if (typeof loadSion === 'function') loadSion(); } }); } catch (e) { console.warn(e); }
+        withSessBar(() => SessBar.mount(root, {
+            peek: () => (db.settings || {}).status || {},
+            local: fn => { db.settings = db.settings || {}; db.settings.status = Object.assign({}, db.settings.status || {}); fn(db.settings.status); },
+            letters: fn => { if (sion.data) fn(sion.data); },
+            after: () => loadSion()
+        }));
     }
     function setPending(n) {
         pending = n;
@@ -562,6 +568,9 @@ export function init() {
     window.__mjStatus = {
         onData: fn => { statusOnData = fn; },
         cfg: () => clone(S().status || {}),
+        // 다른 기기에서 바뀐 같이 하기 (session · sessUi · eatStop) 를 파일에서 다시 읽어 이 화면 사본에도 맞춤
+        statusPull: () => repo.readJSON(DATA, {}).then(d => { const s = ((d || {}).settings || {}).status || {}, o = S().status = Object.assign({}, S().status || {});
+            ['session', 'sessUi', 'eatStop'].forEach(k => { if (s[k] === undefined) delete o[k]; else o[k] = s[k]; }); return clone(o); }),
         // 빠른 AI 설정 (Status → 대화 메뉴 → AI 설정)
         aiQuick: { html: cats => aiQuickHtml(cats, true), change: t => aiQuickChange(t), pick: t => modelPicked(t),
             save: pd => { if (sionNeedToken() || !sion.cfg) return Promise.resolve(false); return bangPromptSave({ pd }).then(() => true); } },
@@ -668,7 +677,7 @@ export function init() {
         const box = document.createElement('div');
         box.id = 'mj-status';
         box.className = 'mj-status';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re22' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re23' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)
@@ -681,7 +690,7 @@ export function init() {
         if (box) box.remove();
         document.documentElement.classList.remove('mj-status-open');
         stLand.removeEventListener('change', stFit); stFit(true);
-        reloadSess(); setTimeout(reloadSess, 1500);   // Status 에서 같이 하기를 시작·끝냈으면 메인 타이머도
+        if (window.SessBar) SessBar.reload();   // Status 에서 같이 하기를 시작·끝냈으면 메인 타이머도 (사본에서 바로)
     }
     function homeMenu() {
         const k = lay();

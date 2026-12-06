@@ -62,7 +62,7 @@
   blBox.append(locBtn); document.body.appendChild(blBox);
 
   /* ---------------- 설정 ---------------- */
-  let playDraft = null, drawPlay = null, eatBar = null, askLater = '';   // askLater: 시온이 생각 중일 때 들어온 기록 → 끝나면 한 번 더 물어봄   // eatBar: 식사 중 · 그만 (apply 가 먼저 불릴 수 있어 맨 위에)
+  let playDraft = null, drawPlay = null, askLater = '';   // askLater: 시온이 생각 중일 때 들어온 기록 → 끝나면 한 번 더 물어봄   // eatBar: 식사 중 · 그만 (apply 가 먼저 불릴 수 있어 맨 위에)
   let talkFull = false;   // 대화 전체화면 (위에서 쓰는 곳이 있어 맨 위에)
   try { talkFull = localStorage.getItem('st-talk-full') === '1'; } catch (e) {}   // 놀이 → 상호작용: 저장 전 초안 (시작할 때 놀이 창이 먼저 쓰므로 맨 위에)
   const BG = [
@@ -161,13 +161,14 @@
   let staging = false, sitSnap = null, sitDirty = false;   // 상황 창이 열려 있으면 '저장'을 눌러야 저장
   function setCfg(patch, msg) {
     Object.keys(patch).forEach(k => { if (patch[k] === undefined) delete cfg[k]; else cfg[k] = patch[k]; });
+    if (!staging && window.SessBar && ['session', 'sessUi', 'eatStop'].some(k => k in patch)) SessBar.post(cfg);   // 같이 하기: 메인·다른 탭에도 바로
     if (staging) { sitDirty = true; const b = document.querySelector('.st-sit-bar .st-dirty'); if (b) b.textContent = '저장 안 한 게 있어요'; return; }
     saveMsg = msg || saveMsg || 'Status 설정';
     clearTimeout(saveT);
     saveT = setTimeout(() => {
       const keep = Object.assign({}, cfg); delete keep.look;
       if (P) P.set(keep, saveMsg); else try { localStorage.setItem('mj-status-cfg', JSON.stringify(keep)); } catch (e) {}
-      saveMsg = '';
+      saveMsg = ''; saveT = 0;
     }, 900);
   }
 
@@ -315,16 +316,6 @@
       K.who = who; } }
     applyFrames();
     applyFaces();
-    if (eatBar) {   // 같이 하기 '식사'면 위 같이 하기 줄의 끝 으로
-      const show = s.cook === 'eat' && !cfg.session;
-      if (show && !eatBar.__since) {   // 언제부터 먹었나: 식사 기록 → 하는 일 '식사' → 지금
-        const meal = (ai().talk || []).filter(r => r.from === 'me' && /^(🍽️|🍳|🍚)/.test(r.text || '') && Date.now() - Date.parse(r.at) < 40 * 60000).slice(-1)[0];
-        const me = ai().me || {};
-        eatBar.__since = (meal && Date.parse(meal.at)) || ((me.acts || []).includes('식사') && Date.parse(me.at)) || Date.now();
-      }
-      if (!show) eatBar.__since = 0;
-      eatBar.hidden = !show; if (show && window.__drawEat) window.__drawEat();
-    }
     if (working(s) !== workOn) setTimeout(workTick, 300);
     drawTop(s);
     const k = s.key + s.inSi + s.inMj;
@@ -612,101 +603,34 @@
   $('#stPop').addEventListener('change', e => { if (!card || card.kind !== 'now' || e.target.dataset.lightk == null) return; setLight({ k: +e.target.value / 100 }); });
   /* ---------------- 같이 하기: Start 를 눌러야 시작 (settings.status.session = { act, name, at, paused, pausedMs }) ---------------- */
   const sessAct = () => (cfg.session && cfg.session.act) || '';
-  const sessMs = () => { const x = cfg.session; if (!x) return 0; const now = x.paused ? Date.parse(x.paused) : Date.now(); return Math.max(0, now - Date.parse(x.at) - (x.pausedMs || 0)); };
-  const durTxt = ms => { const m = Math.round(ms / 60000), h = Math.floor(m / 60); return h ? `${h}시간${m % 60 ? ' ' + (m % 60) + '분' : ''}` : `${m}분`; };
-  const sessBar = document.createElement('div');
-  sessBar.className = 'st-sess'; sessBar.hidden = true;
-  sessBar.innerHTML = '<div class="hd"><i class="ht"></i><span class="n"></span></div><b class="tm"></b><small class="cap">WITH SION</small>'
-    + '<div class="bt"><button type="button" data-sp><i>Ⅱ</i><span>잠깐</span></button><button type="button" data-se><i>■</i><span>끝</span></button></div>';
-  document.body.appendChild(sessBar);
-  /* 같이 하기 타이머 모양·자리: 꾹 누르면 고르기 + 끌어서 옮기기 (settings.status.sessUi = { look, x, y }) */
-  const SESS_LOOKS = [['cap', '미니 캡슐'], ['glass', '글라스 카드'], ['clear', '투명 미니멀']];
-  const sessUi = () => Object.assign({ look: 'cap' }, cfg.sessUi || {});
-  const sessPick = document.createElement('div');
-  sessPick.className = 'st-sess-pick'; sessPick.hidden = true;
-  sessPick.innerHTML = SESS_LOOKS.map(([k, t]) => `<button type="button" data-look="${k}">${t}</button>`).join('') + '<button type="button" data-sreset>제자리</button><button type="button" data-sdone>완료</button>';
-  document.body.appendChild(sessPick);
-  function placeSess() {
-    const u = sessUi(); sessBar.dataset.look = SESS_LOOKS.some(l => l[0] === u.look) ? u.look : 'cap';
-    if (u.x == null) { sessBar.classList.remove('moved'); sessBar.style.left = sessBar.style.top = ''; }
-    else {
-      sessBar.classList.add('moved');
-      const w = sessBar.offsetWidth || 0, h = sessBar.offsetHeight || 0;
-      sessBar.style.left = Math.max(4, Math.min(innerWidth - w - 4, u.x * innerWidth - w / 2)) + 'px';
-      sessBar.style.top = Math.max(4, Math.min(innerHeight - h - 4, u.y * innerHeight)) + 'px';
-    }
-    sessPick.querySelectorAll('[data-look]').forEach(b => b.classList.toggle('on', b.dataset.look === sessBar.dataset.look));
-    if (!sessPick.hidden) { const r = sessBar.getBoundingClientRect(), pw = sessPick.offsetWidth, ph = sessPick.offsetHeight;
-      sessPick.style.left = Math.max(6, Math.min(innerWidth - pw - 6, r.left + r.width / 2 - pw / 2)) + 'px';
-      sessPick.style.top = (r.bottom + 8 + ph < innerHeight ? r.bottom + 8 : Math.max(6, r.top - ph - 8)) + 'px'; }
-  }
-  addEventListener('resize', placeSess);
-  let sessEdit = false, sessHold = 0, sessSwallow = false, sessDrag = null, sessDraft = null;
-  function sessEditOn() {
-    sessEdit = true; sessSwallow = true; sessDraft = sessUi();
-    sessBar.classList.add('edit'); sessPick.hidden = false; placeSess();
-    try { navigator.vibrate && navigator.vibrate(12); } catch (e) {}
-  }
-  function sessEditOff() {
-    sessSwallow = false; if (!sessEdit) return; sessEdit = false;
-    sessBar.classList.remove('edit'); sessPick.hidden = true;
-    const u = sessUi(); if (JSON.stringify(u) !== JSON.stringify(sessDraft)) setCfg({ sessUi: u }, 'Status: 같이 하기 타이머 모양·자리');
-  }
-  sessBar.addEventListener('contextmenu', e => e.preventDefault());
-  sessBar.addEventListener('pointerdown', e => {
-    if (sessEdit) {
-      const r = sessBar.getBoundingClientRect();
-      sessDrag = { id: e.pointerId, dx: e.clientX - (r.left + r.width / 2), dy: e.clientY - r.top };
-      try { sessBar.setPointerCapture(e.pointerId); } catch (er) {}
-      e.preventDefault(); return;
-    }
-    const x0 = e.clientX, y0 = e.clientY; clearTimeout(sessHold);
-    sessHold = setTimeout(sessEditOn, 480);
-    const mv = ev => { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) cancel(); };
-    const cancel = () => { clearTimeout(sessHold); removeEventListener('pointermove', mv); removeEventListener('pointerup', cancel); removeEventListener('pointercancel', cancel); };
-    addEventListener('pointermove', mv); addEventListener('pointerup', cancel); addEventListener('pointercancel', cancel);
-  });
-  sessBar.addEventListener('pointermove', e => {
-    if (!sessDrag || e.pointerId !== sessDrag.id) return;
-    cfg.sessUi = Object.assign(sessUi(), { x: (e.clientX - sessDrag.dx) / innerWidth, y: (e.clientY - sessDrag.dy) / innerHeight });
-    placeSess();
-  });
-  const sessDrop = () => { sessDrag = null; };
-  sessBar.addEventListener('pointerup', sessDrop); sessBar.addEventListener('pointercancel', sessDrop);
-  sessPick.addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.look) { cfg.sessUi = Object.assign(sessUi(), { look: b.dataset.look }); placeSess(); requestAnimationFrame(placeSess); return; }
-    if (b.hasAttribute('data-sreset')) { const u = sessUi(); delete u.x; delete u.y; cfg.sessUi = u; placeSess(); requestAnimationFrame(placeSess); return; }
-    if (b.hasAttribute('data-sdone')) sessEditOff();
-  });
-  document.addEventListener('pointerdown', e => { if (sessEdit && !e.target.closest('.st-sess, .st-sess-pick')) sessEditOff(); }, true);
-  // 밥 먹는 중 (같이 하기가 아닐 때): 위에 '🍚 식사 중 · 그만' → 누르면 그때까지의 식사 신호는 무시 (새로 먹으면 다시)
-  eatBar = document.createElement('div');
-  eatBar.className = 'st-sess st-eatbar'; eatBar.hidden = true; eatBar.dataset.g = 'life';   // 같이 하기 타이머와 같은 모양 (고른 모양·자리 그대로)
-  eatBar.innerHTML = '<div class="hd"><i class="ht"></i><span class="n">식사 중</span></div><b class="tm"></b><small class="cap">밥 먹는 중</small><div class="bt"><button type="button" data-eat-end><i>■</i><span>다 먹음</span></button></div>';
-  document.body.appendChild(eatBar);
-  window.__drawEat = () => {
-    if (eatBar.hidden) return;
-    const u = sessUi(); eatBar.dataset.look = ['cap', 'glass', 'clear'].includes(u.look) ? u.look : 'cap';
-    const sec = Math.max(0, Math.floor((Date.now() - (eatBar.__since || Date.now())) / 1000)), h = Math.floor(sec / 3600);
-    eatBar.querySelector('.tm').textContent = (h ? h + ':' : '') + pad(Math.floor(sec / 60) % 60) + ':' + pad(sec % 60);
-    if (u.x == null) { eatBar.classList.remove('moved'); eatBar.style.left = eatBar.style.top = ''; }
-    else { eatBar.classList.add('moved'); const w = eatBar.offsetWidth, hh = eatBar.offsetHeight;
-      eatBar.style.left = Math.max(4, Math.min(innerWidth - w - 4, u.x * innerWidth - w / 2)) + 'px'; eatBar.style.top = Math.max(4, Math.min(innerHeight - hh - 4, u.y * innerHeight)) + 'px'; }
+  const sessMs = () => window.SessBar ? SessBar.sessMs(cfg.session) : 0;
+  const durTxt = ms => window.SessBar ? SessBar.durTxt(ms) : Math.round(ms / 60000) + '분';
+  // 같이 하기 타이머 (모양·자리·꾹 눌러 고르기는 sess-bar.js — 메인·마이홈·다이어리와 같은 것)
+  const sessUiBar = window.SessBar ? SessBar.create({
+    get: () => ({ session: cfg.session, sessUi: cfg.sessUi }),
+    saveUi: u => setCfg({ sessUi: u }, 'Status: 같이 하기 타이머 모양·자리'),
+    pause: () => { const x = cfg.session; setCfg({ session: SessBar.togglePause(x) }, x.paused ? 'Status: 같이 하기 다시' : 'Status: 같이 하기 잠깐 멈춤'); drawSess(); },
+    end: () => stConfirm('같이 하기를 끝낼까요?', '끝내기').then(ok => { if (ok) sessEnd(); }),
+    fix: () => openExtra('sfix', { live: true })   // 이름·시간을 누르면 시간 고치기
+  }) : null;
+  function drawSess() { if (sessUiBar) sessUiBar.draw(); }
+  // 다른 기기에서 같이 하기를 바꿨으면: 화면이 보일 때 20초마다 · 다시 볼 때 (저장 기다리는 게 없을 때만)
+  const sessPull = () => {
+    if (!P || !P.statusPull || document.hidden || staging || saveT) return;
+    P.statusPull().then(d => {
+      if (!d || saveT) return;
+      const keys = ['session', 'sessUi', 'eatStop'];
+      if (keys.every(k => JSON.stringify(d[k]) === JSON.stringify(cfg[k]))) return;
+      keys.forEach(k => { if (d[k] === undefined) delete cfg[k]; else cfg[k] = d[k]; });
+      apply(); drawSess();
+    }).catch(() => {});
   };
-  setInterval(window.__drawEat, 1000);
-  eatBar.addEventListener('click', e => { if (!e.target.closest('[data-eat-end]')) return; setCfg({ eatStop: new Date().toISOString() }, 'Status: 식사 그만'); apply(); });
-  function drawSess() {
-    const x = cfg.session, was = sessBar.hidden; sessBar.hidden = !x; if (!x) { sessEditOff(); return; }
-    sessBar.querySelector('.n').textContent = x.name || (x.act === '숙면' ? '자는 중' : x.act);
-    const sec = Math.floor(sessMs() / 1000), h = Math.floor(sec / 3600);
-    sessBar.querySelector('.tm').textContent = (h ? h + ':' : '') + pad(Math.floor(sec / 60) % 60) + ':' + pad(sec % 60);
-    const sp = sessBar.querySelector('[data-sp]'); sp.firstChild.textContent = x.paused ? '▶' : 'Ⅱ'; sp.lastChild.textContent = x.paused ? '계속' : '잠깐';
-    sessBar.querySelector('.cap').textContent = x.paused ? '잠깐 쉬는 중' : (x.act === '숙면' ? 'GOOD NIGHT' : 'WITH SION');
-    sessBar.classList.toggle('paused', !!x.paused); sessBar.dataset.g = actGroup(x.act);
-    if (was || sessBar.dataset.look !== sessUi().look) placeSess();
-  }
-  setInterval(drawSess, 1000);
+  setInterval(sessPull, 20000); document.addEventListener('visibilitychange', sessPull);
+  // 다른 창(메인·다른 탭)에서 같이 하기를 바꾸면 바로 (저장은 그쪽이 함)
+  if (window.SessBar) SessBar.listen(d => {
+    ['session', 'sessUi', 'eatStop'].forEach(k => { if (d[k] === undefined) delete cfg[k]; else cfg[k] = d[k]; });
+    apply(); drawSess();
+  });
   function sessStart(act, name) {
     const at = new Date().toISOString();
     setCfg({ session: { act, name, at } }, 'Status: 같이 하기 ' + act);
@@ -718,42 +642,19 @@
     }
     apply(); drawSess();
   }
-  // 하던 일이 있으면(하는 일 고름) Status 에 들어왔을 때 저절로 같이 하기로 — 식사 기록으로는 안 켬 (식사 중 막대만) — 그 일을 시작한 시각부터
-  function autoSess() {
-    if (cfg.session || !P || !P.ai) return;
-    const me = ai().me || {}, ended = Date.parse(cfg.sessEndAt || '') || 0;
-    const ok = at => { const t = Date.parse(at || ''); return t && t <= Date.now() + 60000 && Date.now() - t < 3 * 3600000 && t > ended; };
-    const acts = (me.acts || []).filter(a => a && a !== 'etc.');
-    let x = null;
-    if (acts.length && ok(me.at)) x = { act: acts[0], name: me.memo || '', at: me.at };
-    if (!x) return;
-    setCfg({ session: Object.assign(x, { auto: true }) }, 'Status: 같이 하기 (하던 일 이어서)');
-    apply(); drawSess();
-  }
   function sessEnd(endAt) {   // endAt: 끝난 시각을 직접 정할 때 (End 를 늦게 눌렀을 때)
     const x = cfg.session; if (!x) return;
     const endT = endAt ? Math.min(Date.now(), Math.max(Date.parse(x.at), endAt)) : null;
     const ms = endT ? Math.max(0, (x.paused ? Math.min(endT, Date.parse(x.paused)) : endT) - Date.parse(x.at) - (x.pausedMs || 0)) : sessMs(), at = new Date(endT || Date.now()).toISOString();
-    setCfg(Object.assign({ session: undefined, sessEndAt: at }, x.act === '식사' ? { eatStop: at } : {}), 'Status: 같이 하기 끝');   // 식사를 끝내면 밥 먹는 장면·식사 중 막대도 끝   // sessEndAt: 끝낸 뒤엔 같은 일을 저절로 다시 켜지 않게
+    setCfg(Object.assign({ session: undefined }, x.act === '식사' ? { eatStop: at } : {}), 'Status: 같이 하기 끝');   // 식사를 끝내면 밥 먹는 장면도 끝
     if (P && P.ai) {
       const prev = snapMe(), rid = 'a' + Date.now().toString(36);
       P.ai.local(st => { st.me = { acts: [], etc: '', at, row: rid }; });
       tellSion('같이 하기 끝', st => { st.me = { acts: [], etc: '', at, row: rid };
-        st.talk = (st.talk || []).concat([{ id: rid, prevMe: prev, prevSess: x, from: 'me', kind: 'act', src: 'record', text: x.act === '숙면' ? '■ ' + durTxt(ms) + ' 잠 · 일어남' : '■ ' + (x.name || x.act) + ' ' + durTxt(ms) + ' 끝', act: x.act, name: x.name || '', mins: Math.round(ms / 60000), start: x.at, at }]).slice(-200); });
+        st.talk = (st.talk || []).concat([Object.assign(SessBar.endRow(x, ms, at, rid), { prevMe: prev })]).slice(-200); });   // 끝 줄 모양은 sess-bar.js 와 같은 것
     }
     apply(); drawSess();
   }
-  sessBar.addEventListener('click', e => {
-    const x = cfg.session; if (!x) return;
-    if (sessEdit || sessSwallow) { sessSwallow = false; e.preventDefault(); return; }
-    if (e.target.closest('.n, .tm')) { openExtra('sfix', { live: true }); return; }   // 이름·시간을 누르면 시간 고치기
-    if (e.target.closest('[data-se]')) { stConfirm('같이 하기를 끝낼까요?', '끝내기').then(ok => { if (ok) sessEnd(); }); return; }
-    if (e.target.closest('[data-sp]')) {
-      if (x.paused) setCfg({ session: Object.assign({}, x, { paused: undefined, pausedMs: (x.pausedMs || 0) + (Date.now() - Date.parse(x.paused)) }) }, 'Status: 같이 하기 다시');
-      else setCfg({ session: Object.assign({}, x, { paused: new Date().toISOString() }) }, 'Status: 같이 하기 잠깐 멈춤');
-      drawSess();
-    }
-  });
   setInterval(() => { const D = window.HOME_DESK; if (D && D.on) D.info.startMs = Date.now() - sessMs(); }, 1000);
   let lastLm = ''; setInterval(() => { const D = window.HOME_DESK, K = window.HOME_COOK, Z = window.HOME_SLEEP; if (!H || !((D && D.on) || (K && K.on) || (Z && Z.on))) return; const lm = (H.chars[SI].lifeMode || '') + '|' + (H.chars[MJ].lifeMode || ''); if (lm !== lastLm) { lastLm = lm; applyFaces(); } }, 250);   // 공부 자리: 동작 바뀌면 시온 얼굴도
   const COOK_RE = /요리|저녁 (준비|해|하)|아침 (준비|해|하)|점심 (준비|해|하)|밥 (짓|하|해)|볶|끓이|굽는|부치|썰|국 (끓|하)|반찬/;
@@ -1901,7 +1802,7 @@
     st.setProperty('--kt-sbtn', ic.send); st.setProperty('--kt-sbtn-fg', ic.sendFg);
   }
   // 다른 데서(알림·메시지·다른 기기) 시온 데이터가 바뀌면 바로: 생각 주머니(하는 일) · 대화
-  if (P && P.onData) P.onData(() => { if (thinking) return; autoSess(); apply(); if (openSheet === 'talk') drawTalk(); });
+  if (P && P.onData) P.onData(() => { if (thinking) return; apply(); if (openSheet === 'talk') drawTalk(); });
   if (P && P.talkTheme) Promise.resolve().then(() => P.talkTheme.load()).then(th => { const nx = th && (th.bubbles || th.font) ? th : null, was = themeKnown; themeKnown = true; if (was && JSON.stringify(nx) === JSON.stringify(talkTheme)) return; if (JSON.stringify(nx) === JSON.stringify(talkTheme) && SHEETS.talk && !SHEETS.talk.__thTok) { SHEETS.talk.classList.remove('th-wait'); return; } talkTheme = nx; talkLook(); }).catch(er => { themeKnown = true; if (SHEETS.talk) SHEETS.talk.classList.remove('th-wait'); console.warn('talk theme', er); }).catch(er => console.warn('talk theme', er));
   // 대화 메뉴 (오른쪽 위 ⋮): AI 설정 · 여러 개 골라서 지우기
   function talkHeadMenu(btn) {
@@ -2279,7 +2180,7 @@
     window.__bootWait = needAI;
     const done = bootScreen();
     if (!cfg.seen || Date.now() - Date.parse(cfg.seen) > 30 * 60000) setCfg({ seen: new Date().toISOString() }, 'Status: 들어옴');
-    apply(true); autoSess();
+    apply(true);
     if (TALK_FIRST) { window.__openTalk(); done(); say(...openLine(situation(), true)); }   // 대화로 바로: 로딩 화면 없이 대화창부터
     else if (!needAI) { setTimeout(done, 1500); say(...openLine(situation(), true)); }      // 들어오자마자: 시간대 대사 → 최근 시온 대사 → 기본
     else {
