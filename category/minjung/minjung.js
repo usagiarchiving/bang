@@ -646,11 +646,11 @@ export function init() {
             local: stLocal,
             // 내 하는 일·시온 지시사항·지금 상황을 letters.json 에 적고
             write: (message, fn) => {
-                const had = new Set((((sion.data || {}).status || {}).talk || []).map(r => r.id)), meAt = ((((sion.data || {}).status || {}).me) || {}).at;
+                const st0 = (sion.data || {}).status || {}, meAt = (st0.me || {}).at, had = (st0.talk || []).map(r => r.id);
                 stLocal(fn);
-                const mine = clone(sion.data.status), t = Date.now();
-                (mine.talk || []).forEach(r => { if (!had.has(r.id)) pend.talk.set(r.id, { row: r, t }); });   // 새로 쓴 말은 파일에 들어갈 때까지 붙들어 둠
-                if (mine.me && mine.me.at && mine.me.at !== meAt) pend.me = { me: mine.me, t };
+                const mine = clone(sion.data.status), now = new Set((mine.talk || []).map(r => r.id));
+                had.forEach(id => { if (!now.has(id)) pend.del.add(id); }); (mine.talkDel || []).forEach(id => pend.del.add(id));   // 내가 지운 말은 다시 받아도 안 살아나게
+                if (mine.me && mine.me.at && mine.me.at !== meAt) pend.me = { me: mine.me, t: Date.now() };
                 return sionCommit(message, cur => {
                     const st = cur.status = cur.status || {};
                     ['me', 'ctx'].forEach(k => { if (mine[k]) st[k] = mine[k]; });
@@ -686,7 +686,7 @@ export function init() {
         // 불러오는 동안 까맣게 안 보이게: Status 로딩 화면 색 · 대화로 바로면 대화 테마 색
         let th = null; if (talk === true) try { th = JSON.parse(localStorage.getItem('st-talk-theme') || 'null'); } catch (e) {}
         box.style.background = talk === true ? ((th && th.colors && th.colors.bg) || '#fff') : '';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re24' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re25' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)
@@ -2359,7 +2359,7 @@ export function init() {
         try {
             const [d, c] = await Promise.all([repo.readJSON(SION_DATA, {}), repo.readJSON(SION_CFG, null)]);
             // 방금 저장한 직후엔 GitHub가 잠깐 옛 내용을 줄 때가 있음 → 30초 동안은 화면을 되돌리지 않음 (시온 새 글은 force 로 바로)
-            if (force || !(sion.writeAt && Date.now() - sion.writeAt < 30000)) { sion.data = Object.assign({ letters: {}, chat: [] }, d || {}); keepPending(); }
+            if (force || !(sion.writeAt && Date.now() - sion.writeAt < 30000)) { const oldSt = sion.data && sion.data.status; sion.data = Object.assign({ letters: {}, chat: [] }, d || {}); keepPending(oldSt); }
             if (c) { sion.cfg = c; WIN.sion.title = contact(); }
             try { localStorage.setItem(SION_CACHE, JSON.stringify({ data: sion.data, cfg: sion.cfg })); } catch (e) {}
         } catch (e) { console.error(e); if (!sion.data) sion.data = { letters: {}, chat: [] }; }
@@ -3999,13 +3999,15 @@ export function init() {
             L[day] = r; cur.updated_at = stamp();
             return cur; } } };
     }
-    // Status 대화: 보낸 말이 저장되는 중에 파일을 다시 받아도 (시온 생각 중·새 답) 내 말이 깜빡 사라지지 않게 — 파일에 들어갈 때까지 붙들어 둠
-    const pend = { talk: new Map(), me: null };
-    function keepPending() {
-        const st = sion.data.status = sion.data.status || {}, ids = new Set((st.talk || []).map(r => r.id)), old = Date.now() - 5 * 60000;
-        pend.talk.forEach((v, id) => { if (ids.has(id) || v.t < old) pend.talk.delete(id); });
-        if (pend.talk.size) st.talk = (st.talk || []).concat([...pend.talk.values()].map(v => v.row)).slice(-200);
-        if (pend.me && (pend.me.t < old || ((st.me || {}).at || '') >= (pend.me.me.at || ''))) pend.me = null;
+    // Status 대화: 파일을 다시 받을 때 (시온 생각 중·새 답·알림) 최근 15분 안의 말은 절대 사라지지 않게
+    //  - 아직 저장 중인 내 말 · GitHub 가 잠깐 옛 파일을 줘도 (이미 본 말 · 시온 답 포함) 그대로 둠
+    //  - 내가 지운 말만 빠짐 · 15분 지난 말은 파일 그대로 (다른 기기에서 지운 것도 반영)
+    const pend = { del: new Set(), me: null };
+    function keepPending(oldSt) {
+        const st = sion.data.status = sion.data.status || {}, talk = st.talk || [], ids = new Set(talk.map(r => r.id)), recent = Date.now() - 15 * 60000;
+        const keep = ((oldSt || {}).talk || []).filter(r => r && r.id && !ids.has(r.id) && !pend.del.has(r.id) && (Date.parse(r.at) || 0) > recent);
+        if (keep.length) st.talk = talk.concat(keep).slice(-200);
+        if (pend.me && (pend.me.t < recent || ((st.me || {}).at || '') >= (pend.me.me.at || ''))) pend.me = null;
         if (pend.me) st.me = pend.me.me;
     }
     function sionCommit(message, fn, files, more) {
