@@ -1734,7 +1734,11 @@ def apply(store, patch):
     if patch.get('status_talk'):
         st = store.setdefault('status', {})
         ids = {r.get('id') for r in st.get('talk') or []}
-        st['talk'] = ((st.get('talk') or []) + [r for r in patch['status_talk'] if r['id'] not in ids])[-200:]
+        def _t(r):   # 'Z'(사이트) 와 '+09:00'(여기) 이 섞여 있어서 실제 시각으로 (늦게 들어온 옛 줄이 날짜를 뒤섞지 않게)
+            try: return datetime.fromisoformat(str(r.get('at') or '').replace('Z', '+00:00')).timestamp()
+            except Exception: return 0
+        merged = (st.get('talk') or []) + [r for r in patch['status_talk'] if r['id'] not in ids]
+        st['talk'] = [r for _, r in sorted(enumerate(merged), key=lambda x: (_t(x[1]), x[0]))][-200:]
     for rc in patch.get('react') or []:   # 시온 공감 (말풍선에 이모티콘)
         rows = store['chat'] if rc.get('in') == 'chat' else (store.get('status') or {}).get('talk') or []
         for r in rows:

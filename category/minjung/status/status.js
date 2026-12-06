@@ -1917,7 +1917,8 @@
     const box = SHEETS.talk;
     if (!box) return;
     const q = (talkQ || '').trim().toLowerCase(), who = talkQ != null && talkWho, filtering = !!q || talkFav || !!who;
-    const n = names(), rows = filtering ? (ai().talk || []).filter(r => (!talkFav || r.fav) && (!q || noOoc(r.text).toLowerCase().includes(q)) && (!who || (who === 'fav' ? r.fav : who === 'me' ? r.from === 'me' : r.from !== 'me'))) : (ai().talk || []).slice(-80);
+    const n = names(), byTime = l => l.map((r, i) => [r, i]).sort((a, b) => ((Date.parse(a[0].at) || 0) - (Date.parse(b[0].at) || 0)) || a[1] - b[1]).map(x => x[0]);   // 늦게 저장된 옛날 줄도 제 시간 자리에 (날짜가 뒤섞이지 않게)
+    const all = byTime(ai().talk || []), rows = filtering ? all.filter(r => (!talkFav || r.fav) && (!q || noOoc(r.text).toLowerCase().includes(q)) && (!who || (who === 'fav' ? r.fav : who === 'me' ? r.from === 'me' : r.from !== 'me'))) : all.slice(-80);
     const mark = t => { const h = esc(t); if (!q) return h; const qq = esc(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return h.replace(new RegExp(qq, 'gi'), x => `<mark>${x}</mark>`); };
     const list = box.querySelector('.st-talk-list'), keep = list && list.scrollHeight - list.scrollTop - list.clientHeight < 40;
     let lastDay = '', prev = '';   // prev: 바로 앞 말풍선 보낸 사람 (같은 사람이 이어 말하면 02 말풍선)
