@@ -67,6 +67,7 @@ function initPageLoad() {
 }
 
 // 메뉴판 클릭 시 주소창 꼬리표를 바꾸고 화면을 전환하는 중계 함수
+window.loadPageByHash = loadPageByHash;
 function loadPageByHash(hashName) {
     if (typeof CATEGORIES !== 'undefined') {
         const matched = CATEGORIES.find(cat => cat.hash === hashName);
@@ -79,7 +80,7 @@ function loadPageByHash(hashName) {
 }
 
 // 김민정 · 마이홈 · 다이어리는 화면 가득 쓰는 게임 화면: 헤더를 얇게 하고 헤더 높이를 CSS에 알려 줌
-const GAME_PAGES = /category\/(minjung|myhome|diary|javier)\//;
+const GAME_PAGES = /category\/(minjung|status|myhome|diary|javier)\//;
 function setHeaderHeight() {
     const h = document.getElementById('header');
     if (h) document.documentElement.style.setProperty('--hdr-h', h.offsetHeight + 'px');
@@ -172,7 +173,7 @@ function toggleTheme() {
     function openSion(tab) {
         try { sessionStorage.setItem('sion_open', tab || 'Message'); } catch (e) {}
         (window.vault ? window.vault.ready : Promise.resolve()).then(function () {
-            if (window.__openSion && location.hash === '#minjung') window.__openSion(tab);
+            if (window.__openSion && (location.hash === '#minjung' || (location.hash === '#status' && tab === 'Status'))) window.__openSion(tab);
             else loadPageByHash('minjung');
         });
     }

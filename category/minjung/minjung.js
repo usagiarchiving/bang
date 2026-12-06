@@ -228,6 +228,8 @@ function shrink(file, max, type, q) {
 export function init() {
     const root = document.getElementById('mj-root');
     if (!root) return;
+    // Status 카테고리(#status)로 들어왔으면: 이 방은 뒤에 두고 Status 만 화면 가득 (닫으면 김민정으로)
+    const ONLY_STATUS = window.__mjOnly === 'status'; window.__mjOnly = null;
 
     /* ---- 화면 안 팝업 (브라우저 기본 alert·confirm·prompt 대신) — 항상 화면 가운데 ---- */
     function mjDialog({ title, msg, input, value, ok, cancel, hint }) {
@@ -319,6 +321,7 @@ export function init() {
         redraw();
         root.classList.remove('mj-booting');
         sessMount();
+        if (ONLY_STATUS && !document.getElementById('mj-status')) openStatus();   // 기록을 받은 다음 (옛 사본으로 덮어쓰지 않게)
     }
     // 메인 화면에도 같이 하기 타이머 (Status 와 같은 모양·자리) — 이 화면이 들고 있는 설정으로, 바꾸면 같이 고침
     let sessOn = false;
@@ -677,15 +680,19 @@ export function init() {
         const box = document.createElement('div');
         box.id = 'mj-status';
         box.className = 'mj-status';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re23' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
+        // 불러오는 동안 까맣게 안 보이게: Status 로딩 화면 색 · 대화로 바로면 대화 테마 색
+        let th = null; if (talk === true) try { th = JSON.parse(localStorage.getItem('st-talk-theme') || 'null'); } catch (e) {}
+        box.style.background = talk === true ? ((th && th.colors && th.colors.bg) || '#fff') : '';
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re24' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)
         stFit(); stLand.addEventListener('change', stFit);
         window.addEventListener('hashchange', closeStatus, { once: true });     // 다른 메뉴로 가면 닫음
     }
-    function closeStatus() {
+    function closeStatus(e) {
         flushLook();
+        if (ONLY_STATUS && !(e && e.type === 'hashchange') && location.hash === '#status' && window.loadPageByHash) { window.loadPageByHash('minjung'); return; }   // Status 카테고리: 닫으면 김민정 방으로
         const box = document.getElementById('mj-status');
         if (box) box.remove();
         document.documentElement.classList.remove('mj-status-open');
