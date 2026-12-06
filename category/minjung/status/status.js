@@ -734,7 +734,7 @@
     const x = cfg.session; if (!x) return;
     const endT = endAt ? Math.min(Date.now(), Math.max(Date.parse(x.at), endAt)) : null;
     const ms = endT ? Math.max(0, (x.paused ? Math.min(endT, Date.parse(x.paused)) : endT) - Date.parse(x.at) - (x.pausedMs || 0)) : sessMs(), at = new Date(endT || Date.now()).toISOString();
-    setCfg({ session: undefined, sessEndAt: at }, 'Status: 같이 하기 끝');   // sessEndAt: 끝낸 뒤엔 같은 일을 저절로 다시 켜지 않게
+    setCfg(Object.assign({ session: undefined, sessEndAt: at }, x.act === '식사' ? { eatStop: at } : {}), 'Status: 같이 하기 끝');   // 식사를 끝내면 밥 먹는 장면·식사 중 막대도 끝   // sessEndAt: 끝낸 뒤엔 같은 일을 저절로 다시 켜지 않게
     if (P && P.ai) {
       const prev = snapMe(), rid = 'a' + Date.now().toString(36);
       P.ai.local(st => { st.me = { acts: [], etc: '', at, row: rid }; });

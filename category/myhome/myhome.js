@@ -1,4 +1,4 @@
-import { mountSess } from '../minjung/status/sess-bar.js?v=3';   // 같이 하기 타이머 (Status 와 같은 것)
+import { mountSess } from '../minjung/status/sess-bar.js?v=4';   // 같이 하기 타이머 (Status 와 같은 것)
 /* ==========================================================================
    마이홈 — 내 방 디오라마 + 가구별 해빗 트래커
    - 방: three.js (vendor/three), 좌우 360도 회전, 카메라 쪽 벽은 자동으로 숨김

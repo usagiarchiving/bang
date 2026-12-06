@@ -101,8 +101,10 @@ export function mountSess(anchor, opts) {
         const m = ms(), at = new Date().toISOString(), rid = 'a' + Date.now().toString(36);
         st.session = undefined; draw();
         const row = { id: rid, prevSess: x, from: 'me', kind: 'act', src: 'record', text: x.act === '숙면' ? '■ ' + durTxt(m) + ' 잠 · 일어남' : '■ ' + (x.name || x.act) + ' ' + durTxt(m) + ' 끝', act: x.act, name: x.name || '', mins: Math.round(m / 60000), start: x.at, at };
-        save('Status: 같이 하기 끝', s => { if (s.session && s.session.at === x.at) s.session = undefined; s.sessEndAt = at; }, {
-            [TALK]: { fallback: {}, mutate: c => { c = c || {}; const t = c.status = c.status || {}; row.prevMe = t.me || null; t.me = { acts: [], etc: '', at, row: rid }; t.talk = (t.talk || []).concat([row]).slice(-200); return c; } }
+        const talkFn = c => { c = c || {}; const t = c.status = c.status || {}; row.prevMe = t.me || null; t.me = { acts: [], etc: '', at, row: rid }; t.talk = (t.talk || []).concat([row]).slice(-200); return c; };
+        if (opts.letters) try { opts.letters(talkFn); } catch (e) { console.warn(e); }   // 이 화면이 들고 있는 대화 데이터도 바로 (Status 를 열면 곧바로 끝난 상태)
+        save('Status: 같이 하기 끝', s => { if (s.session && s.session.at === x.at) s.session = undefined; s.sessEndAt = at; if (x.act === '식사') s.eatStop = at; }, {
+            [TALK]: { fallback: {}, mutate: c => { c = c || {}; const t = c.status = c.status || {}; if ((t.talk || []).some(r => r.id === rid)) return c; row.prevMe = t.me || null; t.me = { acts: [], etc: '', at, row: rid }; t.talk = (t.talk || []).concat([row]).slice(-200); return c; } }
         }).then(() => repo.api('/actions/workflows/letter.yml/dispatches', { method: 'POST', body: { ref: 'main', inputs: { mode: 'status', date: '' } } }).catch(e => console.warn('sion', e)));
     }
 
