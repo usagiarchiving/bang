@@ -656,7 +656,7 @@ export function init() {
         const box = document.createElement('div');
         box.id = 'mj-status';
         box.className = 'mj-status';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re11' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re12' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)
@@ -1357,7 +1357,7 @@ export function init() {
                 case 'sn-callback': startCall(); break;
                 case 'sn-with': withMenu(); break;
                 case 'sn-favs': st.favs = !st.favs; st.stick = true; fresh(); break;
-                case 'sn-search': st.searching = !st.searching; st.q = ''; st.lfavs = false; st.stick = true; fresh(); if (st.searching) { const q = el.querySelector('[data-sn=q]'); if (q) q.focus(); } break;
+                case 'sn-search': st.searching = !st.searching; st.q = ''; st.who = null; st.ffArrive = st.searching; st.lfavs = false; st.stick = true; fresh(); if (st.searching) { const q = el.querySelector('[data-sn=q]'); if (q) q.focus(); } break;
                 case 'sn-push': sionPushToggle(); break;
                 case 'sn-lgo': st.ldate = v; st.searching = false; st.q = ''; st.lfavs = false; st.llist = false; fresh(); break;
                 case 'sn-llist': st.llist = !st.llist; st.searching = false; st.q = ''; st.lfavs = false; fresh(); break;
@@ -2528,7 +2528,17 @@ export function init() {
       });
       plan.forEach(p => { if (!p) return; p.el.style.marginTop = p.dy + 'px'; if (p.dy < 0) p.el.style.marginBottom = (-p.dy + 4) + 'px';   /* 끌어올린 만큼 아래는 비워 둠 (다음 말풍선이 그림에 안 겹치게) */ if (p.you) p.el.style.paddingLeft = Math.max(0, p.pad) + 'px'; else p.el.style.paddingRight = Math.max(0, p.pad) + 'px'; });
     }
+    // 찾기 칸: 유리 물방울 (find-fx.js) — 비워 두면 ♡ · 시온 · 나 물방울이 나와서 그 안에서만 찾기
+    const SN_FIND = [{ k: 'fav', icon: '♡', label: '하트' }, { k: 'si', icon: '🐱', label: '시온' }, { k: 'me', icon: '🐰', label: '나' }];
+    function sionFindFx(w) {
+        const qi = w.el.querySelector('[data-sn=q]'); if (!qi || !window.FindFx) return;
+        const st = w.st, chat = st.tab !== 'Letter';
+        FindFx.attach(qi, { layers: chat ? SN_FIND : [], cur: () => (chat && st.who) || null, arrive: st.ffArrive, chipNew: st.ffChip,
+            pick: k => { st.who = k; st.ffChip = !!k; st.stick = true; renderWin('sion'); const q = w.el.querySelector('[data-sn=q]'); if (q) q.focus(); FindFx.grow(w.el.querySelector('.sn-results')); } });
+        st.ffArrive = st.ffChip = false;
+    }
     function sionAfterRender(w) {
+        sionFindFx(w);
         const c = w.el.querySelector('.sn-chat');
         placeRe(c);
         if (c && w.st.stick === false && w.st.chatFromBottom != null) c.scrollTop = c.scrollHeight - c.clientHeight - w.st.chatFromBottom;
@@ -2585,13 +2595,13 @@ export function init() {
                 if (untouched) { lw.body = next ? next.body || '' : ''; renderWin(el.dataset.win); }
             }
             if (t.matches('[data-sn=q]')) {
-                w.st.q = t.value; w.st.stick = true;
-                const box = el.querySelector('.sn-results'); if (box) { box.innerHTML = w.st.tab === 'Letter' ? sionLetterResults(w.st) : sionBubbles(w.st); sionAfterRender(w); }
+                const was = (w.st.q || '').trim(); w.st.q = t.value; w.st.stick = true;
+                const box = el.querySelector('.sn-results'); if (box) { box.innerHTML = w.st.tab === 'Letter' ? sionLetterResults(w.st) : sionBubbles(w.st); sionAfterRender(w); if (!was && t.value.trim() && window.FindFx) FindFx.grow(box); }
             }
         });
         el.addEventListener('keydown', e => {
             if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && e.target.matches('[data-sn=msg]')) { e.preventDefault(); sionSendChat(w.st); }
-            if (e.key === 'Escape' && e.target.matches('[data-sn=q]')) { w.st.searching = false; w.st.q = ''; renderWin(el.dataset.win); }
+            if (e.key === 'Escape' && e.target.matches('[data-sn=q]')) { w.st.searching = false; w.st.q = ''; w.st.who = null; renderWin(el.dataset.win); }
             if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && e.target.matches('[data-call=in]')) { e.preventDefault(); callSendTyped(); }
         });
         el.addEventListener('scroll', e => { if (e.target.classList && e.target.classList.contains('sn-chat')) { const c = e.target; w.st.stick = c.scrollHeight - c.scrollTop - c.clientHeight < 40; } }, true);
@@ -2665,8 +2675,10 @@ export function init() {
     const snMark = (s, q) => { const t = esc(s); if (!q) return t; const qq = esc(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return t.replace(new RegExp(qq, 'gi'), x => `<mark>${x}</mark>`); };
     function sionBubbles(st) {
         const all = sion.data.chat || [], q = (st.q || '').trim().toLowerCase();
-        const filtered = st.favs || q;
-        const c = all.filter(r => (r.img || r.kind || noOoc(r.text)) && (!st.favs || r.fav) && (!q || noOoc(r.text).toLowerCase().includes(q)));
+        const who = st.searching && st.who;   // 찾기 물방울: fav · si · me
+        const filtered = st.favs || q || who;
+        const c = all.filter(r => (r.img || r.kind || noOoc(r.text)) && (!st.favs || r.fav) && (!q || noOoc(r.text).toLowerCase().includes(q))
+            && (!who || (who === 'fav' ? r.fav : who === 'me' ? r.from === 'me' : r.from !== 'me')));
         const t = r => new Date(r.at).getTime();
         // 테마를 쓰면 카톡처럼: 날이 바뀔 때만 '2026년 12월 6일 일요일 >' · 시간은 말풍선 옆 (같은 사람·같은 분이면 마지막에만)
         const kk = !!KT.theme && !filtered;

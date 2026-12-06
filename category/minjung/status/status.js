@@ -1742,6 +1742,7 @@
     if (openSheet === 'talk') drawTalk(true);
   }
   let talkQ = null, talkFav = false;   // 검색어 (null = 검색 안 함) · 하트 모아 보기
+  let talkWho = null, talkArrive = false, talkChip = false;   // 찾기 물방울 (fav · si · me) — find-fx.js
   // 공감(반응) 이모티콘: 메시지와 같은 목록 · 민정 = fav(❤️) 또는 rm · 시온 = rs (시온 AI가 가끔 민정 말에)
   const REACTS = ['❤️', '👍', '😆', '😮', '😢', '🥺'];
   // 이모티콘은 어느 기기에서든 아이폰(애플) 그림으로 · 못 불러오면 그 기기 글자 이모티콘
@@ -1861,7 +1862,7 @@
   function talkHeadMenu(btn) {
     const items = [
       [talkFull ? '전체화면 끄기' : '전체화면', () => setTalkFull(!talkFull)],
-      ['검색', () => { talkQ = talkQ == null ? '' : null; talkFav = false; talkSel = null; drawTalk(); const i = SHEETS.talk.querySelector('.st-talk-find input'); if (i) i.focus(); }],
+      ['검색', () => { talkQ = talkQ == null ? '' : null; talkWho = null; talkArrive = talkQ != null; talkFav = false; talkSel = null; drawTalk(); const i = SHEETS.talk.querySelector('.st-talk-find input'); if (i) i.focus(); }],
       [talkFav ? '하트 모아 보기 닫기' : '♥ 하트 모아 보기', () => { talkFav = !talkFav; talkQ = null; talkSel = null; drawTalk(true); }],
       [talkSel ? '삭제 그만' : '메시지 삭제', () => { talkSel = talkSel ? null : new Set(); talkQ = null; talkFav = false; drawTalk(); }],
       ['AI 설정', () => openExtra('ai')],
@@ -1896,11 +1897,12 @@
     });
     plan.forEach(p => { if (!p) return; p.el.style.marginTop = p.dy + 'px'; if (p.dy < 0) p.el.style.marginBottom = (-p.dy + 4) + 'px';   /* 끌어올린 만큼 아래는 비워 둠 (다음 말풍선이 그림에 안 겹치게) */ if (p.you) p.el.style.paddingLeft = Math.max(0, p.pad) + 'px'; else p.el.style.paddingRight = Math.max(0, p.pad) + 'px'; });
   }
+  const TALK_FIND = [{ k: 'fav', icon: '♡', label: '하트' }, { k: 'si', icon: '🐱', label: '시온' }, { k: 'me', icon: '🐰', label: '나' }];
   function drawTalk(jump) {
     const box = SHEETS.talk;
     if (!box) return;
-    const q = (talkQ || '').trim().toLowerCase(), filtering = !!q || talkFav;
-    const n = names(), rows = filtering ? (ai().talk || []).filter(r => (!talkFav || r.fav) && (!q || noOoc(r.text).toLowerCase().includes(q))) : (ai().talk || []).slice(-80);
+    const q = (talkQ || '').trim().toLowerCase(), who = talkQ != null && talkWho, filtering = !!q || talkFav || !!who;
+    const n = names(), rows = filtering ? (ai().talk || []).filter(r => (!talkFav || r.fav) && (!q || noOoc(r.text).toLowerCase().includes(q)) && (!who || (who === 'fav' ? r.fav : who === 'me' ? r.from === 'me' : r.from !== 'me'))) : (ai().talk || []).slice(-80);
     const mark = t => { const h = esc(t); if (!q) return h; const qq = esc(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return h.replace(new RegExp(qq, 'gi'), x => `<mark>${x}</mark>`); };
     const list = box.querySelector('.st-talk-list'), keep = list && list.scrollHeight - list.scrollTop - list.clientHeight < 40;
     let lastDay = '', prev = '';   // prev: 바로 앞 말풍선 보낸 사람 (같은 사람이 이어 말하면 02 말풍선)
@@ -1931,9 +1933,9 @@
       <form class="st-talk-in"><textarea rows="1" maxlength="600" enterkeyhint="send">${esc(talkDraft)}</textarea><button type="button" class="st-act-btn" data-actsend aria-label="행동으로 보내기 (하는 중 메모)" title="행동 (하는 중 메모)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14"/><path d="M5.94 8.5l12.12 7"/><path d="M18.06 8.5l-12.12 7"/></g></svg></button><button type="submit" class="st-btn main st-send" aria-label="보내기"${thinking ? ' disabled' : ''}><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M2.6 9.1 16.5 2.9c.7-.3 1.4.4 1.1 1.1l-6.2 13.9c-.3.7-1.3.7-1.5-.1l-1.4-5.2a1 1 0 0 0-.7-.7L2.7 10.6c-.8-.2-.8-1.2-.1-1.5z"/></svg></button></form>`;
     box.querySelector('[data-close]').addEventListener('click', () => { talkSel = null; closeSheets(); });
     box.querySelector('.st-talk-menu').addEventListener('click', e => talkHeadMenu(e.currentTarget));
-    box.querySelector('[data-tsearch]').addEventListener('click', () => { talkQ = talkQ == null ? '' : null; talkFav = false; talkSel = null; drawTalk(); const i = box.querySelector('.st-talk-find input'); if (i && talkQ != null) i.focus(); });
-    box.querySelector('.st-talk-find input').addEventListener('input', e => { talkQ = e.target.value; drawTalk(); });
-    box.querySelector('[data-find-x]').addEventListener('click', () => { talkQ = null; talkFav = false; drawTalk(true); });
+    box.querySelector('[data-tsearch]').addEventListener('click', () => { talkQ = talkQ == null ? '' : null; talkWho = null; talkArrive = talkQ != null; talkFav = false; talkSel = null; drawTalk(); const i = box.querySelector('.st-talk-find input'); if (i && talkQ != null) i.focus(); });
+    box.querySelector('.st-talk-find input').addEventListener('input', e => { const was = (talkQ || '').trim(); talkQ = e.target.value; drawTalk(); if (!was && talkQ.trim() && window.FindFx) FindFx.grow(box.querySelector('.st-talk-list')); });
+    box.querySelector('[data-find-x]').addEventListener('click', () => { talkQ = null; talkWho = null; talkFav = false; drawTalk(true); });
     box.querySelector('.st-talk-selbar').addEventListener('click', async e => {
       if (e.target.closest('[data-sel-x]')) { talkSel = null; drawTalk(); return; }
       if (e.target.closest('[data-sel-all]')) { const ids = (ai().talk || []).slice(-80).map(r => r.id); talkSel = talkSel && talkSel.size === ids.length ? new Set() : new Set(ids); drawTalk(); return; }
@@ -1973,8 +1975,14 @@
     const fb = box.querySelector('.st-talk-find'), fi = fb.querySelector('input');
     fb.hidden = talkQ == null && !talkFav; fi.hidden = talkQ == null;
     fb.classList.toggle('fav', talkFav && talkQ == null);
-    if (talkFav && talkQ == null) { let lab = fb.querySelector('span'); if (!lab) { lab = document.createElement('span'); fb.prepend(lab); } lab.textContent = '♥ 하트 모아 보기'; } else { const lab = fb.querySelector('span'); if (lab) lab.remove(); }
+    if (talkFav && talkQ == null) { let lab = fb.querySelector(':scope > .st-find-lab'); if (!lab) { lab = document.createElement('span'); lab.className = 'st-find-lab'; fb.prepend(lab); } lab.textContent = '♥ 하트 모아 보기'; } else { const lab = fb.querySelector(':scope > .st-find-lab'); if (lab) lab.remove(); }
     if (talkQ != null && document.activeElement !== fi) fi.value = talkQ;
+    if (window.FindFx) {
+      if (talkQ != null) FindFx.attach(fi, { layers: TALK_FIND, cur: () => talkWho, arrive: talkArrive, chipNew: talkChip,
+        pick: k => { talkWho = k; talkChip = !!k; drawTalk(true); fi.focus(); FindFx.grow(box.querySelector('.st-talk-list')); } });
+      if (fi.__ff) fi.__ff.hidden = fi.hidden;
+      talkArrive = talkChip = false;
+    }
     talkLook();
     if (talkSel) sb.innerHTML = `<button type="button" class="st-btn ghost" data-sel-x>취소</button><span>${talkSel.size ? talkSel.size + '개 골랐어요' : '지울 메시지를 눌러요'}</span><span class="hm-sp"></span><button type="button" class="st-btn ghost" data-sel-all>전체</button><button type="button" class="st-btn main danger" data-sel-del${talkSel.size ? '' : ' disabled'}>삭제</button>`;
     box.querySelector('.st-send').disabled = false;

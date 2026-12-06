@@ -1,0 +1,50 @@
+/* 찾기 칸 애니 (유리 물방울) — find-fx.js 와 같이 */
+.ff-box { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; --ff-spring: cubic-bezier(.3, 1.45, .5, 1); }
+.ff-box[hidden] { display: none; }
+.ff-box > .ff-in { position: relative; z-index: 2; flex: 1; width: 100%; min-width: 0; background: transparent !important; border-color: transparent !important; box-shadow: none !important; transition: padding-right .45s var(--ff-spring); }
+.ff-box.bud > .ff-in { padding-right: calc(var(--n) * 30px + 12px); }
+
+/* 유리 몸통 + 물방울 (한 덩어리로 붙었다 떨어지게 goo 필터) */
+.ff-goo { position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  filter: url(#ff-goo) drop-shadow(0 0 .6px rgba(60, 30, 40, .32)) drop-shadow(0 2px 5px rgba(60, 30, 40, .08)); }
+.ff-body { position: absolute; top: 0; bottom: 0; left: 0; right: 0; border-radius: 99px;
+  background: radial-gradient(110px 46px at var(--mx, 72%) -10%, rgba(255, 255, 255, .9), rgba(255, 255, 255, 0) 72%), var(--ff-bg, #fff);
+  transition: right .5s var(--ff-spring); }
+.ff-box.bud .ff-body { right: calc(var(--n) * 30px + 4px); }
+.ff-blob { position: absolute; top: 50%; right: 2px; width: 26px; height: 26px; margin-top: -13px; border-radius: 50%; background: var(--ff-bg, #fff);
+  transform: translateX(calc(var(--n) * -30px)) scale(.35);
+  transition: transform .6s var(--ff-spring) calc(var(--i) * 90ms); }
+.ff-box.bud .ff-blob { transform: translateX(calc((var(--n) - 1 - var(--i)) * -30px)) scale(1); }
+
+/* 물방울 위 아이콘: 차례로 흐림 속에서 커지며 */
+.ff-drops { position: absolute; top: 50%; right: 2px; width: 26px; height: 26px; margin-top: -13px; z-index: 3; pointer-events: none; }
+.ff-drop { position: absolute; inset: 0; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #b4707f;
+  font: inherit; font-size: 13px; line-height: 26px; text-align: center; cursor: pointer; opacity: 0; filter: blur(4px);
+  transform: translateX(calc(var(--n) * -30px)) scale(.35);
+  transition: transform .6s var(--ff-spring) calc(var(--i) * 90ms), opacity .3s ease calc(var(--i) * 90ms + 200ms), filter .35s ease calc(var(--i) * 90ms + 200ms), background .2s; }
+.ff-box.bud .ff-drop { opacity: 1; filter: none; pointer-events: auto; transform: translateX(calc((var(--n) - 1 - var(--i)) * -30px)) scale(1); }
+.ff-drop.on { background: rgba(236, 156, 180, .22); }
+.ff-box.bud .ff-drop:active { transform: translateX(calc((var(--n) - 1 - var(--i)) * -30px)) scale(.88) !important; }
+
+/* 글자를 치면 한 번에 녹아 들어감 */
+.ff-box.melt .ff-blob, .ff-box.melt .ff-drop { transition-duration: .22s; transition-delay: 0s; transition-timing-function: cubic-bezier(.5, 0, .75, 0); }
+.ff-box.melt .ff-body, .ff-box.melt > .ff-in { transition-duration: .24s; transition-timing-function: ease-in; }
+
+/* 고른 곳 태그 (칸 안 왼쪽) */
+.ff-chip { position: absolute; left: 4px; top: 50%; z-index: 3; display: inline-flex; align-items: center; gap: 3px; height: 24px; margin-top: -12px; padding: 0 9px 0 7px;
+  border: 0; border-radius: 99px; background: rgba(236, 156, 180, .2); color: #b4707f; font: inherit; font-size: 12px; line-height: 1; cursor: pointer; white-space: nowrap; }
+.ff-chip.new { animation: ffPop .45s var(--ff-spring) both; }
+@keyframes ffPop { from { opacity: 0; transform: scale(.4); filter: blur(3px); } }
+
+/* 열릴 때: 살짝 크게, 흐림 속에서 */
+.ff-box.arrive { animation: ffArrive .48s cubic-bezier(.2, 1.25, .35, 1) both; transform-origin: 50% 50%; }
+@keyframes ffArrive { from { opacity: 0; transform: scale(1.07); filter: blur(6px); } }
+
+/* 결과가 칸 아래로 자라듯 */
+.ff-grow { animation: ffGrow .5s cubic-bezier(.2, 1.1, .3, 1) both; }
+@keyframes ffGrow { from { opacity: .3; transform: translateY(-8px); clip-path: inset(0 0 100% 0 round 16px); } to { opacity: 1; transform: none; clip-path: inset(0 0 0 0 round 0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ff-box, .ff-box *, .ff-grow { transition: none !important; animation: none !important; }
+}
+.ff-box > .ff-in::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }

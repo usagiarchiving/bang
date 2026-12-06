@@ -834,7 +834,7 @@ body.st-desk-on #gl, body.st-desk-on .stage { touch-action: none; }
 .st-talk-find { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 2px; }
 .st-talk-find[hidden], .st-talk-find input[hidden] { display: none; }
 .st-talk-find input { flex: 1; min-width: 0; height: 32px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--line2); border-radius: 16px; background: #fff; color: var(--ink); font-family: 'Pretendard Variable', Pretendard, -apple-system, sans-serif; font-size: 16px; outline: none; }
-.st-talk-find span { flex: 1; font-size: 12px; color: #b4707f; }
+.st-talk-find > span { flex: 1; font-size: 12px; color: #b4707f; }
 .st-talk-find .st-btn { flex: none; height: 28px; padding: 0 10px; font-size: 11px; }
 .st-talk-list mark { background: #ffe08a; color: inherit; border-radius: 2px; }
 .st-talk-empty { margin: 30px 0; text-align: center; font-size: 12px; color: #a58a7c; }
