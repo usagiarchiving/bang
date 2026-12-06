@@ -656,7 +656,7 @@ export function init() {
         const box = document.createElement('div');
         box.id = 'mj-status';
         box.className = 'mj-status';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re12' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re13' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)
@@ -2684,12 +2684,17 @@ export function init() {
         const kk = !!KT.theme && !filtered;
         let html = '';
         const reRow = (r, you, pic) => { const p = reactPill(r); return p ? `<div class="sn-rerow ${you ? 'you' : 'me'}${pic ? ' pic' : ''}">${p}</div>` : ''; };
+        // 카톡처럼 안 읽음 '1': 시온이 마지막으로 말한 뒤 내가 보낸 것 — 1분 모아 보내는 동안은 그대로, 시온이 읽고 ••• 하면 사라짐
+        const waiting = !!(sion.wait.chat || sion.wait.aftercall);
+        const lastYou = all.reduce((m, r) => r.from !== 'me' ? Math.max(m, t(r)) : m, 0);
+        const unread = r => kk && !waiting && r.from === 'me' && t(r) > lastYou;
         c.forEach((r, i) => {
             const prev = c[i - 1], next = c[i + 1];
             const newDay = !prev || r.at.slice(0, 10) !== prev.at.slice(0, 10);
             const head = filtered || !prev || t(r) - t(prev) > 3600000 || (kk && newDay);
             const tail = filtered || !next || next.from !== r.from || t(next) - t(r) > 3600000 || (kk && next.at.slice(0, 10) !== r.at.slice(0, 10));
-            const tm = kk && (!next || next.from !== r.from || next.at.slice(0, 16) !== r.at.slice(0, 16)) ? `<span class="sn-t">${kkTime(r.at)}</span>` : '';
+            const showT = kk && (!next || next.from !== r.from || next.at.slice(0, 16) !== r.at.slice(0, 16) || next.kind === 'call' || r.kind === 'call');
+            const tm = showT || unread(r) ? `<span class="sn-t">${unread(r) ? '<b class="sn-1">1</b>' : ''}${showT ? kkTime(r.at) : ''}</span>` : '';
             if (kk) { if (newDay) html += `<div class="sn-day">${kkDay(r.at)}<svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`; }
             else if (head) html += `<div class="sn-when">${sionStamp(r.at)}</div>`;
             if (r.kind === 'call') {   // 통화 기록 말풍선 (부재중이면 눌러서 다시 걸기)
@@ -2711,7 +2716,11 @@ export function init() {
                 ${prof && first && KT.opt.showName ? `<span class="kk-nm">${esc(contact())}</span>` : ''}
                 <div class="sn-b${ph ? ' sn-photo' : ''}" data-id="${esc(r.id)}">${inner}</div>${tm}</div>${reRow(r, you, prof && KT.opt.showPic)}`;
         });
-        if (!filtered && (sion.wait.chat || sion.wait.aftercall)) html += '<div class="sn-row you tail"><div class="sn-b sn-typing"><i></i><i></i><i></i></div></div>';
+        if (!filtered && waiting) {   // ••• 도 시온 말풍선처럼: 새 묶음이면 프사·이름
+            const last = c[c.length - 1], prof = KT.opt.showPic || KT.opt.showName;
+            const first = !last || last.from === 'me' || last.kind === 'call' || Date.now() - t(last) > 3600000;
+            html += `<div class="sn-row you tail${first ? ' first' : ''}${prof ? ' kk-p' + (KT.opt.showPic ? ' pic' : '') : ''}">${prof && first && KT.opt.showPic ? `<span class="kk-av">${kkAvatar()}</span>` : ''}${prof && first && KT.opt.showName ? `<span class="kk-nm">${esc(contact())}</span>` : ''}<div class="sn-b sn-typing"><i></i><i></i><i></i></div></div>`;
+        }
         if (!filtered && !q && !st.favs) html += withChip();
         if (!c.length && !sion.wait.chat) html += empty(st.favs ? '하트를 누른 메시지가 없어요.<br>말풍선을 꾹 누르면 하트를 줄 수 있어요.' : q ? '찾는 메시지가 없어요.' : `아침 · 점심 · 저녁에 ${esc(contact())}한테서 메시지가 와요`);
         return html;

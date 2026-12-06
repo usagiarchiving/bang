@@ -1907,7 +1907,18 @@
     const list = box.querySelector('.st-talk-list'), keep = list && list.scrollHeight - list.scrollTop - list.clientHeight < 40;
     let lastDay = '', prev = '';   // prev: 바로 앞 말풍선 보낸 사람 (같은 사람이 이어 말하면 02 말풍선)
     const av = avatarHtml(), sname = P && P.sionProfile ? P.sionProfile.get().name : n.si;
-    const items = rows.map(r => {
+    // 카톡처럼: 같은 사람·같은 분이면 시간은 마지막 말풍선에만 · 안 읽음 '1' (1분 모으는 동안 그대로, 시온이 ••• 하면 사라짐)
+    const whoOf = r => r.kind === 'act' || (r.kind !== 'line' && !noOoc(r.text)) ? null : (r.from === 'me' ? 'mj' : 'si');
+    const nextOf = []; { let nx = null; for (let i = rows.length - 1; i >= 0; i--) { nextOf[i] = nx; if (r0(rows[i])) nx = rows[i]; } }
+    function r0(r) { return r.kind === 'act' || r.kind === 'line' || !!noOoc(r.text); }
+    const lastSi = (ai().talk || []).reduce((m, r) => r.from !== 'me' ? Math.max(m, Date.parse(r.at) || 0) : m, 0);
+    const unread = r => !filtering && !thinking && r.from === 'me' && r.kind !== 'act' && Date.parse(r.at) > lastSi;
+    const tmOf = (r, i, d) => {
+      const nx = nextOf[i], showT = filtering || !nx || whoOf(nx) !== whoOf(r) || String(nx.at).slice(0, 16) !== String(r.at).slice(0, 16) || String(nx.at).slice(0, 10) !== String(r.at).slice(0, 10);
+      const one = unread(r) ? '<b class="rd">1</b>' : '';
+      return showT || one ? `<span class="st-talk-t">${one}${showT ? hm(d) : ''}</span>` : '';
+    };
+    const items = rows.map((r, i) => {
       const d = new Date(r.at), day = `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`;   // 카톡처럼: 2026년 12월 6일 일요일 >
       const sep = day !== lastDay ? `<p class="st-talk-day">${day}<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></p>` : '';
       if (sep) prev = '';
@@ -1917,12 +1928,12 @@
       const first = prev !== who; prev = who;
       const pill = reactPill(r, sname), re = pill ? ' re' : '';
       const reRow = w => pill ? `<div class="st-rerow ${w}" data-tid="${esc(r.id)}">${pill}</div>` : '';
-      if (r.kind === 'line') return `${sep}<div class="st-talk-row mj${first ? ' first' : ''}${re}" data-tid="${esc(r.id)}"><p class="st-talk-b line">${mark(r.text || '')}</p><span class="st-talk-t">${hm(d)}</span></div>${reRow('mj')}`;
+      if (r.kind === 'line') return `${sep}<div class="st-talk-row mj${first ? ' first' : ''}${re}" data-tid="${esc(r.id)}"><p class="st-talk-b line">${mark(r.text || '')}</p>${tmOf(r, i, d)}</div>${reRow('mj')}`;
       const shown = noOoc(r.text);
       if (!shown) { prev = prev === who ? who : ''; return sep; }   // OOC 만 있는 말은 안 보임
       const prof = who === 'si' && first ? `<span class="st-av">${av}</span><span class="st-nm">${esc(sname)}</span>` : '';
-      return `${sep}<div class="st-talk-row ${who}${first ? ' first' : ''}${re}" data-tid="${esc(r.id)}">${prof}<p class="st-talk-b">${mark(shown)}</p><span class="st-talk-t">${hm(d)}</span></div>${reRow(who)}`;
-    }).join('') + (filtering && !rows.length ? `<p class="st-talk-empty">${talkFav ? '하트를 누른 대화가 없어요' : '찾는 대화가 없어요'}</p>` : '') + (thinking && !filtering ? `<div class="st-talk-row si${prev !== 'si' ? ' first' : ''}"><p class="st-talk-b wait"><span class="st-dots"><i></i><i></i><i></i></span></p></div>` : '');
+      return `${sep}<div class="st-talk-row ${who}${first ? ' first' : ''}${re}" data-tid="${esc(r.id)}">${prof}<p class="st-talk-b">${mark(shown)}</p>${tmOf(r, i, d)}</div>${reRow(who)}`;
+    }).join('') + (filtering && !rows.length ? `<p class="st-talk-empty">${talkFav ? '하트를 누른 대화가 없어요' : '찾는 대화가 없어요'}</p>` : '') + (thinking && !filtering ? `<div class="st-talk-row si${prev !== 'si' ? ' first' : ''}">${prev !== 'si' ? `<span class="st-av">${av}</span><span class="st-nm">${esc(sname)}</span>` : ''}<p class="st-talk-b wait"><span class="st-dots"><i></i><i></i><i></i></span></p></div>` : '');
     box.classList.add('kt');   // 카톡 테마 (김민정 → 하시온 메시지처럼)
     if (!box.querySelector('.st-talk-list')) {
     box.innerHTML = `<div class="hm-sheet-h st-khead"><button class="st-kpill st-kback" type="button" data-close aria-label="닫기">${BACK_ICON}</button><b class="st-kname">${esc(P && P.sionProfile ? P.sionProfile.get().name : '대화')}</b>

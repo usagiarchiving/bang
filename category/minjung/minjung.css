@@ -1206,6 +1206,9 @@ img.emo { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: 
 .sn-t { flex: none; align-self: flex-end; margin: 0 5px 2px; font-size: 10px; line-height: 1.2; color: var(--kk-sub, var(--mj-sub)); white-space: nowrap; }
 .sn-row.me .sn-t { order: -1; }
 .sn-row.kk-p .sn-t { margin-bottom: 2px; }
+.sn-t { display: flex; flex-direction: column; align-items: flex-end; }
+.sn-row.you .sn-t { align-items: flex-start; }
+.sn-t .sn-1 { font-size: 10px; font-weight: 700; line-height: 1.1; color: var(--kk-unread, #3a3235); }
 
 /* 공감 고르는 창: 작고 하얗게 */
 .mj-pick-bg.re .mj-pick { min-width: 0; padding: 4px; gap: 0; border: 0; border-radius: 14px; background: #fff; color: #3a3235; box-shadow: 0 4px 18px rgba(0, 0, 0, .16), 0 0 0 1px rgba(0, 0, 0, .04); --mj-on: rgba(0, 0, 0, .06); --mj-line: rgba(0, 0, 0, .07); }

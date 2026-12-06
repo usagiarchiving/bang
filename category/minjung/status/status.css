@@ -582,7 +582,9 @@ body.loading .st-bl, .home-mode.sheet-open .st-bl { visibility: hidden; }
 .st-talk-row.si .st-talk-b { background: #eef6f2; border: 1px solid #b9d8c8; color: #3f6b57; }
 .st-talk-row.mj .st-talk-b { background: #fdeef2; border: 1px solid #efd5df; color: var(--ink); }
 .st-talk-b.wait { color: #86ab98; }
-.st-talk-t { flex: none; font-size: 9.5px; color: var(--muted); }
+.st-talk-t { flex: none; font-size: 9.5px; color: var(--muted); display: flex; flex-direction: column; align-items: flex-end; }
+.st-talk-row.si .st-talk-t { align-items: flex-start; }
+.st-talk-t .rd { font-size: 10px; font-weight: 700; line-height: 1.1; color: var(--kt-unread, #3a2f33); }
 .st-talk-in { --c-tag: var(--tag); --c-shadow: rgba(214, 120, 150, .45); flex: none; display: flex; gap: 6px; align-items: flex-end; padding-top: 8px; border-top: 1px solid var(--line); }
 .st-talk-in textarea { flex: 1; min-height: 38px; max-height: 96px; resize: none; padding: 9px 10px; border-radius: 3px; border: 1px solid var(--line2); background: #fff; color: var(--ink); font: inherit; font-size: 13px; line-height: 1.4; }
 .st-talk-in .st-btn { flex: none; padding: 0 14px; }
