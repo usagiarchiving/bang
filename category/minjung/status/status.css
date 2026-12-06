@@ -1049,3 +1049,19 @@ img.emo { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: 
 .st-pick:not(.re) button, .st-pick.st-talk-pick:not(.re) button { padding: 10px 14px; border-radius: 11px; color: #3a2f33; font-size: 13.5px; transition: background .15s; }
 .st-pick:not(.re) button:hover, .st-pick:not(.re) button:active { background: rgba(236, 156, 180, .15); }
 .st-pick.re { -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); background: rgba(255, 255, 255, .9); }
+
+/* 대화 테마 그림을 푸는 동안: 기본 민트초코가 비치지 않게 잠깐 가려 둠 */
+.hm-talk.th-wait { background: #fff !important; }
+.hm-talk.th-wait > * { visibility: hidden; }
+/* 대화로 바로 들어올 때 (#talk): 로딩 화면 없이 */
+.talk-first #boot { display: none !important; }
+/* 대화 입력칸: 테마에 맞게 작고 단정하게 (카톡 입력줄 크기) */
+.hm-talk .st-talk-in textarea { min-height: 34px; padding: 6px 10px; line-height: 1.3; }
+.hm-talk .st-talk-in .st-send { width: 38px; height: 34px; }
+.hm-talk .st-act-btn { height: 34px; }
+.hm-talk.kt.custom .st-talk-in { padding: 4px; margin: 0 2px 8px; border-radius: 22px; box-shadow: 0 1px 8px rgba(0, 0, 0, .08); }
+.hm-talk.kt.custom .st-talk-in textarea { min-height: 32px; padding: 6px 6px 6px 8px; line-height: 1.3; }
+.hm-talk.kt.custom .st-act-btn { width: 30px !important; height: 30px; font-size: 18px; }
+.hm-talk.kt.custom .st-act-btn svg { width: 15px; height: 15px; }
+.hm-talk.kt.custom .st-talk-in .st-send { width: 30px; height: 30px; margin-left: 4px; }
+.hm-talk.kt.custom .st-talk-in .st-send svg { width: 14px; height: 14px; }

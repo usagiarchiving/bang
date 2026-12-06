@@ -1801,7 +1801,13 @@
     const t = P && P.msgTheme ? P.msgTheme() : null;
     return t ? Object.assign(t, own && own.font ? { font: own.font } : {}) : (own && own.font ? { font: own.font } : null);
   }
-  function talkLook() { if (SHEETS.talk) lookOn(SHEETS.talk, talkOpt(), effTheme(talkOpt(), talkTheme)); }
+  let themeKnown = false;   // theme.json 을 한 번 받았나 (저장해 둔 것도 없으면 그 전까지는 가려 둠)
+  function talkLook() {
+    if (!SHEETS.talk) return;
+    const o = talkOpt();
+    lookOn(SHEETS.talk, o, effTheme(o, talkTheme));
+    if (!themeKnown && !talkTheme && P && P.talkTheme && (!o.theme || o.theme === 'own')) { SHEETS.talk.classList.add('th-wait'); setTimeout(() => SHEETS.talk.classList.remove('th-wait'), 4000); }
+  }
   // 행동 줄 색: 안쪽만 고르면 테두리·글자는 알아서 (따로 고르면 그 색)
   const ACT_DEF = { si: '#e7fbf2', mj: '#fdeef2' };
   const hex2hsl = h => { const n = parseInt(h.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
@@ -1816,18 +1822,26 @@
     const a = actAuto(c.bg); return { bg: c.bg, bd: c.bd || a.bd, fg: c.fg || a.fg, bdAuto: !c.bd, fgAuto: !c.fg };
   }
   // 대화창 테마 (카톡 테마 파일): 말풍선 그림·배경·글자색을 CSS 변수로 (없으면 기본 민트초코)
-  let talkTheme = null;
+  let talkTheme = (() => { try { const t = P && P.talkTheme && P.talkTheme.cached && P.talkTheme.cached(); return t && (t.bubbles || t.font) ? t : null; } catch (e) { return null; } })();   // 저장해 둔 것 먼저 (민트초코가 비쳤다 바뀌지 않게)
   const themeUrl = {};   // 경로 → 화면에서 쓸 주소 (저장 전 그림은 바로 · 저장된 건 풀어서)
   const TH_VARS = ['send1', 'send2', 'recv1', 'recv2'];
   function themeOn(el, th) {
+    el.__thTok = null; if (!th || !th.bubbles) el.classList.remove('th-wait');
     el.classList.toggle('custom', !!(th && th.bubbles));
     const st = el.style;
     TH_VARS.forEach(k => ['', '-pad', '-mw', '-mh', '-lift'].forEach(x => st.removeProperty('--kt-' + k + x)));
     ['--kt-bg', '--kt-bgc', '--kt-send-fg', '--kt-recv-fg', '--kt-head-fg', '--kt-input', '--kt-sbtn', '--kt-sbtn-fg', '--kt-act-bd', '--kt-act-fg', '--kt-btn-fg', '--kt-in-fg', '--kt-btn', '--kt-day-fg', '--kt-time-fg'].forEach(v => st.removeProperty(v));
     if (!th || !th.bubbles) return;
     const paths = [].concat(Object.values(th.bubbles).map(b => b && b.path), Object.values(th.img || {})).filter(Boolean);
+    paths.forEach(p => { if (!themeUrl[p] && P && P.talkTheme && P.talkTheme.peek) { const u = P.talkTheme.peek(p); if (u) themeUrl[p] = u; } });
     const miss = paths.filter(p => !themeUrl[p]);
-    if (miss.length && P && P.talkTheme) { Promise.all(miss.map(p => P.talkTheme.open(p).then(u => { themeUrl[p] = u; }))).then(() => themeOn(el, th)); return; }
+    if (miss.length && P && P.talkTheme) {   // 그림을 다 풀 때까지는 대화창을 가려 둠 (기본 민트초코가 잠깐 보이지 않게)
+      el.classList.add('th-wait'); const tok = el.__thTok = {};
+      Promise.all(miss.map(p => P.talkTheme.open(p).then(u => { themeUrl[p] = u; }))).then(() => { if (el.__thTok === tok) themeOn(el, th); }, () => el.classList.remove('th-wait'));
+      setTimeout(() => el.classList.remove('th-wait'), 4000);
+      return;
+    }
+    el.classList.remove('th-wait');
     const bb = th.bubbles, c = th.colors || {};
     const pick = k => bb[k] || bb[k.replace(/\d/, d => d === '1' ? '2' : '1')];
     TH_VARS.forEach(k => {
@@ -1857,7 +1871,7 @@
   }
   // 다른 데서(알림·메시지·다른 기기) 시온 데이터가 바뀌면 바로: 생각 주머니(하는 일) · 대화
   if (P && P.onData) P.onData(() => { if (thinking) return; apply(); if (openSheet === 'talk') drawTalk(); });
-  if (P && P.talkTheme) Promise.resolve().then(() => P.talkTheme.load()).then(th => { talkTheme = th && (th.bubbles || th.font) ? th : null; talkLook(); }).catch(er => console.warn('talk theme', er));
+  if (P && P.talkTheme) Promise.resolve().then(() => P.talkTheme.load()).then(th => { const nx = th && (th.bubbles || th.font) ? th : null, was = themeKnown; themeKnown = true; if (was && JSON.stringify(nx) === JSON.stringify(talkTheme)) return; if (JSON.stringify(nx) === JSON.stringify(talkTheme) && SHEETS.talk && !SHEETS.talk.__thTok) { SHEETS.talk.classList.remove('th-wait'); return; } talkTheme = nx; talkLook(); }).catch(er => { themeKnown = true; if (SHEETS.talk) SHEETS.talk.classList.remove('th-wait'); console.warn('talk theme', er); }).catch(er => console.warn('talk theme', er));
   // 대화 메뉴 (오른쪽 위 ⋮): AI 설정 · 여러 개 골라서 지우기
   function talkHeadMenu(btn) {
     const items = [
@@ -2231,7 +2245,8 @@
     const done = bootScreen();
     if (!cfg.seen || Date.now() - Date.parse(cfg.seen) > 30 * 60000) setCfg({ seen: new Date().toISOString() }, 'Status: 들어옴');
     apply(true);
-    if (!needAI) { setTimeout(done, TALK_FIRST ? 300 : 1500); say(...openLine(situation(), true)); if (TALK_FIRST) setTimeout(window.__openTalk, 50); }      // 들어오자마자: 시간대 대사 → 최근 시온 대사 → 기본
+    if (TALK_FIRST) { window.__openTalk(); done(); say(...openLine(situation(), true)); }   // 대화로 바로: 로딩 화면 없이 대화창부터
+    else if (!needAI) { setTimeout(done, 1500); say(...openLine(situation(), true)); }      // 들어오자마자: 시간대 대사 → 최근 시온 대사 → 기본
     else {
       let fin = false; const finish = () => { if (fin) return; fin = true; window.__bootWait = false; done(); };
       setTimeout(() => { if (!fin) { say(...openLine(situation(), true)); finish(); } }, 150000);   // 너무 오래 걸리면 그냥 들어감

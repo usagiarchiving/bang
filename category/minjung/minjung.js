@@ -9,6 +9,7 @@
 
 /* ---------------- 설정 ---------------- */
 const DATA = 'minjung/minjung.json';
+const TT_URL = {}, TT_P = {};   // Status 대화 테마 그림: 경로 → 풀어 둔 주소 (iframe 을 다시 열어도 바로)
 const IMG_DIR = 'minjung/images/';
 /* 하시온(Sion) 메시지·편지: GitHub Actions(.github/workflows/letter.yml)가 Gemini로 쓰고 minjung/letters.json 에 저장 */
 const SION_DATA = 'minjung/letters.json';
@@ -560,9 +561,11 @@ export function init() {
             build: f => ktBuild(f, 'minjung/theme-status/'),
             presets: () => KT_PRESETS.map(([id, l]) => [id, l]),
             preset: id => ktPresetFile(id).then(f => ktBuild(f, 'minjung/theme-status/')),
-            load: () => repo.readJSON('minjung/theme-status/theme.json', null),
+            load: () => repo.readJSON('minjung/theme-status/theme.json', null).then(th => { try { localStorage.setItem('st-talk-theme', JSON.stringify(th || null)); } catch (e) {} return th; }),
+            cached: () => { try { return JSON.parse(localStorage.getItem('st-talk-theme') || 'null'); } catch (e) { return null; } },   // 대화를 열자마자 (민트초코 안 비치게)
+            peek: p => TT_URL[p] || '',   // 이미 풀어 둔 그림 주소 (두 번째부터는 바로)
             save: (files, theme, msg) => repo.commit('김민정: ' + (msg || 'Status 대화 테마'), files || {}, { 'minjung/theme-status/theme.json': { fallback: {}, mutate: () => theme || {} } }),
-            open: p => pageOpenImg(p).catch(() => imgSrc(p))
+            open: p => TT_URL[p] ? Promise.resolve(TT_URL[p]) : (TT_P[p] = TT_P[p] || pageOpenImg(p).catch(() => imgSrc(p)).then(u => { if (u) TT_URL[p] = u; delete TT_P[p]; return u; }))
         },
         // 메시지 채팅방 테마 (Status 대화창 '메시지와 같게')
         msgTheme: () => KT.data && KT.data.bubbles ? JSON.parse(JSON.stringify(KT.data)) : null,
@@ -656,7 +659,7 @@ export function init() {
         const box = document.createElement('div');
         box.id = 'mj-status';
         box.className = 'mj-status';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re14' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re15' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)
@@ -2464,7 +2467,7 @@ export function init() {
     function sionOpenFromNotice() {
         let tab = null;
         try { tab = sessionStorage.getItem('sion_open'); sessionStorage.removeItem('sion_open'); } catch (e) {}
-        if (tab === 'Status') { openStatus(); return; }
+        if (tab === 'Status') { openStatus(true); return; }   // 시온 대화 알림 → 대화창 바로
         if (tab) tab === 'Notice' ? notiOpen(todayKey()) : tab === 'Letter' ? openArchive('Letter') : tab === 'Call' ? callCheckRing(true) : openSion('Message');
     }
     // 시온 새 글: GitHub가 저장 직후 잠깐 옛 파일을 줄 때가 있어서, 바뀐 게 보일 때까지 몇 번 다시 읽음
@@ -2484,7 +2487,7 @@ export function init() {
         return false;
     }
     window.__sionPush = () => { if (root.isConnected) sionFresh(8); };
-    window.__openSion = tab => { if (!root.isConnected) return; if (tab === 'Status') { openStatus(); return; } if (tab === 'Notice') notiOpen(todayKey()); else if (tab === 'Letter') openArchive('Letter'); else if (tab === 'Call') { loadSion(true, true).then(() => callCheckRing(true)); } else openSion('Message'); };
+    window.__openSion = tab => { if (!root.isConnected) return; if (tab === 'Status') { openStatus(true); return; } if (tab === 'Notice') notiOpen(todayKey()); else if (tab === 'Letter') openArchive('Letter'); else if (tab === 'Call') { loadSion(true, true).then(() => callCheckRing(true)); } else openSion('Message'); };
     function openSion(tab) {
         if (tab === 'Status') { openStatus(); return; }
         const fresh = !wins.sion;
