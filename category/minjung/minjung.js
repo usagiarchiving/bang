@@ -646,8 +646,11 @@ export function init() {
             local: stLocal,
             // 내 하는 일·시온 지시사항·지금 상황을 letters.json 에 적고
             write: (message, fn) => {
+                const had = new Set((((sion.data || {}).status || {}).talk || []).map(r => r.id)), meAt = ((((sion.data || {}).status || {}).me) || {}).at;
                 stLocal(fn);
-                const mine = clone(sion.data.status);
+                const mine = clone(sion.data.status), t = Date.now();
+                (mine.talk || []).forEach(r => { if (!had.has(r.id)) pend.talk.set(r.id, { row: r, t }); });   // 새로 쓴 말은 파일에 들어갈 때까지 붙들어 둠
+                if (mine.me && mine.me.at && mine.me.at !== meAt) pend.me = { me: mine.me, t };
                 return sionCommit(message, cur => {
                     const st = cur.status = cur.status || {};
                     ['me', 'ctx'].forEach(k => { if (mine[k]) st[k] = mine[k]; });
@@ -2356,7 +2359,7 @@ export function init() {
         try {
             const [d, c] = await Promise.all([repo.readJSON(SION_DATA, {}), repo.readJSON(SION_CFG, null)]);
             // 방금 저장한 직후엔 GitHub가 잠깐 옛 내용을 줄 때가 있음 → 30초 동안은 화면을 되돌리지 않음 (시온 새 글은 force 로 바로)
-            if (force || !(sion.writeAt && Date.now() - sion.writeAt < 30000)) sion.data = Object.assign({ letters: {}, chat: [] }, d || {});
+            if (force || !(sion.writeAt && Date.now() - sion.writeAt < 30000)) { sion.data = Object.assign({ letters: {}, chat: [] }, d || {}); keepPending(); }
             if (c) { sion.cfg = c; WIN.sion.title = contact(); }
             try { localStorage.setItem(SION_CACHE, JSON.stringify({ data: sion.data, cfg: sion.cfg })); } catch (e) {}
         } catch (e) { console.error(e); if (!sion.data) sion.data = { letters: {}, chat: [] }; }
@@ -3995,6 +3998,15 @@ export function init() {
             r.count = again && was ? was : was + 1; r.done = true; r.at = stamp();
             L[day] = r; cur.updated_at = stamp();
             return cur; } } };
+    }
+    // Status 대화: 보낸 말이 저장되는 중에 파일을 다시 받아도 (시온 생각 중·새 답) 내 말이 깜빡 사라지지 않게 — 파일에 들어갈 때까지 붙들어 둠
+    const pend = { talk: new Map(), me: null };
+    function keepPending() {
+        const st = sion.data.status = sion.data.status || {}, ids = new Set((st.talk || []).map(r => r.id)), old = Date.now() - 5 * 60000;
+        pend.talk.forEach((v, id) => { if (ids.has(id) || v.t < old) pend.talk.delete(id); });
+        if (pend.talk.size) st.talk = (st.talk || []).concat([...pend.talk.values()].map(v => v.row)).slice(-200);
+        if (pend.me && (pend.me.t < old || ((st.me || {}).at || '') >= (pend.me.me.at || ''))) pend.me = null;
+        if (pend.me) st.me = pend.me.me;
     }
     function sionCommit(message, fn, files, more) {
         sion.writeAt = Date.now();
