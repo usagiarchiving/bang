@@ -8,6 +8,19 @@ const GROUP = { 숙면: 'sleep', 공부: 'study', 작업: 'work', 독서: 'mind'
 const pad = n => String(n).padStart(2, '0');
 const durTxt = ms => { const m = Math.round(ms / 60000), h = Math.floor(m / 60); return h ? `${h}시간${m % 60 ? ' ' + (m % 60) + '분' : ''}` : `${m}분`; };
 
+// 예쁜 확인 창 (브라우저 기본 팝업 대신): ask(글, 확인 버튼) → Promise<boolean> · 확인 버튼이 없으면 알림만
+function ask(msg, okText) {
+    return new Promise(res => {
+        const bg = document.createElement('div'); bg.className = 'st-sess-ask st-sess-out';
+        bg.innerHTML = `<div class="box" role="dialog" aria-modal="true"><i class="ht"></i><p></p><div class="row">${okText ? '<button type="button" data-no>취소</button>' : ''}<button type="button" data-ok class="ok">${okText || '알겠어요'}</button></div></div>`;
+        bg.querySelector('p').textContent = msg;
+        document.body.appendChild(bg);
+        requestAnimationFrame(() => bg.classList.add('on'));
+        const fin = v => { bg.classList.remove('on'); setTimeout(() => bg.remove(), 200); res(v); };
+        bg.addEventListener('click', e => { if (e.target.closest('[data-ok]')) fin(true); else if (e.target.closest('[data-no]') || e.target === bg) fin(false); });
+        bg.querySelector('[data-ok]').focus();
+    });
+}
 let live = null;   // 페이지를 옮겨 다녀도 하나만
 export function reloadSess() { if (live) live.load(); }
 
@@ -18,7 +31,7 @@ export function mountSess(anchor, opts) {
     const repo = gh.repo();
     if (!document.getElementById('st-sessbar-css')) {
         const l = document.createElement('link'); l.id = 'st-sessbar-css'; l.rel = 'stylesheet';
-        l.href = 'category/minjung/status/sess-bar.css?v=1'; document.head.appendChild(l);
+        l.href = 'category/minjung/status/sess-bar.css?v=2'; document.head.appendChild(l);
     }
     let st = {};   // settings.status 중 session · sessUi
     const bar = document.createElement('div');
@@ -65,12 +78,12 @@ export function mountSess(anchor, opts) {
     }
     // settings.status 만 고쳐서 저장 (가져온 최신 파일 위에)
     async function save(msg, fn, extra) {
-        if (!gh.hasToken()) { alert('저장하려면 GitHub 토큰이 필요해요.'); return load(); }
+        if (!gh.hasToken()) { ask('저장하려면 GitHub 토큰이 필요해요.'); return load(); }
         busy = true;
         if (opts.local) try { opts.local(s => { fn(s); Object.keys(s).forEach(k => s[k] === undefined && delete s[k]); }); } catch (e) { console.warn(e); }
         try {
             await repo.commit(msg, {}, Object.assign({ [DATA]: { fallback: {}, mutate: c => { c = c || {}; c.settings = c.settings || {}; const s = c.settings.status = Object.assign({}, c.settings.status || {}); fn(s); Object.keys(s).forEach(k => s[k] === undefined && delete s[k]); return c; } } }, extra || {}));
-        } catch (e) { console.warn(e); alert('저장하지 못했어요. 다시 해 주세요.'); }
+        } catch (e) { console.warn(e); ask('저장하지 못했어요. 다시 해 주세요.'); }
         busy = false; load(); if (opts.after) try { opts.after(); } catch (e) {}
     }
     function pause() {
@@ -81,7 +94,10 @@ export function mountSess(anchor, opts) {
         save(x.paused ? 'Status: 같이 하기 다시' : 'Status: 같이 하기 잠깐 멈춤', s => { if (s.session && s.session.at === x.at) s.session = nx; });
     }
     function end() {
-        const x = st.session; if (!x || !confirm('같이 하기를 끝낼까요?')) return;
+        const x = st.session; if (!x) return;
+        ask('같이 하기를 끝낼까요?', '끝내기').then(ok => { if (ok) endNow(x); });
+    }
+    function endNow(x) {
         const m = ms(), at = new Date().toISOString(), rid = 'a' + Date.now().toString(36);
         st.session = undefined; draw();
         const row = { id: rid, prevSess: x, from: 'me', kind: 'act', src: 'record', text: x.act === '숙면' ? '■ ' + durTxt(m) + ' 잠 · 일어남' : '■ ' + (x.name || x.act) + ' ' + durTxt(m) + ' 끝', act: x.act, name: x.name || '', mins: Math.round(m / 60000), start: x.at, at };

@@ -718,7 +718,7 @@
     }
     apply(); drawSess();
   }
-  // 하던 일이 있으면(하는 일 고름 · 식사 기록) Status 에 들어왔을 때 저절로 같이 하기로 — 그 일을 시작한 시각부터
+  // 하던 일이 있으면(하는 일 고름) Status 에 들어왔을 때 저절로 같이 하기로 — 식사 기록으로는 안 켬 (식사 중 막대만) — 그 일을 시작한 시각부터
   function autoSess() {
     if (cfg.session || !P || !P.ai) return;
     const me = ai().me || {}, ended = Date.parse(cfg.sessEndAt || '') || 0;
@@ -726,10 +726,6 @@
     const acts = (me.acts || []).filter(a => a && a !== 'etc.');
     let x = null;
     if (acts.length && ok(me.at)) x = { act: acts[0], name: me.memo || '', at: me.at };
-    else {
-      const meal = (ai().talk || []).filter(r => r.from === 'me' && /^(🍽️|🍳|🍚)/.test(r.text || '') && Date.now() - Date.parse(r.at) < 40 * 60000).slice(-1)[0];
-      if (meal && ok(meal.at) && !(cfg.eatStop && meal.at <= cfg.eatStop)) x = { act: '식사', name: String(meal.text).replace(/^(🍽️|🍳|🍚)\s*/u, '').slice(0, 30), at: meal.at };
-    }
     if (!x) return;
     setCfg({ session: Object.assign(x, { auto: true }) }, 'Status: 같이 하기 (하던 일 이어서)');
     apply(); drawSess();

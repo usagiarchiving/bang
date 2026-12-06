@@ -1,4 +1,4 @@
-import { mountSess } from '../minjung/status/sess-bar.js?v=2';   // 같이 하기 타이머 (Status 와 같은 것)
+import { mountSess } from '../minjung/status/sess-bar.js?v=3';   // 같이 하기 타이머 (Status 와 같은 것)
 /* ==========================================================================
    다이어리 — 바탕화면 + 창(다이어리 / 할 일 / 영수증 / 메모) + 꾸미기
    - 기록: 이 저장소의 diary/diary.json (마이홈처럼 GitHub에 커밋)
