@@ -718,11 +718,27 @@
     }
     apply(); drawSess();
   }
+  // 하던 일이 있으면(하는 일 고름 · 식사 기록) Status 에 들어왔을 때 저절로 같이 하기로 — 그 일을 시작한 시각부터
+  function autoSess() {
+    if (cfg.session || !P || !P.ai) return;
+    const me = ai().me || {}, ended = Date.parse(cfg.sessEndAt || '') || 0;
+    const ok = at => { const t = Date.parse(at || ''); return t && t <= Date.now() + 60000 && Date.now() - t < 3 * 3600000 && t > ended; };
+    const acts = (me.acts || []).filter(a => a && a !== 'etc.');
+    let x = null;
+    if (acts.length && ok(me.at)) x = { act: acts[0], name: me.memo || '', at: me.at };
+    else {
+      const meal = (ai().talk || []).filter(r => r.from === 'me' && /^(🍽️|🍳|🍚)/.test(r.text || '') && Date.now() - Date.parse(r.at) < 40 * 60000).slice(-1)[0];
+      if (meal && ok(meal.at) && !(cfg.eatStop && meal.at <= cfg.eatStop)) x = { act: '식사', name: String(meal.text).replace(/^(🍽️|🍳|🍚)\s*/u, '').slice(0, 30), at: meal.at };
+    }
+    if (!x) return;
+    setCfg({ session: Object.assign(x, { auto: true }) }, 'Status: 같이 하기 (하던 일 이어서)');
+    apply(); drawSess();
+  }
   function sessEnd(endAt) {   // endAt: 끝난 시각을 직접 정할 때 (End 를 늦게 눌렀을 때)
     const x = cfg.session; if (!x) return;
     const endT = endAt ? Math.min(Date.now(), Math.max(Date.parse(x.at), endAt)) : null;
     const ms = endT ? Math.max(0, (x.paused ? Math.min(endT, Date.parse(x.paused)) : endT) - Date.parse(x.at) - (x.pausedMs || 0)) : sessMs(), at = new Date(endT || Date.now()).toISOString();
-    setCfg({ session: undefined }, 'Status: 같이 하기 끝');
+    setCfg({ session: undefined, sessEndAt: at }, 'Status: 같이 하기 끝');   // sessEndAt: 끝낸 뒤엔 같은 일을 저절로 다시 켜지 않게
     if (P && P.ai) {
       const prev = snapMe(), rid = 'a' + Date.now().toString(36);
       P.ai.local(st => { st.me = { acts: [], etc: '', at, row: rid }; });
@@ -1889,7 +1905,7 @@
     st.setProperty('--kt-sbtn', ic.send); st.setProperty('--kt-sbtn-fg', ic.sendFg);
   }
   // 다른 데서(알림·메시지·다른 기기) 시온 데이터가 바뀌면 바로: 생각 주머니(하는 일) · 대화
-  if (P && P.onData) P.onData(() => { if (thinking) return; apply(); if (openSheet === 'talk') drawTalk(); });
+  if (P && P.onData) P.onData(() => { if (thinking) return; autoSess(); apply(); if (openSheet === 'talk') drawTalk(); });
   if (P && P.talkTheme) Promise.resolve().then(() => P.talkTheme.load()).then(th => { const nx = th && (th.bubbles || th.font) ? th : null, was = themeKnown; themeKnown = true; if (was && JSON.stringify(nx) === JSON.stringify(talkTheme)) return; if (JSON.stringify(nx) === JSON.stringify(talkTheme) && SHEETS.talk && !SHEETS.talk.__thTok) { SHEETS.talk.classList.remove('th-wait'); return; } talkTheme = nx; talkLook(); }).catch(er => { themeKnown = true; if (SHEETS.talk) SHEETS.talk.classList.remove('th-wait'); console.warn('talk theme', er); }).catch(er => console.warn('talk theme', er));
   // 대화 메뉴 (오른쪽 위 ⋮): AI 설정 · 여러 개 골라서 지우기
   function talkHeadMenu(btn) {
@@ -2266,7 +2282,7 @@
     window.__bootWait = needAI;
     const done = bootScreen();
     if (!cfg.seen || Date.now() - Date.parse(cfg.seen) > 30 * 60000) setCfg({ seen: new Date().toISOString() }, 'Status: 들어옴');
-    apply(true);
+    apply(true); autoSess();
     if (TALK_FIRST) { window.__openTalk(); done(); say(...openLine(situation(), true)); }   // 대화로 바로: 로딩 화면 없이 대화창부터
     else if (!needAI) { setTimeout(done, 1500); say(...openLine(situation(), true)); }      // 들어오자마자: 시간대 대사 → 최근 시온 대사 → 기본
     else {

@@ -9,8 +9,10 @@ const pad = n => String(n).padStart(2, '0');
 const durTxt = ms => { const m = Math.round(ms / 60000), h = Math.floor(m / 60); return h ? `${h}시간${m % 60 ? ' ' + (m % 60) + '분' : ''}` : `${m}분`; };
 
 let live = null;   // 페이지를 옮겨 다녀도 하나만
+export function reloadSess() { if (live) live.load(); }
 
-export function mountSess(anchor) {
+export function mountSess(anchor, opts) {
+    opts = opts || {};   // peek(): 이 페이지가 들고 있는 settings.status (있으면 파일 대신) · local(fn): 그 사본도 같이 고침 · after(): 저장 뒤
     if (live) live.stop();
     const gh = window.ghdb; if (!gh || !anchor) return;
     const repo = gh.repo();
@@ -58,17 +60,18 @@ export function mountSess(anchor) {
     let busy = false;
     async function load() {
         if (busy) return;
-        try { const d = await repo.readJSON(DATA, {}); const s = ((d || {}).settings || {}).status || {}; st = { session: s.session, sessUi: s.sessUi }; } catch (e) { console.warn('sess', e); }
+        try { const s = opts.peek ? (opts.peek() || {}) : ((((await repo.readJSON(DATA, {})) || {}).settings || {}).status || {}); st = { session: s.session, sessUi: s.sessUi }; } catch (e) { console.warn('sess', e); }
         draw();
     }
     // settings.status 만 고쳐서 저장 (가져온 최신 파일 위에)
     async function save(msg, fn, extra) {
         if (!gh.hasToken()) { alert('저장하려면 GitHub 토큰이 필요해요.'); return load(); }
         busy = true;
+        if (opts.local) try { opts.local(s => { fn(s); Object.keys(s).forEach(k => s[k] === undefined && delete s[k]); }); } catch (e) { console.warn(e); }
         try {
             await repo.commit(msg, {}, Object.assign({ [DATA]: { fallback: {}, mutate: c => { c = c || {}; c.settings = c.settings || {}; const s = c.settings.status = Object.assign({}, c.settings.status || {}); fn(s); Object.keys(s).forEach(k => s[k] === undefined && delete s[k]); return c; } } }, extra || {}));
         } catch (e) { console.warn(e); alert('저장하지 못했어요. 다시 해 주세요.'); }
-        busy = false; load();
+        busy = false; load(); if (opts.after) try { opts.after(); } catch (e) {}
     }
     function pause() {
         const x = st.session; if (!x) return;
@@ -82,7 +85,7 @@ export function mountSess(anchor) {
         const m = ms(), at = new Date().toISOString(), rid = 'a' + Date.now().toString(36);
         st.session = undefined; draw();
         const row = { id: rid, prevSess: x, from: 'me', kind: 'act', src: 'record', text: x.act === '숙면' ? '■ ' + durTxt(m) + ' 잠 · 일어남' : '■ ' + (x.name || x.act) + ' ' + durTxt(m) + ' 끝', act: x.act, name: x.name || '', mins: Math.round(m / 60000), start: x.at, at };
-        save('Status: 같이 하기 끝', s => { if (s.session && s.session.at === x.at) s.session = undefined; }, {
+        save('Status: 같이 하기 끝', s => { if (s.session && s.session.at === x.at) s.session = undefined; s.sessEndAt = at; }, {
             [TALK]: { fallback: {}, mutate: c => { c = c || {}; const t = c.status = c.status || {}; row.prevMe = t.me || null; t.me = { acts: [], etc: '', at, row: rid }; t.talk = (t.talk || []).concat([row]).slice(-200); return c; } }
         }).then(() => repo.api('/actions/workflows/letter.yml/dispatches', { method: 'POST', body: { ref: 'main', inputs: { mode: 'status', date: '' } } }).catch(e => console.warn('sion', e)));
     }
@@ -127,6 +130,6 @@ export function mountSess(anchor) {
         document.removeEventListener('visibilitychange', vis); document.removeEventListener('pointerdown', outside, true); removeEventListener('resize', place);
         bar.remove(); pick.remove(); if (live && live.stop === stop) live = null;
     }
-    live = { stop };
+    live = { stop, load };
     load();
 }

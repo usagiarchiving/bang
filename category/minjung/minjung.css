@@ -1250,3 +1250,6 @@ img.emo { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: 
 .mj-pick-bg.chat:not(.re) .mj-pick-title { font-size: 11px; letter-spacing: 0; text-transform: none; color: #a8979d; padding: 6px 12px 4px; }
 .mj-pick-bg.chat:not(.re) .mj-pick > button.small { font-size: 12px; color: #a8979d; border-top: .5px solid rgba(60, 30, 40, .1); border-radius: 0 0 11px 11px; margin-top: 3px; padding-top: 9px; }
 .mj-pick-bg.re .mj-pick { -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); background: rgba(255, 255, 255, .9); }
+
+/* Status 를 열어 두면 메인의 같이 하기 타이머는 숨김 (Status 안에 똑같은 게 있음) */
+html.mj-status-open .st-sess-out { display: none !important; }

@@ -8,6 +8,7 @@
    ========================================================================== */
 
 /* ---------------- 설정 ---------------- */
+import { mountSess, reloadSess } from './status/sess-bar.js?v=2';   // 같이 하기 타이머 (Status 와 같은 것)
 const DATA = 'minjung/minjung.json';
 const TT_URL = {}, TT_P = {};   // Status 대화 테마 그림: 경로 → 풀어 둔 주소 (iframe 을 다시 열어도 바로)
 const IMG_DIR = 'minjung/images/';
@@ -316,6 +317,14 @@ export function init() {
         rememberRoom();
         redraw();
         root.classList.remove('mj-booting');
+        sessMount();
+    }
+    // 메인 화면에도 같이 하기 타이머 (Status 와 같은 모양·자리) — 이 화면이 들고 있는 설정으로, 바꾸면 같이 고침
+    let sessOn = false;
+    function sessMount() {
+        if (sessOn) return reloadSess();
+        sessOn = true;
+        try { mountSess(root, { peek: () => (db.settings || {}).status || {}, local: fn => { db.settings = db.settings || {}; db.settings.status = Object.assign({}, db.settings.status || {}); fn(db.settings.status); }, after: () => { if (typeof loadSion === 'function') loadSion(); } }); } catch (e) { console.warn(e); }
     }
     function setPending(n) {
         pending = n;
@@ -659,7 +668,7 @@ export function init() {
         const box = document.createElement('div');
         box.id = 'mj-status';
         box.className = 'mj-status';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re18' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re19' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)
@@ -672,6 +681,7 @@ export function init() {
         if (box) box.remove();
         document.documentElement.classList.remove('mj-status-open');
         stLand.removeEventListener('change', stFit); stFit(true);
+        reloadSess(); setTimeout(reloadSess, 1500);   // Status 에서 같이 하기를 시작·끝냈으면 메인 타이머도
     }
     function homeMenu() {
         const k = lay();
