@@ -1,0 +1,17 @@
+<!-- 대화 (시온이랑 대화만): Status 방(3D)은 불러오지 않고 대화창만 화면 가득 · 뒤로 = 토끼굴 처음 화면
+     (김민정 코드가 기록을 이어 주고, 대화창은 status/index.html#talk 의 대화 전용 모드) -->
+<style>
+    .chat-cat-cover { position: fixed; inset: 0; z-index: 1000; background: var(--chat-cover, #fff); }
+    .chat-cat .mj-desk { display: none !important; }
+</style>
+<div class="chat-cat-cover" id="chat-cat-cover"></div>
+<div class="chat-cat" id="chat-cat"></div>
+<script>
+    (function () {
+        try { var c = ((JSON.parse(localStorage.getItem('st-talk-theme') || 'null') || {}).colors || {}).bg; if (c) document.getElementById('chat-cat-cover').style.setProperty('--chat-cover', c); } catch (e) {}
+        window.__mjOnly = 'talk';
+        window.__mjCat = 'talk';
+        window.__mjEmbedClose = function () { if (window.loadPageByHash) window.loadPageByHash('home'); };
+        $('#chat-cat').load('category/minjung/index.html?v=120');
+    })();
+</script>

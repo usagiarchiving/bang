@@ -233,9 +233,25 @@ export function init() {
     const ONLY_STATUS = ONLY === 'status';
     // simple 화면 안에서: 방은 그리지 않고 메시지(sion) 창 · Status 대화(talk)만 그대로 띄움 (닫으면 simple 로)
     const EMBED = ONLY === 'sion' || ONLY === 'talk' ? ONLY : '';
+    // 메시지(#message) · 대화(#talk) 카테고리에서 왔으면: 서로 오갈 때도 카테고리로 (simple 안에서는 그 자리에서)
+    const CAT = window.__mjCat || ''; window.__mjCat = null;
     let embedOpened = false;
     if (EMBED) root.classList.add('mj-embed');
     const embedClose = () => { if (EMBED && window.__mjEmbedClose) try { window.__mjEmbedClose(); } catch (e) {} };
+    // 메시지 · 대화는 김민정 방 위에 겹쳐 열지 않고 각자 카테고리로 (겹친 화면이 반짝이거나 닫을 때 방이 비치지 않게)
+    const goCat = (hash, open) => {
+        if (open) try { sessionStorage.setItem('sion_open', open); } catch (e) {}
+        if (window.loadPageByHash) window.loadPageByHash(hash);
+    };
+    function goMessage(open) {
+        if (EMBED && !CAT) { openSion('Message'); if (document.getElementById('mj-status')) closeStatus({ type: 'swap' }); return; }   // simple 안: 그 자리에서
+        if (EMBED === 'sion') { if (open === 'Call') callCheckRing(true); else openSion('Message'); return; }
+        goCat('message', open);
+    }
+    function goTalk() {
+        if (EMBED === 'talk' || (EMBED && !CAT)) { openStatus(true); return; }
+        goCat('talk');
+    }
 
     /* ---- 화면 안 팝업 (브라우저 기본 alert·confirm·prompt 대신) — 항상 화면 가운데 ---- */
     function mjDialog({ title, msg, input, value, ok, cancel, hint }) {
@@ -326,7 +342,7 @@ export function init() {
         rememberRoom();
         redraw();
         root.classList.remove('mj-booting');
-        sessMount();
+        if (!EMBED) sessMount();   // 메시지 · 대화만 볼 때는 방의 같이 하기 타이머 안 붙임
         if (ONLY_STATUS && !document.getElementById('mj-status')) openStatus();   // 기록을 받은 다음 (옛 사본으로 덮어쓰지 않게)
         if (EMBED && !embedOpened) { embedOpened = true; if (EMBED === 'talk') openStatus(true); else openSion('Message'); }
     }
@@ -577,6 +593,8 @@ export function init() {
     let statusOnData = null;   // Status 화면이 열려 있으면: 시온 데이터(letters.json)가 새로 오면 바로 다시 그리게
     window.__mjStatus = {
         onData: fn => { statusOnData = fn; },
+        goTalk: () => goTalk(),         // Status 메뉴 '대화' → 대화 화면
+        goMessage: () => goMessage(),   // 대화 메뉴 '메시지로 가기' → 메시지 화면
         cfg: () => clone(S().status || {}),
         // 다른 기기에서 바뀐 같이 하기 (session · sessUi · eatStop) 를 파일에서 다시 읽어 이 화면 사본에도 맞춤
         statusPull: () => repo.readJSON(DATA, {}).then(d => { const s = ((d || {}).settings || {}).status || {}, o = S().status = Object.assign({}, S().status || {});
@@ -693,7 +711,7 @@ export function init() {
         // 불러오는 동안 까맣게 안 보이게: Status 로딩 화면 색 · 대화로 바로면 대화 테마 색
         let th = null; if (talk === true) try { th = JSON.parse(localStorage.getItem('st-talk-theme') || 'null'); } catch (e) {}
         box.style.background = talk === true ? ((th && th.colors && th.colors.bg) || '#fff') : '';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re28' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re29' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)
@@ -708,7 +726,7 @@ export function init() {
         document.documentElement.classList.remove('mj-status-open');
         stLand.removeEventListener('change', stFit); stFit(true);
         if (window.SessBar) SessBar.reload();   // Status 에서 같이 하기를 시작·끝냈으면 메인 타이머도 (사본에서 바로)
-        if (EMBED && box && !Object.keys(wins).length) embedClose();
+        if (EMBED && box && !Object.keys(wins).length && !(e && (e.type === 'hashchange' || e.type === 'swap'))) embedClose();   // 다른 화면으로 갈 때는 그대로 두고
     }
     function homeMenu() {
         const k = lay();
@@ -906,8 +924,8 @@ export function init() {
     }
     $('mj-hp').addEventListener('click', () => openWin('hp'));
     $('mj-quest').addEventListener('click', () => openWin('quest'));
-    $('mj-sion').addEventListener('click', () => openSion('Message'));
-    $('mj-talk').addEventListener('click', () => { if (!edit) openStatus(true); });   // 고양이 = 시온이랑 대화 (Status 대화창 바로)
+    $('mj-sion').addEventListener('click', () => goMessage());                           // 하트 = 메시지 (#message)
+    $('mj-talk').addEventListener('click', () => { if (!edit) goTalk(); });             // 고양이 = 시온이랑 대화 (#talk)
     $('mj-home').addEventListener('click', () => { if (!edit) openStatus(); });
     $('mj-noti').addEventListener('click', e => { e.stopPropagation(); if (root.querySelector('.mj-noti-panel')) notiClose(); else notiOpen(); });
 
@@ -1060,7 +1078,7 @@ export function init() {
         pickEl.innerHTML = `<div class="mj-pick">${title ? `<div class="mj-pick-title">${title}</div>` : ''}${items.map((it, i) => it.react != null
             ? `<div class="mj-react" data-i="${i}">${REACTS.concat(it.react && !REACTS.includes(it.react) ? [it.react] : []).map(e => `<button type="button" data-e="${esc(e)}" aria-pressed="${e === it.react}" aria-label="${esc(e)}">${emoImg(e)}</button>`).join('')}<button type="button" class="mj-re-plus" data-eplus aria-label="내 이모티콘으로"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
                <form class="mj-re-own" data-i="${i}" hidden><input type="text" enterkeyhint="done" autocomplete="off" aria-label="이모티콘" placeholder="🙂 키보드에서 이모티콘 골라요"><button type="submit">달기</button></form>`
-            : `<button class="${it.small ? 'small' : ''}" data-i="${i}">${it.icon ? `<span class="mj-ico">${it.icon}</span>` : ''}<span>${it.label}</span></button>`).join('')}</div>`;
+            : `<button class="${it.small ? 'small' : ''}${it.cls ? ' ' + it.cls : ''}" data-i="${i}">${it.icon ? `<span class="mj-ico">${it.icon}</span>` : ''}<span>${it.label}</span></button>`).join('')}</div>`;
         root.appendChild(pickEl);
         const box = pickEl.querySelector('.mj-pick'), a = anchor.getBoundingClientRect(), r = { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
         const bw = box.offsetWidth, bh = box.offsetHeight;
@@ -1245,10 +1263,12 @@ export function init() {
     // 저장 뒤 다시 그림 (적고 있는 칸이 있는 창은 건드리지 않음)
     let bgSig = '';
     function redraw(fromServer) {
-        const sig = JSON.stringify(bgList());
-        if (sig !== bgSig) { bgSig = sig; drawBgs(); }
-        drawScreen();
-        drawMenus();
+        if (!EMBED) {   // 메시지 · 대화만 볼 때는 방(배경 · 캐릭터 · 스티커 그림)을 아예 안 그림 → 그림도 안 받음
+            const sig = JSON.stringify(bgList());
+            if (sig !== bgSig) { bgSig = sig; drawBgs(); }
+            drawScreen();
+            drawMenus();
+        }
         Object.keys(wins).forEach(id => {
             const st = wins[id].st;
             const typing = wins[id].el.contains(document.activeElement) || st.pedit || (st.form && st.form.id) ||
@@ -1337,13 +1357,13 @@ export function init() {
                     if (st.view === 'cedit' && st.ced) { mjConfirm('저장하지 않은 프사·전화 화면 설정이 있어요.\n저장하지 않고 나갈까요?', '나가기').then(ok => { if (ok) { st.ced = null; st.view = st.from === 'kset' ? 'kset' : 'contact'; fresh(); } }); break; }
                     if (st.view === 'cedit') { st.view = st.from === 'kset' ? 'kset' : 'contact'; fresh(); } else if (st.view === 'calllog') { st.view = st.logFrom === 'chat' ? 'chat' : 'contact'; fresh(); } else if (st.view && st.view !== 'chat') { st.view = 'chat'; fresh(); } else closeWin(id); break;
                 case 'sn-contact': st.view = 'contact'; fresh(); break;
-                case 'sn-menu': showPick(b, [
-                        { icon: SN_SVG.heart(!st.favs), label: st.favs ? '하트 모아 보기 닫기' : '하트 모아 보기', run: () => { st.favs = !st.favs; st.searching = false; st.q = ''; st.stick = true; fresh(); } },
-                        { icon: SN_SVG.bell(sion.push === true), label: sion.push === true ? '알림 끄기' : '알림 켜기', run: sionPushToggle },
-                        { icon: KK.menu, label: '채팅방 설정 · 테마', run: () => { st.view = 'kset'; fresh(); } },
-                        { label: st.msel ? '삭제 그만' : '메시지 삭제', run: () => { st.msel = st.msel ? null : new Set(); st.searching = false; st.favs = false; fresh(); } },
-                        { label: '/ᐠ - ˕ -マ 대화로 가기', run: () => openStatus(true) }
-                    ]); break;
+                case 'sn-menu': showPick(b, chatMenu({   // 메시지 · 대화 메뉴는 같은 순서 · 같은 모양 (CHAT_MENU)
+                        fav: [st.favs, () => { st.favs = !st.favs; st.searching = false; st.q = ''; st.msel = null; st.stick = true; fresh(); }],
+                        del: [!!st.msel, () => { st.msel = st.msel ? null : new Set(); st.searching = false; st.favs = false; fresh(); }],
+                        push: [sion.push === true, sionPushToggle],
+                        set: () => { st.view = 'kset'; fresh(); },
+                        go: () => goTalk()
+                    }, 'message')); break;
                 case 'sn-msel-x': st.msel = null; fresh(); break;
                 case 'sn-msel-all': { const ids = (sion.data.chat || []).map(r => r.id); st.msel = st.msel.size === ids.length ? new Set() : new Set(ids); fresh(); break; }
                 case 'sn-msel-del': sionDeleteMany(st); break;
@@ -2320,6 +2340,27 @@ export function init() {
         heart: on => `<svg viewBox="0 0 24 24" width="16" height="16" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 19.5s-7-4.3-7-9.4A3.9 3.9 0 0 1 12 7.8a3.9 3.9 0 0 1 7 2.3c0 5.1-7 9.4-7 9.4z"/></svg>`,
         bell: on => `<svg viewBox="0 0 24 24" width="16" height="16" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 16.5h11l-1.3-1.8V10.5a4.2 4.2 0 0 0-8.4 0v4.2z"/><path d="M10.5 19a1.6 1.6 0 0 0 3 0"/></svg>`
     };
+    /* 메시지 · 대화 메뉴 (☰): 두 채팅방이 같은 순서 · 같은 아이콘 — status.js 의 CHAT_MENU 와 똑같이 맞춰 둠
+       하트 모아 보기 → 메시지 삭제 → 알림(메시지만) → AI 설정(대화만) → 채팅방 설정 → 건너가기 */
+    const CM_SVG = b => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${b}</svg>`;
+    const CM_ICON = {
+        fav: on => CM_SVG(`<path d="M12 19.5s-7-4.3-7-9.4A3.9 3.9 0 0 1 12 7.8a3.9 3.9 0 0 1 7 2.3c0 5.1-7 9.4-7 9.4z"${on ? ' fill="currentColor"' : ''}/>`),
+        del: () => CM_SVG('<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10.5 10.5v5.5M13.5 10.5v5.5"/>'),
+        push: on => CM_SVG(`<path d="M6.5 16.5h11l-1.3-1.8V10.5a4.2 4.2 0 0 0-8.4 0v4.2z"${on ? ' fill="currentColor"' : ''}/><path d="M10.5 19a1.6 1.6 0 0 0 3 0"/>`),
+        ai: () => CM_SVG('<path d="M12 4.5 13.6 9l4.4 1.6-4.4 1.6L12 16.7l-1.6-4.5L6 10.6 10.4 9z"/><path d="M18 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>'),
+        set: () => CM_SVG('<path d="M5 7h9M18 7h1M5 12h3M12 12h7M5 17h11M20 17h-1"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="17" r="2"/>'),
+        go: () => CM_SVG('<path d="M12 4.5c-4.7 0-8.5 2.9-8.5 6.5 0 2.1 1.3 4 3.4 5.2L6.3 19.5l3.8-2.1c.6.1 1.2.2 1.9.2 4.7 0 8.5-2.9 8.5-6.6s-3.8-6.5-8.5-6.5z"/>')
+    };
+    function chatMenu(o, here) {
+        const it = [];
+        if (o.fav) it.push({ icon: CM_ICON.fav(o.fav[0]), label: o.fav[0] ? '하트 모아 보기 닫기' : '하트 모아 보기', run: o.fav[1] });
+        if (o.del) it.push({ icon: CM_ICON.del(), label: o.del[0] ? '삭제 그만' : '메시지 삭제', run: o.del[1] });
+        if (o.push) it.push({ icon: CM_ICON.push(o.push[0]), label: o.push[0] ? '알림 끄기' : '알림 켜기', run: o.push[1] });
+        if (o.ai) it.push({ icon: CM_ICON.ai(), label: 'AI 설정', run: o.ai });
+        if (o.set) it.push({ icon: CM_ICON.set(), label: '채팅방 설정', run: o.set });
+        if (o.go) it.push({ icon: CM_ICON.go(), label: here === 'message' ? '대화로 가기' : '메시지로 가기', run: o.go, cls: 'go' });
+        return it;
+    }
     /* 공감(반응) 이모티콘: 카톡처럼 말풍선에 하나씩 · 메시지와 Status 대화 같은 목록
        민정 반응 = fav(❤️, 예전 하트 그대로) 또는 rm · 시온 반응 = rs (시온 AI가 가끔 민정 말에) */
     const REACTS = ['❤️', '👍', '😆', '😮', '😢', '🥺'];
@@ -2495,7 +2536,7 @@ export function init() {
         el.className = 'sn-banner';
         const ph = sionPhoto();
         el.innerHTML = `<span class="ic${ph ? ' ph' : ''}">${ph || o.icon || iconHtml('sion')}</span><span class="tx"><b>${esc(o.title || contact())}</b><span>${esc(text)}</span></span><span class="tm">지금</span>`;
-        el.addEventListener('click', () => { el.remove(); if (o.run) o.run(); else openSion(tab); });
+        el.addEventListener('click', () => { el.remove(); if (o.run) o.run(); else window.__openSion(tab); });
         root.appendChild(el);
         setTimeout(() => el.classList.add('out'), 6200);
         setTimeout(() => el.remove(), 6600);
@@ -2504,8 +2545,7 @@ export function init() {
     function sionOpenFromNotice() {
         let tab = null;
         try { tab = sessionStorage.getItem('sion_open'); sessionStorage.removeItem('sion_open'); } catch (e) {}
-        if (tab === 'Status') { openStatus(true); return; }   // 시온 대화 알림 → 대화창 바로
-        if (tab) tab === 'Notice' ? notiOpen(todayKey()) : tab === 'Letter' ? openArchive('Letter') : tab === 'Call' ? callCheckRing(true) : openSion('Message');
+        if (tab) window.__openSion(tab);
     }
     // 시온 새 글: GitHub가 저장 직후 잠깐 옛 파일을 줄 때가 있어서, 바뀐 게 보일 때까지 몇 번 다시 읽음
     const sionSig = () => {
@@ -2524,7 +2564,15 @@ export function init() {
         return false;
     }
     window.__sionPush = () => { if (root.isConnected) sionFresh(8); };
-    window.__openSion = tab => { if (!root.isConnected) return; if (tab === 'Status') { openStatus(true); return; } if (tab === 'Notice') notiOpen(todayKey()); else if (tab === 'Letter') openArchive('Letter'); else if (tab === 'Call') { loadSion(true, true).then(() => callCheckRing(true)); } else openSion('Message'); };
+    // 알림 · 띠 · 버튼에서 여는 곳: 메시지 · 전화 → #message, 대화 → #talk, 편지 · 오늘 알림 → 이 방 (Diary · 알림판)
+    window.__openSion = tab => {
+        if (!root.isConnected) return;
+        if (tab === 'Status') goTalk();
+        else if (tab === 'Notice') notiOpen(todayKey());
+        else if (tab === 'Letter') openArchive('Letter');
+        else if (tab === 'Call') { if (EMBED === 'sion') loadSion(true, true).then(() => callCheckRing(true)); else goMessage('Call'); }
+        else goMessage();
+    };
     function openSion(tab) {
         if (tab === 'Status') { openStatus(); return; }
         const fresh = !wins.sion;
@@ -3606,7 +3654,7 @@ export function init() {
         let css = '';
         if (font && font.path && KT.opt.font === 'mine') css += `@font-face { font-family: 'KKMine'; src: url(${url(font.path)}); font-display: swap; }\n`;
         const fam = { pretendard: "'Pretendard Variable', Pretendard", system: '-apple-system, BlinkMacSystemFont, system-ui', galmuri: "'Galmuri11'", mine: "'KKMine'" }[KT.opt.font] || "'Pretendard Variable', Pretendard";
-        css += `.mj-win-sion { --kk-font: ${fam}, -apple-system, sans-serif; }\n`;
+        css += `:root { --chat-font: ${fam}, -apple-system, sans-serif; } .mj-win-sion { --kk-font: var(--chat-font); }\n`;   // 메시지 화면 전체(메뉴 · 설정 · 팝업)도 이 글꼴 (chat-ui.css)
         if (th) {
             const c = th.colors || {}, S = '.mj-win-sion.kk-themed';
             const ic = ktInputColors(c);
@@ -3882,6 +3930,11 @@ export function init() {
     }
     function callCheckRing(force) {
         const ring = calls().filter(c => c.dir === 'in' && c.status === 'ringing');
+        // 메시지 화면이 아닌 곳(김민정 방 · Status · 대화)에서 전화가 오면: 메시지 화면(#message)으로 가서 받음 (겹쳐 띄우지 않음)
+        if (EMBED !== 'sion' && ring.some(c => Date.now() - new Date(c.at).getTime() <= 3 * 60000)) {
+            if (!EMBED || CAT) { goCat('message', 'Call'); return; }
+            if (document.getElementById('mj-status')) closeStatus({ type: 'swap' });   // simple 안 대화: 대화를 닫고 그 자리에서 받음
+        }
         ring.forEach(c => {
             const age = Date.now() - new Date(c.at).getTime();
             if (age > 3 * 60000) { if (!sion.missing.has(c.id)) { sion.missing.add(c.id); missCall(c.id); } return; }
@@ -4213,18 +4266,23 @@ export function init() {
     const cachedDb = recallDb();
     if (cachedDb) db = normalize(cachedDb);
     else if (remembered) { db = normalize(Object.assign(db, { settings: remembered })); }
-    bgSig = JSON.stringify(bgList());
-    drawBgs();
-    drawMenus();
-    drawScreen();
-    if (remembered) requestAnimationFrame(() => root.classList.remove('mj-booting'));
+    if (!EMBED) {
+        bgSig = JSON.stringify(bgList());
+        drawBgs();
+        drawMenus();
+        drawScreen();
+        if (remembered) requestAnimationFrame(() => root.classList.remove('mj-booting'));
+    } else if (cachedDb) {   // 메시지 · 대화: 기억해 둔 기록으로 바로 열고, 새 기록은 뒤에서 (빈 화면 · 깜빡임 없이)
+        embedOpened = true;
+        if (EMBED === 'talk') openStatus(true); else openSion('Message');
+    }
     load();
 
     // 화면 크기가 바뀌면 (모바일↔PC) 배경 그림과 배치를 다시 고름
     let lastLay = lay();
     const onResize = () => {
         if (!root.isConnected) { window.removeEventListener('resize', onResize); return; }
-        if (lay() !== lastLay) { lastLay = lay(); if (edit) endEdit(false); drawBgs(); applyRoom(); }
+        if (lay() !== lastLay) { lastLay = lay(); if (EMBED) return; if (edit) endEdit(false); drawBgs(); applyRoom(); }
     };
     window.addEventListener('resize', onResize);
     // 날짜는 1분마다, 다른 기기에서 바꾼 기록은 돌아올 때 다시 불러옴

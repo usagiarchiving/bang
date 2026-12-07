@@ -13,9 +13,12 @@
   const $ = s => document.querySelector(s);
   const P = (() => { try { return parent !== window && parent.__mjStatus ? parent.__mjStatus : null; } catch (e) { return null; } })();
   const LIVE = (() => { try { return parent !== window && parent.ghdb && parent.ghdb.live ? parent.ghdb.live : null; } catch (e) { return null; } })();   // 실시간 (부모 화면과 같은 것)
+  // 대화 전용 (#talk — 대화 카테고리 · simple): 3D 방은 불러오지 않고 대화창만 화면 가득 · 닫으면 대화 화면을 나감
+  const TALK_ONLY = /talk/.test(location.hash);
+  if (TALK_ONLY) document.documentElement.classList.add('talk-only');
   const close = () => { if (P) P.close(); else history.back(); };
   $('#hmBack').addEventListener('click', close);
-  document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('#stPop').hidden) closeCard(); else if (openSheet) closeSheets(); else close(); });
+  document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('#stPop').hidden) closeCard(); else if (openSheet && !(TALK_ONLY && openSheet === 'talk')) closeSheets(); else close(); });
 
   const H = window.HOME;
   const SI = 0, MJ = 1;      // 3D 캐릭터 순서: 0 = 시온(고양이, 왼쪽), 1 = 민정(토끼, 오른쪽)
@@ -64,8 +67,6 @@
 
   /* ---------------- 설정 ---------------- */
   let playDraft = null, drawPlay = null, askLater = '';   // askLater: 시온이 생각 중일 때 들어온 기록 → 끝나면 한 번 더 물어봄   // eatBar: 식사 중 · 그만 (apply 가 먼저 불릴 수 있어 맨 위에)
-  let talkFull = false;   // 대화 전체화면 (위에서 쓰는 곳이 있어 맨 위에)
-  try { talkFull = localStorage.getItem('st-talk-full') === '1'; } catch (e) {}   // 놀이 → 상호작용: 저장 전 초안 (시작할 때 놀이 창이 먼저 쓰므로 맨 위에)
   const BG = [
     ['living', '거실'], ['bedroom', '침실'], ['kitchen', '부엌'], ['study', '서재'], ['street', '동네 길'], ['town', '외출 거리'], ['desk', '공부 자리'], ['cookroom', '요리'], ['office', '회사'],
     ['berry', '분홍 방'], ['cozy', '벽난로 거실'], ['room', '밤 거실'],
@@ -378,7 +379,7 @@
     requestAnimationFrame(trackThink);
     if (!H || !tv) return;
     // 폰에서 창이 올라오면 생각 주머니는 숨김 — 대화창은 캐릭터 발밑까지만 올라오니 그대로 보임 (전체화면이면 숨김)
-    const r = gl.getBoundingClientRect(), hideAll = document.body.classList.contains('sheet-open') && !wide() && (openSheet !== 'talk' || talkFull);
+    const r = gl.getBoundingClientRect(), hideAll = document.body.classList.contains('sheet-open') && !wide();
     [SI, MJ].forEach(i => {
       const d = think[i]; if (d.hidden) return;
       const c = H.chars[i];
@@ -475,7 +476,16 @@
   }
   addEventListener('resize', applyWide);
   const deskView = () => !!(window.HOME_DESK && window.HOME_DESK.on && window.HOME_DESK.view === 'desk');
+  // 대화 전용: 대사창이 없으니 알림(저장 못 함 · 토큰 없음 등)만 위에 잠깐
+  let talkNoteT = 0;
+  function talkNote(text) {
+    let el = document.getElementById('stTalkNote');
+    if (!el) { el = document.createElement('div'); el.id = 'stTalkNote'; el.className = 'st-talk-note'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+    el.textContent = text; el.classList.add('on');
+    clearTimeout(talkNoteT); talkNoteT = setTimeout(() => el.classList.remove('on'), 2600);
+  }
   function say(name, text, who, keep) {
+    if (TALK_ONLY) { if (who === -1 && text) talkNote(String(text)); return; }
     if (who === SI && deskView() && text && text !== '…') setTimeout(() => bubble(String(text)), 0);   // 책상 뷰: 대사창 대신 미니 시온 말풍선 (잠깐)
     if (wide()) {
       if (who === MJ) {
@@ -522,16 +532,8 @@
     box.style.top = Math.round(top3 - extra / 2) + 'px';
     box.style.bottom = 'auto';
   }
-  addEventListener('resize', () => setTimeout(() => { placeDialog(); placeTalk(); reCam(); drawSize(); }, 50));
+  addEventListener('resize', () => setTimeout(() => { placeDialog(); reCam(); drawSize(); }, 50));
   if (window.ResizeObserver) new ResizeObserver(() => placeDialog()).observe($('.hm-bottom'));   // 대사가 길어지면 다시 자리 잡기
-  // 대화창은 위쪽 끝이 캐릭터 발밑까지 (폰)
-  function placeTalk() {
-    const box = SHEETS.talk; if (!box) return;
-    if (openSheet !== 'talk' || innerWidth >= 760 || !H || !v3 || talkFull) { box.style.height = ''; return; }   // 전체화면이면 높이 그대로 (화면 가득)
-    const r = gl.getBoundingClientRect(); let y = 0;
-    H.chars.forEach(c => { if (!c.root.visible) return; c.root.getWorldPosition(v3); v3.y = 0; v3.project(H.camera); y = Math.max(y, r.top + (1 - v3.y) / 2 * r.height); });
-    if (y) box.style.height = Math.round(innerHeight - Math.max(y + 8, 90)) + 'px';
-  }
 
   /* ---------------- 표정 ----------------
      시온: 기분대로 · 민정(토끼): 까만 콩 ↔ 웃는 눈 랜덤 · 둘 다 침실이나 잠이면 졸린 눈
@@ -1632,7 +1634,7 @@
     if (openSheet === id) { closeSheets(); return; }
     closeSheets(true);
     openSheet = id;
-    if (id === 'talk') { drawTalk(true); setTimeout(placeTalk, 330); }
+    if (id === 'talk') drawTalk(true);
     if (id === 'sit') { staging = true; sitDirty = false; sitSnap = JSON.parse(JSON.stringify(cfg)); drawSit(); }
     if (id === 'dress') drawSize();
     if (id === 'dress' && H) { [SI, MJ].forEach(i => { if (base[i] && H.face) H.face(i, base[i]); }); savedLook = lookOf(); dirty = false; drawDressBar(); dressing = true; H.presence(true, true); slotTint(); }
@@ -1657,7 +1659,9 @@
   const menuList = $('#hmMenuList'), menuBtn = $('#hmMenuBtn');
   const setMenu = open => { menuList.hidden = !open; menuBtn.setAttribute('aria-expanded', String(open)); menuBtn.classList.toggle('on', open); menuList.parentElement.classList.toggle('open', open); };
   menuBtn.addEventListener('click', () => setMenu(menuList.hidden));
-  menuList.addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (!b) return; if (b.dataset.open === 'together') { setMenu(false); return openExtra('together', { act: (cfg.session || {}).act || '공부', name: '' }); } if (SHEETS[b.dataset.open]) { setMenu(false); showSheet(b.dataset.open); } });
+  menuList.addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (!b) return; if (b.dataset.open === 'together') { setMenu(false); return openExtra('together', { act: (cfg.session || {}).act || '공부', name: '' }); }
+    if (b.dataset.open === 'talk' && P && P.goTalk) { setMenu(false); return P.goTalk(); }   // 대화는 따로 (대화 화면으로)
+    if (SHEETS[b.dataset.open]) { setMenu(false); showSheet(b.dataset.open); } });
 
   /* ---------------- 대화 창: 같이 있을 때 옆에서 직접 하는 말 (letters.json status.talk) ---------------- */
   // 메시지(문자)와는 따로 — 시온 AI는 둘 다 같은 기억으로 봄. 같이 있을 때 점심·저녁·밤·새벽 선톡도 여기로 와요.
@@ -1671,13 +1675,6 @@
   }
   // 대화 전체화면 (메시지 창처럼 화면 가득) · 이 기기에서 기억
 
-  function setTalkFull(on) {
-    talkFull = !!on; try { localStorage.setItem('st-talk-full', talkFull ? '1' : '0'); } catch (e) {}
-    if (SHEETS.talk) SHEETS.talk.classList.toggle('full', talkFull);
-    if (typeof placeTalk === 'function') placeTalk();
-    document.body.classList.toggle('talk-full', talkFull && openSheet === 'talk');
-    if (openSheet === 'talk') drawTalk(true);
-  }
   let talkQ = null, talkFav = false;   // 검색어 (null = 검색 안 함) · 하트 모아 보기
   let talkWho = null, talkArrive = false, talkChip = false;   // 찾기 물방울 (fav · si · me) — find-fx.js
   // 공감(반응) 이모티콘: 메시지와 같은 목록 · 민정 = fav(❤️) 또는 rm · 시온 = rs (시온 AI가 가끔 민정 말에)
@@ -1706,6 +1703,9 @@
     ['s', 'm', 'l'].forEach(z => el.classList.toggle('tz-' + z, o.size === z));
     el.classList.toggle('show-pic', !!o.pic); el.classList.toggle('show-name', !!o.name); el.classList.toggle('no-act', !o.act);
     if (mine) fontOn(th.font.path);
+    if (TALK_ONLY && el === SHEETS.talk)   // 대화 화면 전체(메뉴 · 설정 · 팝업)도 채팅방 글꼴 하나로 (chat-ui.css)
+      document.documentElement.style.setProperty('--chat-font', mine ? "'STMine', 'Pretendard Variable', Pretendard, sans-serif"
+        : ({ galmuri: "'Galmuri11', sans-serif", system: "-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', system-ui, sans-serif" })[o.font] || "'Pretendard Variable', Pretendard, -apple-system, sans-serif");
     el.classList.toggle('day-c', !!o.dayColor); if (o.dayColor) el.style.setProperty('--day-fg', o.dayColor);   // 날짜 글자색 (직접 고른 것)
     ['si', 'mj'].forEach(w => { const c = actColors(o, w); el.classList.toggle('act-' + w, !!c);
       if (c) { el.style.setProperty('--act-' + w + '-bg', c.bg); el.style.setProperty('--act-' + w + '-bd', c.bd); el.style.setProperty('--act-' + w + '-fg', c.fg); } });
@@ -1810,25 +1810,34 @@
   if (P && P.onData) P.onData(() => { if (thinking) return; if (window.__stFresh) return window.__stFresh(); apply(); if (openSheet === 'talk') drawTalk(); });
   if (P && P.talkTheme) Promise.resolve().then(() => P.talkTheme.load()).then(th => { const nx = th && (th.bubbles || th.font) ? th : null, was = themeKnown; themeKnown = true; if (was && JSON.stringify(nx) === JSON.stringify(talkTheme)) return; if (JSON.stringify(nx) === JSON.stringify(talkTheme) && SHEETS.talk && !SHEETS.talk.__thTok) { SHEETS.talk.classList.remove('th-wait'); return; } talkTheme = nx; talkLook(); }).catch(er => { themeKnown = true; if (SHEETS.talk) SHEETS.talk.classList.remove('th-wait'); console.warn('talk theme', er); }).catch(er => console.warn('talk theme', er));
   // 대화 메뉴 (오른쪽 위 ⋮): AI 설정 · 여러 개 골라서 지우기
+  /* 메시지 · 대화 메뉴 (☰): 두 채팅방이 같은 순서 · 같은 아이콘 — minjung.js 의 chatMenu 와 똑같이 맞춰 둠
+     하트 모아 보기 → 메시지 삭제 → 알림(메시지만) → AI 설정(대화만) → 채팅방 설정 → 건너가기 */
+  const CM_SVG = b => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${b}</svg>`;
+  const CM_ICON = {
+    fav: on => CM_SVG(`<path d="M12 19.5s-7-4.3-7-9.4A3.9 3.9 0 0 1 12 7.8a3.9 3.9 0 0 1 7 2.3c0 5.1-7 9.4-7 9.4z"${on ? ' fill="currentColor"' : ''}/>`),
+    del: () => CM_SVG('<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10.5 10.5v5.5M13.5 10.5v5.5"/>'),
+    ai: () => CM_SVG('<path d="M12 4.5 13.6 9l4.4 1.6-4.4 1.6L12 16.7l-1.6-4.5L6 10.6 10.4 9z"/><path d="M18 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>'),
+    set: () => CM_SVG('<path d="M5 7h9M18 7h1M5 12h3M12 12h7M5 17h11M20 17h-1"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="17" r="2"/>'),
+    go: () => CM_SVG('<path d="M12 4.5c-4.7 0-8.5 2.9-8.5 6.5 0 2.1 1.3 4 3.4 5.2L6.3 19.5l3.8-2.1c.6.1 1.2.2 1.9.2 4.7 0 8.5-2.9 8.5-6.6s-3.8-6.5-8.5-6.5z"/>')
+  };
   function talkHeadMenu(btn) {
     const items = [
-      [talkFull ? '전체화면 끄기' : '전체화면', () => setTalkFull(!talkFull)],
-      ['검색', () => { talkQ = talkQ == null ? '' : null; talkWho = null; talkArrive = talkQ != null; talkFav = false; talkSel = null; drawTalk(); const i = SHEETS.talk.querySelector('.st-talk-find input'); if (i) i.focus(); }],
-      [talkFav ? '하트 모아 보기 닫기' : '♥ 하트 모아 보기', () => { talkFav = !talkFav; talkQ = null; talkSel = null; drawTalk(true); }],
-      [talkSel ? '삭제 그만' : '메시지 삭제', () => { talkSel = talkSel ? null : new Set(); talkQ = null; talkFav = false; drawTalk(); }],
-      ['AI 설정', () => openExtra('ai')],
-      ['채팅방 설정', () => openExtra('tset')]];
+      [CM_ICON.fav(talkFav), talkFav ? '하트 모아 보기 닫기' : '하트 모아 보기', () => { talkFav = !talkFav; talkQ = null; talkSel = null; drawTalk(true); }],
+      [CM_ICON.del(), talkSel ? '삭제 그만' : '메시지 삭제', () => { talkSel = talkSel ? null : new Set(); talkQ = null; talkFav = false; drawTalk(); }],
+      [CM_ICON.ai(), 'AI 설정', () => openExtra('ai')],
+      [CM_ICON.set(), '채팅방 설정', () => openExtra('tset')]];
+    if (P && P.goMessage) items.push([CM_ICON.go(), '메시지로 가기', () => P.goMessage(), 'go']);
     closePick();
     pickEl = document.createElement('div');
     pickEl.className = 'st-pick-bg';
-    pickEl.innerHTML = `<div class="st-pick col">${items.map(([l], i) => `<button type="button" data-i="${i}">${l}</button>`).join('')}</div>`;
+    pickEl.innerHTML = `<div class="st-pick col st-chat-menu">${items.map(([ic, l, , cls], i) => `<button type="button" data-i="${i}"${cls ? ` class="${cls}"` : ''}><span class="st-cm-ic">${ic}</span><span>${l}</span></button>`).join('')}</div>`;
     document.body.appendChild(pickEl);
     talkPickFont(pickEl.querySelector('.st-pick'));
     const box = pickEl.querySelector('.st-pick'), a = btn.getBoundingClientRect();
     box.style.left = Math.max(8, Math.min(innerWidth - box.offsetWidth - 8, a.right - box.offsetWidth)) + 'px';
     box.style.top = Math.min(innerHeight - box.offsetHeight - 8, a.bottom + 6) + 'px';
     if (window.PourFx) PourFx.open(box, btn);   // 메뉴 버튼에서 흘러나오듯 (버튼은 그대로)
-    pickEl.addEventListener('click', e => { const b = e.target.closest('[data-i]'); closePick(); if (b) items[+b.dataset.i][1](); });
+    pickEl.addEventListener('click', e => { const b = e.target.closest('[data-i]'); closePick(); if (b) items[+b.dataset.i][2](); });
   }
   // 공감 알약을 말풍선 '진짜 테두리' 바로 밑에: 테마 말풍선은 그림(토끼·케이크 등)까지 칸에 들어 있어서,
   // 글자 칸 기준으로 위로 끌어올리고 옆도 글자 시작 쪽에 맞춤 (그림 여백은 안 셈)
@@ -1898,7 +1907,7 @@
       <div class="st-talk-find" hidden><input type="search" placeholder="대화 검색" enterkeyhint="search" autocomplete="off"><button type="button" class="st-btn ghost" data-find-x>닫기</button></div>
       <div class="st-talk-list"></div>
       <form class="st-talk-in"><textarea rows="1" maxlength="600" enterkeyhint="send">${esc(talkDraft)}</textarea><button type="button" class="st-act-btn" data-actsend aria-label="행동으로 보내기 (하는 중 메모)" title="행동 (하는 중 메모)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14"/><path d="M5.94 8.5l12.12 7"/><path d="M18.06 8.5l-12.12 7"/></g></svg></button><button type="submit" class="st-btn main st-send" aria-label="보내기"${thinking ? ' disabled' : ''}><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M2.6 9.1 16.5 2.9c.7-.3 1.4.4 1.1 1.1l-6.2 13.9c-.3.7-1.3.7-1.5-.1l-1.4-5.2a1 1 0 0 0-.7-.7L2.7 10.6c-.8-.2-.8-1.2-.1-1.5z"/></svg></button></form>`;
-    box.querySelector('[data-close]').addEventListener('click', () => { talkSel = null; closeSheets(); });
+    box.querySelector('[data-close]').addEventListener('click', () => { talkSel = null; if (TALK_ONLY) close(); else closeSheets(); });   // 대화 전용: 뒤로 = 대화 화면 나가기
     box.querySelector('.st-talk-menu').addEventListener('click', e => talkHeadMenu(e.currentTarget));
     box.querySelector('[data-tsearch]').addEventListener('click', () => { talkQ = talkQ == null ? '' : null; talkWho = null; talkArrive = talkQ != null; talkFav = false; talkSel = null; drawTalk(); const i = box.querySelector('.st-talk-find input'); if (i && talkQ != null) i.focus(); });
     box.querySelector('.st-talk-find input').addEventListener('input', e => { const was = (talkQ || '').trim(); talkQ = e.target.value; drawTalk(); if (!was && talkQ.trim() && window.FindFx) FindFx.grow(box.querySelector('.st-talk-list')); });
@@ -1932,7 +1941,7 @@
     });
     nl.addEventListener('dblclick', e => e.preventDefault());
     }
-    box.classList.toggle('full', talkFull); document.body.classList.toggle('talk-full', talkFull);
+    box.classList.add('full'); document.body.classList.add('talk-full');   // 대화는 늘 화면 가득 (대화 전용 화면에서만 열림)
     const nl = box.querySelector('.st-talk-list'), sb = box.querySelector('.st-talk-selbar');
     nl.innerHTML = items;
     placeRe(nl);
@@ -2175,19 +2184,34 @@
     if (bar) requestAnimationFrame(() => { bar.style.width = '30%'; });
     return () => { clearInterval(iv); if (bar) bar.style.width = '100%'; setTimeout(() => { if (window.HOME_BOOT_DONE) window.HOME_BOOT_DONE(); }, 260); };
   }
-  // 메시지 메뉴 · 김민정 화면 고양이 버튼으로 들어오면 바로 대화창 (#talk)
-  const TALK_FIRST = /talk/.test(location.hash);
   window.__openTalk = () => { if (openSheet !== 'talk') showSheet('talk'); };
+  // 대화 전용: 3D 방 · 시온 혼잣말 · 놀이는 안 돌리고 대화창만 (시온한테 물을 때 쓰는 날씨 · 일정은 받아 둠)
+  function startTalk() {
+    window.__bootWait = false;
+    if (window.HOME_BOOT_DONE) window.HOME_BOOT_DONE();
+    window.__openTalk();
+    loadWeather(); loadCal();
+    const sig = () => { const a = ai(); return [(a.sion || {}).at, (a.me || {}).at, (a.talk || []).length, JSON.stringify((a.talk || []).slice(-3))].join('|'); };
+    let lastSig = sig();
+    const fresh = () => { const now = sig(); if (now === lastSig) return; lastSig = now; if (openSheet === 'talk') drawTalk(true); };
+    window.__stFresh = fresh;   // 부모(김민정)가 실시간으로 letters.json 을 새로 받으면 바로
+    if (!LIVE) {
+      const pull = async () => { if (!P || !P.ai || !P.ai.reload || thinking) return; try { await P.ai.reload(); } catch (e) { return; } fresh(); };
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
+      setInterval(() => { if (!document.hidden) pull(); }, 60000);
+    }
+    setInterval(loadCal, 3 * 60000);
+    setInterval(loadWeather, 30 * 60000);
+  }
   function start() {
     // 오래간만이면(시온 상태 1시간 넘음) 시온 첫 대사가 나올 때까지 로딩 화면 → 배경 + 새 대사 한 번에 (대사 두 번 안 뜨게)
     const sio0 = ai().sion || {}, s0 = situation();
-    const needAI = !TALK_FIRST && !!(s0.inSi && P && P.ai && P.ai.hasToken() && !(sio0.at && Date.now() - Date.parse(sio0.at) < 3600000));   // 대화로 바로 왔으면 시온 첫 대사 안 기다림
+    const needAI = !!(s0.inSi && P && P.ai && P.ai.hasToken() && !(sio0.at && Date.now() - Date.parse(sio0.at) < 3600000));
     window.__bootWait = needAI;
     const done = bootScreen();
     if (!cfg.seen || Date.now() - Date.parse(cfg.seen) > 30 * 60000) setCfg({ seen: new Date().toISOString() }, 'Status: 들어옴');
     apply(true);
-    if (TALK_FIRST) { window.__openTalk(); done(); say(...openLine(situation(), true)); }   // 대화로 바로: 로딩 화면 없이 대화창부터
-    else if (!needAI) { setTimeout(done, 1500); say(...openLine(situation(), true)); }      // 들어오자마자: 시간대 대사 → 최근 시온 대사 → 기본
+    if (!needAI) { setTimeout(done, 1500); say(...openLine(situation(), true)); }      // 들어오자마자: 시간대 대사 → 최근 시온 대사 → 기본
     else {
       let fin = false; const finish = () => { if (fin) return; fin = true; window.__bootWait = false; done(); };
       setTimeout(() => { if (!fin) { say(...openLine(situation(), true)); finish(); } }, 150000);   // 너무 오래 걸리면 그냥 들어감
@@ -2195,12 +2219,12 @@
     }
     applyWide();
     mjBlinkLoop();
-    if (window.__lookMigrated && P && P.look) { setCfg({ lookV: 6 }, 'Status: 화질 480p · 시온 모습 되돌림'); P.look(lookOf()); }
+    if (window.__lookMigrated && P && P.look && !TALK_ONLY) { setCfg({ lookV: 6 }, 'Status: 화질 480p · 시온 모습 되돌림'); P.look(lookOf()); }
     lastMoodAt = (ai().sion || {}).at || '';
     Promise.all([loadWeather(), loadCal()]).then(() => {
       apply();
       const s = situation(), sio = ai().sion || {};
-      if (!needAI && !TALK_FIRST && s.inSi && P && P.ai && P.ai.hasToken() && !(sio.at && Date.now() - Date.parse(sio.at) < 3600000)) askSion('시온 상태');
+      if (!needAI && s.inSi && P && P.ai && P.ai.hasToken() && !(sio.at && Date.now() - Date.parse(sio.at) < 3600000)) askSion('시온 상태');
     });
     idleT = setTimeout(idleLoop, 20000);
     if (ABSENT) setTimeout(() => react(SI, '한숨'), 1900);
@@ -2236,6 +2260,7 @@
     setInterval(() => loadWeather().then(() => drawTop()), 30 * 60000);
     setInterval(placeDialog, 1500);
   }
-  if (H) start();
+  if (TALK_ONLY) startTalk();
+  else if (H) start();
   else { if (window.HOME_BOOT_DONE) window.HOME_BOOT_DONE(); drawTop(); say('', '3D 화면을 켜지 못했어요. 닫았다가 다시 열어 주세요.', -1); }
 })();

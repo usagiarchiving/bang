@@ -80,7 +80,7 @@ function loadPageByHash(hashName) {
 }
 
 // 김민정 · 마이홈 · 다이어리는 화면 가득 쓰는 게임 화면: 헤더를 얇게 하고 헤더 높이를 CSS에 알려 줌
-const GAME_PAGES = /category\/(minjung|status|myhome|diary|javier|simple)\//;
+const GAME_PAGES = /category\/(minjung|status|message|talk|myhome|diary|javier|simple)\//;
 function setHeaderHeight() {
     const h = document.getElementById('header');
     if (h) document.documentElement.style.setProperty('--hdr-h', h.offsetHeight + 'px');
@@ -104,7 +104,10 @@ function loadPage(url) {
         setHeaderHeight();
         $.ajax({ url: url, dataType: 'html', cache: false,
             success: function (data) {
-                contentArea.stop(true, true).html(data).addClass('fade-in-element').show();
+                contentArea.stop(true, true).html(data).show();
+                // 메시지 · 대화는 바로 (흐려졌다 나타나면 바탕이 반짝여 보여서) · 나머지 게임 화면만 살짝
+                if (/category\/(message|talk)\//.test(url)) return;
+                contentArea.addClass('fade-in-element');
                 setTimeout(() => { contentArea.removeClass('fade-in-element'); }, 300);
             },
             error: function () { contentArea.html('<p style="text-align:center; padding-top:50px; color:var(--sub-color);">내용을 불러오지 못했습니다.</p>').show(); }
@@ -165,26 +168,31 @@ function toggleTheme() {
 })();
 
 // ==========================================================================
-// 웹앱 알림(하시온 메시지): 알림 받는 일꾼(sw.js) 등록 + 알림을 누르면 김민정 화면의 시온 창 열기
+// 웹앱 알림(하시온 메시지): 알림 받는 일꾼(sw.js) 등록 + 알림을 누르면 그 화면으로
+//   메시지·전화 → #message · 대화 → #talk · 편지·알림 → #minjung (지금 그 화면이면 다시 불러오지 않고 그 자리에서)
 // ==========================================================================
 (function () {
-    if (!('serviceWorker' in navigator)) return;
-    navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('sw', e); });
+    var CAT = { Message: 'message', Call: 'message', Status: 'talk', Letter: 'minjung', Notice: 'minjung' };
     function openSion(tab) {
-        try { sessionStorage.setItem('sion_open', tab || 'Message'); } catch (e) {}
+        tab = CAT[tab] ? tab : 'Message';
+        var cat = CAT[tab];
         (window.vault ? window.vault.ready : Promise.resolve()).then(function () {
-            if (window.__openSion && (location.hash === '#minjung' || (location.hash === '#status' && tab === 'Status'))) window.__openSion(tab);
-            else loadPageByHash('minjung');
+            if (location.hash === '#' + cat && window.__openSion) { window.__openSion(tab); return; }
+            try { sessionStorage.setItem('sion_open', tab); } catch (e) {}
+            loadPageByHash(cat);
         });
     }
-    navigator.serviceWorker.addEventListener('message', function (e) {
-        if (e.data && e.data.sion) openSion(e.data.sion);
-        else if (e.data && e.data.sionPush && window.__sionPush) window.__sionPush();   // 알림이 왔을 때 열려 있는 화면도 새로 불러옴
-    });
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('sw', e); });
+        navigator.serviceWorker.addEventListener('message', function (e) {
+            if (e.data && e.data.sion) openSion(e.data.sion);
+            else if (e.data && e.data.sionPush && window.__sionPush) window.__sionPush();   // 알림이 왔을 때 열려 있는 화면도 새로 불러옴
+        });
+    }
     // 앱이 닫혀 있다가 알림으로 열렸을 때: 주소의 ?sion=Message
     var m = /[?&]sion=(Message|Letter|Notice|Call|Status)/.exec(location.search);
     if (m) {
         try { sessionStorage.setItem('sion_open', m[1]); } catch (e) {}
-        history.replaceState(null, '', location.pathname + '#minjung');
+        history.replaceState(null, '', location.pathname + '#' + CAT[m[1]]);
     }
 })();

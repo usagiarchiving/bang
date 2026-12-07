@@ -1,0 +1,17 @@
+<!-- 메시지 (시온 메시지만): 김민정 방은 그리지 않고 메시지 창만 화면 가득 · 뒤로 = 토끼굴 처음 화면
+     (김민정 코드를 그대로 써서 기록·실시간·알림·전화는 똑같이) -->
+<style>
+    .chat-cat-cover { position: fixed; inset: 0; z-index: 1000; background: var(--chat-cover, #fbf7fa); }
+    .chat-cat .mj-desk { display: none !important; }
+</style>
+<div class="chat-cat-cover" id="chat-cat-cover"></div>
+<div class="chat-cat" id="chat-cat"></div>
+<script>
+    (function () {
+        try { var c = ((JSON.parse(localStorage.getItem('mj_kk_theme') || 'null') || {}).colors || {}).bg; if (c) document.getElementById('chat-cat-cover').style.setProperty('--chat-cover', c); } catch (e) {}
+        window.__mjOnly = 'sion';
+        window.__mjCat = 'message';
+        window.__mjEmbedClose = function () { if (window.loadPageByHash) window.loadPageByHash('home'); };
+        $('#chat-cat').load('category/minjung/index.html?v=120');
+    })();
+</script>
