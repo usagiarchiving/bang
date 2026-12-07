@@ -555,6 +555,9 @@
 .mj-dlg-m { line-height: 1.7; word-break: keep-all; overflow-wrap: anywhere; }
 .mj-dlg-in { width: 100%; box-sizing: border-box; border: 1px solid var(--mj-line); border-radius: 2px; background: var(--mj-paper); padding: 7px 8px; font-family: inherit; font-size: 12px; color: var(--mj-ink); outline: none; }
 .mj-dlg-in:focus { border-color: var(--mj-pink); background: #fff; }
+.mj-dlg-area { min-height: 200px; max-height: 60vh; resize: vertical; line-height: 1.6; white-space: pre-wrap; }
+.mj-embed .mj-dlg-area { height: auto; padding: 10px 12px; font-size: 14px; }
+.bg-log[data-lg], .bg-log[data-dk] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .mj-dlg-h { margin-top: 5px; font-family: 'Galmuri9', sans-serif; font-size: 10px; color: var(--mj-sub); }
 .mj-dlg .mj-btns { margin-top: 12px; }
 

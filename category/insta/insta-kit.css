@@ -14,7 +14,7 @@
 .ik :where(*) { font-family: inherit; letter-spacing: inherit; }
 .ik :where(button, input, textarea, p, div, a, span, b, small, label, time) { font-size: inherit; line-height: inherit; }
 .ik button { font: inherit; color: inherit; cursor: pointer; }
-.ik p { margin: 0; }
+.ik :where(p) { margin: 0; }
 .ik a { color: #00376b; }
 .ik .ik-i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; flex: none; display: block; }
 
@@ -310,3 +310,21 @@ button.ik-logo:active { opacity: .55; }
 @media (prefers-reduced-motion: reduce) {
   .ik *, .ik *::before, .ik *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
 }
+
+/* ---------- 사진 카드: 시온이 올린 사진 (실제 사진 대신 무엇을 찍었는지 · 메시지의 사진 말풍선과 같은 생각) */
+.ik-pcard { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 22px 20px; color: #fff; overflow: hidden;
+  background: radial-gradient(120% 90% at 25% 15%, #f1e7dc 0%, #cdbcab 48%, #9b897b 100%); }
+.ik-pcard::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,0) 45%, rgba(0,0,0,.28)); pointer-events: none; }
+.ik-pcard-ic { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); opacity: .35; }
+.ik-pcard-ic .ik-i { width: 64px; height: 64px; stroke-width: 1.2; }
+.ik-pcard p { position: relative; z-index: 1; font-size: 15px; line-height: 1.5; font-weight: 500; text-shadow: 0 1px 6px rgba(0,0,0,.25); white-space: pre-wrap; word-break: break-word; }
+.ik-pcard.sm { padding: 8px 9px; }
+.ik-pcard.sm .ik-pcard-ic .ik-i { width: 30px; height: 30px; }
+.ik-pcard.sm p { font-size: 11px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ik-pcard.full { padding: 0 72px calc(170px + var(--ik-safe-b)) 18px; }
+.ik-pcard.full p { font-size: 17px; }
+.ik-act-l .ik-pcard, .ik-tile .ik-pcard { position: absolute; }
+.ik-ath { position: relative; }
+.ik-ath .ik-pcard { padding: 0; }
+.ik-ath .ik-pcard-ic { display: block; padding: 0; }
+.ik-ath .ik-pcard-ic .ik-i { width: 20px; height: 20px; }

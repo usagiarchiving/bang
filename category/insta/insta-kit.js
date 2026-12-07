@@ -12,6 +12,7 @@
  *   - storage.save(data, fn): 바꾼 내용(fn)도 같이 넘김 → 최신 파일에 그 바뀐 것만 다시 얹어서 저장 (다른 기기 · 시온 AI 와 안 겹치게)
  *   - api.setData(data): 저장소에서 받은 최신본으로 바꾸기 (실시간)
  *   - onExit · canExit: 첫 화면 왼쪽 위 뒤로 버튼 (사이트의 그 전 화면으로)
+ *   - 게시물 pic: '사진 설명' — 실제 사진 대신 설명 카드로 보이는 사진 게시물 (AI 캐릭터가 올린 사진)
  */
 (function (global) {
     'use strict';
@@ -231,11 +232,11 @@
             tabTo(b.dataset.nav);
         });
         function reelsHTML() {
-            var ps = data.posts.filter(function (p) { return p.img; }).reverse();
+            var ps = data.posts.filter(isPhoto).reverse();
             if (!ps.length) return empty('reels', '아직 사진이 없어요', '사진 게시물을 올리면 여기서 한 장씩 넘겨 볼 수 있어요.');
             return ps.map(function (p) {
-                var lk = likes(p), on = lk.indexOf(ME) >= 0, cm = p.comments || [], u = esc(opt.src(p.img)), d = esc(p.img), id = esc(p.id);
-                return '<section class="ik-reel" data-like="' + id + '"><img class="bg" src="' + u + '" data-src="' + d + '" alt="" loading="lazy"><img class="fg" src="' + u + '" data-src="' + d + '" alt="" loading="lazy">' +
+                var lk = likes(p), on = lk.indexOf(ME) >= 0, cm = p.comments || [], u = p.img ? esc(opt.src(p.img)) : '', d = esc(p.img || ''), id = esc(p.id);
+                return '<section class="ik-reel" data-like="' + id + '">' + (p.img ? '<img class="bg" src="' + u + '" data-src="' + d + '" alt="" loading="lazy"><img class="fg" src="' + u + '" data-src="' + d + '" alt="" loading="lazy">' : pcard(p, 'full')) +
                     '<div class="ik-reel-side"><button type="button" class="ik-heart' + (on ? ' on' : '') + '" data-heart="' + id + '" aria-label="좋아요">' + fi('heart') + '<span>' + (lk.length || '') + '</span></button>' +
                     '<button type="button" data-cm="' + id + '" aria-label="댓글">' + fi('comment') + '<span>' + (cm.length || '') + '</span></button>' +
                     '<button type="button" data-sendp="' + id + '" aria-label="공유">' + fi('send') + '</button>' +
@@ -290,7 +291,7 @@
             } else if (page.p === 'prof') {
                 var k = page.who, a = A(k), mine = data.posts.filter(function (p) { return p.by === k; }).reverse(), ls = links(k);
                 var tagged = data.posts.filter(function (p) { return p.by !== k && (p.comments || []).some(function (c) { return c.by === k; }); }).reverse();
-                var pics = mine.filter(function (p) { return p.img; }), texts = mine.filter(function (p) { return !p.img; });
+                var pics = mine.filter(isPhoto), texts = mine.filter(function (p) { return !isPhoto(p); });
                 var tab = page.tab || (pics.length || !texts.length ? 'grid' : 'th');
                 var show = tab === 'tag' ? tagged : tab === 'th' ? texts : pics;
                 top.innerHTML = bk + '<b class="ik-title">' + esc(handle(k)) + '</b>' + hb('pmenu', 'more', '더 보기');
@@ -320,9 +321,11 @@
                 list.innerHTML = postHTML(post(page.id));
             }
         }
+        function pcard(p, cls) { return '<div class="ik-pcard ' + (cls || '') + '"><span class="ik-pcard-ic">' + fi('cam') + '</span><p>' + esc(p.pic) + '</p></div>'; }
+        function isPhoto(p) { return !!(p.img || p.pic); }
         function empty(ic, b, s) { return '<div class="ik-empty"><span class="ik-empty-ic">' + fi(ic) + '</span><b>' + esc(b) + '</b>' + (s ? '<small>' + esc(s) + '</small>' : '') + '</div>'; }
         function tile(p) {
-            var inner = p.img ? '<img src="' + esc(opt.src(p.img)) + '" data-src="' + esc(p.img) + '" alt="" loading="lazy">' : '<span class="ik-tile-tx">' + esc(clip(p.text, 80)) + '</span>';
+            var inner = p.img ? '<img src="' + esc(opt.src(p.img)) + '" data-src="' + esc(p.img) + '" alt="" loading="lazy">' : p.pic ? pcard({ pic: clip(p.pic, 60) }, 'sm') : '<span class="ik-tile-tx">' + esc(clip(p.text, 80)) + '</span>';
             return '<button type="button" class="ik-tile" data-post="' + esc(p.id) + '">' + inner + ((p.comments || []).length ? '<i>' + fi('comment') + p.comments.length + '</i>' : '') + '</button>';
         }
         // 글만 올린 게시물: 스레드처럼 (사진 칸 없이 프로필 옆에 글 · 아래 반응)
@@ -340,16 +343,16 @@
                 (meta ? '<p class="ik-th-meta">' + meta + '</p>' : '') + '</div></article>';
         }
         function postHTML(p) {
-            if (!p.img) return threadHTML(p);
+            if (!isPhoto(p)) return threadHTML(p);
             var lk = likes(p), on = lk.indexOf(ME) >= 0, cm = p.comments || [];
-            var media = p.img ? '<div class="ik-pic" data-like="' + esc(p.id) + '"><img src="' + esc(opt.src(p.img)) + '" data-src="' + esc(p.img) + '" alt="" loading="lazy"></div>' : '<div class="ik-txt" data-like="' + esc(p.id) + '"><p>' + esc(p.text) + '</p></div>';
+            var media = '<div class="ik-pic" data-like="' + esc(p.id) + '">' + (p.img ? '<img src="' + esc(opt.src(p.img)) + '" data-src="' + esc(p.img) + '" alt="" loading="lazy">' : pcard(p)) + '</div>';
             var who = '';
             if (lk.length) {
                 var first = on && lk.length > 1 ? lk.filter(function (x) { return x !== ME; })[0] : lk[0];
                 who = '<p class="ik-likes"><span class="ik-lkav">' + lk.slice(0, 3).map(function (k) { return av(k, 'xs'); }).join('') + '</span><span><b data-prof="' + esc(first) + '">' + esc(handle(first)) + '</b>님' + (lk.length > 1 ? ' 외 <b>' + (lk.length - 1) + '명</b>이' : '이') + ' 좋아합니다</span></p>';
             }
             var cap = '';
-            if (p.text && p.img) {
+            if (p.text) {
                 var long = p.text.length > 90 || (p.text.match(/\n/g) || []).length > 1, open = more[p.id];
                 cap = '<p class="ik-cap' + (long && !open ? ' cut' : '') + '"><b data-prof="' + esc(p.by) + '">' + esc(handle(p.by)) + '</b> ' + linkify(p.text) + '</p>' + (long && !open ? '<button type="button" class="ik-moretx" data-moretx="' + esc(p.id) + '">더 보기</button>' : '');
             }
@@ -483,7 +486,7 @@
             ev.slice(0, 80).forEach(function (e) { var d = (now - new Date(e.at)) / 864e5; groups[d < 1 ? 0 : d < 7 ? 1 : 2][1].push(e); });
             return '<div class="ik-act-l">' + groups.filter(function (g) { return g[1].length; }).map(function (g) {
                 return '<h3>' + g[0] + '</h3>' + g[1].map(function (e) {
-                    var th = e.p.img ? '<img src="' + esc(opt.src(e.p.img)) + '" data-src="' + esc(e.p.img) + '" alt="">' : '<span>' + esc(clip(e.p.text, 24)) + '</span>';
+                    var th = e.p.img ? '<img src="' + esc(opt.src(e.p.img)) + '" data-src="' + esc(e.p.img) + '" alt="">' : e.p.pic ? pcard({ pic: '' }, 'sm') : '<span>' + esc(clip(e.p.text, 24)) + '</span>';
                     var txt = e.t === 'like' ? '님이 회원님의 게시물을 좋아합니다.' : e.t === 'reply' ? '님이 회원님의 댓글에 답글을 남겼어요: ' + clip(e.text, 60) : '님이 댓글을 남겼어요: ' + clip(e.text, 60);
                     return '<div class="ik-arow' + (e.at > seen ? ' new' : '') + '" data-post="' + esc(e.p.id) + '"><span class="ik-aav" data-prof="' + esc(e.who) + '">' + av(e.who) + '</span><p><b>' + esc(handle(e.who)) + '</b>' + esc(txt) + ' <span>' + short(e.at) + '</span></p><span class="ik-ath">' + th + '</span></div>';
                 }).join('');

@@ -104,7 +104,7 @@ const WIN = {
     room:      { title: 'Backgrounds', w: 420 },
     lines:     { title: 'Lines',     w: 360 },
     sion:      { title: '내 여보♡',  tabs: ['Message'], w: 390 },
-    bang:      { title: 'BANG',      tabs: ['Profile', 'Prompt', 'Status', 'AI', 'Memory', 'Log'], w: 430 }
+    bang:      { title: 'BANG',      tabs: ['Profile', 'Prompt', 'Status', 'Insta', 'AI', 'Memory', 'Log'], w: 430 }
 };
 /* 아래 메뉴 / 바탕화면 아이콘 5개 — pick이 있으면 누를 때 작은 고르기 팝업이 먼저 뜸 */
 const NAV = [
@@ -254,7 +254,7 @@ export function init() {
     }
 
     /* ---- 화면 안 팝업 (브라우저 기본 alert·confirm·prompt 대신) — 항상 화면 가운데 ---- */
-    function mjDialog({ title, msg, input, value, ok, cancel, hint }) {
+    function mjDialog({ title, msg, input, value, ok, cancel, hint, area }) {
         return new Promise(resolve => {
             const bg = document.createElement('div');
             bg.className = 'mj-dlg-bg';
@@ -262,7 +262,7 @@ export function init() {
                 <div class="mj-dlg" role="dialog">
                     ${title ? `<div class="mj-dlg-t">${esc(title)}</div>` : ''}
                     ${msg ? `<div class="mj-dlg-m">${nl(msg)}</div>` : ''}
-                    ${input ? `<input class="mj-dlg-in" value="${esc(value || '')}">${hint ? `<div class="mj-dlg-h">${esc(hint)}</div>` : ''}` : ''}
+                    ${input ? (area ? `<textarea class="mj-dlg-in mj-dlg-area" rows="10">${esc(value || '')}</textarea>` : `<input class="mj-dlg-in" value="${esc(value || '')}">`) + (hint ? `<div class="mj-dlg-h">${esc(hint)}</div>` : '') : ''}
                     <div class="mj-btns"><span class="sp"></span>
                         ${cancel ? `<button class="mj-btn ghost" data-r="no">${esc(cancel)}</button>` : ''}
                         <button class="mj-btn" data-r="yes">${esc(ok || 'OK')}</button>
@@ -273,7 +273,7 @@ export function init() {
             const done = r => { bg.remove(); document.removeEventListener('keydown', key, true); resolve(r); };
             const key = e => {
                 if (e.key === 'Escape') { e.preventDefault(); done(input ? null : false); }
-                if (e.key === 'Enter' && (!inp || document.activeElement === inp)) { e.preventDefault(); done(input ? inp.value : true); }
+                if (e.key === 'Enter' && (!inp || document.activeElement === inp) && (!area || e.metaKey || e.ctrlKey)) { e.preventDefault(); done(input ? inp.value : true); }
             };
             document.addEventListener('keydown', key, true);
             bg.addEventListener('click', e => {
@@ -287,6 +287,7 @@ export function init() {
     const mjAlert = msg => mjDialog({ msg, ok: 'OK' });
     const mjConfirm = (msg, ok) => mjDialog({ msg, ok: ok || 'OK', cancel: 'Cancel' });
     const mjPrompt = (title, value, hint) => mjDialog({ title, input: true, value, hint, ok: 'Save', cancel: 'Cancel' });
+    const mjEdit = (title, value) => mjDialog({ title, input: true, area: true, value, ok: 'Save', cancel: 'Cancel' });   // 여러 줄 고치기
     const repo = window.ghdb.repo();
     const todoDb = window.ghdb.createClient(TODO_URL);
     const $ = id => document.getElementById(id);
@@ -306,6 +307,7 @@ export function init() {
     const pageImg = {};
     function pageOpenImg(p) {
         if (localImg[p]) return Promise.resolve(localImg[p]);
+        if (window.vault && window.vault.pageUrl && window.vault.unlocked()) return window.vault.pageUrl(p);   // 사이트 → API → 원본, 방금 올린 건 조금 기다렸다 다시
         if (!pageImg[p]) pageImg[p] = (async () => {
             const r = await fetch(repo.url(p), { cache: 'no-store' });
             if (!r.ok) throw new Error(r.status);
@@ -320,7 +322,7 @@ export function init() {
     }
     window.__mjImgFix = (el, p) => {   // <img> 를 못 불러오면: 화면에서 풀어 보고, 안 되면 원본 주소
         el.onerror = null;
-        pageOpenImg(p).then(u => { el.src = u; }).catch(() => { el.src = repo.rawUrl(p); });
+        pageOpenImg(p).then(u => { el.src = u; }).catch(() => {});   // 잠긴 사진은 원본 주소로 바꿔도 못 보여서 그대로 (vault 가 다시 받음)
     };
     const imgTag = (p, cls) => /^https?:/.test(p) ? `<img class="${cls || ''}" src="${esc(p)}" alt="" loading="lazy">` : `<img class="${cls || ''}" src="${esc(imgSrc(p))}" onerror="window.__mjImgFix(this,'${esc(p).replace(/'/g, '&#39;')}')" alt="" loading="lazy">`;
     const iconHtml = id => db.icons[id] ? imgTag(db.icons[id], 'mj-ico-img') : (ICON[id] || '');
@@ -1316,6 +1318,10 @@ export function init() {
             e.preventDefault();
         });
         if (id === 'sion' || id === 'diary') sionBind(w);
+        if (id === 'bang') onLongPress(el, '.bg-log[data-lg], .bg-log[data-dk]', b => {   // Memory 하루 결산 · Log 지난 기억: 꾹 → 고치기 · 지우기
+            el.dataset.noclick = '1'; setTimeout(() => { delete el.dataset.noclick; }, 400);
+            showPick(b, [{ label: '고치기', run: () => bangLogEdit(b) }, { label: '지우기', run: () => bangLogDel(b) }]);
+        });
         if (id === 'bang') el.addEventListener('input', e => {
             const t = e.target;
             if (t.matches('[data-bg=mem]')) { w.st.mdraft = t.value; const n = el.querySelector('.bg-count'); if (n) n.textContent = t.value.length + '자'; }
@@ -3138,7 +3144,7 @@ export function init() {
         ['상황별', [['morning', '아침 (오늘의 알림)'], ['proactive', '선톡 공통'], ['lunch', '점심 선톡'], ['evening', '저녁 선톡'], ['night', '밤 선톡'], ['dawn', '새벽 선톡 (가끔)'], ['miss', '보고 싶을 때 선톡'], ['trip', '여행·캠핑 중 (같이 안 있음)'], ['tripam', '여행·캠핑 날 아침 선톡'], ['chat', '내 메시지에 답장'], ['callmsg', '시온이 전화 걸기 (언제)'], ['call', '전화 통화 말투'], ['letter', '밤 편지'], ['reply', '편지 답글']]]
     ];
     // 비어 있으면 쓰는 기본값 (letter.py PROMPT_DEFAULTS 와 같게)
-    const PROMPT_DEF = { react: '- 민정의 방금 말이 정말 마음에 닿을 때만, 아주 가끔(답장 네다섯 번에 한 번 이하) 카톡 공감처럼 그 말풍선에 이모티콘 하나를 달 수 있어. 고를 수 있는 것: ❤️ 👍 😆 😮 😢 🥺 (❤️ 사랑스러움·고마움 · 👍 잘했어·좋아 · 😆 웃김 · 😮 놀람 · 😢 슬픔·안쓰러움 · 🥺 귀여움·애틋함). 안 달아도 돼. 달아도 답장은 평소처럼 해.', msgex: '[기상 시간 / 08:00] 일어났어요, 여보? ……나는 더 잘 건데. 이리 와서 같이 자요.\n[식사 시간 / 12:00] 배고프다……. 뭐 맛있는 거 없어요? 당신이 직접 먹여주는 걸로.\n[임무 복귀 시간 / 18:00] 이제 왔네요. 늦었잖아. ……오늘 하루 종일, 당신 생각만 했는데.\n[취침 시간 / 23:00] 졸리다. ……이리 와요.\n[연락을 안 볼 때] 보고 싶은데. / 그만하고 나랑 놀아줘요.', status_bubble: '메신저처럼 말풍선을 나눠서 말해. 말풍선 하나에 한 문장씩 줄을 바꿔.\n한문장.\n한문장.\n한 말풍선에 두 문장을 넣어도 되지만 최대 두 문장까지:\n한문장. 한문장.\n말풍선은 1~3개.' };
+    const PROMPT_DEF = { insta: '- 민정과 시온 둘만 서로 팔로우하는 비공개 인스타 계정이야. 다른 사람은 없어.\n- 댓글 · 답글은 메신저 말풍선이 아니라 인스타 댓글이야: 한 줄, 1~2문장, 짧게. 줄바꿈 없이.\n- 행동 묘사(*…*), 괄호 설명, (사진: …) 은 쓰지 마. 해시태그는 거의 쓰지 말고, 이모지는 가끔 하나 정도.\n- 시온 말투 그대로 (민정한테는 여보 · 반말/존댓말은 평소대로).', react: '- 민정의 방금 말이 정말 마음에 닿을 때만, 아주 가끔(답장 네다섯 번에 한 번 이하) 카톡 공감처럼 그 말풍선에 이모티콘 하나를 달 수 있어. 고를 수 있는 것: ❤️ 👍 😆 😮 😢 🥺 (❤️ 사랑스러움·고마움 · 👍 잘했어·좋아 · 😆 웃김 · 😮 놀람 · 😢 슬픔·안쓰러움 · 🥺 귀여움·애틋함). 안 달아도 돼. 달아도 답장은 평소처럼 해.', msgex: '[기상 시간 / 08:00] 일어났어요, 여보? ……나는 더 잘 건데. 이리 와서 같이 자요.\n[식사 시간 / 12:00] 배고프다……. 뭐 맛있는 거 없어요? 당신이 직접 먹여주는 걸로.\n[임무 복귀 시간 / 18:00] 이제 왔네요. 늦었잖아. ……오늘 하루 종일, 당신 생각만 했는데.\n[취침 시간 / 23:00] 졸리다. ……이리 와요.\n[연락을 안 볼 때] 보고 싶은데. / 그만하고 나랑 놀아줘요.', status_bubble: '메신저처럼 말풍선을 나눠서 말해. 말풍선 하나에 한 문장씩 줄을 바꿔.\n한문장.\n한문장.\n한 말풍선에 두 문장을 넣어도 되지만 최대 두 문장까지:\n한문장. 한문장.\n말풍선은 1~3개.' };
     const pval = (st, k) => st.pd && st.pd[k] != null ? st.pd[k] : ((sion.cfg && sion.cfg.prompt) || {})[k] || PROMPT_DEF[k] || '';
     /* Status(시온이랑 같이 있는 방) — 게임처럼 정해 둔 기분(상태이상)마다 눈·몸짓·만졌을 때 대사. AI는 기분 이름만 고름 (minjung/sion.json 의 status) */
     const STATUS_MOODS = [['calm', '평온'], ['happy', '기분 좋음'], ['love', '애정'], ['surprised', '놀람'], ['sleepy', '졸림'], ['bored', '지루함'], ['sulky', '삐짐'], ['tired', '피곤']];
@@ -3180,6 +3186,32 @@ export function init() {
             <div class="bg-group">만졌을 때 대사 (기분별 · 한 줄에 하나 · 랜덤)</div>
             ${STATUS_MOODS.map(([k, l]) => `<div class="mj-sec">${l}</div><div class="mj-form"><textarea data-bf="~touch.${k}" rows="4">${esc(sval(st, 'touch.' + k))}</textarea></div>`).join('')}`;
     }
+    // BANG → Insta: 인스타(#insta) 시온 @bang 설정 — 모델 · 생각 · 키(ai 카테고리 insta) · 참고할 것 · 먼저 하기 · 말투 (insta.py)
+    function bangInstaView(st) {
+        const sel = (k, opts) => `<select data-bf="%${k}">${opts.map(([v, l]) => `<option value="${v}"${aval(st, k) === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+        const row = (l, c, sub) => `<label><span>${l}</span>${c}${sub ? `<em>${sub}</em>` : ''}</label>`;
+        return `<p class="bg-info">인스타 → 시온(@bang)이 내 게시물에 좋아요 · 댓글, 시온한테 단 댓글에 답글, ☆ 부탁하면 게시물. 하루 다섯 번 놓친 것도 챙겨요.<br>시온의 사진 게시물은 메시지의 사진처럼 '무엇을 찍었는지' 사진 카드로 보여요.</p>
+            <div class="bg-group">AI</div>
+            <div class="bg-pf bg-ai">
+                ${row('모델', modelSel('by_insta', effModel(st, 'insta')))}
+                ${row('생각 단계', sel('think_insta', THINK_OPTS))}
+                ${row('메인 키', sel('key_insta', KEY_OPTS))}
+            </div>
+            <div class="bg-group">참고하는 것</div>
+            <p class="bg-info">민정의 오늘 일정 · 할 일 · 디데이 · 날씨는 늘 같이 보내요. 장기기억은 통째로 보내지 않는 게 기본이에요 (오늘에 집중 · 빠르고 크레딧도 덜 써요).</p>
+            <div class="bg-pf bg-ai">
+                ${row('장기기억', sel('insta_memory', [['off', '안 보냄 · 오늘에 집중'], ['on', '같이 보냄']]))}
+                ${row('오늘 메시지', sel('insta_chat', [['on', '최근 하루 것 참고'], ['off', '안 보냄']]))}
+            </div>
+            <div class="bg-group">먼저 하기</div>
+            <div class="bg-pf bg-ai">
+                ${row('놓친 게시물 챙기기', sel('insta_auto', [['on', '켜기'], ['off', '끄기']]), '하루 5번 확인')}
+                ${row('시온이 먼저 올리기', `<input type="number" inputmode="numeric" min="0" max="100" data-bf="%insta_post_chance" value="${esc(aval(st, 'insta_post_chance'))}">`, '% · 확인할 때마다 · 하루 한 개까지')}
+                ${row('그중 사진 게시물', `<input type="number" inputmode="numeric" min="0" max="100" data-bf="%insta_photo_chance" value="${esc(aval(st, 'insta_photo_chance'))}">`, '% · ☆ 부탁할 때도 · 나머지는 글 게시물')}
+            </div>
+            <div class="mj-sec">인스타 말투 · 규칙</div>
+            <div class="mj-form"><textarea data-bf="insta" rows="7">${esc(pval(st, 'insta'))}</textarea></div>`;
+    }
     const fval = (st, k) => st.pd && st.pd['@' + k] != null ? st.pd['@' + k] : (sion.cfg || {})[k] || '';
     function bangView(st) {
         if (!sion.data || !sion.cfg) return empty('불러오는 중…');
@@ -3207,11 +3239,12 @@ export function init() {
         }
         if (st.tab === 'AI') return bangAiView(st) + saveBar;
         if (st.tab === 'Status') return bangStatusView(st) + saveBar;
+        if (st.tab === 'Insta') return bangInstaView(st) + saveBar;
         const m = sion.data.memory || {}, every = sion.cfg.memory_every || 3;
         if (st.tab === 'Log') {
-            const log = (sion.data.memory_log || []).slice().reverse();
-            return log.length ? log.map(x => `<div class="bg-log"><div class="d">${x.from ? esc(x.from.slice(5).replace('-', '.')) + ' ~ ' : ''}${esc((x.upto || '').slice(5).replace('-', '.'))}${x.edited ? ' · 고침' : ''}</div><div class="tx">${nl(x.summary)}</div></div>`).join('')
-                : empty('아직 지난 기억이 없어요.<br>새로 정리될 때마다 예전 기억이 여기 쌓여요.');
+            const log = (sion.data.memory_log || []).map((x, i) => Object.assign({ _i: i }, x)).reverse();
+            return (log.length ? '<p class="bg-info">꾹 누르면 고치기 · 지우기</p>' : '') + (log.length ? log.map(x => `<div class="bg-log" data-lg="${x._i}"><div class="d">${x.from ? esc(x.from.slice(5).replace('-', '.')) + ' ~ ' : ''}${esc((x.upto || '').slice(5).replace('-', '.'))}${x.edited ? ' · 고침' : ''}</div><div class="tx">${nl(x.summary)}</div></div>`).join('')
+                : empty('아직 지난 기억이 없어요.<br>새로 정리될 때마다 예전 기억이 여기 쌓여요.'));
         }
         const left = every - Object.keys(sion.data.letters || {}).filter(k => k > (m.upto || '')).length;
         const val = st.mdraft != null ? st.mdraft : (m.summary || '');
@@ -3222,7 +3255,7 @@ export function init() {
             <p class="bg-info">매일 새벽 4시가 넘으면 어제 메시지·대화를 시간순으로 정리해서 기억에 더해요 (편지 대신). 복사해서 AI 채팅 장기기억에 넣으면 돼요. 정리에 쓰는 모델은 BANG → AI의 '기타'예요.</p>
             <div class="mj-btns"><button class="mj-btn ghost" data-act="bg-dg" data-v="${yday}"${dgBusy ? ' disabled' : ''}>${dgBusy ? '정리하는 중…' : '어제 결산 ' + (days[yday] ? '다시 만들기' : '지금 만들기')}</button>
                 ${dk.length ? '<button class="mj-btn ghost" data-act="bg-dgall">최근 7일 복사</button>' : ''}<span class="sp"></span></div>
-            ${dk.length ? dk.slice(0, 30).map(k => `<div class="bg-log"><div class="d">${esc(k.replace(/-/g, '.'))} <button class="mj-link" data-act="bg-dgcp" data-v="${k}">복사</button> <button class="mj-link" data-act="bg-dg" data-v="${k}"${dgBusy ? ' disabled' : ''}>다시</button></div><div class="tx">${nl(days[k].text || '')}</div></div>`).join('')
+            ${dk.length ? '<p class="bg-info">꾹 누르면 고치기 · 지우기</p>' : ''}${dk.length ? dk.slice(0, 30).map(k => `<div class="bg-log" data-dk="${k}"><div class="d">${esc(k.replace(/-/g, '.'))} <button class="mj-link" data-act="bg-dgcp" data-v="${k}">복사</button> <button class="mj-link" data-act="bg-dg" data-v="${k}"${dgBusy ? ' disabled' : ''}>다시</button></div><div class="tx">${nl(days[k].text || '')}</div></div>`).join('')
                 : empty('아직 하루 결산이 없어요.<br>내일 새벽부터 매일 쌓여요. 지금 어제 것을 만들어 봐도 돼요.')}`;
         return `<p class="bg-info">매일 하루 결산을 넣어 새로 정리 (편지를 쓰면 편지로도 ${every}통마다)${m.at ? ' · 마지막 ' + esc(m.at.slice(5, 16).replace('T', ' ')) : ''}${m.edited ? ' · 고친 기억' : ''}</p>
             <div class="mj-form"><textarea data-bg="mem" rows="12" placeholder="아직 정리된 기억이 없어요. 직접 적어 둬도 돼요.">${esc(val)}</textarea></div>
@@ -3234,7 +3267,7 @@ export function init() {
     // AI 기능별 설정 (letter.py AI_CATS 와 같은 이름) — 모델 models.by_<기능> · 생각 ai.think_<기능> · 키 ai.key_<기능>
     const AI_CATS = [['chat', '메시지', '답장 · 전화 끝난 뒤 메시지', 'light'], ['proactive', '선톡', '점심·저녁·밤·새벽 · 오늘의 알림 · 일정 알림', 'light'],
         ['letter', '편지', '밤 편지', 'letter'], ['reply', '편지 답글', '', 'light'], ['call', '전화', '', 'both'],
-        ['status', 'Status', '같이 있을 때 말 걸기 포함', 'both'], ['etc', '기타', '기억 정리 · 운세 번역 · 영수증', 'light']];
+        ['status', 'Status', '같이 있을 때 말 걸기 포함', 'both'], ['etc', '기타', '기억 정리 · 운세 번역 · 영수증', 'light'], ['insta', '인스타', '좋아요 · 댓글 · 답글 · 게시물', 'light']];
     // 고를 수 있는 Gemini 모델 (확인된 이름만 · 그 밖은 '직접 입력…') · Vertex = Vertex AI(크레딧)에서 됨 (2026-12-04 확인), 무료 = AI Studio 무료 키만
     const GEMINI_MODELS = [
         ['gemini-4-argon', 'Gemini 4 Argon · Vertex'], ['gemini-4-neon', 'Gemini 4 Neon · Vertex'], ['gemini-4-carbon', 'Gemini 4 Carbon · Vertex'], ['gemini-4-hydrogen', 'Gemini 4 Hydrogen · Vertex'],
@@ -3250,7 +3283,8 @@ export function init() {
     const nval = (st, k) => st.pd && st.pd['!' + k] != null ? st.pd['!' + k] : ((sion.cfg || {}).notes || {})[k] || '';
     const THINK_OPTS = [['low', '낮음 · 빠름'], ['medium', '보통'], ['high', '높음 · 느림']];
     const KEY_OPTS = [['', '자동 · Vertex 먼저'], ['vertex', 'Vertex (크레딧)'], ['paid', 'Vertex → 유료 키'], ['1', 'Vertex → 1번'], ['2', 'Vertex → 2번'], ['3', 'Vertex → 3번'], ['4', 'Vertex → 4번']];
-    const AI_DEF = { think_chat: 'high', think_proactive: 'high', think_letter: 'high', think_reply: '', think_call: 'medium', call_key: '4', think_status: 'medium', status_key: '3', think_etc: 'medium',
+    const AI_DEF = { think_chat: 'high', think_proactive: 'high', think_letter: 'high', think_reply: '', think_call: 'medium', call_key: '4', think_status: 'medium', status_key: '3', think_etc: 'medium', think_insta: 'medium',
+        insta_memory: 'off', insta_chat: 'on', insta_auto: 'on', insta_post_chance: '30', insta_photo_chance: '50',
         ...Object.fromEntries(AI_CATS.map(([k]) => ['key_' + k, ''])),
         slot_lunch: 'on', slot_evening: 'on', slot_night: 'on', slot_dawn: 'on', slot_trip: 'on', slot_remind: 'on', dawn_chance: '25', remind_min: '5',
         slot_miss: 'on', miss_chance: '20', miss_gap: '2', miss_max: '3' };
@@ -3382,6 +3416,27 @@ export function init() {
                 bangPromptSave(st, files, c => { c.photo = path; });
             } catch (e) { mjAlert('사진을 올리지 못했어요.\n' + (e.message || e)); }
         });
+    }
+    // Memory 의 하루 결산(days) · Log 의 지난 기억(memory_log) 하나 고치기 · 지우기 (저장소 최신본에서 같은 것을 찾아서)
+    function bangLogRef(b) {
+        if (b.dataset.dk) { const k = b.dataset.dk, d = (sion.data.days || {})[k]; return d && { title: k.replace(/-/g, '.') + ' 하루 결산', text: d.text || '', find: c => (c.days || {})[k] || null, drop: c => { if (c.days) delete c.days[k]; } }; }
+        const o = (sion.data.memory_log || [])[+b.dataset.lg]; if (!o) return null;
+        const same = x => x.upto === o.upto && x.summary === o.summary;
+        return { title: '지난 기억 · ' + (o.upto || '').slice(5).replace('-', '.'), text: o.summary || '', find: c => (c.memory_log || []).find(same) || null, drop: c => { c.memory_log = (c.memory_log || []).filter(x => !same(x)); } };
+    }
+    async function bangLogEdit(b) {
+        const r = bangLogRef(b); if (!r || sionNeedToken()) return;
+        const v = await mjEdit(r.title, r.text); if (v == null || v.trim() === r.text.trim()) return;
+        const key = b.dataset.dk ? 'text' : 'summary', at = stamp();
+        const set = c => { const x = r.find(c); if (x) { x[key] = v.trim(); x.edited = at; } };
+        set(sion.data); renderWin('bang');
+        sionCommit('시온 기억 고치기', set).then(() => toast('고쳤어요'), e => { mjAlert('저장하지 못했어요.\n' + (e.message || e)); loadSion(true); });
+    }
+    async function bangLogDel(b) {
+        const r = bangLogRef(b); if (!r || sionNeedToken()) return;
+        if (!await mjConfirm(r.title + '을(를) 지울까요?', '삭제')) return;
+        r.drop(sion.data); renderWin('bang');
+        sionCommit('시온 기억 지우기', r.drop).then(() => toast('지웠어요'), e => { mjAlert('지우지 못했어요.\n' + (e.message || e)); loadSion(true); });
     }
     function bangSave(st) {
         if (st.mdraft == null || sionNeedToken()) return;

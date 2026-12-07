@@ -464,17 +464,27 @@
         var b = new Uint8Array(await r.arrayBuffer());
         return V.isSealed(b) ? V.open(key, b) : b;
     }
-    // 경로 → 풀어 낸 blob 주소 (한 번 푼 건 기억)
+    // 한 번 받아 보기: 사이트 → (토큰 있으면) GitHub API 최신본 → 원본 주소
+    //   다른 기기에서 방금 저장한 사진은 사이트(배포 1~수 분) · 원본 주소(브랜치 캐시 최대 5분)에 아직 없을 수 있어서 API 를 앞에
+    async function fetchAny(p) {
+        try { return await fetchOpen(SCOPE + p.split('/').map(encodeURIComponent).join('/')); } catch (e) {}
+        var repo = window.ghdb && window.ghdb.repo && window.ghdb.repo();
+        if (repo && window.ghdb.hasToken()) {
+            try { var b = await repo.readBytes(p); return V.isSealed(b) ? V.open(key, b) : b; } catch (e) {}
+        }
+        if (!repo) throw new Error('no repo');
+        return fetchOpen(repo.rawUrl(p) + '?t=' + Date.now());
+    }
+    // 경로 → 풀어 낸 blob 주소 (한 번 푼 건 기억) · 아직 어디에도 없으면 조금씩 기다렸다 다시 (2분 남짓)
     function pageUrl(p) {
         if (!pageUrls[p]) pageUrls[p] = (async function () {
             if (!key) throw new Error('locked');
-            var out;
-            try { out = await fetchOpen(SCOPE + p.split('/').map(encodeURIComponent).join('/')); }
-            catch (e) {   // 사이트에 아직 반영 전이면 저장소 원본에서
-                var raw = window.ghdb && window.ghdb.repo && window.ghdb.repo().rawUrl(p);
-                if (!raw) throw e;
-                out = await fetchOpen(raw + '?t=' + Date.now());
+            var out, err, waits = [0, 3000, 6000, 10000, 15000, 25000, 40000];
+            for (var i = 0; i < waits.length && !out; i++) {
+                if (waits[i]) await wait(waits[i]);
+                try { out = await fetchAny(p); } catch (e) { err = e; }
             }
+            if (!out) throw err || new Error('not found');
             var ext = (p.split('.').pop() || '').toLowerCase();
             return URL.createObjectURL(new Blob([out], IMG_TYPES[ext] ? { type: IMG_TYPES[ext] } : {}));
         })().catch(function (e) { delete pageUrls[p]; throw e; });
@@ -485,8 +495,8 @@
         if (!el || el.tagName !== 'IMG' || !key) return;
         var p = repoPathOf(el.getAttribute('src') || '');
         if (!p || el.dataset.vfix === p) return;
-        el.dataset.vfix = p;
-        pageUrl(p).then(function (u) { el.src = u; }).catch(function (x) { console.warn('[vault] img', p, x); });
+        el.dataset.vfix = p;   // 다른 곳에서 원본 주소로 바꿔 끼워 또 실패해도 같은 사진은 한 번만 (끝나면 풀린 걸로 바꿈)
+        pageUrl(p).then(function (u) { el.src = u; }).catch(function (x) { delete el.dataset.vfix; console.warn('[vault] img', p, x); });
     }, true);
 
     /* ---------------- 다른 코드가 쓰는 것 (ghdb.js) ---------------- */

@@ -541,6 +541,13 @@
         await Promise.all(ws);
         return out;
     };
+    // 파일 바이트를 GitHub API 로 바로 (사이트 · 원본 주소에 아직 안 올라온 방금 저장한 사진도 · 토큰 있을 때만) → 잠긴 그대로
+    Repo.prototype.readBytes = async function (path) {
+        requireToken();
+        var r = await nfetch(this.base + '/contents/' + path.split('/').map(encodeURIComponent).join('/') + '?ref=' + BRANCH + '&t=' + Date.now(), { headers: headers({ 'Accept': 'application/vnd.github.raw' }) });
+        if (!r.ok) throw await apiError(r, path + ' 읽기');
+        return new Uint8Array(await r.arrayBuffer());
+    };
     // 화면에 쓸 이미지 주소 (사이트 반영 전이면 onerror에서 원본 저장소 주소로 바뀜)
     Repo.prototype.url = function (path) { return this.site + path; };
     Repo.prototype.rawUrl = function (path) { return this.raw + path; };
