@@ -82,7 +82,7 @@ def context(store):
 
 
 def ask(cfg, prompt, images=None):
-    text, model = L.gemini(cfg['models']['light'], L.system_prompt(cfg), prompt, max_tokens=2048, images=images, cat='chat', cfg=cfg)
+    text, model = L.gemini(cfg['models']['light'], L.system_prompt(cfg), prompt, max_tokens=4096, images=images, cat='chat', cfg=cfg)
     v = L.parse_json(text, dict)
     print(f'[{model}] {text[:200]!r}')
     return v or {}
