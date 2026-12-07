@@ -1294,4 +1294,10 @@ ${logText(list)}`;
     syncBadge();
     remoteLoaded = false;
     (window.vault && window.vault.ready ? window.vault.ready : Promise.resolve()).then(loadRemote);
+    // 실시간: 다른 기기에서 바꾼 Javier 기록 (ghdb.live) — 저장 중이거나 아직 안 보낸 게 있으면 건너뜀
+    if (window.ghdb && window.ghdb.live) window.ghdb.live.on(['data/javier.json', 'data/javier/'], files => {
+        if (saving || dirty.size || editing || (input && input.value.trim())) return;
+        remoteLoaded = false;
+        loadRemote();
+    }, root);
 }

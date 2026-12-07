@@ -1,5 +1,5 @@
 // 같이 하기 타이머 (sess-bar.js · Status 와 같은 것) — 같이 하기 할 때만 뜸
-function withSessBar(fn) { if (window.SessBar) return fn(); const sc = document.createElement('script'); sc.src = 'category/minjung/status/sess-bar.js?v=5'; sc.onload = fn; document.head.appendChild(sc); }
+function withSessBar(fn) { if (window.SessBar) return fn(); const sc = document.createElement('script'); sc.src = 'category/minjung/status/sess-bar.js?v=6'; sc.onload = fn; document.head.appendChild(sc); }
 /* ==========================================================================
    마이홈 — 내 방 디오라마 + 가구별 해빗 트래커
    - 방: three.js (vendor/three), 좌우 360도 회전, 카메라 쪽 벽은 자동으로 숨김
@@ -1032,7 +1032,11 @@ export function init() {
         if (!canvas.isConnected) { document.removeEventListener('visibilitychange', onVisible); return; }
         if (document.visibilityState === 'visible' && !pending && !(document.activeElement && document.activeElement.classList.contains('mh-memo-text'))) load();
     };
-    document.addEventListener('visibilitychange', onVisible);
+    // 실시간: 저장소의 myhome.json 이 바뀌면 바로 (ghdb.live) · 없으면 예전처럼 돌아올 때만
+    if (window.ghdb.live) window.ghdb.live.on(DATA, () => {
+        if (!pending && !(document.activeElement && document.activeElement.classList.contains('mh-memo-text'))) load();
+    }, canvas);
+    else document.addEventListener('visibilitychange', onVisible);
 
     // 저장: 화면 먼저, GitHub은 뒤에서
     let pending = 0;

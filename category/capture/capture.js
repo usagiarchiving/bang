@@ -864,4 +864,6 @@
     }
 
     load();
+    // 실시간: 저장소의 capture.json 이 바뀌면 바로 (ghdb.live)
+    if (window.ghdb.live) window.ghdb.live.on(DATA, function () { if (!busy && !pending) load(); }, document.getElementById('cap-status'));
 })();

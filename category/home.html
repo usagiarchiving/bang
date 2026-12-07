@@ -674,4 +674,6 @@
     window.homeApplyColor = function(textColor, bgColor) { document.execCommand('foreColor', false, textColor); document.execCommand('backColor', false, bgColor); homeCheckSelection(); };
 
     setTimeout(() => { initHomeCalendar(); }, 100);
+    // 실시간: 김민정 Diary(달력 기록)가 바뀌면 바로 (ghdb.live)
+    if (window.ghdb.live) window.ghdb.live.on(HOME_DIARY, function () { if (!document.querySelector('#home-daily-modal-content:focus')) initHomeCalendar(); }, document.getElementById('home-cal-grid'));
 </script>

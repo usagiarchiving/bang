@@ -1,5 +1,5 @@
 // 같이 하기 타이머 (sess-bar.js · Status 와 같은 것) — 같이 하기 할 때만 뜸
-function withSessBar(fn) { if (window.SessBar) return fn(); const sc = document.createElement('script'); sc.src = 'category/minjung/status/sess-bar.js?v=5'; sc.onload = fn; document.head.appendChild(sc); }
+function withSessBar(fn) { if (window.SessBar) return fn(); const sc = document.createElement('script'); sc.src = 'category/minjung/status/sess-bar.js?v=6'; sc.onload = fn; document.head.appendChild(sc); }
 /* ==========================================================================
    다이어리 — 바탕화면 + 창(다이어리 / 할 일 / 영수증 / 메모) + 꾸미기
    - 기록: 이 저장소의 diary/diary.json (마이홈처럼 GitHub에 커밋)
@@ -314,9 +314,27 @@ export function init() {
         if (document.visibilityState !== 'visible' || !YT.on || !YT.player || !YT.ready || YT.hold) return;
         setTimeout(() => { try { if (YT.player && YT.player.getPlayerState() !== 1) YT.player.playVideo(); } catch (e) {} }, 300);
     });
-    on(document, 'visibilitychange', () => {
-        const typing = document.activeElement && wrap.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
-        if (document.visibilityState === 'visible' && !pending && !typing && !cardFn) load();
+    const typingNow = () => document.activeElement && wrap.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+    on(wrap, 'input', e => { if (e.target.matches && e.target.matches('[data-enter="t-add"]')) V.tDraft = e.target.value; });
+    // 실시간: 저장소에서 바뀐 파일만 다시 받아서 그림 (ghdb.live) · 없으면 예전처럼 돌아올 때 전부
+    async function loadSome(files) {
+        const want = [];
+        if (files.includes(DATA)) want.push(['db', DATA]);
+        Object.keys(SHARED).forEach(k => { if (files.includes(SHARED[k])) want.push([k, SHARED[k]]); });
+        if (want.length) {
+            const got = await Promise.all(want.map(([k, p]) => repo.readJSON(p, k === 'todos' ? [] : {}).catch(e => { console.error(e); return null; })));
+            if (pending || typingNow() || cardFn) return;            // 그새 쓰기 시작했으면 덮지 않음 (다음 변화 때 다시)
+            want.forEach(([k], i) => { if (!got[i]) return; if (k === 'db') db = normalize(got[i]); else ext[k] = prepShared(k, got[i]); });
+            applyTheme(); renderAll(true); cacheData();
+        }
+        if (files.includes('diary/ohaasa.json')) loadOha();
+        if (files.includes('diary/receipt.json') || files.includes('minjung/letters.json')) loadRcNote();
+    }
+    if (window.ghdb.live) offs.push(window.ghdb.live.on([DATA, 'diary/ohaasa.json', 'diary/receipt.json', 'minjung/letters.json'].concat(Object.values(SHARED)), files => {
+        if (!pending && !typingNow() && !cardFn) loadSome(files);
+    }, wrap));
+    else on(document, 'visibilitychange', () => {
+        if (document.visibilityState === 'visible' && !pending && !typingNow() && !cardFn) load();
     });
     // 영수증 밑 한 줄: 김민정 하시온이 밤 11시에 남김 (.github/workflows/letter.yml → diary/receipt.json)
     let RCN = {};
@@ -1091,7 +1109,7 @@ export function init() {
                 '<div style="display:flex;align-items:center;gap:8px"><div class="dy-prog" style="flex:1"><i style="width:' + pct + '%"></i></div><span style="font-family:var(--dy-title);font-size:11px">' + done + ' / ' + list.length + '</span></div>' +
                 // 추가: 왼쪽 색 동그라미로 분류, + 옆에서 영역 (고른 건 다음 추가에도 그대로, 새로고침하면 기본으로)
                 '<div class="t-add"><button class="t-cat" data-a="t-pick" data-k="cat" title="분류: ' + esc(TODO_CAT[V.tCat || 'gray'] || '주황') + '"><svg class="hrt" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13.6S2.4 10.4 2.4 6.3A2.8 2.8 0 0 1 8 4.6a2.8 2.8 0 0 1 5.6 1.7c0 4.1-5.6 7.3-5.6 7.3z" fill="' + TODO_COLORS[V.tCat || 'gray'] + '"></path></svg></button>' +
-                    '<input class="dy-in" data-enter="t-add">' +
+                    '<input class="dy-in" data-enter="t-add" value="' + esc(V.tDraft || '') + '">' +
                     '<button class="t-quad" data-a="t-pick" data-k="quad" title="영역">' + esc((QUAD_OPT.find(x => x[0] === (V.tQuad || 0)) || QUAD_OPT[0])[1]) + '</button>' +
                     '<button class="dy-rb round" data-a="t-add" title="추가">' + ic('plus') + '</button></div>' +
                 (V.tPick === 'cat' ? '<div class="t-pop">' + Object.keys(TODO_COLORS).map(c => '<button data-a="t-set" data-k="cat:' + c + '" class="' + ((V.tCat || 'gray') === c ? 'on' : '') + '"><i style="background:' + TODO_COLORS[c] + '"></i>' + esc(TODO_CAT[c] || '') + '</button>').join('') + '</div>' : '') +
@@ -2168,7 +2186,7 @@ export function init() {
                 const now = Date.now();
                 const row = { id: now, created_at: new Date().toISOString(), content: v, category: V.tCat || 'gray', matrix_quadrant: V.tQuad || 0, is_completed: false,
                     target_date: V.tDate, parent_id: null, subtasks: [], repeat_type: null, repeat_days: null, sort_order: now, completed_date: null };
-                inp.value = '';
+                inp.value = ''; V.tDraft = '';
                 save('할 일 추가', null, null, { todos: L => { L.push(JSON.parse(JSON.stringify(row))); } });
                 setTimeout(() => { const n = document.querySelector('[data-enter="t-add"]'); n && n.focus(); }, 30);
                 return;

@@ -10,7 +10,7 @@
 /* ---------------- 설정 ---------------- */
 const DATA = 'minjung/minjung.json';
 // 같이 하기 타이머 (sess-bar.js · Status 와 같은 것) — 없으면 불러서
-function withSessBar(fn) { if (window.SessBar) return fn(); const sc = document.createElement('script'); sc.src = 'category/minjung/status/sess-bar.js?v=5'; sc.onload = fn; document.head.appendChild(sc); }
+function withSessBar(fn) { if (window.SessBar) return fn(); const sc = document.createElement('script'); sc.src = 'category/minjung/status/sess-bar.js?v=6'; sc.onload = fn; document.head.appendChild(sc); }
 const TT_URL = {}, TT_P = {};   // Status 대화 테마 그림: 경로 → 풀어 둔 주소 (iframe 을 다시 열어도 바로)
 const IMG_DIR = 'minjung/images/';
 /* 하시온(Sion) 메시지·편지: GitHub Actions(.github/workflows/letter.yml)가 Gemini로 쓰고 minjung/letters.json 에 저장 */
@@ -229,7 +229,13 @@ export function init() {
     const root = document.getElementById('mj-root');
     if (!root) return;
     // Status 카테고리(#status)로 들어왔으면: 이 방은 뒤에 두고 Status 만 화면 가득 (닫으면 김민정으로)
-    const ONLY_STATUS = window.__mjOnly === 'status'; window.__mjOnly = null;
+    const ONLY = window.__mjOnly; window.__mjOnly = null;
+    const ONLY_STATUS = ONLY === 'status';
+    // simple 화면 안에서: 방은 그리지 않고 메시지(sion) 창 · Status 대화(talk)만 그대로 띄움 (닫으면 simple 로)
+    const EMBED = ONLY === 'sion' || ONLY === 'talk' ? ONLY : '';
+    let embedOpened = false;
+    if (EMBED) root.classList.add('mj-embed');
+    const embedClose = () => { if (EMBED && window.__mjEmbedClose) try { window.__mjEmbedClose(); } catch (e) {} };
 
     /* ---- 화면 안 팝업 (브라우저 기본 alert·confirm·prompt 대신) — 항상 화면 가운데 ---- */
     function mjDialog({ title, msg, input, value, ok, cancel, hint }) {
@@ -322,6 +328,7 @@ export function init() {
         root.classList.remove('mj-booting');
         sessMount();
         if (ONLY_STATUS && !document.getElementById('mj-status')) openStatus();   // 기록을 받은 다음 (옛 사본으로 덮어쓰지 않게)
+        if (EMBED && !embedOpened) { embedOpened = true; if (EMBED === 'talk') openStatus(true); else openSion('Message'); }
     }
     // 메인 화면에도 같이 하기 타이머 (Status 와 같은 모양·자리) — 이 화면이 들고 있는 설정으로, 바꾸면 같이 고침
     let sessOn = false;
@@ -686,7 +693,7 @@ export function init() {
         // 불러오는 동안 까맣게 안 보이게: Status 로딩 화면 색 · 대화로 바로면 대화 테마 색
         let th = null; if (talk === true) try { th = JSON.parse(localStorage.getItem('st-talk-theme') || 'null'); } catch (e) {}
         box.style.background = talk === true ? ((th && th.colors && th.colors.bg) || '#fff') : '';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re26' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re28' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)
@@ -701,6 +708,7 @@ export function init() {
         document.documentElement.classList.remove('mj-status-open');
         stLand.removeEventListener('change', stFit); stFit(true);
         if (window.SessBar) SessBar.reload();   // Status 에서 같이 하기를 시작·끝냈으면 메인 타이머도 (사본에서 바로)
+        if (EMBED && box && !Object.keys(wins).length) embedClose();
     }
     function homeMenu() {
         const k = lay();
@@ -1128,7 +1136,7 @@ export function init() {
         el.style.left = Math.round(16 + fx * roomX + (fx > .5 ? -j : j)) + 'px';
         el.style.top = Math.round(top0 + fy * roomY + (fy > .5 ? -j : j)) + 'px';
     }
-    function closeWin(id) { const w = wins[id]; if (!w) return; w.el.remove(); delete wins[id]; }
+    function closeWin(id) { const w = wins[id]; if (!w) return; w.el.remove(); delete wins[id]; if (EMBED && !Object.keys(wins).length && !document.getElementById('mj-status')) embedClose(); }
     function focusWin(id) {
         const w = wins[id]; if (!w) return;
         w.el.style.zIndex = ++zTop;
@@ -4179,11 +4187,25 @@ export function init() {
             mjAlert('알림을 켜지 못했어요.\n' + (e.message || e));
         }
     }
-    // 화면을 보고 있는 동안 1분마다 새 메시지 확인
-    const sionPoll = setInterval(() => {
-        if (!root.isConnected) return clearInterval(sionPoll);
-        if (document.visibilityState === 'visible' && !sion.wait.chat && !sion.wait.letter && !sion.wait.reply) loadSion();
-    }, 60000);
+    // 새 메시지·기록: 저장소가 바뀌면 바로 (ghdb.live — 바뀐 파일만). live 가 없을 때만 예전처럼 1분마다
+    const typingNow = () => document.activeElement && root.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+    async function reloadDb() {
+        try { const d = await repo.readJSON(DATA, {}); if (pending || !root.isConnected) return; db = normalize(d); } catch (e) { return console.warn(e); }
+        rememberRoom(); redraw(true);
+        if (window.SessBar) SessBar.reload();
+    }
+    if (window.ghdb.live) {
+        window.ghdb.live.on([DATA, SION_DATA, SION_CFG, 'data/todos.json'], files => {
+            if (files.includes(DATA) && !pending && !typingNow()) reloadDb();
+            if (files.includes(SION_DATA) || files.includes(SION_CFG)) loadSion(false, !(sion.writeAt && Date.now() - sion.writeAt < 8000));
+            if (files.includes('data/todos.json') && todos !== null) { todos = null; loadTodos(); }
+        }, root);
+    } else {
+        const sionPoll = setInterval(() => {
+            if (!root.isConnected) return clearInterval(sionPoll);
+            if (document.visibilityState === 'visible' && !sion.wait.chat && !sion.wait.letter && !sion.wait.reply) loadSion();
+        }, 60000);
+    }
 
     /* ---------------- 시작 ---------------- */
     const remembered = recallRoom();
@@ -4212,5 +4234,5 @@ export function init() {
         const typing = document.activeElement && root.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
         if (document.visibilityState === 'visible' && !pending && !typing) load();
     };
-    document.addEventListener('visibilitychange', onVisible);
+    if (!window.ghdb.live) document.addEventListener('visibilitychange', onVisible);   // live 가 있으면 돌아올 때 바뀐 파일만 알아서
 }

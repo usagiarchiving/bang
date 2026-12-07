@@ -184,9 +184,11 @@
         });
         const off = listen(d => { if (!busy) setSt(d); });   // 다른 창(Status 등)에서 바꾸면 바로
         const vis = () => { if (document.visibilityState === 'visible') load(); };
-        document.addEventListener('visibilitychange', vis);
-        const poll = setInterval(() => { if (!anchor.isConnected) return stop(); if (document.visibilityState === 'visible') load(); }, 20000);   // 다른 기기
-        function stop() { clearInterval(poll); off(); document.removeEventListener('visibilitychange', vis); ui.destroy(); if (live && live.stop === stop) live = null; }
+        // 다른 기기: 저장소의 minjung.json 이 바뀌면 바로 (ghdb.live) · 없으면 예전처럼 20초마다
+        let poll = null, offLive = null;
+        if (gh.live) offLive = gh.live.on(DATA, () => { if (!anchor.isConnected) return stop(); load(); }, anchor);
+        else { document.addEventListener('visibilitychange', vis); poll = setInterval(() => { if (!anchor.isConnected) return stop(); if (document.visibilityState === 'visible') load(); }, 20000); }
+        function stop() { clearInterval(poll); if (offLive) offLive(); off(); document.removeEventListener('visibilitychange', vis); ui.destroy(); if (live && live.stop === stop) live = null; }
         live = { stop, load, refresh: () => { if (opts.peek) setSt(opts.peek()); } };
         if (!opts.peek) load(); else setTimeout(load, 1500);
     }

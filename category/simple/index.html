@@ -1,7 +1,7 @@
 <!-- simple — 김민정 · Status · 마이홈 · 다이어리 · 하시온을 한 화면에 (같은 저장소 그대로: minjung/ · diary/ · myhome/ · data/)
      화면은 하얀 바탕 + 검은 글씨, 기본 13px. 저장은 ghdb.js(GitHub 저장소 + vault 암호화) 하나만 씀 → 다른 화면과 실시간으로 같이 바뀜 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="category/simple/simple.css?v=1">
+<link rel="stylesheet" href="category/simple/simple.css?v=3">
 
 <div class="sp" id="sp">
     <header class="sp-top" id="sp-top">
@@ -38,10 +38,9 @@
         <section class="sp-sheet" id="sp-sheet" role="dialog" aria-modal="true"></section>
     </div>
     <div class="sp-toast" id="sp-toast" role="status" aria-live="polite"></div>
-    <span class="sp-sync" id="sp-sync" aria-hidden="true"></span>
 </div>
 
 <script type="module">
-    import { init } from './category/simple/simple.js?v=1';
+    import { init } from './category/simple/simple.js?v=3';
     init();
 </script>

@@ -8,8 +8,7 @@
        diary/memos.json       메모
        data/todos.json        할 일 (Todo · 다이어리와 같은 파일, 같은 분류 색)
        myhome/myhome.json     집안일 · 장바구니 · 현관 메모
-   - 실시간: 저장소 최신 커밋을 몇 초마다 조용히 확인(바뀌지 않았으면 304라 한도도 안 씀)
-             → 바뀐 파일만 다시 받음. 같은 기기의 다른 탭은 BroadcastChannel 로 바로
+   - 실시간: ghdb.live (토끼굴 모든 카테고리가 같이 쓰는 감시) — 저장소가 바뀌면 바뀐 파일만 다시 받음
    - 쓰기: 화면 먼저 바꾸고 → 커밋 (다른 기기와 겹치면 최신본 위에서 다시)
    ========================================================================== */
 
@@ -21,9 +20,6 @@ const FILES = {
 const KEY_OF = Object.fromEntries(Object.entries(FILES).map(([k, p]) => [p, k]));
 const SION_WF = '/actions/workflows/letter.yml';
 const SION_SEEN = 'mj_sion_seen';                  // 김민정 화면과 같은 '읽음' 기억
-const SION_PENDING = 'sion_reply_pending';         // 김민정 화면과 같은 '답장 기다림' 기억 (어느 화면에서 열든 이어서)
-const TALK_PENDING = 'simple_talk_pending';
-const REPLY_WAIT = 60000;
 
 /* 다이어리 · Todo 와 같은 분류 색 · 이름 */
 const TODO_COLORS = { gray: '#bdb7b9', red: '#f08a8a', orange: '#f5b17a', yellow: '#f0cf62', green: '#b7dc8a', mint: '#6fbf8e', blue: '#8cc8ec', navy: '#6b7fb8', purple: '#b79be0', pink: '#f4a3b8' };
@@ -134,7 +130,7 @@ function prep(k, cur) {
 const FALLBACK = { mj: {}, sion: { letters: {}, chat: [] }, scfg: {}, cal: { events: [] }, memos: {}, todos: [], mh: {} };
 
 const Hub = {
-    repo: null, data: {}, sig: {}, pending: {}, head: null, etag: null, fns: new Set(), bc: null, timer: null, alive: true, busy: 0, err: false,
+    repo: null, data: {}, sig: {}, pending: {}, fns: new Set(), offLive: null, alive: true, busy: 0, err: false,
     ok(k) { return this.data[k] !== undefined; },
     get(k) { return this.data[k] !== undefined ? this.data[k] : prep(k, clone(FALLBACK[k])); },
     on(fn) { this.fns.add(fn); },
@@ -147,7 +143,7 @@ const Hub = {
         return true;
     },
     canWrite() { return !!(window.ghdb && window.ghdb.hasToken()); },
-    syncDot() { const el = document.getElementById('sp-sync'); if (el) el.className = 'sp-sync' + (this.busy ? ' busy' : this.err ? ' err' : ''); },
+    syncDot() {},
 
     async load(k, ref) {
         const v = await this.repo.readJSON(FILES[k], clone(FALLBACK[k]), ref);
@@ -160,45 +156,12 @@ const Hub = {
         if (changed.length) this.emit(changed);
         return changed;
     },
-    // 저장소 최신 커밋 (바뀌지 않았으면 304: GitHub 사용 한도에 안 셈)
-    async headSha() {
-        const h = { 'Accept': 'application/vnd.github.sha', 'X-GitHub-Api-Version': '2022-11-28' };
-        const t = ls.get('gh_token'); if (t) h['Authorization'] = 'Bearer ' + t;
-        if (this.etag) h['If-None-Match'] = this.etag;
-        const r = await fetch('https://api.github.com/repos/' + window.ghdb.owner + '/' + window.ghdb.repoName + '/commits/main', { headers: h, cache: 'no-store' });
-        if (r.status === 304) return this.head;
-        if (!r.ok) throw new Error('head ' + r.status);
-        this.etag = r.headers.get('ETag');
-        return (await r.text()).trim();
-    },
-    async poll() {
-        if (!this.alive || document.hidden) return;
-        try {
-            if (!this.canWrite()) {                                   // 토큰 없는 기기: 사이트에 배포된 파일을 가끔 다시
-                await this.loadAll(); this.err = false; return;
-            }
-            const sha = await this.headSha();
-            if (!sha || sha === this.head) { this.err = false; return; }
-            const old = this.head; this.head = sha;
-            if (!old) return;
-            let keys = null;
-            try {
-                const cmp = await this.repo.api('/compare/' + old + '...' + sha);
-                keys = [...new Set((cmp.files || []).map(f => KEY_OF[f.filename]).filter(Boolean))];
-                if ((cmp.files || []).length >= 300) keys = null;   // 너무 많이 바뀌면 전부
-            } catch (e) { keys = null; }
-            const list = keys || Object.keys(FILES), changed = [];
-            await Promise.all(list.map(k => this.load(k, sha).then(c => { if (c) changed.push(k); }).catch(e => console.warn('[simple] read', k, e))));
-            if (changed.length) this.emit(changed);
-            this.err = false;
-        } catch (e) { console.warn('[simple] poll', e); this.err = true; }
-        finally { this.syncDot(); }
-    },
-    loop() {
-        clearTimeout(this.timer);
-        if (!this.alive) return;
-        const wait = this.canWrite() ? 4000 : 25000;
-        this.timer = setTimeout(async () => { await this.poll(); this.loop(); }, wait);
+    // 실시간은 ghdb.live (모든 카테고리가 같이 쓰는 감시) — 바뀐 파일만 알려 줌
+    async onFiles(files) {
+        const keys = [...new Set(files.map(f => KEY_OF[f]).filter(Boolean))], changed = [];
+        await Promise.all(keys.map(k => this.load(k).then(c => { if (c) changed.push(k); }).catch(e => console.warn('[simple] read', k, e))));
+        this.err = false; this.syncDot();
+        if (changed.length) this.emit(changed);
     },
     // 쓰기: fn(현재값) 으로 바꿈 → 화면 먼저 → 커밋 (겹치면 ghdb 가 최신본 위에서 다시)
     write(k, msg, fn, files) {
@@ -212,9 +175,7 @@ const Hub = {
         return this.repo.commit('simple: ' + msg, files || {}, { [path]: { fallback: clone(FALLBACK[k]), mutate: cur => { cur = prep(k, cur); fn(cur); this.stampFile(k, cur); return cur; } } })
             .then(res => {
                 this.pending[k]--;
-                if (this.repo.last && this.repo.last.head) this.head = this.repo.last.head;   // 내 커밋은 다시 받지 않음
                 if (!this.pending[k] && res && res[path]) this.set(k, res[path]);
-                if (this.bc) try { this.bc.postMessage({ k, v: this.data[k] }); } catch (e) {}
                 return res;
             }, e => {
                 this.pending[k]--; this.err = true;
@@ -229,35 +190,21 @@ const Hub = {
     start() {
         this.repo = window.ghdb.repo();
         try { const c = JSON.parse(sessionStorage.getItem('simple-cache') || 'null'); if (c) Object.keys(c).forEach(k => { this.data[k] = prep(k, c[k]); this.sig[k] = JSON.stringify(c[k]); }); } catch (e) {}
-        try {
-            this.bc = new BroadcastChannel('white-simple');
-            this.bc.onmessage = e => { const m = e.data || {}; if (m.k && FILES[m.k] && !this.pending[m.k]) this.set(m.k, m.v); };
-        } catch (e) { this.bc = null; }
-        const first = async () => {
-            if (this.canWrite()) { try { this.head = await this.headSha(); } catch (e) {} }
-            await this.loadAll(this.head || undefined);
-            this.emit(Object.keys(FILES));
-            this.loop();
-        };
-        first();
-        this.onVis = () => { if (!document.hidden && this.alive) { this.poll(); this.loop(); } };
-        document.addEventListener('visibilitychange', this.onVis);
-        window.addEventListener('focus', this.onVis);
+        this.loadAll().then(() => this.emit(Object.keys(FILES)));
+        if (window.ghdb.live) this.offLive = window.ghdb.live.on(Object.values(FILES), files => this.onFiles(files), root);
         window.addEventListener('pagehide', () => this.saveCache());
     },
     saveCache() { try { sessionStorage.setItem('simple-cache', JSON.stringify(this.data)); } catch (e) {} },
     stop() {
-        this.alive = false; clearTimeout(this.timer); this.saveCache();
-        document.removeEventListener('visibilitychange', this.onVis);
-        window.removeEventListener('focus', this.onVis);
-        if (this.bc) try { this.bc.close(); } catch (e) {}
+        this.alive = false; this.saveCache();
+        if (this.offLive) this.offLive();
     }
 };
 
 /* ==========================================================================
    하시온 AI 실행 (GitHub Actions letter.yml) — 김민정 · Status 화면과 같은 방식
    ========================================================================== */
-const AI = { wait: {}, timers: {} };
+const AI = { wait: {} };
 async function runSion(mode, date) {
     if (!Hub.canWrite()) return needToken();
     AI.wait[mode] = Date.now(); rerender();
@@ -279,29 +226,6 @@ function settleWaits(keys) {
     if (AI.wait.chat && lastAi(d.chat) > AI.wait.chat - 5000) delete AI.wait.chat;
     if (AI.wait.status && atMs((d.status.sion || {}).at) > AI.wait.status - 5000) delete AI.wait.status;
     if (AI.wait.reply) { const lt = d.letters[AI.waitReplyDay] || {}; if ((lt.replies || []).some(r => r.from !== 'me' && atMs(r.at) > AI.wait.reply - 5000)) delete AI.wait.reply; }
-}
-// 메시지 · 대화: 마지막으로 보낸 뒤 1분 동안 더 안 보내면 그때 한 번에 답 받기 (나가면 바로)
-function replyLater(kind) {
-    const key = kind === 'chat' ? SION_PENDING : TALK_PENDING;
-    clearTimeout(AI.timers[kind]);
-    ls.set(key, String(Date.now()));
-    AI.timers[kind] = setTimeout(() => replyNow(kind), REPLY_WAIT);
-    rerender();
-}
-function replyNow(kind) {
-    const key = kind === 'chat' ? SION_PENDING : TALK_PENDING;
-    if (!ls.get(key)) return;
-    clearTimeout(AI.timers[kind]); AI.timers[kind] = null; ls.set(key, null);
-    if (kind === 'chat') runSion('chat');
-    else Hub.write('sion', 'Status: 대화', d => { d.status.ctx = Object.assign({}, d.status.ctx || {}, situationCtx(d)); }).then(() => runSion('status'), () => {});
-}
-function replyResume(kind) {
-    const key = kind === 'chat' ? SION_PENDING : TALK_PENDING, t = Number(ls.get(key) || 0);
-    if (!t || AI.timers[kind] || !Hub.ok('sion')) return;
-    const list = kind === 'chat' ? Hub.get('sion').chat : (Hub.get('sion').status.talk || []);
-    const last = list[list.length - 1];
-    if (!last || last.from !== 'me') { ls.set(key, null); return; }   // 그새 답이 왔음
-    AI.timers[kind] = setTimeout(() => replyNow(kind), Math.max(0, REPLY_WAIT - (Date.now() - t)));
 }
 const phaseNow = () => { const h = new Date().getHours(); return h < 5 ? 'night' : h < 7 ? 'dawn' : h < 17 ? 'day' : h < 19 ? 'dusk' : h < 22 ? 'eve' : 'night'; };
 function situationCtx() {
@@ -446,19 +370,8 @@ function render() {
     const html = (VIEW_FN[v.id] || (() => ''))();
     main.innerHTML = html;
     main.dataset.view = v.id;
-    drawDock(v.id);
-    const fab = $('sp-fab');
-    fab.hidden = !FAB[v.id];
-    if (v.id === 'message' || v.id === 'talk') {
-        const atEnd = V.stick !== false;
-        if (atEnd) requestAnimationFrame(() => { root.scrollTop = root.scrollHeight; });
-        else root.scrollTop = keepTop;
-    } else root.scrollTop = keepTop;
-    if (v.id === 'message') markSeen();
-}
-function markSeen() {
-    const c = Hub.get('sion').chat;
-    for (let i = c.length - 1; i >= 0; i--) if (c[i].from === 'ai') { if ((ls.get(SION_SEEN) || '') < c[i].at) ls.set(SION_SEEN, c[i].at); break; }
+    $('sp-fab').hidden = !FAB[v.id];
+    root.scrollTop = keepTop;
 }
 function navItems(cls) {
     return VIEWS.map(v => {
@@ -532,30 +445,41 @@ function viewToday() {
 function evRow(e) {
     const c = calColor(e.cal);
     const when = e.allDay ? '하루 종일' : `${esc(e.start || '')}<br><span style="color:var(--ink-3)">${esc(e.end || '')}</span>`;
-    return `<button class="row tap" data-a="ev" data-v="${esc(e.id)}"><span class="when">${when}</span><span class="bar" style="--c:${c}"></span><span class="m"><b>${esc(e.title || '(제목 없음)')}</b><small>${esc(e.cal || '')}${e.loc ? ' · ' + esc(e.loc) : ''}</small></span></button>`;
+    return `<button class="row tap" data-a="ev" data-v="${esc(e.id)}" data-lp="ev:${esc(e.id)}"><span class="when">${when}</span><span class="bar" style="--c:${c}"></span><span class="m"><b>${esc(e.title || '(제목 없음)')}</b><small>${esc(e.cal || '')}${e.loc ? ' · ' + esc(e.loc) : ''}</small></span></button>`;
 }
 function todoRow(x, extra) {
     const c = TODO_COLORS[x.category] || TODO_COLORS.gray, subs = (x.subtasks || []);
     const sub = subs.length ? ` · ${subs.filter(s => s.is_completed).length}/${subs.length}` : '';
     const late = (!x.is_completed && x.target_date && x.target_date < todayKey() ? ' · ' + x.target_date.slice(5).replace('-', '/') : '') + (extra || '');
-    return `<div class="row"><button type="button" class="chk${x.is_completed ? ' on' : ''}" style="--c:${c}" data-a="todo-chk" data-v="${esc(x.id)}" aria-pressed="${!!x.is_completed}" aria-label="${esc(x.content)}">${I.check}</button>
+    return `<div class="row" data-lp="todo:${esc(x.id)}"><button type="button" class="chk${x.is_completed ? ' on' : ''}" style="--c:${c}" data-a="todo-chk" data-v="${esc(x.id)}" aria-pressed="${!!x.is_completed}" aria-label="${esc(x.content)}">${I.check}</button>
         <button class="m" style="text-align:left" data-a="todo-edit" data-v="${esc(x.id)}"><b class="${x.is_completed ? 'done-t' : ''}">${esc(x.content)}</b>${TODO_CAT[x.category] || sub || late ? `<small>${esc(TODO_CAT[x.category] || '')}${sub}${late}</small>` : ''}</button></div>`;
 }
 
 /* ---------------- 캘린더 ---------------- */
+function dayPanel(k) {
+    const evs = eventsOn(k), dy = Hub.get('mj').diary.filter(x => x.date === k);
+    return `<div class="day-open" role="region" aria-label="${esc(dayLabel(k))}"><div class="dh"><b>${esc(dayLabel(k))}</b><button data-a="ev-new" data-v="${k}">+ 일정</button></div>` +
+        (evs.length || dy.length ? '<div class="agenda">' + evs.map(evRow).join('') +
+            dy.map(x => `<button class="row tap" data-a="dy-open" data-v="${esc(x.id)}" data-lp="diary:${esc(x.id)}"><span class="when">일기</span><span class="m"><b>${esc(x.title || (x.body || '').split('\n')[0] || '일기')}</b></span></button>`).join('') + '</div>'
+            : '<div class="empty">일정이 없어요</div>') + '</div>';
+}
 function monthGrid(y, m) {
     const first = new Date(y, m, 1), start = new Date(y, m, 1 - first.getDay()), tk = todayKey();
     const last = new Date(y, m + 1, 0).getDate(), cells = Math.ceil((first.getDay() + last) / 7) * 7;
     const diaryDays = new Set(Hub.get('mj').diary.map(x => x.date));
-    let h = '<div class="month"><div class="wk"><span>s</span><span>m</span><span>t</span><span>w</span><span>t</span><span>f</span><span>s</span></div><div class="days">';
+    let h = '<div class="month"><div class="wk"><span>s</span><span>m</span><span>t</span><span>w</span><span>t</span><span>f</span><span>s</span></div><div class="days">', openAt = '';
     for (let i = 0; i < cells; i++) {
         const d = new Date(start); d.setDate(start.getDate() + i);
         const k = keyOf(d), inM = d.getMonth() === m;
-        if (!inM) { h += '<span class="dc" aria-hidden="true"></span>'; continue; }
-        const evs = eventsOn(k), max = 3;
-        h += `<button class="dc${d.getDay() % 6 === 0 ? ' we' : ''}${k === tk ? ' today' : ''}${k === V.sel ? ' sel' : ''}" data-a="day" data-v="${k}" aria-label="${esc(dayLabel(k))}${evs.length ? ', 일정 ' + evs.length + '개' : ''}${diaryDays.has(k) ? ', 일기' : ''}"><span class="n">${d.getDate()}${diaryDays.has(k) ? '<i class="dy"></i>' : ''}</span>` +
-            evs.slice(0, max).map(e => e.allDay ? `<span class="ev all" style="--c:${calColor(e.cal)}"><span>${esc(e.title)}</span></span>` : `<span class="ev"><i class="cdot" style="--c:${calColor(e.cal)}"></i><span>${esc(e.title)}</span></span>`).join('') +
-            (evs.length > max ? `<span class="ev more">+${evs.length - max}</span>` : '') + '</button>';
+        if (inM && k === V.sel) openAt = k;
+        if (!inM) h += '<span class="dc" aria-hidden="true"></span>';
+        else {
+            const evs = eventsOn(k), max = 3;
+            h += `<button class="dc${d.getDay() % 6 === 0 ? ' we' : ''}${k === tk ? ' today' : ''}${k === V.sel ? ' sel' : ''}" data-a="day" data-v="${k}" aria-expanded="${k === V.sel}" aria-label="${esc(dayLabel(k))}${evs.length ? ', 일정 ' + evs.length + '개' : ''}${diaryDays.has(k) ? ', 일기' : ''}"><span class="n">${d.getDate()}${diaryDays.has(k) ? '<i class="dy"></i>' : ''}</span>` +
+                evs.slice(0, max).map(e => e.allDay ? `<span class="ev all" style="--c:${calColor(e.cal)}"><span>${esc(e.title)}</span></span>` : `<span class="ev"><i class="cdot" style="--c:${calColor(e.cal)}"></i><span>${esc(e.title)}</span></span>`).join('') +
+                (evs.length > max ? `<span class="ev more">+${evs.length - max}</span>` : '') + '</button>';
+        }
+        if (i % 7 === 6 && openAt) { h += dayPanel(openAt); openAt = ''; }   // 그 주 바로 밑
     }
     return h + '</div></div>';
 }
@@ -563,13 +487,6 @@ function viewCalendar() {
     const y = V.y, m = V.m;
     let h = `<div class="cal-bar"><span>${y} · <button class="link" data-a="cals">캘린더 ${calNames().length}</button></span><span class="nav"><button data-a="mon" data-v="-1" aria-label="이전 달">${I.left}</button><button data-a="mon" data-v="1" aria-label="다음 달">${I.right}</button></span></div>`;
     h += monthGrid(y, m);
-    // 고른 날
-    if (V.sel && parseKey(V.sel).getMonth() === m) {
-        const evs = eventsOn(V.sel), dy = Hub.get('mj').diary.filter(x => x.date === V.sel);
-        h += `<div class="sec" style="margin-top:18px"><div class="sec-h"><b>${esc(dayLabel(V.sel))}</b><button data-a="ev-new" data-v="${V.sel}">+ 일정</button></div><div class="grp agenda">` +
-            (evs.length ? evs.map(evRow).join('') : '<div class="empty">일정이 없어요</div>') +
-            dy.map(x => `<button class="row tap" data-a="dy-open" data-v="${esc(x.id)}"><span class="when">일기</span><span class="m"><b>${esc(x.title || (x.body || '').split('\n')[0] || '일기')}</b></span></button>`).join('') + '</div></div>';
-    }
     // 다음 달 (사진처럼 이어서)
     const ny = m === 11 ? y + 1 : y, nm = (m + 1) % 12;
     h += `<div class="month-h" style="margin-top:26px"><b>${MON_EN[nm]}</b><sup>${nm + 1}</sup></div>` + monthGrid(ny, nm);
@@ -591,54 +508,38 @@ function viewLive() {
         byM[ym].forEach(e => {
             const past = e.endDate ? e.endDate < tk : e.date < tk;
             if (!past && !divDone) { divDone = true; h += '<div class="live-div">다가오는 공연</div>'; }
-            h += `<button class="live-row${past ? ' past' : ''}" data-a="ev" data-v="${esc(e.id)}"><span class="d">( ${pad(+e.date.slice(8))} )</span><span>${esc(e.title)}</span></button>`;
+            h += `<button class="live-row${past ? ' past' : ''}" data-a="ev" data-v="${esc(e.id)}" data-lp="ev:${esc(e.id)}"><span class="d">( ${pad(+e.date.slice(8))} )</span><span>${esc(e.title)}</span></button>`;
         });
         h += '</section>';
     });
     return h;
 }
 
-/* ---------------- 메시지 ---------------- */
-function bubbles(rows, o) {
-    let h = '', prev = null;
-    const shown = rows.slice(-V.limit);
-    if (rows.length > shown.length) h += `<button class="btn more-old" data-a="older">이전 ${Math.min(200, rows.length - shown.length)}개 더 보기</button>`;
-    shown.forEach((r, i) => {
-        const t = atMs(r.at), gapNew = !prev || t - atMs(prev.at) > 3600000 || (r.at || '').slice(0, 10) !== (prev.at || '').slice(0, 10);
-        if (gapNew) h += `<div class="when">${esc(r.at ? dayLabel(keyOf(new Date(r.at))) + ' ' + ampm(r.at) : '')}</div>`;
-        if (r.kind === 'act' || r.kind === 'line') {
-            const who = r.from === 'me' ? '🐰' : '🐱';
-            h += `<div class="note">${who} ${esc(noOoc(r.text))}</div>`; prev = r; return;
-        }
-        if (r.kind === 'call') { h += `<div class="note">📞 ${r.status === 'missed' ? '부재중 전화' : r.status === 'noanswer' ? '응답 없음' : '통화 ' + esc(r.text || '')}</div>`; prev = r; return; }
-        const me = r.from === 'me', next = shown[i + 1];
-        const gap = prev && prev.from !== r.from;
-        const showT = !next || next.from !== r.from || (next.at || '').slice(0, 16) !== (r.at || '').slice(0, 16);
-        const tm = showT ? `<span class="t">${esc(ampm(r.at))}</span>` : '';
-        let inner;
-        if (r.img) inner = `<div class="b pic" data-lb-group><img src="${esc(r.img)}" alt="보낸 사진" loading="lazy"></div>`;
-        else {
-            const tx = noOoc(r.text), ph = PHOTO_RE.exec(tx);
-            inner = ph ? `<div class="b photo">${I.photo}<span>${esc(ph[1])}</span></div>` : `<div class="b">${esc(tx)}${r.fav ? '<span class="fav">♥</span>' : ''}</div>`;
-        }
-        h += `<div class="b-row ${me ? 'me' : 'you'}${gap ? ' gap' : ''}">${me ? tm + inner : inner + tm}</div>`;
-        prev = r;
-    });
-    if (o.waiting) h += `<div class="b-row you gap"><div class="b typing" aria-label="쓰는 중"><i></i><i></i><i></i></div></div>`;
-    if (!shown.length && !o.waiting) h += `<div class="empty" style="padding-top:60px">${esc(o.empty)}</div>`;
-    if (o.pending) h += `<div class="wait-pill"><span>잠시 뒤 한 번에 답장해요</span><button class="link" data-a="reply-now" data-v="${o.kind}" style="text-decoration:underline">지금 받기</button></div>`;
-    return h;
+/* ---------------- 메시지 · 대화: 김민정 화면의 메시지 창 · Status 대화를 그대로 ----------------
+   처음 열 때 한 번 불러 두고(방은 안 그림), 닫으면 숨겨만 둠 → 다시 열 때 바로 · 실시간은 김민정 코드가 그대로 */
+function openEmbed(mode) {
+    toggleMenu(false); toggleSearch(false);
+    let el = $('sp-embed');
+    window.__mjEmbedClose = closeEmbed;
+    if (el && document.getElementById('mj-root') && el.contains(document.getElementById('mj-root'))) {
+        el.hidden = false;
+        if (window.__openSion) window.__openSion(mode === 'talk' ? 'Status' : 'Message');
+        return;
+    }
+    if (!el) { el = document.createElement('div'); el.id = 'sp-embed'; el.className = 'sp-embed'; root.appendChild(el); }
+    el.hidden = false;
+    el.innerHTML = '<div class="ld">불러오는 중…</div>';
+    window.__mjOnly = mode === 'talk' ? 'talk' : 'sion';
+    fetch('category/minjung/index.html?v=119', { cache: 'no-cache' }).then(r => r.text()).then(html => {
+        if (!root.isConnected) return;
+        if (window.jQuery) return window.jQuery(el).html(html);
+        el.innerHTML = html;   // jQuery 가 없으면 스크립트를 직접 다시 넣어서 실행
+        el.querySelectorAll('script').forEach(o => { const n = document.createElement('script'); [...o.attributes].forEach(a => n.setAttribute(a.name, a.value)); n.textContent = o.textContent; o.replaceWith(n); });
+    }).catch(() => { el.innerHTML = '<div class="ld">불러오지 못했어요</div>'; });
 }
-function viewMessage() {
-    const d = Hub.get('sion');
-    const rows = d.chat.filter(r => r.img || r.kind === 'call' || noOoc(r.text));
-    return `<div class="chat">${bubbles(rows, { waiting: !!AI.wait.chat, pending: !!ls.get(SION_PENDING) && !AI.wait.chat, kind: 'chat', empty: '아침 · 점심 · 저녁에 ' + sionName() + '한테서 메시지가 와요' })}</div>`;
-}
-function viewTalk() {
-    const st = Hub.get('sion').status || {}, si = st.sion || {};
-    const rows = (st.talk || []).filter(r => r.kind === 'act' || r.kind === 'line' || noOoc(r.text));
-    const head = si.act ? `<div class="note" style="margin-top:0">🐱 지금 ${esc(si.act)}${SION_MOODS[si.mood] ? ' · ' + esc(SION_MOODS[si.mood]) : ''}</div>` : '';
-    return `<div class="chat">${head}${bubbles(rows, { waiting: !!AI.wait.status, pending: !!ls.get(TALK_PENDING) && !AI.wait.status, kind: 'talk', empty: '옆에 있는 ' + sionName() + '한테 말을 걸어 보세요' })}</div>`;
+function closeEmbed() {
+    const el = $('sp-embed'); if (el) el.hidden = true;
+    rerender();
 }
 
 /* ---------------- 상태 ---------------- */
@@ -665,7 +566,7 @@ function viewStatus() {
                 : x.type === 'medicine' ? '💊 ' + (x.name || (x.meds || []).join(', '))
                 : x.type === 'symptom' ? '🤕 ' + (x.tags || []).join(', ') + (x.level ? ' · ' + x.level : '')
                 : x.type === 'mood' ? ((MOODS_DEF.find(m2 => m2[0] === x.mood) || [0, ''])[1] + ' ' + (x.mood || '')) : x.type;
-            return `<div class="row"><span class="m"><b>${esc(what)}</b>${x.memo && x.type !== 'meal' ? `<small>${esc(x.memo)}</small>` : ''}</span><span class="r">${esc(x.time || '')}</span></div>`;
+            return `<div class="row" data-lp="cond:${esc(x.id)}"><span class="m"><b>${esc(what)}</b>${x.memo && x.type !== 'meal' ? `<small>${esc(x.memo)}</small>` : ''}</span><span class="r">${esc(x.time || '')}</span></div>`;
         }).join('') : '<div class="empty">아직 기록이 없어요</div>') + '</div></div>';
     return h;
 }
@@ -678,7 +579,7 @@ function viewDiary() {
         const list = Hub.get('mj').diary.slice().sort((a, b) => ((b.date || '') + (b.time || '')).localeCompare((a.date || '') + (a.time || '')));
         h += '<div class="grp">' + (list.length ? list.slice(0, V.limit).map(x => {
             const d = parseKey(x.date), body = String(x.body || '').replace(/!\[\]\([^)]*\)/g, '').trim(), th = (x.imgs || [])[0];
-            return `<button class="row tap dy-row" data-a="dy-open" data-v="${esc(x.id)}"><span class="date"><b>${d.getDate()}</b><small>${d.getMonth() + 1}월 ${KDOW[d.getDay()]}</small></span><span class="m"><b>${esc(x.title || body.split('\n')[0] || '일기')}</b><small>${esc(x.title ? body.slice(0, 90) : body.split('\n').slice(1).join(' ').slice(0, 90))}</small></span>${th ? `<img class="th" src="${esc(th)}" alt="" loading="lazy">` : ''}</button>`;
+            return `<button class="row tap dy-row" data-a="dy-open" data-v="${esc(x.id)}" data-lp="diary:${esc(x.id)}"><span class="date"><b>${d.getDate()}</b><small>${d.getMonth() + 1}월 ${KDOW[d.getDay()]}</small></span><span class="m"><b>${esc(x.title || body.split('\n')[0] || '일기')}</b><small>${esc(x.title ? body.slice(0, 90) : body.split('\n').slice(1).join(' ').slice(0, 90))}</small></span>${th ? `<img class="th" src="${esc(th)}" alt="" loading="lazy">` : ''}</button>`;
         }).join('') : '<div class="empty">아직 일기가 없어요</div>') + '</div>';
         if (list.length > V.limit) h += '<p style="text-align:center;margin-top:12px"><button class="btn" data-a="older">더 보기</button></p>';
     } else if (tab === 'memo') {
@@ -687,7 +588,7 @@ function viewDiary() {
         const list = mm.items.filter(x => mt === 'all' || x.tab === mt).sort((a, b) => ((b.date || '') + (b.time || '')).localeCompare((a.date || '') + (a.time || '')));
         h += '<div class="grp">' + (list.length ? list.slice(0, V.limit).map(x => {
             const tx = stripHtml(x.html || x.body || '');
-            return `<button class="row tap" data-a="memo-open" data-v="${esc(x.id)}"><span class="m"><b>${esc(x.title || tx.split('\n')[0] || '메모')}</b><small>${esc((x.date || '').slice(5).replace('-', '/'))} · ${esc(tx.split('\n').slice(x.title ? 0 : 1).join(' ').slice(0, 80))}</small></span></button>`;
+            return `<button class="row tap" data-a="memo-open" data-v="${esc(x.id)}" data-lp="memo:${esc(x.id)}"><span class="m"><b>${esc(x.title || tx.split('\n')[0] || '메모')}</b><small>${esc((x.date || '').slice(5).replace('-', '/'))} · ${esc(tx.split('\n').slice(x.title ? 0 : 1).join(' ').slice(0, 80))}</small></span></button>`;
         }).join('') : '<div class="empty">메모가 없어요</div>') + '</div>';
     } else {
         const L = Hub.get('sion').letters, days = Object.keys(L).sort().reverse();
@@ -696,20 +597,41 @@ function viewDiary() {
     return h;
 }
 
-/* ---------------- 할 일 ---------------- */
+/* ---------------- 할 일: 다이어리 할 일 창과 같은 구성 (날짜 · 주 · 진행 · 추가 · 분류별 묶음) ---------------- */
+const QUAD_OPT = [[0, '미지정'], [1, '실행'], [2, '계획'], [3, '위임'], [4, '제거']];
+const HRT = c => `<svg class="hrt" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13.6S2.4 10.4 2.4 6.3A2.8 2.8 0 0 1 8 4.6a2.8 2.8 0 0 1 5.6 1.7c0 4.1-5.6 7.3-5.6 7.3z" fill="${c}"></path></svg>`;
+const hexA = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
+const inkOf = h => { const n = parseInt(h.slice(1), 16), f = v => Math.round(v * .55); return `rgb(${f(n >> 16 & 255)},${f(n >> 8 & 255)},${f(n & 255)})`; };
 function viewTodo() {
-    const k = V.tdate || todayKey(), list = todosFor(k), tk = todayKey();
-    const label = k === tk ? '오늘' : k === addDays(tk, 1) ? '내일' : k === addDays(tk, -1) ? '어제' : dayLabel(k);
-    let h = `<div class="cal-bar"><span>${esc(label)}${k !== tk ? ` · <button class="link" data-a="tdate" data-v="${tk}">오늘로</button>` : ''}</span><span class="nav"><button data-a="tdate" data-v="${addDays(k, -1)}" aria-label="전날">${I.left}</button><button data-a="tdate" data-v="${addDays(k, 1)}" aria-label="다음 날">${I.right}</button></span></div>`;
-    const open = list.filter(x => !x.is_completed), done = list.filter(x => x.is_completed);
-    h += '<div class="sec"><div class="grp">' + (open.length ? open.map(x => todoRow(x)).join('') : '<div class="empty">할 일이 없어요</div>') + '</div></div>';
-    if (done.length) h += `<div class="sec"><div class="sec-h"><b>완료 ${done.length}</b></div><div class="grp">${done.map(x => todoRow(x)).join('')}</div></div>`;
-    // 앞으로 (오늘 볼 때만)
-    if (k === tk) {
-        const next = Hub.get('todos').filter(x => !x.parent_id && !x.is_completed && x.target_date && x.target_date > tk).sort((a, b) => a.target_date.localeCompare(b.target_date)).slice(0, 12);
-        if (next.length) h += `<div class="sec"><div class="sec-h"><b>예정</b></div><div class="grp">${next.map(x => todoRow(x, ' · ' + x.target_date.slice(5).replace('-', '/'))).join('')}</div></div>`;
-    }
-    return h;
+    const k = V.tdate || todayKey(), list = todosFor(k), tk = todayKey(), d = parseKey(k);
+    const done = list.filter(t => t.is_completed).length, pct = list.length ? Math.round(done / list.length * 100) : 0;
+    const sun = addDays(k, -d.getDay());
+    let week = '';
+    for (let i = 0; i < 7; i++) { const kk = addDays(sun, i); week += `<button data-a="tdate" data-v="${kk}" class="${kk === k ? 'on ' : ''}${kk === tk ? 'today' : ''}" aria-pressed="${kk === k}">${KDOW[i]}<small>${parseKey(kk).getDate()}</small></button>`; }
+    let h = `<div class="td">
+        <div class="td-nav"><button class="rb round" data-a="tdate" data-v="${addDays(k, -1)}" aria-label="전날">${I.left}</button><div class="d">${d.getMonth() + 1}월 ${d.getDate()}일 ${KDOW[d.getDay()]}요일</div><button class="rb round" data-a="tdate" data-v="${addDays(k, 1)}" aria-label="다음 날">${I.right}</button><button class="rb" data-a="tdate" data-v="${tk}">오늘</button></div>
+        <div class="td-week">${week}</div>
+        <div class="td-prog"><div class="bar"><i style="width:${pct}%"></i></div><span>${done} / ${list.length}</span></div>
+        <form class="t-add" data-f="todo"><button type="button" class="t-cat" data-a="t-pick" data-v="cat" aria-label="분류: ${esc(TODO_CAT[V.tCat] || '기본')}" aria-expanded="${V.tPick === 'cat'}">${HRT(TODO_COLORS[V.tCat] || TODO_COLORS.gray)}</button>
+            <input name="v" data-k="tDraft" value="${esc(V.tDraft || '')}" placeholder="할 일" autocomplete="off" enterkeyhint="done" aria-label="할 일">
+            <button type="button" class="t-quad" data-a="t-pick" data-v="quad" aria-expanded="${V.tPick === 'quad'}">${esc((QUAD_OPT.find(x => x[0] === (V.tQuad || 0)) || QUAD_OPT[0])[1])}</button>
+            <button type="submit" class="plus" aria-label="추가">${I.plus}</button></form>` +
+        (V.tPick === 'cat' ? '<div class="t-pop">' + Object.keys(TODO_COLORS).map(c => `<button type="button" data-a="t-set" data-v="cat:${c}" class="${V.tCat === c ? 'on' : ''}"><i style="background:${TODO_COLORS[c]}"></i>${esc(TODO_CAT[c] || '')}</button>`).join('') + '</div>' : '') +
+        (V.tPick === 'quad' ? '<div class="t-pop">' + QUAD_OPT.map(([q, n]) => `<button type="button" data-a="t-set" data-v="quad:${q}" class="${(V.tQuad || 0) === q ? 'on' : ''}">${n}</button>`).join('') + '</div>' : '');
+    // 분류별로 묶고, 오른쪽 네모 체크는 그 분류 색
+    h += Object.keys(TODO_COLORS).map(c => {
+        const L = list.filter(t => (t.category || 'gray') === c); if (!L.length) return '';
+        const col = TODO_COLORS[c];
+        return `<div class="t-grp" style="--c:${col}"><span class="pill" style="background:${hexA(col, .22)};color:${inkOf(col)}">${HRT(col)}${esc(TODO_CAT[c] || '')}</span><div class="gl">` + L.map(t => {
+            const late = !t.is_completed && t.target_date && t.target_date < k;
+            const meta = [late ? `<span class="late">${t.target_date.slice(5).replace('-', '.')}</span>` : '', (t.subtasks || []).length ? t.subtasks.filter(x => x.is_completed).length + '/' + t.subtasks.length : ''].filter(Boolean).join(' · ');
+            return `<div class="t-row${t.is_completed ? ' done' : ''}" data-lp="todo:${esc(t.id)}"><button class="tx" data-a="todo-edit" data-v="${esc(t.id)}"><span class="t">${esc(t.content)}</span>${meta ? `<span class="mm">${meta}</span>` : ''}</button>
+                <button class="t-box${t.is_completed ? ' on' : ''}" data-a="todo-chk" data-v="${esc(t.id)}" aria-pressed="${!!t.is_completed}" aria-label="${esc(t.content)} ${t.is_completed ? '안 한 걸로' : '했어요'}">${t.is_completed ? I.check : ''}</button></div>`;
+        }).join('') + '</div></div>';
+    }).join('');
+    if (!list.length) h += '<div class="empty">할 일이 없어요</div>';
+    if (k < tk && list.some(t => !t.is_completed)) h += '<button class="btn td-carry" data-a="t-carry">못 한 일 오늘로 옮기기</button>';
+    return h + '</div>';
 }
 
 /* ---------------- 마이홈 ---------------- */
@@ -721,14 +643,14 @@ function viewHome() {
     const objs = Object.entries(mh.objects).filter(([id, o]) => o && (z === 'all' || o.zone === z) && id !== 'cook');
     h += '<div class="sec"><div class="grp">' + (objs.length ? objs.map(([id, o]) => {
         const r = (mh.log[id] || {})[k] || {}, n = r.count || (r.done ? 1 : 0);
-        return `<div class="row"><span class="emo">${esc(o.emoji || '·')}</span><span class="m"><b>${esc(o.act || o.name)}</b><small>${esc(o.zone || '')} · ${esc(o.name || '')}${r.memo ? ' · ' + esc(r.memo) : ''}</small></span>
+        return `<div class="row" data-lp="mh:${esc(id)}"><span class="emo">${esc(o.emoji || '·')}</span><span class="m"><b>${esc(o.act || o.name)}</b><small>${esc(o.zone || '')} · ${esc(o.name || '')}${r.memo ? ' · ' + esc(r.memo) : ''}</small></span>
             <span class="cnt"><button type="button" data-a="mh" data-v="${esc(id)}" data-n="-1" aria-label="${esc(o.act || o.name)} 빼기" ${n ? '' : 'disabled style="opacity:.3"'}>−</button><b>${n || ''}</b><button type="button" data-a="mh" data-v="${esc(id)}" data-n="1" aria-label="${esc(o.act || o.name)} 했어요">+</button></span></div>`;
     }).join('') : '<div class="empty">마이홈에 가구가 없어요</div>') + '</div></div>';
     // 장바구니
     const shop = mh.shopping.slice().sort((a, b) => (a.done - b.done) || String(b.at || '').localeCompare(String(a.at || '')));
     h += `<div class="sec"><div class="sec-h"><b>장바구니</b><span>${shop.filter(s => !s.done).length}</span></div><div class="grp">
         <form class="add-line" data-f="shop"><input name="v" placeholder="살 것" autocomplete="off" enterkeyhint="done"><button class="btn dark" type="submit">추가</button></form>` +
-        shop.slice(0, 30).map(s => `<div class="row"><button type="button" class="chk${s.done ? ' on' : ''}" data-a="shop" data-v="${esc(s.id)}" aria-pressed="${!!s.done}" aria-label="${esc(s.name)}">${I.check}</button><span class="m"><b class="${s.done ? 'done-t' : ''}">${esc(s.name)}</b>${s.tag ? `<small>${esc(s.tag)}</small>` : ''}</span><button class="link" data-a="shop-del" data-v="${esc(s.id)}" aria-label="지우기">${I.x}</button></div>`).join('') + '</div></div>';
+        shop.slice(0, 30).map(s => `<div class="row" data-lp="shop:${esc(s.id)}"><button type="button" class="chk${s.done ? ' on' : ''}" data-a="shop" data-v="${esc(s.id)}" aria-pressed="${!!s.done}" aria-label="${esc(s.name)}">${I.check}</button><span class="m"><b class="${s.done ? 'done-t' : ''}">${esc(s.name)}</b>${s.tag ? `<small>${esc(s.tag)}</small>` : ''}</span><button class="link" data-a="shop-del" data-v="${esc(s.id)}" aria-label="지우기">${I.x}</button></div>`).join('') + '</div></div>';
     // 현관 메모
     if (mh.notes.length) h += `<div class="sec"><div class="sec-h"><b>현관 메모</b></div><div class="grp">${mh.notes.map(n => `<div class="row"><span class="m"><b>${esc(n.title || '메모')}</b><small>${esc(n.body || '')}</small></span><span class="r">${esc((n.date || '').slice(5).replace('-', '/'))}</span></div>`).join('')}</div></div>`;
     return h;
@@ -740,54 +662,8 @@ function viewInstagram() {
     return `<div id="sp-instagram" class="slot" data-slot="instagram">${I.instagram}<span>인스타그램 자리</span></div>`;
 }
 
-const VIEW_FN = { today: viewToday, calendar: viewCalendar, message: viewMessage, talk: viewTalk, status: viewStatus, diary: viewDiary, todo: viewTodo, home: viewHome, live: viewLive, instagram: viewInstagram };
+const VIEW_FN = { today: viewToday, calendar: viewCalendar, status: viewStatus, diary: viewDiary, todo: viewTodo, home: viewHome, live: viewLive, instagram: viewInstagram };
 const FAB = { today: 'todo', calendar: 'ev', diary: 'diary', todo: 'todo', live: 'ev', status: 'cond' };
-
-/* ---------------- 아래 입력창 (메시지 · 대화) ---------------- */
-function drawDock(view) {
-    const dock = $('sp-dock');
-    if (view !== 'message' && view !== 'talk') { dock.hidden = true; dock.innerHTML = ''; dock.dataset.v = ''; main.style.paddingBottom = ''; return; }
-    main.style.paddingBottom = '40px';
-    if (dock.dataset.v === view) return;            // 이미 있으면 그대로 (쓰던 글 안 날아가게)
-    dock.dataset.v = view; dock.hidden = false;
-    const ph = view === 'message' ? sionName() + '에게 메시지' : '말하기  ·  *행동*은 별표로';
-    dock.innerHTML = `<form class="composer g" data-f="${view}"><textarea rows="1" name="t" placeholder="${esc(ph)}" aria-label="${esc(ph)}" enterkeyhint="send">${esc(V.draft[view] || '')}</textarea><button class="send" type="submit" aria-label="보내기" ${V.draft[view] ? '' : 'disabled'}>${I.send}</button></form>`;
-    const ta = dock.querySelector('textarea'), send = dock.querySelector('.send');
-    const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; send.disabled = !ta.value.trim(); V.draft[view] = ta.value; };
-    ta.addEventListener('input', fit);
-    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer: fine)').matches) { e.preventDefault(); dock.querySelector('form').requestSubmit(); } });
-    fit();
-}
-function sendChat(text) {
-    text = text.trim().slice(0, 1000); if (!text) return;
-    if (!Hub.canWrite()) return needToken();
-    const m = { id: uid('m'), from: 'me', text, at: stamp() };
-    V.stick = true;
-    const ooc = !noOoc(text);
-    Hub.write('sion', ooc ? '시온 OOC' : '시온에게 메시지', d => { if (!d.chat.some(x => x.id === m.id)) d.chat.push(m); })
-        .then(() => ooc && toast('OOC 저장 · 다음 답부터 반영돼요'), () => { V.draft.message = text; $('sp-dock').dataset.v = ''; rerender(); });
-    if (!ooc) replyLater('chat');
-}
-function sendTalk(text) {
-    text = text.trim(); if (!text) return;
-    if (!Hub.canWrite()) return needToken();
-    const oocs = text.match(OOC_RE) || [], acts = [];
-    const said = text.replace(OOC_RE, m => '\u0000' + oocs.indexOf(m) + '\u0000').replace(/\*([^*\n]+)\*/g, (m, a) => { acts.push(a.trim()); return ' '; })
-        .replace(/\u0000(\d+)\u0000/g, (m, i) => oocs[+i]).replace(/[ \t]{2,}/g, ' ').trim();
-    const act = acts.filter(Boolean).join(' '), t0 = Date.now();
-    V.stick = true;
-    Hub.write('sion', 'Status: 대화', d => {
-        const st = d.status, add = [];
-        if (act) {
-            const prev = st.me ? clone(st.me) : null, acts2 = ((st.me || {}).acts || []).filter(a => a !== 'etc.').concat('etc.');
-            st.me = { acts: acts2, etc: '', memo: act, at: new Date().toISOString(), row: 'a' + t0.toString(36) };
-            add.push({ id: 'a' + t0.toString(36), from: 'me', kind: 'act', text: act, at: new Date(t0).toISOString(), prevMe: prev });
-        }
-        if (said) add.push({ id: 'm' + t0.toString(36), from: 'me', text: said, at: new Date(t0 + 1).toISOString() });
-        st.talk = (st.talk || []).concat(add.filter(r => !(st.talk || []).some(x => x.id === r.id))).slice(-200);
-    }).catch(() => { V.draft.talk = text; $('sp-dock').dataset.v = ''; rerender(); });
-    replyLater('talk');
-}
 
 /* ==========================================================================
    아래에서 올라오는 판
@@ -941,7 +817,7 @@ function openCals() {
 
 /* ---------------- 할 일 판 ---------------- */
 function openTodo(x0) {
-    const d = x0 ? clone(x0) : { content: '', category: 'gray', target_date: V.view === 'todo' ? (V.tdate || todayKey()) : todayKey(), subtasks: [] };
+    const d = x0 ? clone(x0) : { content: '', category: V.tCat || 'gray', target_date: V.view === 'todo' ? (V.tdate || todayKey()) : todayKey(), subtasks: [] };
     const draw = sh => {
         sh.innerHTML = sheetTop(x0 ? '할 일' : '새 할 일') +
             `<input class="sh-title" data-k="content" placeholder="할 일" value="${esc(d.content)}" ${x0 ? '' : 'autofocus'} aria-label="할 일">
@@ -1142,8 +1018,8 @@ function searchAll(q, layer) {
     const has = s => String(s || '').toLowerCase().includes(q), out = [];
     const want = l => layer === 'all' || layer === l;
     if (want('ev')) Hub.get('cal').events.filter(e => has(e.title) || has(e.loc) || has(e.note)).slice(-40).reverse().forEach(e => out.push({ l: 'ev', k: '일정', t: e.title, s: dayLabel(e.date) + ' · ' + (e.cal || ''), run: () => { go('calendar'); V.sel = e.date; const d = parseKey(e.date); V.y = d.getFullYear(); V.m = d.getMonth(); render(); openEvent(e); } }));
-    if (want('msg')) Hub.get('sion').chat.filter(r => has(noOoc(r.text))).slice(-40).reverse().forEach(r => out.push({ l: 'msg', k: '메시지', t: noOoc(r.text), s: (r.from === 'me' ? '나 · ' : sionName() + ' · ') + dayLabel((r.at || '').slice(0, 10)), run: () => go('message') }));
-    if (want('talk')) ((Hub.get('sion').status || {}).talk || []).filter(r => has(noOoc(r.text))).slice(-30).reverse().forEach(r => out.push({ l: 'talk', k: '대화', t: noOoc(r.text), s: dayLabel((r.at || '').slice(0, 10)), run: () => go('talk') }));
+    if (want('msg')) Hub.get('sion').chat.filter(r => has(noOoc(r.text))).slice(-40).reverse().forEach(r => out.push({ l: 'msg', k: '메시지', t: noOoc(r.text), s: (r.from === 'me' ? '나 · ' : sionName() + ' · ') + dayLabel((r.at || '').slice(0, 10)), run: () => openEmbed('message') }));
+    if (want('talk')) ((Hub.get('sion').status || {}).talk || []).filter(r => has(noOoc(r.text))).slice(-30).reverse().forEach(r => out.push({ l: 'talk', k: '대화', t: noOoc(r.text), s: dayLabel((r.at || '').slice(0, 10)), run: () => openEmbed('talk') }));
     if (want('diary')) Hub.get('mj').diary.filter(x => has(x.title) || has(x.body) || (x.tags || []).some(has)).slice(-30).reverse().forEach(x => out.push({ l: 'diary', k: '일기', t: x.title || String(x.body || '').split('\n')[0], s: dayLabel(x.date) + ' · ' + String(x.body || '').slice(0, 60), run: () => openDiaryRead(x) }));
     if (want('memo')) Hub.get('memos').items.filter(x => has(stripHtml(x.html)) || has(x.title)).slice(0, 30).forEach(x => out.push({ l: 'memo', k: '메모', t: x.title || stripHtml(x.html).split('\n')[0], s: (x.date || ''), run: () => openMemo(x) }));
     if (want('todo')) Hub.get('todos').filter(x => has(x.content)).slice(-30).reverse().forEach(x => out.push({ l: 'todo', k: '할 일', t: x.content, s: (TODO_CAT[x.category] || '') + (x.target_date ? ' · ' + x.target_date : '') + (x.is_completed ? ' · 완료' : ''), run: () => openTodo(x) }));
@@ -1177,18 +1053,109 @@ function toggleMenu(on) {
 }
 
 /* ==========================================================================
+   꾹 누르기 → 고치기 · 지우기 등 (유리판이 누른 자리에서 자라남 · PC는 오른쪽 클릭)
+   ========================================================================== */
+function lpItems(kind, id) {
+    const out = [];
+    if (kind === 'todo') {
+        const x = findTodo(Hub.get('todos'), id); if (!x) return null;
+        out.title = x.content;
+        out.push(['고치기', () => openTodo(x)], [x.is_completed ? '안 한 걸로' : '했어요', () => toggleTodo(id)],
+            ['내일로', () => Hub.write('todos', '할 일 내일로', L => { const y = findTodo(L, id); if (y) y.target_date = addDays(todayKey(), 1); }).catch(() => {})],
+            ['-'], ['지우기', async () => { if (await confirmSheet('"' + x.content + '" 을(를) 지울까요?', '지우기', true)) Hub.write('todos', '할 일 지우기', L => { const i = L.findIndex(y => String(y.id) === String(id)); if (i > -1) L.splice(i, 1); }).catch(() => {}); }, 'danger']);
+    } else if (kind === 'diary') {
+        const x = Hub.get('mj').diary.find(y => y.id === id); if (!x) return null;
+        out.title = x.title || dayLabel(x.date);
+        out.push(['보기', () => openDiaryRead(x)], ['고치기', () => openDiaryEdit(x)], ['-'],
+            ['지우기', async () => { if (await confirmSheet('이 일기를 지울까요?' + ((x.imgs || []).length ? '\n(사진 파일은 남아요)' : ''), '지우기', true)) Hub.write('mj', '일기 지우기', d => { d.diary = d.diary.filter(y => y.id !== id); }).catch(() => {}); }, 'danger']);
+    } else if (kind === 'memo') {
+        const x = Hub.get('memos').items.find(y => y.id === id); if (!x) return null;
+        out.title = stripHtml(x.html).split('\n')[0];
+        out.push(['고치기', () => openMemo(x)], ['복사', () => copyText(stripHtml(x.html))], ['-'],
+            ['지우기', async () => { if (await confirmSheet('이 메모를 지울까요?', '지우기', true)) Hub.write('memos', '메모 지우기', d => { d.items = d.items.filter(y => y.id !== id); }).catch(() => {}); }, 'danger']);
+    } else if (kind === 'cond') {
+        const x = Hub.get('mj').condition.find(y => y.id === id); if (!x) return null;
+        out.title = x.time + ' 기록';
+        out.push(['시각 고치기', () => { const t = prompt('시각 (HH:MM)', x.time || ''); if (t && /^\d\d:\d\d$/.test(t)) Hub.write('mj', '기록 시각', d => { const y = d.condition.find(z => z.id === id); if (y) { y.time = t; y.at = stamp(); } }).catch(() => {}); }],
+            ['메모 고치기', () => { const t = prompt('메모', x.memo || ''); if (t != null) Hub.write('mj', '기록 메모', d => { const y = d.condition.find(z => z.id === id); if (y) { if (t.trim()) y.memo = t.trim(); else delete y.memo; y.at = stamp(); } }).catch(() => {}); }],
+            ['-'], ['지우기', async () => { if (await confirmSheet('이 기록을 지울까요?', '지우기', true)) Hub.write('mj', '기록 지우기', d => { d.condition = d.condition.filter(y => y.id !== id); }).catch(() => {}); }, 'danger']);
+    } else if (kind === 'ev') {
+        const e = Hub.get('cal').events.find(y => y.id === id); if (!e) return null;
+        out.title = e.title;
+        if (!e.local) out.push(['보기', () => openEvent(e)]);
+        else out.push(['고치기', () => openEvent(e)], ['-'], ['지우기', async () => { if (await confirmSheet('"' + e.title + '"' + (e.repeat ? ' (반복 전부)' : '') + '을 지울까요?', '지우기', true)) saveLocal('일정 지우기', L => { const i = L.findIndex(x => x.id === e.lid); if (i > -1) L.splice(i, 1); }).catch(() => {}); }, 'danger']);
+    } else if (kind === 'shop') {
+        const x = Hub.get('mh').shopping.find(y => y.id === id); if (!x) return null;
+        out.title = x.name;
+        out.push(['이름 고치기', () => { const t = prompt('이름', x.name); if (t && t.trim()) Hub.write('mh', '장바구니 고침', d => { const y = d.shopping.find(z => z.id === id); if (y) { y.name = t.trim(); y.at = stamp(); } }).catch(() => {}); }],
+            ['-'], ['지우기', () => Hub.write('mh', '장바구니 지우기', d => { d.shopping = d.shopping.filter(y => y.id !== id); }).catch(() => {}), 'danger']);
+    } else if (kind === 'mh') {
+        const o = Hub.get('mh').objects[id]; if (!o) return null;
+        const r = (Hub.get('mh').log[id] || {})[todayKey()] || {};
+        out.title = o.act || o.name;
+        out.push(['오늘 메모', () => { const t = prompt('오늘 메모', r.memo || ''); if (t != null) Hub.write('mh', (o.act || o.name) + ' 메모', d => { const day = ((d.log[id] = d.log[id] || {})[todayKey()] = d.log[id][todayKey()] || {}); if (t.trim()) day.memo = t.trim(); else delete day.memo; day.at = stamp(); }).catch(() => {}); }],
+            ['오늘 기록 지우기', () => Hub.write('mh', (o.act || o.name) + ' 지우기', d => { if (d.log[id]) delete d.log[id][todayKey()]; }).catch(() => {}), 'danger']);
+    }
+    return out.length ? out : null;
+}
+function copyText(t) { try { navigator.clipboard.writeText(t).then(() => toast('복사했어요')); } catch (e) {} }
+function openLp(el, x, y) {
+    const [kind, ...rest] = (el.dataset.lp || '').split(':'), items = lpItems(kind, rest.join(':'));
+    if (!items) return;
+    closeLp(true);
+    if (navigator.vibrate) try { navigator.vibrate(8); } catch (e) {}
+    const bg = document.createElement('div'); bg.className = 'lp-bg';
+    const m = document.createElement('div'); m.className = 'lp-menu'; m.setAttribute('role', 'menu');
+    m.innerHTML = (items.title ? `<div class="ttl">${esc(items.title)}</div>` : '') + items.map(([label, , cls], i) => label === '-' ? '<hr>' : `<button role="menuitem" class="${cls || ''}" data-i="${i}">${esc(label)}</button>`).join('');
+    root.append(bg, m);
+    // 누른 자리 옆에 (화면 밖으로 안 나가게) · 자라나는 기준점 = 누른 자리
+    const w = m.offsetWidth, h = m.offsetHeight, vw = innerWidth, vh = innerHeight;
+    const left = Math.max(10, Math.min(x - 24, vw - w - 10)), top = y + h + 16 < vh ? y + 10 : Math.max(10, y - h - 10);
+    m.style.left = left + 'px'; m.style.top = top + 'px';
+    m.style.setProperty('--ox', (x - left) + 'px'); m.style.setProperty('--oy', (y - top) + 'px');
+    const close = () => closeLp();
+    bg.addEventListener('pointerdown', close);
+    m.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; const fn = items[+b.dataset.i][1]; closeLp(); setTimeout(fn, 60); });
+    lpOpen = { bg, m };
+    const first = m.querySelector('button'); if (first) first.focus({ preventScroll: true });
+}
+let lpOpen = null;
+function closeLp(now) {
+    if (!lpOpen) return;
+    const { bg, m } = lpOpen; lpOpen = null; bg.remove();
+    if (now) return m.remove();
+    m.classList.add('out'); setTimeout(() => m.remove(), 170);
+}
+function bindLongPress() {
+    let t = null, el = null, sx = 0, sy = 0, fired = false;
+    const cancel = () => { clearTimeout(t); t = null; if (el) el.classList.remove('pressing'); el = null; };
+    root.addEventListener('pointerdown', e => {
+        const target = e.target.closest('[data-lp]'); if (!target || e.button > 0) return;
+        cancel(); el = target; sx = e.clientX; sy = e.clientY; fired = false;
+        el.classList.add('pressing');
+        t = setTimeout(() => { fired = true; const at = el; cancel(); openLp(at, sx, sy); }, 450);
+    });
+    root.addEventListener('pointermove', e => { if (t && Math.hypot(e.clientX - sx, e.clientY - sy) > 8) cancel(); }, { passive: true });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => root.addEventListener(ev, () => { if (t) cancel(); }));
+    root.addEventListener('scroll', cancel, { passive: true });
+    // 꾹 누른 뒤 손을 떼면서 생기는 '눌림'은 무시
+    root.addEventListener('click', e => { if (fired) { fired = false; e.stopPropagation(); e.preventDefault(); } }, true);
+    root.addEventListener('contextmenu', e => { const target = e.target.closest('[data-lp]'); if (!target) return; e.preventDefault(); cancel(); openLp(target, e.clientX, e.clientY); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && lpOpen) closeLp(); });
+}
+
+/* ==========================================================================
    누르기
    ========================================================================== */
 function go(view) {
+    if (view === 'message' || view === 'talk') return openEmbed(view);
     if (!VIEWS.some(v => v.id === view)) view = 'today';
-    if (V.view !== view) { V.limit = view === 'message' || view === 'talk' ? 200 : 40; V.stick = true; V.acts = null; V.memo = null; }
+    if (V.view !== view) { V.limit = 40; V.acts = null; V.memo = null; }
     V.view = view;
     try { sessionStorage.setItem('simple-view', view); } catch (e) {}
     toggleMenu(false); toggleSearch(false);
     root.scrollTop = 0;
     render();
-    if (view === 'message') replyResume('chat');
-    if (view === 'talk') replyResume('talk');
 }
 async function onClick(e) {
     const b = e.target.closest('[data-a]'); if (!b || !root.contains(b)) return;
@@ -1201,7 +1168,7 @@ async function onClick(e) {
             toggleMenu(false);
             const k = document.getElementById('btn-key');
             if (k) k.click(); else toast('토큰은 토끼굴 화면 자물쇠에서 넣어요');
-            setTimeout(() => { Hub.etag = null; Hub.poll(); render(); }, 500);
+            setTimeout(() => { if (window.ghdb.live) window.ghdb.live.check(); render(); }, 500);
             return;
         }
         case 'hp': {
@@ -1215,7 +1182,21 @@ async function onClick(e) {
         case 'quest': return toggleQuest(v);
         case 'todo-chk': return toggleTodo(v);
         case 'todo-edit': { const x = findTodo(Hub.get('todos'), v); return x && openTodo(x); }
-        case 'tdate': V.tdate = v; return render();
+        case 'tdate': V.tdate = v; V.tPick = null; return render();
+        case 't-pick': { const inp = main.querySelector('[data-k=tDraft]'); if (inp) V.tDraft = inp.value; V.tPick = V.tPick === v ? null : v; return render(); }
+        case 't-set': {
+            const inp = main.querySelector('[data-k=tDraft]'); if (inp) V.tDraft = inp.value;   // 쓰던 할 일 이름은 그대로
+            const [kk, val] = v.split(':'); if (kk === 'cat') V.tCat = val; else V.tQuad = Number(val);
+            V.tPick = null; render();
+            const n = main.querySelector('[data-k=tDraft]'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); }
+            return;
+        }
+        case 't-carry': {
+            const k = V.tdate, tk = todayKey(), move = todosFor(k).filter(x => !x.is_completed && x.target_date === k).map(x => String(x.id));
+            if (!move.length || !(await confirmSheet('못 한 일 ' + move.length + '개를 오늘로 옮길까요?', '옮기기'))) return;
+            V.tdate = tk;
+            return Hub.write('todos', '할 일 오늘로', L => { L.forEach(x => { if (move.includes(String(x.id))) x.target_date = tk; }); }).catch(() => {});
+        }
         case 'day': V.sel = V.sel === v ? null : v; return render();
         case 'mon': { const n = new Date(V.y, V.m + Number(v), 1); V.y = n.getFullYear(); V.m = n.getMonth(); V.sel = null; return render(); }
         case 'cals': return openCals();
@@ -1226,8 +1207,7 @@ async function onClick(e) {
         case 'dy-open': { const x = Hub.get('mj').diary.find(y => y.id === v); return x && openDiaryRead(x); }
         case 'memo-open': { const x = Hub.get('memos').items.find(y => y.id === v); return x && openMemo(x); }
         case 'letter': return openLetter(v);
-        case 'older': V.limit += 200; V.stick = false; return render();
-        case 'reply-now': return replyNow(v === 'chat' ? 'chat' : 'talk');
+        case 'older': V.limit += 200; return render();
         case 'ask-sion': return Hub.write('sion', 'Status: 시온 상태', d => { d.status.ctx = Object.assign({}, d.status.ctx || {}, situationCtx()); }).then(() => runSion('status'), () => {});
         case 'mode': return Hub.write('mj', 'Status: 지금 ' + v, d => { const s = d.settings.status = d.settings.status || {}; if (v === 'home') delete s.mode; else s.mode = v; }).catch(() => {});
         case 'act': { const st = Hub.get('sion').status || {}, me = st.me || {}, fresh = me.at && Date.now() - atMs(me.at) < 6 * 3600000; const set = new Set(V.acts || (fresh ? (me.acts || []).filter(x => x !== 'etc.') : [])); set.has(v) ? set.delete(v) : set.add(v); V.acts = [...set]; const mi = $('sp-me-memo'); if (mi) V.memo = mi.value; return render(); }
@@ -1268,19 +1248,22 @@ function onSubmit(e) {
     const f = e.target.closest('form[data-f]'); if (!f) return;
     e.preventDefault();
     const kind = f.dataset.f;
+    if (kind === 'todo') {
+        const inp = f.querySelector('input'), v = inp.value.trim(); if (!v) return inp.focus();
+        const now = Date.now();
+        const row = { id: now, created_at: new Date().toISOString(), content: v, category: V.tCat || 'gray', matrix_quadrant: V.tQuad || 0, is_completed: false,
+            target_date: V.tdate || todayKey(), parent_id: null, subtasks: [], repeat_type: null, repeat_days: null, sort_order: now, completed_date: null };
+        V.tDraft = ''; inp.value = '';
+        Hub.write('todos', '할 일 추가', L => { L.push(row); }).catch(() => {});
+        setTimeout(() => { const n = main.querySelector('form[data-f=todo] input'); n && n.focus(); }, 30);
+        return;
+    }
     if (kind === 'shop') {
         const inp = f.querySelector('input'), name = inp.value.trim(); if (!name) return;
         inp.value = '';
         Hub.write('mh', '장바구니 추가', d => { d.shopping.push({ id: 'sm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, tag: '장보기', done: false, at: stamp() }); }).catch(() => {});
         setTimeout(() => { const n = main.querySelector('form[data-f=shop] input'); n && n.focus(); }, 40);
         return;
-    }
-    if (kind === 'message' || kind === 'talk') {
-        const ta = f.querySelector('textarea'), text = ta.value;
-        if (!text.trim()) return;
-        ta.value = ''; V.draft[kind] = ''; ta.style.height = 'auto'; f.querySelector('.send').disabled = true;
-        if (kind === 'message') sendChat(text); else sendTalk(text);
-        ta.focus();
     }
 }
 function onFab() {
@@ -1302,14 +1285,15 @@ export function init() {
     window.__simpleHub = Hub;
     const t = new Date();
     let view = 'today'; try { view = sessionStorage.getItem('simple-view') || 'today'; } catch (e) {}
-    V = { view, y: t.getFullYear(), m: t.getMonth(), sel: null, limit: 40, stick: true, draft: { message: '', talk: '' }, dtab: 'diary', mtab: 'all', zone: 'all', slayer: 'all' };
-    if (view === 'message' || view === 'talk') V.limit = 200;
+    if (view === 'message' || view === 'talk') view = 'today';
+    V = { view, y: t.getFullYear(), m: t.getMonth(), sel: null, limit: 40, dtab: 'diary', mtab: 'all', zone: 'all', slayer: 'all', tdate: todayKey(), tCat: 'gray', tQuad: 0, tDraft: '', tPick: null };
 
     $('sp-search-btn').innerHTML = I.search;
     $('sp-search-ic').innerHTML = I.search;
     $('sp-menu-btn').innerHTML = I.menu;
     $('sp-fab').innerHTML = I.plus;
 
+    bindLongPress();
     root.addEventListener('click', onClick);
     root.addEventListener('submit', onSubmit);
     $('sp-fab').addEventListener('click', onFab);
@@ -1320,6 +1304,7 @@ export function init() {
         if (V.view !== 'calendar' && V.view !== 'todo') go('calendar'); else render();
     });
     $('sp-q').addEventListener('input', drawSearch);
+    main.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.k === 'tDraft') V.tDraft = e.target.value; });
     $('sp-q').addEventListener('keydown', e => {
         if (e.key === 'Escape') toggleSearch(false);
         if (e.key === 'Enter' && V.sres && V.sres[0]) { const r = V.sres[0]; toggleSearch(false); r.run(); }
@@ -1330,11 +1315,6 @@ export function init() {
         if (!e.target.closest('#sp-search, #sp-search-btn')) { const box = $('sp-search'); if (!box.hidden) toggleSearch(false); }
     });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && root.isConnected && !sheetClose) { toggleMenu(false); toggleSearch(false); } });
-    // 메시지 · 대화: 아래까지 내려와 있을 때만 새 말풍선에 맞춰 내려감
-    root.addEventListener('scroll', () => { if (V.view === 'message' || V.view === 'talk') V.stick = root.scrollHeight - root.scrollTop - root.clientHeight < 80; }, { passive: true });
-    // 1분 안에 나가면 나갈 때 바로 답장 받기
-    const leave = () => { if (document.visibilityState === 'hidden') { if (AI.timers.chat) replyNow('chat'); if (AI.timers.talk) replyNow('talk'); } };
-    document.addEventListener('visibilitychange', leave);
     // 날짜가 바뀌면 다시
     let day = todayKey();
     const tick = setInterval(() => { if (!root.isConnected) { clearInterval(tick); Hub.stop(); return; } if (todayKey() !== day) { day = todayKey(); render(); } }, 30000);
@@ -1343,7 +1323,5 @@ export function init() {
     render();
     (window.vault ? window.vault.ready : Promise.resolve()).then(() => {
         Hub.start();
-        // 김민정 화면에서 기다리던 답장이 있으면 이어서
-        setTimeout(() => { replyResume('chat'); replyResume('talk'); }, 1500);
     });
 }

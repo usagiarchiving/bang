@@ -930,6 +930,14 @@
         });
         
         fetchTodos(); 
+        // 실시간: 다른 화면·기기에서 할 일이 바뀌면 바로 (ghdb.live)
+        if (window.ghdb && window.ghdb.live) {
+            const anchor = document.getElementById('qa-input') || document.querySelector('#content-area > *');
+            window.ghdb.live.on('data/todos.json', () => {
+                const typing = document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName) && document.activeElement.value;
+                if (!typing && !$('.todo-modal-overlay:visible').length) fetchTodos();
+            }, anchor);
+        }
     });
 
 })();

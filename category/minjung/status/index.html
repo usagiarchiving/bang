@@ -2620,6 +2620,8 @@ canvas.addEventListener('keydown', e => {
 const clock = new THREE.Clock();
 let recState = null, wantPng = false;
 function animate(now){
+  // 대화가 화면 가득(전체화면)이거나 화면이 안 보이면 3D는 쉼 → 대화 스크롤·입력이 버벅이지 않게
+  if (document.hidden || document.body.classList.contains('talk-full')) { clock.getDelta(); requestAnimationFrame(animate); return; }
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime, calm = reduceMotion ? 0.3 : 1;
   if (!dragging){ yaw += yawVel; yawVel *= 0.92; if (GS.spin==='on') yaw += dt*0.7; }
   chars.forEach(ch => {
@@ -3542,6 +3544,6 @@ window.HOME_BOOT_DONE = () => { $('#boot').classList.add('gone'); document.body.
 })();
 </script>
 <script src="../find-fx.js?v=3"></script>
-<script src="sess-bar.js?v=5"></script>
-<script src="status.js?v=ai56"></script>
+<script src="sess-bar.js?v=6"></script>
+<script src="status.js?v=ai57"></script>
 </body></html>

@@ -1253,3 +1253,9 @@ img.emo { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: 
 
 /* Status 를 열어 두면 메인의 같이 하기 타이머는 숨김 (Status 안에 똑같은 게 있음) */
 html.mj-status-open .st-sess-out { display: none !important; }
+
+/* ==========================================================================
+   simple 화면 안 (mj-embed): 방은 숨기고 창만 화면 가득 — 메시지·대화 그대로
+   ========================================================================== */
+.mj-embed .mj-desk { display: none !important; }
+.mj-embed .mj-win { position: fixed !important; inset: 0 !important; left: 0 !important; top: 0 !important; width: auto !important; height: auto !important; max-height: none !important; resize: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; animation: none; }

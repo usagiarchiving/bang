@@ -12,6 +12,7 @@
   'use strict';
   const $ = s => document.querySelector(s);
   const P = (() => { try { return parent !== window && parent.__mjStatus ? parent.__mjStatus : null; } catch (e) { return null; } })();
+  const LIVE = (() => { try { return parent !== window && parent.ghdb && parent.ghdb.live ? parent.ghdb.live : null; } catch (e) { return null; } })();   // 실시간 (부모 화면과 같은 것)
   const close = () => { if (P) P.close(); else history.back(); };
   $('#hmBack').addEventListener('click', close);
   document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('#stPop').hidden) closeCard(); else if (openSheet) closeSheets(); else close(); });
@@ -627,7 +628,9 @@
       apply(); drawSess();
     }).catch(() => {});
   };
-  setInterval(sessPull, 20000); document.addEventListener('visibilitychange', sessPull);
+  // 같이 하기: 저장소의 minjung.json 이 바뀌면 바로 (부모 화면의 ghdb.live) · 없으면 예전처럼 20초마다
+  if (LIVE) LIVE.on('minjung/minjung.json', sessPull, window.frameElement || null);
+  else { setInterval(sessPull, 20000); document.addEventListener('visibilitychange', sessPull); }
   // 다른 창(메인·다른 탭)에서 같이 하기를 바꾸면 바로 (저장은 그쪽이 함)
   if (window.SessBar) SessBar.listen(d => {
     ['session', 'sessUi', 'eatStop'].forEach(k => { if (d[k] === undefined) delete cfg[k]; else cfg[k] = d[k]; });
@@ -1804,7 +1807,7 @@
     st.setProperty('--kt-sbtn', ic.send); st.setProperty('--kt-sbtn-fg', ic.sendFg);
   }
   // 다른 데서(알림·메시지·다른 기기) 시온 데이터가 바뀌면 바로: 생각 주머니(하는 일) · 대화
-  if (P && P.onData) P.onData(() => { if (thinking) return; apply(); if (openSheet === 'talk') drawTalk(); });
+  if (P && P.onData) P.onData(() => { if (thinking) return; if (window.__stFresh) return window.__stFresh(); apply(); if (openSheet === 'talk') drawTalk(); });
   if (P && P.talkTheme) Promise.resolve().then(() => P.talkTheme.load()).then(th => { const nx = th && (th.bubbles || th.font) ? th : null, was = themeKnown; themeKnown = true; if (was && JSON.stringify(nx) === JSON.stringify(talkTheme)) return; if (JSON.stringify(nx) === JSON.stringify(talkTheme) && SHEETS.talk && !SHEETS.talk.__thTok) { SHEETS.talk.classList.remove('th-wait'); return; } talkTheme = nx; talkLook(); }).catch(er => { themeKnown = true; if (SHEETS.talk) SHEETS.talk.classList.remove('th-wait'); console.warn('talk theme', er); }).catch(er => console.warn('talk theme', er));
   // 대화 메뉴 (오른쪽 위 ⋮): AI 설정 · 여러 개 골라서 지우기
   function talkHeadMenu(btn) {
@@ -2214,8 +2217,19 @@
       if (sio.at && sio.at !== before && sio.line) say(names().si, sio.line, SI);
       if (openSheet === 'talk') drawTalk(true);
     };
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
-    setInterval(() => { if (!document.hidden) pull(); }, 60000);
+    // 부모(김민정)가 실시간으로 letters.json 을 새로 받으면 여기도 바로 (다시 받지 않고 받은 걸로)
+    window.__stFresh = () => {
+      const now = sig(); if (now === lastSig) { apply(); if (openSheet === 'talk') drawTalk(); return; }
+      const before = lastSig.split('|')[0]; lastSig = now;
+      const sio = ai().sion || {};
+      apply(); onNewSion();
+      if (sio.at && sio.at !== before && sio.line) say(names().si, sio.line, SI);
+      if (openSheet === 'talk') drawTalk(true);
+    };
+    if (!LIVE) {
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
+      setInterval(() => { if (!document.hidden) pull(); }, 60000);
+    }
     setInterval(() => { const s2 = situation(), sio = ai().sion || {}; if (!document.hidden && s2.inSi && !thinking && !(sio.at && Date.now() - Date.parse(sio.at) < 3600000)) askSion('시온 상태'); }, 10 * 60000);
     setInterval(() => apply(), 60000);
     setInterval(() => loadCal().then(() => apply()), 3 * 60000);

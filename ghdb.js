@@ -150,7 +150,9 @@
         if (sha) body.sha = sha;
         var res = await nfetch(API + path, { method: 'PUT', headers: headers({ 'Content-Type': 'application/json' }), body: JSON.stringify(body) });
         if (!res.ok) throw await apiError(res, path + ' 저장');
-        return (await res.json()).content.sha;
+        var out = await res.json();
+        liveOwn(out.commit, [path]);
+        return out.content.sha;
     }
 
     async function deletePath(path, message) {
@@ -164,6 +166,7 @@
             body: JSON.stringify({ message: safeMsg(message), sha: sha, branch: BRANCH })
         });
         if (!del.ok && del.status !== 404) throw await apiError(del, path + ' 삭제');
+        if (del.ok) { try { liveOwn((await del.json()).commit, [path]); } catch (e) {} }
     }
 
     // 파일을 최신으로 읽고 → mutate(rows) → 저장. 동시에 다른 곳에서 바뀌었으면(409) 다시 시도.
@@ -437,7 +440,19 @@
         }
     };
     // JSON 읽기 (토큰 있으면 API 최신본, 없으면 사이트 배포본)
-    Repo.prototype.readJSON = async function (path, fallback, atRef) {
+    //  같은 파일을 여러 화면 조각이 동시에 읽으면(실시간 알림이 한꺼번에 올 때) 한 번만 받아서 나눠 줌
+    var reading = {};
+    Repo.prototype.readJSON = function (path, fallback, atRef) {
+        var key = this.name + '|' + path + '|' + (atRef || '') + '|' + (getToken() ? 1 : 0);
+        if (!reading[key]) {
+            var self = this, NONE = {};
+            reading[key] = this._readJSON(path, NONE, atRef).finally(function () { delete reading[key]; });
+            reading[key].NONE = NONE;
+        }
+        var p = reading[key], none = p.NONE;
+        return p.then(function (v) { return v === none ? fallback : JSON.parse(JSON.stringify(v)); });
+    };
+    Repo.prototype._readJSON = async function (path, fallback, atRef) {
         if (getToken()) {
             var refQ = '?ref=' + (atRef || BRANCH) + '&t=' + Date.now();
             var meta = await this.api('/contents/' + path + refQ, { allow404: true });
@@ -498,6 +513,7 @@
                 var newTree = await this.api('/git/trees', { method: 'POST', body: { base_tree: baseTree, tree: tree }, onWait: onWait });
                 var newCommit = await this.api('/git/commits', { method: 'POST', body: { message: safeMsg(message), tree: newTree.sha, parents: [head] }, onWait: onWait });
                 await this.api('/git/refs/heads/' + BRANCH, { method: 'PATCH', body: { sha: newCommit.sha, force: false }, onWait: onWait });
+                if (this.name === REPO) liveOwn({ sha: newCommit.sha, parents: [{ sha: head }] }, Object.keys(files).concat(Object.keys(json)));
                 var keep = last ? Object.assign({}, last.json) : {};
                 for (var k in results) keep[k] = results[k];
                 this.last = { head: newCommit.sha, tree: newTree.sha, json: keep };
@@ -529,11 +545,109 @@
     Repo.prototype.url = function (path) { return this.site + path; };
     Repo.prototype.rawUrl = function (path) { return this.raw + path; };
 
+
+    /* ---------------- 실시간 (모든 카테고리가 같이 씀) ----------------
+       저장소 최신 커밋을 몇 초마다 확인 → 바뀌었으면 어떤 파일이 바뀌었는지(compare) 보고 그 파일을 쓰는 화면에만 알림.
+       - 바뀐 게 없으면 GitHub이 304(그대로)로 답함: 사용 한도에 안 셈 → 자주 물어봐도 괜찮음
+       - 화면이 안 보이면 쉼, 다시 보이면 바로 확인
+       - 내가 저장한 커밋은 알림 안 함(화면이 이미 바뀌어 있음). 같은 기기의 다른 탭에는 바로 알려 줌(BroadcastChannel)
+       - 토큰이 없는 기기(방문자): 30초마다 '바뀌었을지도'로 알림 → 화면이 사이트 배포본을 다시 읽음
+       쓰는 법: ghdb.live.on(['minjung/minjung.json', 'diary/'], function (files, from) { ... }, 화면요소)
+                (경로가 / 로 끝나면 그 폴더 전체 · 화면요소가 사라지면 저절로 그만 받음) */
+    var live = (function () {
+        var subs = [], head = null, etag = null, timer = null, busy = false, bc = null, started = false;
+        var FAST = 4000, SLOW = 30000;
+        function match(s, f) { return s.paths.some(function (p) { return p.slice(-1) === '/' ? f.indexOf(p) === 0 : f === p; }); }
+        function emit(files, from) {
+            subs.slice().forEach(function (s) {
+                if (s.el && !s.el.isConnected) return off(s);
+                var hit = files.filter(function (f) { return match(s, f); });
+                if (!hit.length) return;
+                // 같은 화면에 짧은 시간에 여러 번 오면 한 번으로 모아서
+                s.files = (s.files || []).concat(hit.filter(function (f) { return (s.files || []).indexOf(f) < 0; }));
+                clearTimeout(s.t);
+                s.t = setTimeout(function () { var fs = s.files; s.files = []; try { s.fn(fs, from); } catch (e) { console.error('[ghdb.live]', e); } }, 120);
+            });
+        }
+        function off(s) { var i = subs.indexOf(s); if (i > -1) subs.splice(i, 1); clearTimeout(s.t); }
+        async function headSha() {
+            var h = { 'Accept': 'application/vnd.github.sha', 'X-GitHub-Api-Version': '2022-11-28' };
+            var t = getToken(); if (t) h['Authorization'] = 'Bearer ' + t;
+            if (etag) h['If-None-Match'] = etag;
+            var r = await fetch('https://api.github.com/repos/' + OWNER + '/' + REPO + '/commits/' + BRANCH, { headers: h, cache: 'no-store' });
+            if (r.status === 304) return head;
+            if (r.status === 401) { setToken(''); updateKeyIcon(); }
+            if (!r.ok) throw new Error('head ' + r.status);
+            etag = r.headers.get('ETag');
+            return (await r.text()).trim();
+        }
+        async function check() {
+            if (busy || document.hidden || !subs.length) return;
+            busy = true;
+            try {
+                if (!getToken()) { emit(allPaths(), 'poll'); return; }
+                var sha = await headSha();
+                if (!sha || sha === head) return;
+                var old = head; head = sha;
+                if (!old) return;                     // 처음 한 번은 기준만 잡음
+                var files = null;
+                try {
+                    var cmp = await nfetch('https://api.github.com/repos/' + OWNER + '/' + REPO + '/compare/' + old + '...' + sha, { headers: headers() });
+                    if (cmp.ok) { var j = await cmp.json(); if ((j.files || []).length < 300) files = (j.files || []).map(function (f) { return f.filename; }); }
+                } catch (e) {}
+                emit(files || allPaths(), 'remote');
+            } catch (e) { console.warn('[ghdb.live]', e.message || e); }
+            finally { busy = false; }
+        }
+        function allPaths() { var a = []; subs.forEach(function (s) { s.paths.forEach(function (p) { if (a.indexOf(p) < 0) a.push(p); }); }); return a; }
+        function loop() {
+            clearTimeout(timer);
+            if (!subs.length) return;
+            timer = setTimeout(function () { check().then(loop, loop); }, getToken() ? FAST : SLOW);
+        }
+        function start() {
+            if (started) return;
+            started = true;
+            try {
+                bc = new BroadcastChannel('ghdb-live');
+                bc.onmessage = function (e) {
+                    var m = e.data || {};
+                    if (m.parent && head === m.parent) head = m.sha;   // 그 커밋은 다시 알리지 않게
+                    if (m.files && m.files.length) emit(m.files, 'tab');
+                };
+            } catch (e) { bc = null; }
+            var wake = function () { if (!document.hidden) { check(); loop(); } };
+            document.addEventListener('visibilitychange', wake);
+            window.addEventListener('focus', wake);
+            window.addEventListener('online', wake);
+        }
+        return {
+            on: function (paths, fn, el) {
+                start();
+                var s = { paths: [].concat(paths), fn: fn, el: el || null };
+                subs.push(s);
+                if (!timer) { check(); loop(); }
+                return function () { off(s); };
+            },
+            // 내가 만든 커밋: 기준을 옮기고 다른 탭에 알림
+            own: function (commit, files) {
+                if (!commit || !commit.sha) return;
+                var parent = commit.parents && commit.parents[0] && commit.parents[0].sha;
+                if (!head || head === parent) head = commit.sha;
+                if (bc) try { bc.postMessage({ sha: commit.sha, parent: parent, files: files || [] }); } catch (e) {}
+            },
+            check: function () { check(); },
+            head: function () { return head; }
+        };
+    })();
+    function liveOwn(commit, files) { try { live.own(commit, files); } catch (e) {} }
+
     window.ghdb = {
         createClient: function (url) { return new Client(url); },
         repo: function (name) { return new Repo(name || REPO); },
         owner: OWNER, repoName: REPO,
         hasToken: function () { return !!getToken(); },
+        live: live,
         setToken: function (t) { setToken(t); updateKeyIcon(); }
     };
 })();
