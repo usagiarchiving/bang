@@ -10,6 +10,8 @@
 설정은 BANG → Insta: 모델 · 생각 · 키 (ai 카테고리 'insta') · 인스타 말투 (prompt.insta)
   · 장기기억은 기본으로 안 씀 (ai.insta_memory) — 민정의 오늘 일정 · 할 일에 집중
   · 놓친 게시물 챙기기 (ai.insta_auto) · 시온이 먼저 올릴 확률 % (ai.insta_post_chance) · 그중 사진 게시물 % (ai.insta_photo_chance)
+  · 하루 최대 게시물 (ai.insta_daily_max) · 사진 중 셀카 % (ai.insta_selfie_chance)
+  · 셀카: 시온 외형 (prompt.insta_look) · 의상 (prompt.insta_outfit, [상황] 아래 옷 · 비우면 AI 가 어울리는 옷)
   · 시온 사진 게시물: 나노바나나(Gemini 이미지 모델)로 진짜 사진을 만들어 minjung/images/insta/ 에 (잠금) → {'img', 'pic': 무엇을 찍었는지}
     만들지 못하면 {'pic'} 만 (사이트에서 사진 카드로) · BANG → Insta: 사진 만들기 · 사진 모델(models.by_insta_img) · 셀카 때 시온 사진 참고 · 사진 스타일(prompt.insta_photo)
 """
@@ -31,6 +33,10 @@ import vault  # noqa: E402
 STORE = 'minjung/insta.json'
 IMG_DIR = 'minjung/images/insta/'
 IMG_MODELS = ['gemini-2.5-flash-image', 'gemini-3-pro-image-preview']   # 나노바나나 · 나노바나나 프로 (BANG 에서 고른 게 먼저)
+LOOK_DEFAULT = ('handsome mature male, dominant, tall man, fit body, v-taper ,pale skin, calm smile, cool expression, smirk, -1.5::blush::, '
+                '1.5::straight eyebrows, colored eyebrows::, -1::thick eyebrows::, 1.5::sharp gray eyes::, no highlights, 1.7:: half-closed eyes::, '
+                'messy hair, short hair, 1.4:: mint grey hair, grey hair:: ,2:8 ::asymmetrical parted bangs::, pixie cut , natural flow hair, '
+                '0.4::straight hair::, textured hair, -1.0::spiked hair, under cut, wolf cut, wave hair,center part bangs,hair behind ear ::,')
 PHOTO_STYLE = '휴대폰으로 찍은 듯한 자연스러운 실사 사진. 인스타 피드용 세로 4:5. 글자 · 워터마크 · 테두리 · 콜라주 없이 한 장.'
 SION, ME = 'sion', 'minjung'      # category/insta/insta.js 와 같은 계정 키
 # BANG → Insta '인스타 말투 · 규칙' 이 비어 있을 때 (사이트 BANG 에도 같은 기본값이 보임)
@@ -50,6 +56,24 @@ def on(cfg, k, d):
 
 def photo_chance(cfg):
     return max(0.0, min(1.0, L.num(L.AI(cfg, 'insta_photo_chance', 50), 50) / 100))
+
+
+def selfie_chance(cfg):
+    return max(0.0, min(1.0, L.num(L.AI(cfg, 'insta_selfie_chance', 30), 30) / 100))
+
+
+def daily_max(cfg):
+    return max(0, int(L.num(L.AI(cfg, 'insta_daily_max', 2), 2)))
+
+
+def look(cfg):
+    """시온 외형 (BANG → Insta → 시온 외형) · 숫자::태그:: 는 강조 정도 (음수 = 빼기)"""
+    return L.P(cfg, 'insta_look', LOOK_DEFAULT).strip()
+
+
+def outfits(cfg):
+    """[상황] 아래 옷 설명 (BANG → Insta → 의상) · 비우면 그때그때 어울리는 옷"""
+    return L.P(cfg, 'insta_outfit', '').strip()
 
 
 def post_chance(cfg):
@@ -206,7 +230,7 @@ def sion_ref(cfg):
         return None
 
 
-def make_photo(cfg, desc, selfie):
+def make_photo(cfg, desc, selfie, outfit=''):
     """나노바나나로 사진 한 장 → (바이트, mime) 또는 None. 키 순서는 다른 시온 기능과 같음 (Vertex 먼저)"""
     if str(L.AI(cfg, 'insta_img', 'on')) == 'off':
         return None
@@ -216,7 +240,9 @@ def make_photo(cfg, desc, selfie):
     keys = L.api_keys(first, paid)
     style = L.P(cfg, 'insta_photo', PHOTO_STYLE)
     text = (f"인스타 게시물 사진 한 장을 만들어 줘.\n장면: {desc}\n스타일: {style}\n"
-            + ("시온이 나오는 셀카야. 첨부한 사진 속 사람과 같은 얼굴 · 분위기로.\n" + (f"시온 외형 참고: {L.P(cfg, 'profile')[:600]}\n" if L.P(cfg, 'profile') else '')
+            + ("시온이 나오는 셀카야. 첨부한 사진이 있으면 그 사람과 같은 얼굴 · 분위기로.\n"
+               + (f"시온 외형 (꼭 지켜. 태그 앞뒤 숫자::…:: 는 강조 정도, 음수는 그 특징을 빼라는 뜻): {look(cfg)}\n" if look(cfg) else '')
+               + (f"오늘 옷: {outfit}\n" if outfit else "옷: 장면 · 시간 · 날씨에 어울리는 시온다운 옷.\n")
                if selfie else "시온이 직접 찍은 사진이라 시온은 안 나와 (시온이 본 장면).\n"))
     parts = [{'text': text}]
     ref = sion_ref(cfg) if selfie and str(L.AI(cfg, 'insta_photo_ref', 'on')) != 'off' else None
@@ -253,20 +279,25 @@ def make_photo(cfg, desc, selfie):
     return None
 
 
-def new_sion_post(feed, store, cfg):
+def new_sion_post(feed, store, cfg, force_photo=False):
     """시온 게시물: 가끔은 사진 게시물(무엇을 찍었는지 설명 → 사이트에서 사진 카드로 · 메시지의 (사진: …) 과 같은 생각), 아니면 글 게시물(스레드처럼)"""
     t = L.now()
     mine = [p for p in feed['posts'] if p.get('by') == SION][-5:]
-    photo = random.random() < photo_chance(cfg)
-    how = ('- 이번엔 사진 게시물이야. 시온이 직접 찍은 사진 한 장: photo 에 무엇을 찍었는지 장면이 보이게 한 문장 (예: 퇴근길 차 안에서 찍은 노을 진 한강).\n'
-           '- 대부분은 시온이 본 장면. 아주 가끔만 시온이 나오는 셀카 (그때 selfie 를 true).\n'
-           '- text 는 그 사진에 붙이는 짧은 문구 0~2줄 (비워도 돼).'
+    photo = force_photo or random.random() < photo_chance(cfg)
+    selfie = photo and random.random() < selfie_chance(cfg)
+    wear = outfits(cfg)
+    how = (('- 이번엔 시온이 나오는 셀카 게시물이야 (거울 셀카 · 팔 뻗은 셀카 등). photo 에 어디서 뭘 하며 찍었는지 한 문장.\n'
+            + (f'- outfit: 아래 의상 목록에서 지금 상황에 맞는 [칸]의 옷을 골라 그대로 적어. 맞는 칸이 없으면 어울리는 옷을 지어서.\n# 의상 목록\n{wear}\n' if wear
+               else '- outfit: 지금 시간 · 장소 · 날씨에 어울리는 시온다운 옷을 한 문장으로 (예: 검은 터틀넥에 회색 코트).\n')
+            if selfie else
+            '- 이번엔 사진 게시물이야. 시온이 직접 찍은 사진 한 장 (시온은 안 나옴): photo 에 무엇을 찍었는지 장면이 보이게 한 문장 (예: 퇴근길 차 안에서 찍은 노을 진 한강).\n')
+           + '- text 는 그 사진에 붙이는 짧은 문구 0~2줄 (비워도 돼).'
            if photo else '- 이번엔 사진 없는 글 게시물이야 (스레드처럼): text 1~4줄. 시온의 하루 · 지금 하는 일 · 민정 생각 같은 것.')
     prompt = (f"지금은 {L.date_label(t.strftime('%Y-%m-%d'))} {t.strftime('%H:%M')}. 시온이 자기 인스타에 게시물을 하나 올려.\n\n"
               f"{feed_rule(cfg)}\n{how}\n\n"
               f"{context(store, cfg)}"
               f"# 시온이 전에 올린 게시물 (겹치지 않게)\n" + ('\n'.join(describe(p, False) for p in mine) or '(없음)') + '\n\n'
-              '# 답하는 법\nJSON 하나만: ' + ('{"photo": "무엇을 찍은 사진인지 한 문장", "selfie": false, "text": "문구 (없으면 빈 글자)"}' if photo else '{"text": "게시물 문구 (줄바꿈은 \\n)"}'))
+              '# 답하는 법\nJSON 하나만: ' + (('{"photo": "어디서 뭘 하며 찍은 셀카인지 한 문장", "outfit": "입은 옷", "text": "문구 (없으면 빈 글자)"}' if selfie else '{"photo": "무엇을 찍은 사진인지 한 문장", "text": "문구 (없으면 빈 글자)"}') if photo else '{"text": "게시물 문구 (줄바꿈은 \\n)"}'))
     v = ask(cfg, prompt)
     text = L.clean(str(v.get('text') or '')).strip()[:600]
     pic = re.sub(r'^\(?\s*사진\s*[:：]\s*', '', one_line(v.get('photo'), 200)).rstrip(')').strip() if photo else ''
@@ -276,7 +307,7 @@ def new_sion_post(feed, store, cfg):
     op = {'t': 'post', 'p': p}
     if pic:
         p['pic'] = pic
-        got = make_photo(cfg, pic, v.get('selfie') is True)
+        got = make_photo(cfg, pic, selfie, one_line(v.get('outfit'), 300) if selfie else '')
         if got:
             data, mime = got
             path = IMG_DIR + L.now().strftime('%Y%m%d') + '-' + p['id'] + ('.png' if 'png' in mime else '.webp' if 'webp' in mime else '.jpg')
@@ -300,8 +331,8 @@ def make_tick(feed, store, cfg):
             ops += react_to_post(feed, store, cfg, p)
     h = L.now().hour
     today = L.now().strftime('%Y-%m-%d')
-    posted = any(p.get('by') == SION and kst(p.get('at'), '%Y-%m-%d') == today for p in feed['posts'])
-    if not posted and 10 <= h <= 23 and random.random() < post_chance(cfg):
+    posted = sum(1 for p in feed['posts'] if p.get('by') == SION and kst(p.get('at'), '%Y-%m-%d') == today)
+    if posted < daily_max(cfg) and 10 <= h <= 23 and random.random() < post_chance(cfg):
         op = new_sion_post(feed, store, cfg)
         if op:
             ops.append(op)
