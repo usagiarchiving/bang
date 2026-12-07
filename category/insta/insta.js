@@ -169,6 +169,13 @@
         onImgError: onImgError,
         onExit: function () { if (window.goBackCat) window.goBackCat(); },   // 뒤로 = 들어오기 전 화면
         canExit: function () { return !!(window.catCanBack && window.catCanBack()); },
+        onDM: function () { if (window.loadPageByHash) window.loadPageByHash('message'); },   // 아래 종이비행기 = 시온 메시지
+        logoMenu: function () {          // 왼쪽 위 이름 = 토끼굴 메뉴 (위 틀을 없애서 여기로)
+            var cats = typeof CATEGORIES !== 'undefined' ? CATEGORIES : [];
+            return cats.filter(function (c) { return c.active && c.hash !== 'insta'; }).map(function (c) {
+                return [c.hash === 'home' ? '토끼굴' : c.name, function () { window.loadPageByHash(c.hash); }];
+            });
+        },
         onMessage: function (k) { if (k === 'sion' && window.loadPageByHash) window.loadPageByHash('message'); },
         ai: {
             askLabel: '시온에게 게시물 부탁하기',

@@ -31,7 +31,11 @@
         link: '<path d="M10 14a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1 1"/><path d="M14 10a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1-1"/>',
         tag: '<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><circle cx="12" cy="10" r="3"/><path d="M6.8 20.4a5.6 5.6 0 0 1 10.4 0"/>',
         close: '<path d="M6 6l12 12M18 6 6 18"/>',
-        text: '<path d="M5 6.5h14M5 12h14M5 17.5h8.5"/>'
+        text: '<path d="M5 6.5h14M5 12h14M5 17.5h8.5"/>',
+        home: '<path d="M4 10.4 12 4l8 6.4v8.4a1.7 1.7 0 0 1-1.7 1.7H15v-5.2a3 3 0 0 0-6 0v5.2H5.7A1.7 1.7 0 0 1 4 18.8z"/>',
+        reels: '<rect x="3.6" y="3.6" width="16.8" height="16.8" rx="5"/><path d="M10.2 8.9v6.2l5-3.1z"/>',
+        search: '<circle cx="10.8" cy="10.8" r="6.6"/><path d="m15.8 15.8 4.6 4.6"/>',
+        down: '<path d="m7.5 10 4.5 4.5 4.5-4.5"/>'
     };
     function fi(n) { return '<svg viewBox="0 0 24 24" class="ik-i" aria-hidden="true">' + FI[n] + '</svg>'; }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -99,14 +103,16 @@
             src: function (p) { return p; },   // 사진 경로 → 화면에 쓸 주소
             onImgError: null,              // (img, 경로) => {}  사진을 못 불러왔을 때
             onExit: null,                  // () => {}  있으면 첫 화면 왼쪽 위에 뒤로 버튼 (붙인 사이트의 그 전 화면으로)
-            canExit: null                  // () => true/false  뒤로 버튼을 보일지 (없으면 늘)
+            canExit: null,                 // () => true/false  뒤로 버튼을 보일지 (없으면 늘)
+            onDM: null,                    // () => {}  있으면 아래 메뉴에 메시지(종이비행기)
+            logoMenu: null                 // () => [[이름, fn], …]  있으면 왼쪽 위 이름을 누르면 그 메뉴 (붙인 사이트 메뉴 등)
         }, opt || {});
-        var ME = opt.me, data = { posts: [], accounts: {}, actSeen: '' }, page = null, stack = [], more = {}, tap = 0,
+        var ME = opt.me, data = { posts: [], accounts: {}, actSeen: '' }, page = null, stack = [], more = {}, tap = 0, anim = '', tabKey = 'home', q = '',
             busy = 0, busyText = '', cmPid = null, reply = null, draft = '';
 
         root.classList.add('ik');
-        root.innerHTML = '<div class="ik-top"></div><div class="ik-list"></div><div class="ik-layer"></div>';
-        var top = root.querySelector('.ik-top'), list = root.querySelector('.ik-list'), layer = root.querySelector('.ik-layer');
+        root.innerHTML = '<div class="ik-top"></div><div class="ik-list"></div><nav class="ik-nav"></nav><div class="ik-layer"></div>';
+        var top = root.querySelector('.ik-top'), list = root.querySelector('.ik-list'), nav = root.querySelector('.ik-nav'), layer = root.querySelector('.ik-layer');
         root.addEventListener('error', function (e) {   // 사진을 못 불러오면 붙인 쪽에 맡김 (한 번만)
             var im = e.target; if (!opt.onImgError || !im || im.tagName !== 'IMG' || !im.dataset.src || im.dataset.fixed) return;
             im.dataset.fixed = '1'; opt.onImgError(im, im.dataset.src);
@@ -144,7 +150,7 @@
             setTimeout(function () { el.classList.add('out'); setTimeout(function () { el.remove(); }, 300); }, ms || 1800);
         }
         function sheet(title, html, cls) {
-            closeSheet();
+            closeSheet(true);
             var el = document.createElement('div'); el.className = 'ik-sheet ' + (cls || '');
             el.innerHTML = '<div class="ik-sheet-bg"></div><div class="ik-sheet-card"><header>' + esc(title) + '<button type="button" class="ik-x" aria-label="닫기">' + fi('close') + '</button></header><div class="ik-sheet-body">' + html + '</div></div>';
             layer.appendChild(el);
@@ -152,11 +158,16 @@
             requestAnimationFrame(function () { el.classList.add('on'); });
             return el.querySelector('.ik-sheet-body');
         }
-        function closeSheet() { var s = layer.querySelector('.ik-sheet'); if (s) s.remove(); cmPid = null; }
+        function closeSheet(now) {        // 내려가며 닫힘 (now === true: 바로 · 다른 창으로 바꿀 때)
+            var s = layer.querySelector('.ik-sheet:not(.out)'); cmPid = null; if (!s) return;
+            if (now === true) return s.remove();
+            s.classList.remove('on'); s.classList.add('out'); setTimeout(function () { s.remove(); }, 380);
+        }
         function menu(anchor, items) {
             var old = layer.querySelector('.ik-menu'); if (old) old.remove();
             var r = anchor.getBoundingClientRect(), rr = root.getBoundingClientRect();
             var m = document.createElement('div'); m.className = 'ik-menu';
+            m.style.setProperty('--o', (r.left + r.width / 2 - rr.left < rr.width / 2 ? 'left' : 'right') + ' top');
             m.innerHTML = items.map(function (it, i) { return '<button type="button" data-i="' + i + '"' + (it[2] ? ' class="bad"' : '') + '>' + esc(it[0]) + '</button>'; }).join('');
             layer.appendChild(m);
             var x = Math.min(Math.max(8, r.right - rr.left - m.offsetWidth), rr.width - m.offsetWidth - 8), y = r.bottom - rr.top + 4;
@@ -191,17 +202,86 @@
         }
 
         // ---------- 화면
-        function go(p) { stack.push(page); page = p; render(); list.scrollTop = 0; }
-        function back() { page = stack.length ? stack.pop() : null; render(); }
+        function go(p) { stack.push({ page: page, y: list.scrollTop }); page = p; anim = 'fwd'; render(); list.scrollTop = 0; }
+        function back() { var s = stack.pop() || { page: null, y: 0 }; page = s.page; anim = 'back'; render(); list.scrollTop = s.y; }
+        // 아래 메뉴: 같은 칸을 또 누르면 맨 위로
+        function tabTo(key) {
+            var p = key === 'home' ? null : key === 'me' ? { p: 'prof', who: ME } : { p: key };
+            if (tabKey === key && !stack.length) { list.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+            closeSheet(); tabKey = key; stack = []; page = p; anim = 'fade'; render(); list.scrollTop = 0;
+        }
+        var NAV = [['home', '홈'], ['reels', '릴스'], ['dm', '메시지'], ['search', '검색'], ['me', '프로필']];
+        function renderNav() {
+            var items = NAV.filter(function (n) { return n[0] !== 'dm' || opt.onDM; });
+            if (!nav.firstChild) {
+                nav.style.setProperty('--n', items.length);
+                nav.innerHTML = '<i class="ik-nav-ind"></i>' + items.map(function (n) {
+                    return '<button type="button" data-nav="' + n[0] + '" aria-label="' + n[1] + '">' + (n[0] === 'me' ? '' : fi(n[0] === 'dm' ? 'send' : n[0])) + '</button>';
+                }).join('');
+            }
+            var i = items.map(function (n) { return n[0]; }).indexOf(tabKey);
+            nav.style.setProperty('--i', Math.max(0, i));
+            nav.querySelectorAll('[data-nav]').forEach(function (b) { b.classList.toggle('on', b.dataset.nav === tabKey); });
+            var me = nav.querySelector('[data-nav="me"]'), mh = av(ME, 'xs') + (actNew() ? '<i class="ik-dot"></i>' : '');
+            if (me.innerHTML !== mh) me.innerHTML = mh;
+        }
+        nav.addEventListener('click', function (e) {
+            var b = e.target.closest('[data-nav]'); if (!b) return;
+            if (b.dataset.nav === 'dm') return opt.onDM && opt.onDM();
+            tabTo(b.dataset.nav);
+        });
+        function reelsHTML() {
+            var ps = data.posts.filter(function (p) { return p.img; }).reverse();
+            if (!ps.length) return empty('reels', '아직 사진이 없어요', '사진 게시물을 올리면 여기서 한 장씩 넘겨 볼 수 있어요.');
+            return ps.map(function (p) {
+                var lk = likes(p), on = lk.indexOf(ME) >= 0, cm = p.comments || [], u = esc(opt.src(p.img)), d = esc(p.img), id = esc(p.id);
+                return '<section class="ik-reel" data-like="' + id + '"><img class="bg" src="' + u + '" data-src="' + d + '" alt="" loading="lazy"><img class="fg" src="' + u + '" data-src="' + d + '" alt="" loading="lazy">' +
+                    '<div class="ik-reel-side"><button type="button" class="ik-heart' + (on ? ' on' : '') + '" data-heart="' + id + '" aria-label="좋아요">' + fi('heart') + '<span>' + (lk.length || '') + '</span></button>' +
+                    '<button type="button" data-cm="' + id + '" aria-label="댓글">' + fi('comment') + '<span>' + (cm.length || '') + '</span></button>' +
+                    '<button type="button" data-sendp="' + id + '" aria-label="공유">' + fi('send') + '</button>' +
+                    '<button type="button" class="ik-save' + ((p.saved || []).indexOf(ME) >= 0 ? ' on' : '') + '" data-save="' + id + '" aria-label="저장">' + fi('save') + '</button>' +
+                    '<button type="button" data-more="' + id + '" aria-label="더 보기">' + fi('more') + '</button></div>' +
+                    '<div class="ik-reel-cap"><p class="ik-reel-who">' + ring(p.by, 'sm', true) + '<b data-prof="' + esc(p.by) + '">' + esc(handle(p.by)) + '</b><time>' + short(p.at) + '</time></p>' +
+                    (p.text ? '<p class="ik-reel-tx">' + esc(p.text) + '</p>' : '') + '</div></section>';
+            }).join('');
+        }
+        function searchHTML() {
+            var w = q.trim().toLowerCase();
+            if (!w) { var all = data.posts.slice().reverse(); return all.length ? '<div class="ik-grid">' + all.map(tile).join('') + '</div>' : empty('search', '둘러볼 게시물이 없어요', ''); }
+            var has = function (t) { return String(t || '').toLowerCase().indexOf(w) >= 0; };
+            var acc = keys().filter(function (k) { return has(name(k)) || has(handle(k)); });
+            var ps = data.posts.filter(function (p) { return has(p.text) || (p.comments || []).some(function (c) { return has(c.text); }); }).reverse();
+            if (!acc.length && !ps.length) return empty('search', '결과 없음', '‘' + q.trim() + '’에 맞는 게 없어요');
+            return (acc.length ? '<div class="ik-accs">' + acc.map(function (k) { return '<button type="button" class="ik-accrow" data-prof="' + esc(k) + '">' + av(k) + '<span><b>' + esc(handle(k)) + '</b><small>' + esc(name(k)) + '</small></span></button>'; }).join('') + '</div>' : '') +
+                (ps.length ? '<h3 class="ik-sh">게시물</h3><div class="ik-grid">' + ps.map(tile).join('') + '</div>' : '');
+        }
+        top.addEventListener('input', function (e) {
+            if (!e.target.closest('.ik-search')) return;
+            q = e.target.value; list.innerHTML = searchHTML();
+        });
         function busyLine() { return busy ? '<div class="ik-busy"><span class="ik-dots"><i></i><i></i><i></i></span>' + esc(busyText || '보는 중…') + '</div>' : ''; }
         function render() {
-            if (page && page.p === 'post' && !post(page.id)) { page = null; stack = []; }
+            if (page && page.p === 'post' && !post(page.id)) { page = null; stack = []; tabKey = 'home'; }
+            var y = list.scrollTop, a = anim, sf = document.activeElement && document.activeElement.closest && document.activeElement.closest('.ik-search');
+            anim = '';
+            draw();
+            if (!a) list.scrollTop = y;   // 좋아요 · 실시간으로 다시 그릴 때는 보던 자리 그대로
+            else {
+                list.classList.remove('in-fwd', 'in-back', 'in-fade'); void list.offsetWidth; list.classList.add('in-' + a);
+                top.classList.remove('in-fade'); void top.offsetWidth; top.classList.add('in-fade');
+            }
+            if (sf) { var si = top.querySelector('.ik-search input'); if (si) { si.focus(); si.setSelectionRange(si.value.length, si.value.length); } }
+            renderNav();
+        }
+        function draw() {
+            var dark = !!(page && page.p === 'reels');
+            root.classList.toggle('ik-dark', dark); list.classList.toggle('ik-reels-on', dark);
             var hb = function (id, ic, lb, dot) { return '<button type="button" class="ik-hb" data-top="' + id + '" aria-label="' + lb + '">' + fi(ic) + (dot ? '<i class="ik-dot"></i>' : '') + '</button>'; };
-            var bk = '<button type="button" class="ik-hb" data-top="back" aria-label="뒤로">' + fi('back') + '</button>';
+            var exit = opt.onExit && (!opt.canExit || opt.canExit()) ? hb('exit', 'back', '뒤로') : '';
+            var bk = stack.length ? '<button type="button" class="ik-hb" data-top="back" aria-label="뒤로">' + fi('back') + '</button>' : (tabKey === 'home' && exit) || '<span class="ik-hb"></span>';
             if (!page) {
-                top.innerHTML = (opt.onExit && (!opt.canExit || opt.canExit()) ? hb('exit', 'back', '뒤로') : '') + '<b class="ik-logo">' + esc(opt.title) + '</b>' + hb('act', 'heart', '알림', actNew()) +
-                    (opt.ai.onAskPost ? hb('ask', 'spark', opt.ai.askLabel || '게시물 올려 달라고 하기') : '') + hb('new', 'plus', '새 게시물') +
-                    '<button type="button" class="ik-hb ik-me" data-top="me" aria-label="내 프로필 · 프로필 편집">' + av(ME, 'xs') + '</button>';
+                top.innerHTML = exit + (opt.logoMenu ? '<button type="button" class="ik-logo" data-top="logo">' + esc(opt.title) + fi('down') + '</button>' : '<b class="ik-logo">' + esc(opt.title) + '</b>') +
+                    hb('new', 'plus', '새 게시물') + (opt.ai.onAskPost ? hb('ask', 'spark', opt.ai.askLabel || '게시물 올려 달라고 하기') : '') + hb('act', 'heart', '알림', actNew());
                 var ps = data.posts.slice().reverse();
                 list.innerHTML = '<div class="ik-stories">' + [ME].concat(keys().filter(function (k) { return k !== ME; })).map(function (k) {
                     return '<button type="button" class="ik-story" data-prof="' + esc(k) + '">' + ring(k, 'big', !recent(k)) + (k === ME ? '<i class="ik-add" data-new="1">+</i><span>내 프로필</span>' : '<span>' + esc(handle(k)) + '</span>') + '</button>';
@@ -225,6 +305,12 @@
                     '<button type="button" data-ptab="th" class="' + (tab === 'th' ? 'on' : '') + '" aria-label="글">' + fi('text') + '</button><button type="button" data-ptab="tag" class="' + (tab === 'tag' ? 'on' : '') + '" aria-label="댓글 단 게시물">' + fi('tag') + '</button></div>' +
                     (!show.length ? empty(tab === 'tag' ? 'tag' : tab === 'th' ? 'text' : 'cam', tab === 'tag' ? '댓글 단 게시물 없음' : tab === 'th' ? '글 없음' : '사진 없음', '')
                         : tab === 'th' ? show.map(postHTML).join('') : '<div class="ik-grid">' + show.map(tile).join('') + '</div>');
+            } else if (page.p === 'reels') {
+                top.innerHTML = (stack.length ? bk : '') + '<b class="ik-logo">릴스</b>' + hb('new', 'plus', '새 게시물');
+                list.innerHTML = reelsHTML();
+            } else if (page.p === 'search') {
+                top.innerHTML = (stack.length ? bk : '') + '<label class="ik-search">' + fi('search') + '<input type="search" placeholder="검색" enterkeyhint="search" value="' + esc(q) + '"></label>';
+                list.innerHTML = searchHTML();
             } else if (page.p === 'act') {
                 top.innerHTML = bk + '<b class="ik-title">알림</b><span class="ik-hb"></span>';
                 list.innerHTML = actHTML();
@@ -279,7 +365,7 @@
         }
 
         // ---------- 댓글 창
-        function refreshComments() { if (cmPid && layer.querySelector('.ik-sheet')) comments(cmPid, true); }
+        function refreshComments() { if (cmPid && layer.querySelector('.ik-sheet:not(.out)')) comments(cmPid, true); }
         function comments(pid, keep) {
             var p = post(pid); if (!p) return;
             var ta0 = layer.querySelector('#ikCmIn'); if (keep && ta0) draft = ta0.value;
@@ -301,7 +387,7 @@
                 (busy ? '<div class="ik-c typing"><span class="ik-dots"><i></i><i></i><i></i></span></div>' : '') + '</div>' +
                 (rep ? '<div class="ik-to">' + esc(handle(rep.by)) + '님에게 남기는 답글<button type="button" data-unrep="1" aria-label="취소">✕</button></div>' : '') +
                 '<div class="ik-cin">' + av(ME, 'sm') + '<textarea id="ikCmIn" rows="1" placeholder="' + esc(rep ? handle(rep.by) + '님에게 답글 남기기…' : handle(p.by) + '님에게 댓글 추가…') + '">' + esc(draft) + '</textarea><button type="button" data-cgo="1">게시</button></div>';
-            var body = keep && layer.querySelector('.ik-sheet .ik-sheet-body');
+            var body = keep && layer.querySelector('.ik-sheet:not(.out) .ik-sheet-body');
             if (body) body.innerHTML = html; else body = sheet('댓글', html, 'tall');
             cmPid = pid;
             var l = body.querySelector('.ik-cl'); l.scrollTop = l.scrollHeight;
@@ -340,7 +426,7 @@
                 go1.disabled = true; go1.textContent = file ? '사진 올리는 중…' : '올리는 중…';
                 var p = { id: uid('p'), by: ME, at: stamp(), text: cap.slice(0, 2200), likes: [], comments: [] };
                 if (file) { try { p.img = await opt.uploadImage(file); } catch (e) { go1.disabled = false; go1.textContent = '공유'; return toast('사진을 올리지 못했어요'); } }
-                closeSheet(); page = null; stack = [];
+                closeSheet(); page = null; stack = []; tabKey = 'home';
                 await save(function (d) { d.posts.push(p); });
                 list.scrollTop = 0;
                 hook(opt.ai.onPost, '보는 중…', [clone(p)]);
@@ -411,7 +497,7 @@
             if (t === 'back') return back();
             if (t === 'exit') return opt.onExit && opt.onExit();
             if (t === 'act') return go({ p: 'act' });
-            if (t === 'me') return go({ p: 'prof', who: ME });
+            if (t === 'logo') return opt.logoMenu && menu(b, opt.logoMenu());
             if (t === 'new') return newPost();
             if (t === 'ask') return hook(opt.ai.onAskPost, '게시물 올리는 중…', []);
             if (t === 'pmenu') {
@@ -426,7 +512,7 @@
             if ((x = t.closest('[data-like]'))) {               // 사진 두 번 누르면 좋아요
                 if (Date.now() - tap < 350) {
                     tap = 0; var q = post(x.dataset.like); if (q && likes(q).indexOf(ME) < 0) api.like(q.id, ME, true);
-                    var pic = list.querySelector('.ik-pic[data-like="' + x.dataset.like + '"]'); if (pic) pic.insertAdjacentHTML('beforeend', '<i class="ik-pop">' + fi('heart') + '</i>');
+                    var pic = /ik-(pic|reel)\b/.test(x.className) ? x : null; if (pic) pic.insertAdjacentHTML('beforeend', '<i class="ik-pop">' + fi('heart') + '</i>');
                     return;
                 }
                 tap = Date.now(); return;
@@ -491,7 +577,7 @@
             },
             removePost: function (pid) { return save(function (d) { d.posts = d.posts.filter(function (y) { return y.id !== pid; }); }); },
             setBusy: function (on, text) { busy = on ? 1 : 0; busyText = text || ''; render(); refreshComments(); },
-            open: function (p) { page = null; stack = []; if (p) go(p); else render(); },   // open({p:'prof', who:'me'}) · open({p:'post', id}) · open({p:'act'})
+            open: function (p) { page = null; stack = []; tabKey = 'home'; if (p) go(p); else render(); },   // open({p:'prof', who:'me'}) · open({p:'post', id}) · open({p:'act'})
             reload: function () { return opt.storage.load().then(function (d) { setData(d); render(); refreshComments(); }); },
             setData: function (d) { setData(clone(d)); render(); refreshComments(); }
         };
