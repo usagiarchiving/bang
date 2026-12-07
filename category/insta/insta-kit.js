@@ -534,17 +534,16 @@
             var ta0 = layer.querySelector('#ikCmIn'); if (keep && ta0) draft = ta0.value;
             var cm = p.comments || [], byId = {};
             cm.forEach(function (c) { byId[c.id] = c; });
-            var rootOf = function (c) { var n = 0; while (c.to && byId[c.to] && n++ < 50) c = byId[c.to]; return c; };     // 답글의 답글도 맨 위 댓글 밑에
-            var one = function (c, sub) {
-                return '<div class="ik-c' + (sub ? ' sub' : '') + '" data-cid="' + esc(c.id) + '">' + av(c.by, 'sm') + '<div class="ik-c-b"><p class="ik-c-h"><b data-prof="' + esc(c.by) + '">' + esc(handle(c.by)) + '</b><span>' + when(c.at) + '</span></p>' +
+            var one = function (c) {      // 시간 순서 그대로 · 답글은 누구에게 단 건지 @로만 표시
+                var sub = !!(c.to && byId[c.to]);
+                return '<div class="ik-c" data-cid="' + esc(c.id) + '">' + av(c.by, 'sm') + '<div class="ik-c-b"><p class="ik-c-h"><b data-prof="' + esc(c.by) + '">' + esc(handle(c.by)) + '</b><span>' + when(c.at) + '</span></p>' +
                     '<p class="ik-c-t">' + (sub && c.to && byId[c.to] && byId[c.to].by !== c.by ? '<em>@' + esc(handle(byId[c.to].by)) + '</em> ' : '') + esc(c.text) + '</p>' +
                     '<button type="button" data-rep="' + esc(c.id) + '">답글 달기</button>' + (c.by === ME || (!p.fr && p.by === ME && own(c.by)) ? '<button type="button" data-cdel="' + esc(c.id) + '">삭제</button>' : '') + '</div></div>';
             };
             var rows = [];
             if (p.text && (p.img || p.fimg)) rows.push('<div class="ik-c cap">' + av(p.by, 'sm') + '<div class="ik-c-b"><p class="ik-c-h"><b>' + esc(handle(p.by)) + '</b><span>' + when(p.at) + '</span></p><p class="ik-c-t">' + linkify(p.text) + '</p></div></div>');
-            cm.filter(function (c) { return rootOf(c) === c; }).forEach(function (c) {
-                rows.push(one(c)); cm.forEach(function (k) { if (k !== c && rootOf(k) === c) rows.push(one(k, true)); });
-            });
+            cm.map(function (c, i) { return [c, i]; }).sort(function (a, b) { return a[0].at < b[0].at ? -1 : a[0].at > b[0].at ? 1 : a[1] - b[1]; })
+                .forEach(function (x) { rows.push(one(x[0])); });
             var rep = reply && byId[reply];
             var html = '<div class="ik-cl">' + (rows.length ? rows.join('') : '<p class="ik-none"><b>아직 댓글이 없습니다</b>대화를 시작하세요.</p>') +
                 (busy ? '<div class="ik-c typing"><span class="ik-dots"><i></i><i></i><i></i></span></div>' : '') + '</div>' +
