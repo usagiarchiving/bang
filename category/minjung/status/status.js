@@ -66,12 +66,12 @@
   let talkFull = false;   // 대화 전체화면 (위에서 쓰는 곳이 있어 맨 위에)
   try { talkFull = localStorage.getItem('st-talk-full') === '1'; } catch (e) {}   // 놀이 → 상호작용: 저장 전 초안 (시작할 때 놀이 창이 먼저 쓰므로 맨 위에)
   const BG = [
-    ['living', '거실'], ['bedroom', '침실'], ['kitchen', '부엌'], ['study', '서재'], ['street', '동네 길'], ['town', '외출 거리'], ['desk', '공부 자리'], ['cookroom', '요리'],
+    ['living', '거실'], ['bedroom', '침실'], ['kitchen', '부엌'], ['study', '서재'], ['street', '동네 길'], ['town', '외출 거리'], ['desk', '공부 자리'], ['cookroom', '요리'], ['office', '회사'],
     ['berry', '분홍 방'], ['cozy', '벽난로 거실'], ['room', '밤 거실'],
     ['grass', '숲 잔디밭'], ['meadow', '초원'], ['night', '밤 캠핑'],
     ['snowday', '맑은 눈밭'], ['snow', '눈 오는 숲'], ['xmas', '크리스마스 마을'], ['pond', '얼음 호수'], ['cabin', '모닥불 오두막']
   ];
-  const OUR_ROOMS = new Set(['living', 'bedroom', 'kitchen', 'study', 'room', 'street', 'town', 'desk', 'cookroom']);
+  const OUR_ROOMS = new Set(['living', 'bedroom', 'kitchen', 'study', 'room', 'street', 'town', 'desk', 'cookroom', 'office']);
   const frameRoom = () => H.GS.bg === 'room' ? 'living' : H.GS.bg;   // 밤 거실 액자 = 거실 액자
   const SITS = [
     ['home_day', '집 · 낮'], ['home_eve', '집 · 저녁'], ['home_night', '집 · 밤'], ['sleep', '잠'],
@@ -262,7 +262,7 @@
   let dressing = false, lastKey = '', lastPh = '';
   function situation() {
     const ms = meState(), my = myNow();
-    const me = ms.st, si = cfg.si === 'out' ? 'out' : 'home', ph = phase();
+    const me = ms.st, si = cfg.si === 'out' || cfg.si === 'work' ? cfg.si : 'home', ph = phase();   // 시온: 집 · 외출 · 출근
     let mode = cfg.mode === 'together' || cfg.mode === 'sleep' ? cfg.mode : 'home';
     if (mode === 'home' && me === 'home' && my.acts.includes('숙면')) mode = 'sleep';     // 숙면이면 잠
     const key = mode === 'together' ? 'out_' + phKey(ph) : mode === 'sleep' ? 'sleep' : 'home_' + phKey(ph);
@@ -278,7 +278,7 @@
     const apart = mode === 'home' && !(inSi && inMj);   // 시온이랑 떨어져 있음
     if (apart) {
       const v = view || (inMj ? 'mj' : 'si');
-      const bgMj = shop || (inMj ? (room || map['home_' + phKey(ph)]) : 'town'), bgSi = inSi ? map['home_' + phKey(ph)] : 'town';
+      const bgMj = shop || (inMj ? (room || map['home_' + phKey(ph)]) : ms.place === '일' ? 'office' : 'town'), bgSi = inSi ? map['home_' + phKey(ph)] : si === 'work' ? 'office' : 'town';   // 출근(일) → 회사
       const b = v === 'mj' ? bgMj : bgSi;
       return { me, si, ph, mode, key, inSi, inMj, apart, view: v, showSi: v === 'si', showMj: v === 'mj', bg: now || b, auto: b, my, ms };
     }
@@ -335,8 +335,8 @@
     if (s.mode === 'together') return '같이 ' + (s.ms.place === '외출' ? '외출' : s.ms.place);
     if (s.mode === 'sleep') return '자는 중';
     if (s.inSi && s.inMj) return '둘 다 집';
-    if (!s.inSi && !s.inMj) return '둘 다 외출';
-    return s.inMj ? short(n.si) + ' 외출 중' : short(n.mj) + ' ' + s.ms.place;
+    if (!s.inSi && !s.inMj) return s.si === 'work' && s.ms.place === '일' ? '둘 다 출근' : '둘 다 외출';
+    return s.inMj ? short(n.si) + (s.si === 'work' ? ' 출근 중' : ' 외출 중') : short(n.mj) + ' ' + s.ms.place;
   }
   function drawTop(s) {
     s = s || situation();
@@ -348,7 +348,7 @@
     const mjAct = myActs;
     const m = mood(), room = OUR_ROOMS.has(s.bg) ? ' · ' + (BG.find(b => b[0] === s.bg) || [0, ''])[1] : '';
     // 왼쪽 위: 카오모지 + 시온 상태만 (카드 없이)
-    $('#stStatus').innerHTML = !s.inSi && s.si === 'out' ? `<button class="pp-ret" type="button" data-sireturn>${esc(short(n.si))} 외출 중 · 돌아오기</button>` : '';
+    $('#stStatus').innerHTML = !s.inSi && (s.si === 'out' || s.si === 'work') ? `<button class="pp-ret" type="button" data-sireturn>${esc(short(n.si))} ${s.si === 'work' ? '출근 중 · 퇴근하기' : '외출 중 · 돌아오기'}</button>` : '';
     const zzz = window.HOME_SLEEP && window.HOME_SLEEP.on && !thinking;   // 쿨쿨 자는 중엔 생각 주머니에 Zzz
     setThink(SI, s.inSi ? (thinking ? '<span class="st-dots"><i></i><i></i><i></i></span>' : zzz ? 'Zzz…' : esc(siAct)) : '');   // 기분(삐짐 등)은 꾹 눌러 카드에서
     setThink(MJ, !s.inMj ? '' : zzz ? 'Zzz…' : s.my.memo ? esc(s.my.memo) : mjAct ? esc(doingTxt(s.my.acts, s.my.etc)) : '');   // 메모가 있으면 메모 그대로
@@ -396,7 +396,7 @@
     });
   })();
   $('#stStatus').addEventListener('click', e => {
-    if (e.target.closest('[data-sireturn]')) { setCfg({ si: undefined }, 'Status: 시온 돌아옴'); apply(); setTimeout(() => react(SI, '안녕!'), 600); return; }
+    if (e.target.closest('[data-sireturn]')) { setCfg({ si: undefined }, cfg.si === 'work' ? 'Status: 시온 퇴근' : 'Status: 시온 돌아옴'); apply(); setTimeout(() => react(SI, '안녕!'), 600); return; }
     const r = e.target.closest('[data-card]'); if (r) openCard(+r.dataset.card);
   });
 
@@ -425,7 +425,9 @@
     if (s.mode === 'sleep' && s.inSi && s.inMj) return [n.si, '잘 자요. 내일 봐요.', SI];
     if (s.inSi && s.inMj) return [n.si, pick(LINES[phKey(s.ph)]), SI];
     if (s.inSi) return [n.si, '보고 싶은데. 언제 와요?', SI];
-    if (s.inMj) return [n.mj, short(n.si) + '이 아직 밖이야… 조금만 기다리자.', MJ];
+    if (s.inMj) return [n.mj, short(n.si) + (s.si === 'work' ? '이 아직 회사야… 퇴근하면 오겠지.' : '이 아직 밖이야… 조금만 기다리자.'), MJ];
+    if (s.si === 'work' && s.view === 'si') return ['', short(n.si) + '은 회사에서 일하는 중이에요.', -1];
+    if (s.ms.place === '일' && s.view === 'mj') return ['', short(n.mj) + '은 일하는 중이에요.', -1];
     return ['', '지금은 둘 다 밖이에요. 불 꺼진 빈 집.', -1];
   }
   let typer = 0, sayWho = -1, sayLine = null;
@@ -885,7 +887,7 @@
     thinking = true; drawTop(s); if (!quiet) say(n.si, '…', SI);
     try {
       const wp = P.ai.write('Status: ' + (why || '시온 상태'), st => {
-        st.ctx = { gapH: Math.round(gapH), mode: s.mode, me: s.inMj ? 'home' : 'out', place: s.ms.place, si: s.inSi ? 'home' : 'out', ph: s.ph, bg: (BG.find(b => b[0] === s.bg) || [0, ''])[1], weather: wx ? `${wx.d} ${wx.t}°` : '', at: new Date().toISOString() };
+        st.ctx = { gapH: Math.round(gapH), mode: s.mode, me: s.inMj ? 'home' : 'out', place: s.ms.place, si: s.inSi ? 'home' : s.si === 'work' ? 'work' : 'out', ph: s.ph, bg: (BG.find(b => b[0] === s.bg) || [0, ''])[1], weather: wx ? `${wx.d} ${wx.t}°` : '', at: new Date().toISOString() };
         if (s.my.auto) st.me = { acts: s.my.acts, etc: '', at: new Date().toISOString(), auto: true };   // 캘린더에서 자동으로 고른 것도 시온이 알게
         if (pre) pre(st);
       });
@@ -1146,7 +1148,7 @@
     } else {
       const sio = st.sion || {}, m = mood();
       el.innerHTML = head(short(n.si), sio.at ? hm(sio.at) + ' 기준' : 'AI가 정해요') + `
-        <div class="st-f"><span>어디</span>${seg('si', [['home', '집'], ['out', '외출']], s.si)}</div>
+        <div class="st-f"><span>어디</span>${seg('si', [['home', '집'], ['out', '외출'], ['work', '출근']], s.si)}</div>
         <div class="st-now">${thinking ? '<p class="st-wait">시온이 생각 중이에요…</p>' : sio.act ? `<p class="st-act-now">${esc(sio.act)} <i class="st-mood m-${m}">${MOODS[m].ko}</i></p>${sio.line ? `<p class="st-line">“${esc(sio.line)}”</p>` : ''}` : '<p class="st-wait">아직 정해진 게 없어요. 아래 버튼으로 물어보세요.</p>'}</div>
         <label class="st-f col"><span>지시사항 (시온이 참고해요 · 비우면 알아서)</span><textarea class="st-in" id="stNote" rows="3" maxlength="300" placeholder="예: 오늘은 같이 요리하자고 해 줘 / 피곤해서 조용히 옆에 있고 싶어 해">${esc(card.note)}</textarea></label>
         <div class="st-btns"><button class="st-btn main" type="button" data-ask${thinking ? ' disabled' : ''}>${sio.act ? '다시 정하기' : '시온한테 물어보기'}</button></div>`;
@@ -1154,7 +1156,7 @@
   }
   locBtn.addEventListener('click', () => openExtra('loc'));
   // 시온이랑 함께: 집이면 시온이 집에 있는지(보통 켜짐), 밖이면 같이 외출(cfg.mode 'together')
-  const withOn = () => { const pl = placeOf(cfg.me || '집'); return pl === '집' ? cfg.si !== 'out' && cfg.mode !== 'sleep' : cfg.mode === 'together'; };
+  const withOn = () => { const pl = placeOf(cfg.me || '집'); return pl === '집' ? !cfg.si && cfg.mode !== 'sleep' : cfg.mode === 'together'; };
   function toggleWith() {
     const pl = placeOf(cfg.me || '집'), on = withOn();
     if (pl === '집') setCfg(on ? { si: 'out', mode: undefined } : { si: undefined, mode: undefined }, on ? 'Status: 시온 외출' : 'Status: 시온이랑 함께');
@@ -1381,7 +1383,7 @@
     if (sb) {
       const k = sb.closest('[data-k]').dataset.k, v = sb.dataset.v;
       if (k === 'me') setCfg(v === 'auto' ? { me: undefined, meAt: undefined } : { me: v, meAt: new Date().toISOString() }, 'Status: 민정 ' + sb.textContent);
-      if (k === 'si') setCfg({ si: v === 'out' ? 'out' : undefined }, 'Status: 시온 ' + sb.textContent);
+      if (k === 'si') setCfg({ si: v === 'out' || v === 'work' ? v : undefined }, 'Status: 시온 ' + sb.textContent);
       if (k === 'face') setCfg(v === 'auto' ? { mjFace: undefined, mjFaceAt: undefined } : { mjFace: v, mjFaceAt: new Date().toISOString() }, 'Status: 민정 표정 ' + sb.textContent);
       apply(); drawCard();
       return;
@@ -2096,7 +2098,7 @@
     const tail = s.ms.last ? ` (마지막: ${esc(s.ms.last.t)})` : '';
     const box = SHEETS.sit;
     box.innerHTML = `
-      <div class="hm-row si"><span class="who si">${esc(short(n.si))}</span><div>${chips('si', [['home', '집'], ['out', '외출']], s.si)}
+      <div class="hm-row si"><span class="who si">${esc(short(n.si))}</span><div>${chips('si', [['home', '집'], ['out', '외출'], ['work', '출근']], s.si)}
         <p class="hm-why">출근 판단은 아직 없어서 직접 바꿔요. 기분: ${MOODS[mood()].ko}</p></div></div>
       <div class="hm-row"><span class="who mj">${esc(short(n.mj))}</span><div>${chips('me', [['auto', '자동']].concat(places().map(p => [p, p])), meCur)}
         <p class="hm-why">지금 ${esc(s.ms.place)} · 위치 목록은 왼쪽 아래 위치를 눌러 고쳐요. 숙면(캘린더·ATracker Sleep)이면 잠.</p></div></div>
@@ -2137,7 +2139,7 @@
     const b = e.target.closest('.hm-chips button'); if (!b) return;
     const k = b.closest('[data-k]').dataset.k, v = b.dataset.v;
     if (k === 'me') setCfg(v === 'auto' ? { me: undefined, meAt: undefined } : { me: v, meAt: new Date().toISOString() }, 'Status: 민정 ' + b.textContent);
-    else if (k === 'si') setCfg({ si: v === 'out' ? 'out' : undefined }, 'Status: 시온 ' + b.textContent);
+    else if (k === 'si') setCfg({ si: v === 'out' || v === 'work' ? v : undefined }, 'Status: 시온 ' + b.textContent);
     else if (k === 'autoReact') setCfg({ autoReact: v === 'off' ? false : undefined }, 'Status: 자동 리액션 ' + b.textContent);
     else if (k === 'byAct') setCfg({ byAct: v === 'off' ? false : undefined }, 'Status: 방 ' + b.textContent);
     else setCfg({ mode: v === 'auto' ? undefined : v }, 'Status: 지금 ' + b.textContent);

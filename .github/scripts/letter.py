@@ -963,7 +963,7 @@ def together():
     if st.get('mode') == 'together':
         return 'out'
     place = {'home': '집', 'out': '외출'}.get(st.get('me'), st.get('me')) or '집'
-    return 'home' if place == '집' and st.get('si') != 'out' else ''
+    return 'home' if place == '집' and st.get('si') not in ('out', 'work') else ''   # 시온 외출·출근이면 떨어져 있음
 
 
 def last_contact(store, channel=None):
@@ -1516,7 +1516,8 @@ def make_status(store, cfg):
     ctx, me = st.get('ctx') or {}, st.get('me') or {}
     t = now()
     day = t.strftime('%Y-%m-%d')
-    where = lambda v: '집' if v == 'home' else '밖(외출 중)'
+    where = lambda v: '집' if v == 'home' else '회사(출근해서 일하는 중)' if v == 'work' else '밖(외출 중)'
+    apart = together() == ''   # 떨어져 있으면 (외출·출근) 옆에서 하는 말이 아니라 메시지로 연락
     acts = [a for a in me.get('acts') or [] if a != 'etc.']
     fresh_me = bool(me.get('at')) and me['at'] >= (t - timedelta(hours=6)).isoformat()
     doing = (', '.join(acts) or '(고른 것 없음)') if fresh_me else '(최근에 고른 것 없음)'
@@ -1543,8 +1544,11 @@ def make_status(store, cfg):
         if not said['text'] and said.get('kind') is None:
             said = None   # 대화창에서 민정이 방금 한 말 (아직 대답 안 함)
     can_react = bool(said and said.get('id') and said.get('kind') in (None, 'line') and not said.get('src')) and react_ok(talk)   # 민정이 대화창에서 한 말·한 줄에만 공감
-    prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. 시온과 민정은 부부로 같이 살고 있어. 지금은 둘의 평범한 생활 속 한 장면이고, 시온이 할 말은 옆에서 실제로 하는 말이야 (문자가 아님).\n\n"
-              f"# 지금 상황\n- 장소: {STATUS_PLACE.get(ctx.get('mode'), '집')} · 방: {ctx.get('bg') or '-'} · 시간대: {({'dawn': '해 뜰 무렵(새벽)', 'day': '낮', 'eve': '저녁', 'dusk': '해 질 무렵(저녁)', 'night': '밤'}).get(ctx.get('ph'), '-')} · 날씨: {ctx.get('weather') or '-'}\n"
+    typed = bool(said and said.get('kind') is None and not said.get('src'))   # 민정이 대화창에 직접 말 걸었으면 그 자리에서 대답
+    by_msg = apart and not typed   # 떨어져 있을 때 (기록·상태 바뀜 등) 시온이 먼저 하는 말은 메시지로
+    prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. 시온과 민정은 부부로 같이 살고 있어. "
+              + ("지금은 둘이 떨어져 있어. 시온이 할 말은 민정에게 보내는 문자(메시지)야.\n\n" if by_msg else "지금은 둘의 평범한 생활 속 한 장면이고, 시온이 할 말은 옆에서 실제로 하는 말이야 (문자가 아님).\n\n")
+              + f"# 지금 상황\n- 장소: {STATUS_PLACE.get(ctx.get('mode'), '집')} · 방: {ctx.get('bg') or '-'} · 시간대: {({'dawn': '해 뜰 무렵(새벽)', 'day': '낮', 'eve': '저녁', 'dusk': '해 질 무렵(저녁)', 'night': '밤'}).get(ctx.get('ph'), '-')} · 날씨: {ctx.get('weather') or '-'}\n"
               f"- 시온: {where(ctx.get('si', 'home'))}\n- 민정: {where(ctx.get('me', 'home'))}{(' (' + ctx['place'] + ')') if ctx.get('place') and ctx.get('place') not in ('집', '외출') else ''} · 지금 하는 일: {doing}\n"
               f"{('- 민정이 직접 쓴 말(읽고 알아서 판단): ' + etc + chr(10)) if etc else ''}{('- 민정 메모(하는 일에 붙인 것, 참고): ' + memo + chr(10)) if memo else ''}\n"
               f"{('- 둘이 ' + str(ctx.get('gapH')) + '시간 동안 말을 거의 못 나눴어 (서운했으면 한숨 쉬거나 삐져도 돼 → sulky)' + chr(10)) if (ctx.get('gapH') or 0) >= 18 else ''}\n"
@@ -1597,10 +1601,16 @@ def make_status(store, cfg):
     if parts and not said and mins_since(store, 'chat') < 20:   # 방금 메시지로 얘기 중이면, 대화창엔 말 안 보냄 (메시지랑 대화로 동시에 2번 오지 않게)
         print('방금 메시지로 얘기 중이라 대화창 말은 생략')
         parts = []
-    if parts:   # 시온이 한 말은 늘 대화 기록에, 말풍선마다 한 줄 (알림도 하나씩 · 대화창에서 말 걸었으면 그 답으로)
+    chat = []
+    if parts and by_msg:   # 떨어져 있으면 메시지(채팅)로 — 대화창 말 아님 (알림도 메시지로)
+        chat = [dict({'id': new_id('s'), 'from': 'ai', 'text': b, 'at': out['at'], 'slot': 'status', 'model': model}) for b in parts]
+        out['line'] = ' '.join(parts)
+    elif parts:   # 시온이 한 말은 늘 대화 기록에, 말풍선마다 한 줄 (알림도 하나씩 · 대화창에서 말 걸었으면 그 답으로)
         rows += [dict({'id': new_id('t'), 'from': 'ai', 'text': b, 'at': out['at'], 'model': model}, **({'re': said.get('id')} if said else {})) for b in parts]
         out['line'] = ' '.join(parts)   # 대사창에는 전체를 한 번에
     res = {'status': out, 'status_talk': rows} if rows else {'status': out}
+    if chat:
+        res['chat'] = chat
     react = react_of(j.get('react')) if can_react else ''
     if react:   # 민정이 방금 한 말에 시온 공감
         res['react'] = [{'in': 'talk', 'id': said['id'], 'e': react}]

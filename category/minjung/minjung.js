@@ -686,7 +686,7 @@ export function init() {
         // 불러오는 동안 까맣게 안 보이게: Status 로딩 화면 색 · 대화로 바로면 대화 테마 색
         let th = null; if (talk === true) try { th = JSON.parse(localStorage.getItem('st-talk-theme') || 'null'); } catch (e) {}
         box.style.background = talk === true ? ((th && th.colors && th.colors.bg) || '#fff') : '';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re25' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re26' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)
@@ -2766,7 +2766,7 @@ export function init() {
     function withNow() {
         const st = S().status || {};
         if (st.mode === 'together') return 'out';
-        return stPlace(st) === '집' && st.si !== 'out' ? 'home' : '';
+        return stPlace(st) === '집' && st.si !== 'out' && st.si !== 'work' ? 'home' : '';   // 시온 외출·출근이면 떨어져 있음
     }
     function withChip() {
         if (!withNow()) return '';
