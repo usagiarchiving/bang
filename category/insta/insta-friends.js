@@ -149,7 +149,7 @@
                     likes: (p.likes || []).map(mk), comments: (p.comments || []).map(function (c) { return Object.assign({}, c, { by: mk(c.by) }); }) });
                 F().acts.forEach(function (a) { if (a.f === fid && a.pid === p.id) { add(v, a, ''); if (a.saved) v.saved = [ME]; } });
                 others(v, fid, p.id);
-                v.comments = H.byTime ? H.byTime(v.comments) : v.comments;      // 진짜 시각 순서 (글자 비교는 …Z 와 …+09:00 이 섞이면 뒤틀림)
+                v.comments.sort(function (a, b) { return a.at < b.at ? -1 : 1; });
                 return v;
             }
             function add(v, a, pre) {
