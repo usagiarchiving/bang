@@ -36,7 +36,7 @@
         (function () {
             var h = location.hash.replace('#', '') || ((/[?&]c=([^&#]+)/.exec(location.search) || [])[1] || '');
             if (!h) { try { h = (JSON.parse(localStorage.getItem('site_settings') || 'null') || {}).start || ''; } catch (e) {} }
-            if (/^(minjung|status|myhome|diary|javier)$/.test(h)) document.body.classList.add('game-page');
+            if (/^(minjung|status|myhome|diary|javier|simple)$/.test(h)) document.body.classList.add('game-page');
         })();
     </script>
     <div id="wrap">
@@ -73,6 +73,7 @@
         // 🚨 기존 구조는 완벽히 유지하고, 각 메뉴가 어떤 꼬리표(#)를 가질지 'hash' 속성만 핀셋 추가했습니다.
         const CATEGORIES = [
             { hash: 'home',     name: '토끼굴',     path: 'category/home.html',     active: true },
+            { hash: 'simple',   name: 'simple',          path: 'category/simple/',       active: true },   // 김민정·Status·마이홈·다이어리·하시온 한 화면 (같은 저장소)
             { hash: 'notice',   name: '읽지 않은 문장',   path: 'category/notice.html',   active: false },
             { hash: 'hasion',   name: '이름을 부르는 법',    path: 'category/hasion.html',    active: false },   // 다이어리 메모(탭 2)로 합침
             { hash: 'archive',  name: '빛이 꺾이는 각도',  path: 'category/archive.html',  active: true },

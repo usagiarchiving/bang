@@ -42,7 +42,8 @@ jobs:
           for i in 1 2 3 4 5; do
             git fetch -q origin "${GITHUB_REF_NAME}"
             git reset -q --hard FETCH_HEAD
-            cp "$RUNNER_TEMP/calendar.json" diary/calendar.json
+            # 받는 동안 simple 화면에서 넣은 일정(local)도 살려서 합침
+            python .github/scripts/calendar_sync.py --relocal "$RUNNER_TEMP/calendar.json" diary/calendar.json
             python .github/scripts/vault.py assert-sealed diary/calendar.json
             git add diary/calendar.json
             git diff --cached --quiet && { echo '변경 없음'; exit 0; }
