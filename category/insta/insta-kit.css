@@ -27,7 +27,7 @@
 .ik-hb { transition: transform 160ms var(--ik-ease), opacity 160ms ease; }
 .ik-hb:active { transform: scale(.88); opacity: .6; }
 .ik-dot { position: absolute; right: 9px; top: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--ik-red); }
-.ik-list { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: calc(96px + var(--ik-safe-b)); overscroll-behavior-y: contain; }
+.ik-list { position: relative; flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: calc(96px + var(--ik-safe-b)); overscroll-behavior-y: contain; }
 
 /* 프로필 사진 · 둥근 띠 */
 .ik-av { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; flex: none; display: inline-grid; place-items: center; background: var(--ik-soft); overflow: hidden; vertical-align: middle; }
@@ -271,6 +271,14 @@ button.ik-logo:active { opacity: .55; }
 @keyframes ikInFwd { from { opacity: 0; transform: translateX(22px); } }
 @keyframes ikInBack { from { opacity: 0; transform: translateX(-22px); } }
 @keyframes ikInFade { from { opacity: 0; transform: translateY(6px); } }
+/* 사진 칸 → 게시물: 누른 칸에서 커지며 열리고, 뒤로 가면 보던 칸으로 줄어듦 */
+.ik-list.in-zoom { animation: ikInZoom 420ms var(--ik-ease); transform-origin: var(--zx, 50%) var(--zy, 50%); }
+.ik-list.in-unzoom { animation: ikInUnzoom 360ms var(--ik-ease); transform-origin: var(--zx, 50%) var(--zy, 50%); }
+@keyframes ikInZoom { from { opacity: 0; transform: scale(.34); border-radius: 14px; } 45% { opacity: 1; } }
+@keyframes ikInUnzoom { from { opacity: 0; transform: scale(1.08); } }
+.ik-title2 { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; }
+.ik-title2 small { font-size: 12px; font-weight: 600; color: var(--ik-sub, #737373); }
+.ik-title2 b { font-size: 15px; font-weight: 700; }
 .ik-act button .ik-i { transition: transform 160ms var(--ik-ease); }
 .ik-story, .ik-tile, .ik-btns button, .ik-pri, .ik-accrow { transition: transform 160ms var(--ik-ease), opacity 160ms ease; }
 .ik-story:active, .ik-tile:active, .ik-btns button:active, .ik-pri:active { transform: scale(.96); }
