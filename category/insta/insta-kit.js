@@ -45,6 +45,9 @@
     function clip(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n) + '…' : s; }
     function uid(p) { return (p || 'x') + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
     function stamp() { return new Date().toISOString(); }
+    // 시각 비교는 글자가 아니라 진짜 시각으로: 사이트는 …Z (UTC), 시온(Actions)은 …+09:00 (KST) 로 적어서 글자끼리 비교하면 순서가 뒤섞임
+    function tms(at) { var s = String(at || ''); if (/^\d{4}-\d\d-\d\d \d/.test(s)) s = s.replace(' ', 'T'); var t = Date.parse(s); return isNaN(t) ? 0 : t; }
+    function byTime(a) { return (a || []).map(function (c, i) { return [c, i]; }).sort(function (x, y) { return tms(x[0].at) - tms(y[0].at) || x[1] - y[1]; }).map(function (x) { return x[0]; }); }
     function clone(o) { return JSON.parse(JSON.stringify(o)); }
     function when(at) {
         var s = (Date.now() - new Date(at)) / 1000;
@@ -143,7 +146,7 @@
             var key = every ? 'all' : 'feed'; if (vc[key]) return vc[key];
             var out = data.posts.map(function (p) { var v = clone(p); call('mergeOwn', [v]); return v; });
             P.forEach(function (x) { if (x.posts) try { out = out.concat(x.posts(!!every) || []); } catch (e) { console.error(e); } });
-            return (vc[key] = out.map(function (p, i) { return [p, i]; }).sort(function (a, b) { return a[0].at < b[0].at ? -1 : a[0].at > b[0].at ? 1 : a[1] - b[1]; }).map(function (x) { return x[0]; }));
+            return (vc[key] = byTime(out));
         }
         // 친구 게시물(fr)에 단 내 반응은 끼운 기능이 따로 저장
         function editFr(p, fn) { P.some(function (x) { if (!x.edit) return false; x.edit(p, fn); return true; }); }
@@ -523,7 +526,7 @@
                 '<button type="button" data-sendp="' + esc(p.id) + '" aria-label="공유">' + fi('send') + '</button>' +
                 '<button type="button" class="ik-save' + ((p.saved || []).indexOf(ME) >= 0 ? ' on' : '') + '" data-save="' + esc(p.id) + '" aria-label="저장">' + fi('save') + '</button></div>' +
                 who + cap + (cm.length > 2 ? '<button type="button" class="ik-allc" data-cm="' + esc(p.id) + '">댓글 ' + cm.length + '개 모두 보기</button>' : '') +
-                cm.slice(-2).map(function (c) { return '<p class="ik-cprev"><b data-prof="' + esc(c.by) + '">' + esc(handle(c.by)) + '</b> ' + esc(c.text) + '</p>'; }).join('') +
+                byTime(cm).slice(-2).map(function (c) { return '<p class="ik-cprev"><b data-prof="' + esc(c.by) + '">' + esc(handle(c.by)) + '</b> ' + esc(c.text) + '</p>'; }).join('') +
                 '<button type="button" class="ik-addc" data-cm="' + esc(p.id) + '">' + av(ME, 'xs') + '<span>댓글 달기…</span></button><p class="ik-time">' + when(p.at) + '</p></article>';
         }
 
@@ -542,8 +545,7 @@
             };
             var rows = [];
             if (p.text && (p.img || p.fimg)) rows.push('<div class="ik-c cap">' + av(p.by, 'sm') + '<div class="ik-c-b"><p class="ik-c-h"><b>' + esc(handle(p.by)) + '</b><span>' + when(p.at) + '</span></p><p class="ik-c-t">' + linkify(p.text) + '</p></div></div>');
-            cm.map(function (c, i) { return [c, i]; }).sort(function (a, b) { return a[0].at < b[0].at ? -1 : a[0].at > b[0].at ? 1 : a[1] - b[1]; })
-                .forEach(function (x) { rows.push(one(x[0])); });
+            byTime(cm).forEach(function (c) { rows.push(one(c)); });
             var rep = reply && byId[reply];
             var html = '<div class="ik-cl">' + (rows.length ? rows.join('') : '<p class="ik-none"><b>아직 댓글이 없습니다</b>대화를 시작하세요.</p>') +
                 (busy ? '<div class="ik-c typing"><span class="ik-dots"><i></i><i></i><i></i></span></div>' : '') + '</div>' +
@@ -794,7 +796,7 @@
         var H = {
             me: ME, opt: opt, root: root, api: api,
             esc: esc, fi: fi, av: av, name: name, handle: handle, stamp: stamp,
-            toast: toast, sheet: sheet, closeSheet: closeSheet, menu: menu, ask: ask, copy: copy, hook: hook, render: render,
+            byTime: byTime, toast: toast, sheet: sheet, closeSheet: closeSheet, menu: menu, ask: ask, copy: copy, hook: hook, render: render,
             data: function () { return data; },                 // 지금 기록 (그대로 고쳐도 됨 → H.save 로 저장)
             posts: function () { return data.posts; },          // 내 기록의 게시물만
             own: own,
