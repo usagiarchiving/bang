@@ -10,11 +10,15 @@
 설정은 BANG → Insta: 모델 · 생각 · 키 (ai 카테고리 'insta') · 인스타 말투 (prompt.insta)
   · 장기기억은 기본으로 안 씀 (ai.insta_memory) — 민정의 오늘 일정 · 할 일에 집중
   · 놓친 게시물 챙기기 (ai.insta_auto) · 시온이 먼저 올릴 확률 % (ai.insta_post_chance) · 그중 사진 게시물 % (ai.insta_photo_chance)
-  · 시온 사진 게시물 = {'pic': '무엇을 찍었는지'} (실제 사진 대신 사이트에서 사진 카드로)
+  · 시온 사진 게시물: 나노바나나(Gemini 이미지 모델)로 진짜 사진을 만들어 minjung/images/insta/ 에 (잠금) → {'img', 'pic': 무엇을 찍었는지}
+    만들지 못하면 {'pic'} 만 (사이트에서 사진 카드로) · BANG → Insta: 사진 만들기 · 사진 모델(models.by_insta_img) · 셀카 때 시온 사진 참고 · 사진 스타일(prompt.insta_photo)
 """
 import argparse
 import base64
+import json
 import os
+import urllib.error
+import urllib.request
 import random
 import re
 import sys
@@ -25,6 +29,9 @@ import letter as L  # noqa: E402  시온 캐릭터 · Gemini · 기억 · 저장
 import vault  # noqa: E402
 
 STORE = 'minjung/insta.json'
+IMG_DIR = 'minjung/images/insta/'
+IMG_MODELS = ['gemini-2.5-flash-image', 'gemini-3-pro-image-preview']   # 나노바나나 · 나노바나나 프로 (BANG 에서 고른 게 먼저)
+PHOTO_STYLE = '휴대폰으로 찍은 듯한 자연스러운 실사 사진. 인스타 피드용 세로 4:5. 글자 · 워터마크 · 테두리 · 콜라주 없이 한 장.'
 SION, ME = 'sion', 'minjung'      # category/insta/insta.js 와 같은 계정 키
 # BANG → Insta '인스타 말투 · 규칙' 이 비어 있을 때 (사이트 BANG 에도 같은 기본값이 보임)
 RULE_DEFAULT = """- 민정과 시온 둘만 서로 팔로우하는 비공개 인스타 계정이야. 다른 사람은 없어.
@@ -71,7 +78,7 @@ def post_of(feed, pid):
 
 
 def describe(p, comments=True):
-    kind = ' (사진 · 아래 첨부)' if p.get('img') else f" (사진: {p['pic']})" if p.get('pic') else ' (글 게시물)'
+    kind = f" (사진: {p['pic']})" if p.get('pic') else ' (사진 · 아래 첨부)' if p.get('img') else ' (글 게시물)'
     out = [f"[{kst(p.get('at'))}] {who(p.get('by'))}의 게시물{kind}: {p.get('text') or '(문구 없음)'}"]
     if (p.get('likes') or []):
         out.append('좋아요: ' + ', '.join(who(k) for k in p['likes']))
@@ -84,7 +91,7 @@ def describe(p, comments=True):
 
 
 def image(p):
-    if not p.get('img') or re.match(r'^(https?:|data:)', p['img']):
+    if p.get('pic') or not p.get('img') or re.match(r'^(https?:|data:)', p['img']):   # 시온이 만든 사진은 설명으로 충분
         return []
     try:
         data = vault.read_bytes(L.path(p['img']))
@@ -186,28 +193,96 @@ def make_comment(feed, store, cfg, pid, cid):
     return {'ops': [comment(pid, text, cid)]} if text else None
 
 
+def sion_ref(cfg):
+    """셀카일 때 같은 사람으로 보이게: BANG 프로필 사진 (저장소 사진만)"""
+    ph = cfg.get('photo') or cfg.get('call_photo') or ''
+    if not ph or re.match(r'^(https?:|data:)', ph):
+        return None
+    try:
+        data = vault.read_bytes(L.path(ph))
+        return {'inlineData': {'mimeType': 'image/png' if ph.lower().endswith('.png') else 'image/jpeg', 'data': base64.b64encode(data).decode()}}
+    except OSError as e:
+        print(f'[시온 사진 못 읽음] {ph}: {e}')
+        return None
+
+
+def make_photo(cfg, desc, selfie):
+    """나노바나나로 사진 한 장 → (바이트, mime) 또는 None. 키 순서는 다른 시온 기능과 같음 (Vertex 먼저)"""
+    if str(L.AI(cfg, 'insta_img', 'on')) == 'off':
+        return None
+    own = (cfg.get('models') or {}).get('by_insta_img') or []
+    models = list(dict.fromkeys(([own] if isinstance(own, str) else list(own)) + IMG_MODELS))
+    first, paid = L.KEY_OF(cfg, 'insta', None)
+    keys = L.api_keys(first, paid)
+    style = L.P(cfg, 'insta_photo', PHOTO_STYLE)
+    text = (f"인스타 게시물 사진 한 장을 만들어 줘.\n장면: {desc}\n스타일: {style}\n"
+            + ("시온이 나오는 셀카야. 첨부한 사진 속 사람과 같은 얼굴 · 분위기로.\n" + (f"시온 외형 참고: {L.P(cfg, 'profile')[:600]}\n" if L.P(cfg, 'profile') else '')
+               if selfie else "시온이 직접 찍은 사진이라 시온은 안 나와 (시온이 본 장면).\n"))
+    parts = [{'text': text}]
+    ref = sion_ref(cfg) if selfie and str(L.AI(cfg, 'insta_photo_ref', 'on')) != 'off' else None
+    if ref:
+        parts.append(ref)
+    body = {'contents': [{'role': 'user', 'parts': parts}],
+            'generationConfig': {'responseModalities': ['TEXT', 'IMAGE'], 'imageConfig': {'aspectRatio': '4:5'}},
+            'safetySettings': L.SAFETY}
+    for model in models:
+        for name, key in keys:
+            for _ in range(2):
+                req = urllib.request.Request(L.api_url(name, model), data=json.dumps(body).encode(), method='POST',
+                                             headers={'Content-Type': 'application/json', 'x-goog-api-key': key})
+                try:
+                    with urllib.request.urlopen(req, timeout=180) as r:
+                        data = json.load(r)
+                    for part in ((data.get('candidates') or [{}])[0].get('content') or {}).get('parts') or []:
+                        d = part.get('inlineData') or part.get('inline_data')
+                        if d and d.get('data'):
+                            print(f'[사진] {model} · {name}')
+                            return base64.b64decode(d['data']), d.get('mimeType') or d.get('mime_type') or 'image/png'
+                    print(f'[사진 없음] {model} · {name}: {str(data)[:200]}')
+                    break
+                except urllib.error.HTTPError as e:
+                    msg = e.read().decode(errors='replace')[:300]
+                    print(f'[사진 실패] {model} · {name}: HTTP {e.code} {msg}')
+                    if e.code == 400 and 'imageConfig' in body['generationConfig'] and re.search(r'image_?config|aspect', msg, re.I):
+                        del body['generationConfig']['imageConfig']   # 비율 설정을 모르는 모델 → 빼고 한 번 더
+                        continue
+                    break
+                except Exception as e:   # noqa: BLE001  시간 초과 등 → 다음 키
+                    print(f'[사진 실패] {model} · {name}: {e}')
+                    break
+    return None
+
+
 def new_sion_post(feed, store, cfg):
     """시온 게시물: 가끔은 사진 게시물(무엇을 찍었는지 설명 → 사이트에서 사진 카드로 · 메시지의 (사진: …) 과 같은 생각), 아니면 글 게시물(스레드처럼)"""
     t = L.now()
     mine = [p for p in feed['posts'] if p.get('by') == SION][-5:]
     photo = random.random() < photo_chance(cfg)
     how = ('- 이번엔 사진 게시물이야. 시온이 직접 찍은 사진 한 장: photo 에 무엇을 찍었는지 장면이 보이게 한 문장 (예: 퇴근길 차 안에서 찍은 노을 진 한강).\n'
+           '- 대부분은 시온이 본 장면. 아주 가끔만 시온이 나오는 셀카 (그때 selfie 를 true).\n'
            '- text 는 그 사진에 붙이는 짧은 문구 0~2줄 (비워도 돼).'
            if photo else '- 이번엔 사진 없는 글 게시물이야 (스레드처럼): text 1~4줄. 시온의 하루 · 지금 하는 일 · 민정 생각 같은 것.')
     prompt = (f"지금은 {L.date_label(t.strftime('%Y-%m-%d'))} {t.strftime('%H:%M')}. 시온이 자기 인스타에 게시물을 하나 올려.\n\n"
               f"{feed_rule(cfg)}\n{how}\n\n"
               f"{context(store, cfg)}"
               f"# 시온이 전에 올린 게시물 (겹치지 않게)\n" + ('\n'.join(describe(p, False) for p in mine) or '(없음)') + '\n\n'
-              '# 답하는 법\nJSON 하나만: ' + ('{"photo": "무엇을 찍은 사진인지 한 문장", "text": "문구 (없으면 빈 글자)"}' if photo else '{"text": "게시물 문구 (줄바꿈은 \\n)"}'))
+              '# 답하는 법\nJSON 하나만: ' + ('{"photo": "무엇을 찍은 사진인지 한 문장", "selfie": false, "text": "문구 (없으면 빈 글자)"}' if photo else '{"text": "게시물 문구 (줄바꿈은 \\n)"}'))
     v = ask(cfg, prompt)
     text = L.clean(str(v.get('text') or '')).strip()[:600]
     pic = re.sub(r'^\(?\s*사진\s*[:：]\s*', '', one_line(v.get('photo'), 200)).rstrip(')').strip() if photo else ''
     if not text and not pic:
         return None
     p = {'id': L.new_id('p'), 'by': SION, 'at': L.stamp(), 'text': text, 'likes': [], 'comments': []}
+    op = {'t': 'post', 'p': p}
     if pic:
         p['pic'] = pic
-    return {'t': 'post', 'p': p}
+        got = make_photo(cfg, pic, v.get('selfie') is True)
+        if got:
+            data, mime = got
+            path = IMG_DIR + L.now().strftime('%Y%m%d') + '-' + p['id'] + ('.png' if 'png' in mime else '.webp' if 'webp' in mime else '.jpg')
+            p['img'] = path
+            op['file'] = {'path': path, 'b64': base64.b64encode(data).decode()}   # apply 때 잠가서 저장
+    return op
 
 
 def make_ask(feed, store, cfg):
@@ -237,6 +312,12 @@ def apply(feed, patch):
     for op in patch.get('ops') or []:
         if op['t'] == 'post':
             if not post_of(feed, op['p']['id']):
+                f = op.get('file')
+                if f and f.get('path', '').startswith(IMG_DIR):   # 시온 사진: 잠금이 켜져 있으면 잠가서
+                    raw = base64.b64decode(f['b64'])
+                    os.makedirs(os.path.dirname(L.path(f['path'])), exist_ok=True)
+                    with open(L.path(f['path']), 'wb') as fh:
+                        fh.write(vault.seal_bin(raw) if vault.should_seal(L.path(f['path'])) else raw)
                 feed['posts'].append(op['p'])
             continue
         p = post_of(feed, op.get('post'))

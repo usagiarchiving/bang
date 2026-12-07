@@ -97,7 +97,9 @@
 .ik-prof { padding: 6px 16px 12px; }
 .ik-prof-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .ik-stats { flex: 1; display: flex; justify-content: space-around; padding-left: 8px; }
-.ik-stats span { display: flex; flex-direction: column; align-items: center; font-size: 12px; line-height: 1.3; }
+.ik-stats span, .ik-stats button { display: flex; flex-direction: column; align-items: center; font-size: 12px; line-height: 1.3; }
+.ik .ik-stats button { border: 0; background: none; padding: 2px 4px; font-size: 12px; transition: opacity 160ms ease; }
+.ik-stats button:active { opacity: .5; }
 .ik-stats b { font-size: 15px; font-weight: 700; }
 .ik-name { display: block; font-size: 13px; font-weight: 600; line-height: 1.35; }
 .ik-cat { margin-top: 1px; font-size: 13px; color: var(--ik-sub); line-height: 1.35; }
@@ -328,3 +330,25 @@ button.ik-logo:active { opacity: .55; }
 .ik-ath .ik-pcard { padding: 0; }
 .ik-ath .ik-pcard-ic { display: block; padding: 0; }
 .ik-ath .ik-pcard-ic .ik-i { width: 20px; height: 20px; }
+
+/* ---------- 팔로워 · 팔로잉 */
+.ik-ring.md > .ik-av { width: 54px; height: 54px; font-size: 20px; }
+.ik-ftabs { position: relative; display: grid; grid-template-columns: 1fr 1fr; border-bottom: .5px solid var(--ik-line); }
+.ik .ik-ftabs button { border: 0; background: none; height: 46px; font-size: 14.5px; font-weight: 600; color: var(--ik-sub); transition: color 200ms ease; }
+.ik .ik-ftabs button.on { color: var(--ik-fg); }
+.ik-ftab-ind { position: absolute; bottom: -.5px; left: 0; width: 50%; height: 1.5px; display: flex; justify-content: center; transform: translateX(calc(var(--fi, 0) * 100%)); transition: transform 340ms var(--ik-drawer); }
+.ik-ftab-ind::after { content: ""; width: 72%; height: 100%; background: var(--ik-fg); border-radius: 2px; }
+.ik-fsearch { margin: 12px 14px 4px; height: 40px; border-radius: 999px; flex: none; }
+.ik-fsort { padding: 14px 16px 6px; font-size: 14px; color: var(--ik-fg); }
+.ik-fsort b { font-weight: 700; }
+.ik-flist.in-fade { animation: ikInFade 220ms var(--ik-ease); }
+.ik-frow { display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 14px; cursor: pointer; transition: background-color 120ms ease; }
+.ik-frow:active { background: var(--ik-soft); }
+.ik-fname { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.ik-fname b { font-size: 14.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ik-fname small { font-size: 13.5px; color: var(--ik-sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ik .ik-fbtn { flex: none; border: 0; border-radius: 10px; background: var(--ik-soft); height: 34px; padding: 0 16px; font-size: 14px; font-weight: 600; transition: transform 160ms var(--ik-ease); }
+.ik-fbtn:active { transform: scale(.96); }
+.ik .ik-fmore { flex: none; border: 0; background: none; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; }
+.ik-fmore .ik-i { width: 22px; height: 22px; }
+.ik-fnone { padding: 40px 20px; text-align: center; color: var(--ik-sub); font-size: 14px; }

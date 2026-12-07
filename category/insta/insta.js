@@ -15,8 +15,8 @@
 
     // ---------- 기본 세팅: 민정 ↔ 하시온 (프로필 편집에서 바꾸면 그게 저장돼서 위에 덮임)
     var ACCOUNTS = {
-        minjung: { name: '김민정', handle: 'minjung', bio: '♡ @bang', followers: 1, following: 1 },
-        sion: { name: '하시온', handle: 'bang', bio: '♡ @minjung', followers: 1, following: 1 }
+        minjung: { name: '김민정', handle: 'minjung', bio: '♡ @bang' },
+        sion: { name: '하시온', handle: 'bang', bio: '♡ @minjung' }
     };
 
     function toast(t) { if (kit) kit.toast(t); }
