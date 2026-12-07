@@ -28,6 +28,11 @@
 :where(.sp) *, :where(.sp) *::before, :where(.sp) *::after { box-sizing: border-box; }
 /* 사이트 style.css 의 * { Noto Serif } 를 이 화면 안에서만 덮음 → 전부 Pretendard */
 .sp, .sp * { font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', system-ui, sans-serif; letter-spacing: -.01em; }
+/* 사이트 style.css 의 body, button, input, textarea, p, div, a, span { 14.5px · 줄간격 1.85 } 도 덮음 → 기본 13px 를 그대로 물려받게
+   (아래 클래스 규칙들이 뒤에 있어서 따로 정한 크기는 그대로 이김) */
+.sp :where(div, span, p, a, button, b, small, i, label, li, ul, nav, section, aside, main, header, form, h1, h2, h3) { font-size: inherit; line-height: inherit; }
+.sp :where(input, textarea, select) { font-size: 16px; line-height: 1.4; }
+.sp :where(a) { color: inherit; }
 :where(.sp) :where(button, input, textarea, select) { font: inherit; color: inherit; letter-spacing: inherit; }
 :where(.sp) button { background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 :where(.sp) :focus { outline: none; }

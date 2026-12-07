@@ -253,7 +253,19 @@ function rerender() { if (raf) return; raf = requestAnimationFrame(() => { raf =
 
 const sionName = () => Hub.get('scfg').contact || '내 여보♡';   // 김민정 화면과 같은 이름
 const sionEmoji = () => Hub.get('scfg').call_emoji || '🐱';
-const sionAvatar = () => { const c = Hub.get('scfg'), p = c.photo || c.call_photo; return p ? `<img src="${esc(p)}" alt="">` : esc(sionEmoji()); };
+// 프사: 저장소 사진은 잠겨 있어서 vault 로 풀어서 넣음 (못 풀면 이모티콘)
+const avCache = {};
+const sionAvatar = () => {
+    const c = Hub.get('scfg'), p = c.photo || c.call_photo;
+    if (!p) return esc(sionEmoji());
+    if (/^(https?:|data:)/.test(p)) return `<img src="${esc(p)}" alt="" onerror="this.replaceWith('${esc(sionEmoji())}')">`;
+    if (avCache[p]) return `<img src="${esc(avCache[p])}" alt="">`;
+    if (avCache[p] !== '' && window.vault && window.vault.pageUrl) {
+        avCache[p] = '';
+        window.vault.pageUrl(p).then(u => { avCache[p] = u; rerender(); }, () => { avCache[p] = null; });
+    }
+    return esc(sionEmoji());
+};
 function sionUnread() {
     const c = Hub.get('sion').chat;
     for (let i = c.length - 1; i >= 0; i--) if (c[i].from === 'ai') return c[i].at > (ls.get(SION_SEEN) || '');
