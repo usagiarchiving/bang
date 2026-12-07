@@ -5,9 +5,12 @@
   position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden;
   background: var(--ik-bg); color: var(--ik-fg);
   font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
-  letter-spacing: -.005em; -webkit-tap-highlight-color: transparent; text-align: left;
+  font-size: 13.5px; line-height: 1.4; letter-spacing: -.01em; -webkit-tap-highlight-color: transparent; text-align: left;
 }
 .ik *, .ik *::before, .ik *::after { box-sizing: border-box; }
+/* 붙인 사이트의 전체 글꼴 · 크기(* · div · span 에 직접 건 것)가 안으로 새지 않게 여기서 끊음 — 아래 규칙이 다시 정함 */
+.ik :where(*) { font-family: inherit; letter-spacing: inherit; }
+.ik :where(button, input, textarea, p, div, a, span, b, small, label, time) { font-size: inherit; line-height: inherit; }
 .ik button { font: inherit; color: inherit; cursor: pointer; }
 .ik p { margin: 0; }
 .ik a { color: #00376b; }
@@ -199,3 +202,23 @@
 .ik-ll b { display: block; font-size: 14px; font-weight: 600; }
 .ik-ll small { display: block; font-size: 13px; color: var(--ik-sub); }
 .ik-top > [data-top="exit"] { margin-left: -10px; }
+
+/* 내 프로필 (위 막대 오른쪽 끝) */
+.ik-me .ik-av { width: 26px; height: 26px; font-size: 11px; }
+/* 글만 올린 게시물: 스레드처럼 */
+.ik-th { display: flex; gap: 10px; padding: 12px 12px 12px 14px; border-bottom: .5px solid var(--ik-line); }
+.ik-th-side { flex: none; padding-top: 2px; }
+.ik-th-main { flex: 1; min-width: 0; }
+.ik-th-main > header { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+.ik-th-main > header > b { font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.ik-th-main > header > time { font-size: 13px; color: var(--ik-sub); flex: 1; }
+.ik-th-main > header .ik-more { margin: -8px -4px -8px 0; }
+.ik-th-tx { font-size: 14px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; -webkit-user-select: text; user-select: text; }
+.ik-th-tx.cut { display: -webkit-box; -webkit-line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; }
+.ik-th .ik-moretx { padding: 2px 0 0; }
+.ik-th .ik-act { padding: 6px 0 0; margin-left: -6px; gap: 4px; }
+.ik-th .ik-act .ik-i { width: 21px; height: 21px; }
+.ik-th .ik-act .ik-save { margin-left: 0; }
+.ik-th-meta { margin-top: 4px; font-size: 13px; color: var(--ik-sub); display: flex; gap: 6px; align-items: center; }
+.ik-th-meta button { border: 0; background: none; padding: 0; color: inherit; }
+.ik-th-meta i { font-style: normal; }

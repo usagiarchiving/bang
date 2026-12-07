@@ -1,5 +1,6 @@
 /* 인스타 카테고리 (#insta) — insta-kit 화면을 토끼굴 저장소 · 하시온에 연결
- *   나 = 김민정(minjung) · 상대 = 하시온(sion, 사진은 minjung/sion.json 의 시온 사진)
+ *   나 = 김민정(@minjung) · 상대 = 하시온(@bang, 사진은 minjung/sion.json 의 시온 사진)
+ *   프로필 편집: 위 막대 오른쪽 끝 내 사진 → 프로필 편집 (시온 프로필도 그 화면의 '프로필 편집')
  *   기록: minjung/insta.json (잠금) · 사진: minjung/images/insta/ (잠금)
  *   시온 반응: .github/workflows/insta.yml (메시지와 같은 캐릭터 · 키) — 토큰에 Actions 읽기·쓰기 권한 필요
  *   다른 기기 · 시온이 바꾸면 실시간으로 다시 그림 (ghdb.live)
@@ -14,8 +15,8 @@
 
     // ---------- 기본 세팅: 민정 ↔ 하시온 (프로필 편집에서 바꾸면 그게 저장돼서 위에 덮임)
     var ACCOUNTS = {
-        minjung: { name: '김민정', handle: 'minjung', bio: '♡ @ha.sion', followers: 1, following: 1 },
-        sion: { name: '하시온', handle: 'ha.sion', bio: '♡ @minjung', followers: 1, following: 1 }
+        minjung: { name: '김민정', handle: 'minjung', bio: '♡ @bang', followers: 1, following: 1 },
+        sion: { name: '하시온', handle: 'bang', bio: '♡ @minjung', followers: 1, following: 1 }
     };
 
     function toast(t) { if (kit) kit.toast(t); }
@@ -155,7 +156,7 @@
     function forSion(post, c) {               // 시온 게시물 · 시온 댓글에 단 답글 · 시온을 부른 댓글만
         if (post.by === 'sion') return true;
         var to = c.to && (post.comments || []).filter(function (x) { return x.id === c.to; })[0];
-        return !!(to && to.by === 'sion') || /시온|@ha\.sion/.test(c.text || '');
+        return !!(to && to.by === 'sion') || /시온|@bang\b/.test(c.text || '');
     }
 
     kit = window.InstaKit.mount(root, {
