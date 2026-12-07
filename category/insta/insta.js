@@ -46,6 +46,7 @@
     // ---------- 사진: 저장소 경로 → 화면 주소 · 잠긴 사진은 화면에서 풀기
     function src(p) { return local[p] || opened[p] || (/^(https?:|data:|blob:)/.test(p) ? p : repo.url(p)); }
     function openImg(p) {
+        if (window.vault && window.vault.pageUrl && window.vault.unlocked()) return window.vault.pageUrl(p).then(function (u) { return (opened[p] = u); });   // 방금 올린 사진도 (API · 다시 시도)
         return fetch(repo.url(p), { cache: 'no-store' }).then(function (r) {
             if (!r.ok) throw new Error(r.status);
             return r.arrayBuffer();
@@ -60,7 +61,7 @@
     }
     function onImgError(img, p) {
         if (/^(https?:|data:|blob:)/.test(p)) return;
-        openImg(p).then(function (u) { img.src = u; }).catch(function () { img.src = repo.rawUrl(p); });
+        openImg(p).then(function (u) { img.src = u; }).catch(function () {});
     }
     function shrink(file, max) {
         return new Promise(function (ok, no) {
