@@ -231,6 +231,34 @@
             if (b.dataset.nav === 'dm') return opt.onDM && opt.onDM();
             tabTo(b.dataset.nav);
         });
+        // 팔로워 · 팔로잉 (계정끼리 서로 팔로우 · opt.follows(키, 'followers'|'following') 로 바꿀 수 있음)
+        function follows(k, kind) {
+            if (opt.follows) return opt.follows(k, kind) || [];
+            return keys().filter(function (x) { return x !== k; });
+        }
+        function followRows(k, kind, w) {
+            w = String(w || '').trim().toLowerCase();
+            var ks = follows(k, kind).filter(function (x) { return !w || (handle(x) + ' ' + name(x)).toLowerCase().indexOf(w) >= 0; });
+            if (!ks.length) return '<p class="ik-fnone">' + (w ? '검색 결과가 없어요' : kind === 'followers' ? '아직 팔로워가 없어요' : '아직 팔로우하는 사람이 없어요') + '</p>';
+            return ks.map(function (x) {
+                return '<div class="ik-frow" data-prof="' + esc(x) + '">' + ring(x, 'md', !recent(x)) +
+                    '<span class="ik-fname"><b>' + esc(handle(x)) + '</b>' + (name(x) !== handle(x) ? '<small>' + esc(name(x)) + '</small>' : '') + '</span>' +
+                    (x === ME ? '<button type="button" class="ik-fbtn" data-edit="' + esc(x) + '">프로필 편집</button>' : opt.onMessage ? '<button type="button" class="ik-fbtn" data-dm="' + esc(x) + '">메시지 보내기</button>' : '') +
+                    '<button type="button" class="ik-fmore" data-fmore="' + esc(x) + '" aria-label="더 보기">' + fi('more') + '</button></div>';
+            }).join('');
+        }
+        function followHTML() {
+            var k = page.who, t = page.tab || 'followers';
+            return '<div class="ik-ftabs" style="--fi:' + (t === 'followers' ? 0 : 1) + '"><button type="button" data-ftab="followers" class="' + (t === 'followers' ? 'on' : '') + '">' + follows(k, 'followers').length + ' 팔로워</button>' +
+                '<button type="button" data-ftab="following" class="' + (t === 'following' ? 'on' : '') + '">' + follows(k, 'following').length + ' 팔로잉</button><i class="ik-ftab-ind"></i></div>' +
+                '<label class="ik-search ik-fsearch">' + fi('search') + '<input type="search" placeholder="사용자 이름 또는 표시 이름 검색" enterkeyhint="search" value="' + esc(page.q || '') + '"></label>' +
+                '<div class="ik-fsort">정렬 기준 <b>기본</b></div><div class="ik-flist">' + followRows(k, t, page.q) + '</div>';
+        }
+        list.addEventListener('input', function (e) {
+            if (!e.target.closest('.ik-fsearch') || !page || page.p !== 'follow') return;
+            page.q = e.target.value;
+            var fl = list.querySelector('.ik-flist'); if (fl) fl.innerHTML = followRows(page.who, page.tab || 'followers', page.q);
+        });
         function reelsHTML() {
             var ps = data.posts.filter(isPhoto).reverse();
             if (!ps.length) return empty('reels', '아직 사진이 없어요', '사진 게시물을 올리면 여기서 한 장씩 넘겨 볼 수 있어요.');
@@ -297,7 +325,8 @@
                 top.innerHTML = bk + '<b class="ik-title">' + esc(handle(k)) + '</b>' + hb('pmenu', 'more', '더 보기');
                 list.innerHTML = '<div class="ik-prof"><div class="ik-prof-head">' + ring(k, 'huge', false) +
                     '<div class="ik-stats"><span><b>' + mine.length + '</b>게시물</span>' +
-                    (a.followers != null ? '<span><b>' + esc(a.followers) + '</b>팔로워</span>' : '') + (a.following != null ? '<span><b>' + esc(a.following) + '</b>팔로잉</span>' : '') + '</div></div>' +
+                    '<button type="button" data-follow="followers" data-fwho="' + esc(k) + '"><b>' + follows(k, 'followers').length + '</b>팔로워</button>' +
+                    '<button type="button" data-follow="following" data-fwho="' + esc(k) + '"><b>' + follows(k, 'following').length + '</b>팔로잉</button></div></div>' +
                     '<b class="ik-name">' + esc(name(k)) + '</b>' + (a.category ? '<p class="ik-cat">' + esc(a.category) + '</p>' : '') + (a.bio ? '<p class="ik-bio">' + esc(a.bio) + '</p>' : '') +
                     (ls.length ? '<button type="button" class="ik-link" data-links="' + esc(k) + '">' + fi('link') + '<span><b>' + esc(ls[0].short) + '</b>' + (ls.length > 1 ? ' 외 링크 ' + (ls.length - 1) + '개' : '') + '</span></button>' : '') +
                     '<div class="ik-btns">' + (k === ME ? '<button type="button" data-edit="' + esc(k) + '">프로필 편집</button><button type="button" data-share="' + esc(k) + '">프로필 공유</button>'
@@ -306,6 +335,9 @@
                     '<button type="button" data-ptab="th" class="' + (tab === 'th' ? 'on' : '') + '" aria-label="글">' + fi('text') + '</button><button type="button" data-ptab="tag" class="' + (tab === 'tag' ? 'on' : '') + '" aria-label="댓글 단 게시물">' + fi('tag') + '</button></div>' +
                     (!show.length ? empty(tab === 'tag' ? 'tag' : tab === 'th' ? 'text' : 'cam', tab === 'tag' ? '댓글 단 게시물 없음' : tab === 'th' ? '글 없음' : '사진 없음', '')
                         : tab === 'th' ? show.map(postHTML).join('') : '<div class="ik-grid">' + show.map(tile).join('') + '</div>');
+            } else if (page.p === 'follow') {
+                top.innerHTML = bk + '<b class="ik-title">' + esc(handle(page.who)) + '</b><span class="ik-hb"></span>';
+                list.innerHTML = followHTML();
             } else if (page.p === 'reels') {
                 top.innerHTML = (stack.length ? bk : '') + '<b class="ik-logo">릴스</b>' + hb('new', 'plus', '새 게시물');
                 list.innerHTML = reelsHTML();
@@ -520,15 +552,30 @@
                 }
                 tap = Date.now(); return;
             }
+            if ((x = t.closest('[data-follow]'))) return go({ p: 'follow', who: x.dataset.fwho, tab: x.dataset.follow });
+            if ((x = t.closest('[data-ftab]'))) {          // 팔로워 ↔ 팔로잉: 밑줄이 미끄러지고 목록만 바뀜
+                if (page.tab === x.dataset.ftab) return;
+                page.tab = x.dataset.ftab;
+                var ft = list.querySelector('.ik-ftabs'); ft.style.setProperty('--fi', page.tab === 'followers' ? 0 : 1);
+                ft.querySelectorAll('[data-ftab]').forEach(function (b) { b.classList.toggle('on', b === x); });
+                var fl = list.querySelector('.ik-flist'); fl.innerHTML = followRows(page.who, page.tab, page.q);
+                fl.classList.remove('in-fade'); void fl.offsetWidth; fl.classList.add('in-fade');
+                return;
+            }
+            if ((x = t.closest('[data-fmore]'))) {
+                var fk = x.dataset.fmore;
+                return menu(x, [['프로필 보기', function () { go({ p: 'prof', who: fk }); }], ['프로필 정보 복사', function () { copy(name(fk) + ' (@' + handle(fk) + ')' + (A(fk).bio ? '\n' + A(fk).bio : '')); }]]);
+            }
+            if (t.closest('.ik-fsearch')) return;
+            if ((x = t.closest('[data-dm]'))) return opt.onMessage && opt.onMessage(x.dataset.dm);
+            if ((x = t.closest('[data-edit]'))) return editProfile(x.dataset.edit);
             if ((x = t.closest('[data-cm]'))) { reply = null; return comments(x.dataset.cm); }
             if ((x = t.closest('[data-save]'))) { var id = x.dataset.save; return save(function (d) { d.posts.forEach(function (y) { if (y.id === id) { var s = (y.saved || []).filter(function (k) { return k !== ME; }); if (s.length === (y.saved || []).length) s.push(ME); y.saved = s; } }); }); }
             if ((x = t.closest('[data-sendp]'))) { var pp = post(x.dataset.sendp); if (pp) { if (navigator.share) navigator.share({ text: pp.text || '' }).catch(function () {}); else copy(pp.text || ''); } return; }
             if ((x = t.closest('[data-moretx]'))) { more[x.dataset.moretx] = 1; return render(); }
             if ((x = t.closest('[data-prof]'))) { var k = x.dataset.prof; if (!page || page.p !== 'prof' || page.who !== k) go({ p: 'prof', who: k }); return; }
             if ((x = t.closest('[data-post]'))) return go({ p: 'post', id: x.dataset.post });
-            if ((x = t.closest('[data-edit]'))) return editProfile(x.dataset.edit);
             if ((x = t.closest('[data-ptab]'))) { page.tab = x.dataset.ptab; return render(); }
-            if ((x = t.closest('[data-dm]'))) return opt.onMessage && opt.onMessage(x.dataset.dm);
             if ((x = t.closest('[data-share]'))) { var k2 = x.dataset.share, tx = name(k2) + ' (@' + handle(k2) + ')' + (A(k2).bio ? '\n' + A(k2).bio : ''); if (navigator.share) navigator.share({ text: tx }).catch(function () {}); else copy(tx); return; }
             if ((x = t.closest('[data-links]'))) {
                 sheet('링크', '<div class="ik-ll">' + links(x.dataset.links).map(function (l) {

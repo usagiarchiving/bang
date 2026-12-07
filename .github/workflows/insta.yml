@@ -1,4 +1,4 @@
-# 하시온 인스타 (토끼굴 → 인스타): 시온의 좋아요 · 댓글 · 답글 · 게시물 → minjung/insta.json
+# 하시온 인스타 (토끼굴 → 인스타): 시온의 좋아요 · 댓글 · 답글 · 게시물(나노바나나 사진 포함) → minjung/insta.json · minjung/images/insta/
 #   - 사이트에서 실행: 내가 게시물을 올리면(post) · 시온 게시물이나 시온 댓글에 댓글을 달면(comment) · ☆ 게시물 부탁(ask)
 #   - 하루 몇 번(tick): 놓친 내 게시물에 반응 + 가끔 시온이 먼저 올림 (하루 한 개까지)
 # 키 · 캐릭터 · 모델은 메시지(letter.yml)와 같은 것: 저장소 Secrets · minjung/sion.json
@@ -72,8 +72,8 @@ jobs:
             git fetch -q origin "${GITHUB_REF_NAME}"
             git reset -q --hard FETCH_HEAD
             python .github/scripts/insta.py apply "$RUNNER_TEMP/patch.json"
-            python .github/scripts/vault.py assert-sealed minjung/insta.json
-            git add minjung/insta.json
+            git add minjung/insta.json minjung/images/insta 2>/dev/null || git add minjung/insta.json
+            python .github/scripts/vault.py assert-sealed minjung/insta.json $(git diff --cached --name-only --diff-filter=A -- minjung/images/insta)
             git diff --cached --quiet && { echo '변경 없음'; exit 0; }
             git commit -q -m '인스타: 시온'
             if git push -q origin "HEAD:${GITHUB_REF_NAME}"; then exit 0; fi
