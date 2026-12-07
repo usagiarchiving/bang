@@ -21,7 +21,7 @@
     // 저장소 안 경로는 이 사이트 주소로, http 주소는 그대로
     function iconUrl(p) { return !p ? '' : /^https?:/.test(p) ? p : new URL(p, baseUrl()).href; }
 
-    // 설정을 CATEGORIES(메뉴판)에 반영 — 설정에 없는 새 카테고리는 뒤에 그대로
+    // 설정을 CATEGORIES(메뉴판)에 반영 — 설정에 없는 새 카테고리는 index.html 에 적힌 자리(바로 앞 카테고리 다음)에
     function apply(c) {
         cfg = c && Array.isArray(c.categories) ? c : null;
         var list = [], left = {};
@@ -31,7 +31,15 @@
             list.push(Object.assign({}, b, { name: x.name || b.name, active: x.hash === 'home' ? true : (typeof x.active === 'boolean' ? x.active : b.active), icon: x.icon || '', app: x.app || '' }));
             delete left[x.hash];
         });
-        BASE.forEach(function (b) { if (left[b.hash]) list.push(Object.assign({}, b)); });
+        BASE.forEach(function (b, i) {
+            if (!left[b.hash]) return;
+            var at = 0;
+            for (var j = i - 1; j >= 0; j--) {
+                var k = list.findIndex(function (x) { return x.hash === BASE[j].hash; });
+                if (k >= 0) { at = k + 1; break; }
+            }
+            list.splice(at, 0, Object.assign({}, b));
+        });
         CATEGORIES.length = 0;
         list.forEach(function (x) { CATEGORIES.push(x); });
         window.SITE_START = (cfg && cfg.start) || 'home';

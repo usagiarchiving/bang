@@ -73,9 +73,9 @@
         // 🚨 기존 구조는 완벽히 유지하고, 각 메뉴가 어떤 꼬리표(#)를 가질지 'hash' 속성만 핀셋 추가했습니다.
         const CATEGORIES = [
             { hash: 'home',     name: '토끼굴',     path: 'category/home.html',     active: true },
-            { hash: 'message',   name: 'message',          path: 'category/simple/',       active: true },   // 김민정·Status·마이홈·다이어리·하시온 한 화면 (같은 저장소)
-            { hash: 'talk',   name: 'talk',          path: 'category/simple/',       active: true },   // 김민정·Status·마이홈·다이어리·하시온 한 화면 (같은 저장소)
-            { hash: 'insta',   name: 'insta',          path: 'category/simple/',       active: true },   // 김민정·Status·마이홈·다이어리·하시온 한 화면 (같은 저장소)
+            { hash: 'message',  name: 'message',  path: 'category/message/',  active: true },   // 시온 메시지만 (독립 · 웹앱으로도)
+            { hash: 'talk',     name: 'talk',     path: 'category/talk/',     active: true },   // 시온이랑 대화만 (독립 · 웹앱으로도)
+            { hash: 'insta',    name: 'insta',    path: 'category/insta/',    active: true },   // 민정 ↔ 하시온 인스타 (독립 · 웹앱으로도)
             { hash: 'simple',   name: 'simple',          path: 'category/simple/',       active: true },   // 김민정·Status·마이홈·다이어리·하시온 한 화면 (같은 저장소)
             { hash: 'notice',   name: '읽지 않은 문장',   path: 'category/notice.html',   active: false },
             { hash: 'hasion',   name: '이름을 부르는 법',    path: 'category/hasion.html',    active: false },   // 다이어리 메모(탭 2)로 합침
@@ -83,9 +83,6 @@
             { hash: 'capture',  name: '하시온',          path: 'category/capture/',      active: true },
             { hash: 'minjung',  name: '김민정',          path: 'category/minjung/',      active: true },
             { hash: 'status',   name: 'Status',          path: 'category/status/',       active: true },   // 김민정 → Status 를 따로 (웹앱으로도)
-            { hash: 'message',  name: '메시지',          path: 'category/message/',      active: true },   // 시온 메시지만 (김민정 방 없이 · 웹앱으로도)
-            { hash: 'talk',     name: '대화',            path: 'category/talk/',         active: true },   // 시온이랑 대화만 (Status 방 없이 · 웹앱으로도)
-            { hash: 'insta',    name: '인스타',          path: 'category/insta/',        active: true },   // 민정 ↔ 하시온 둘만 보는 인스타 (시온이 좋아요 · 댓글 · 게시물)
             { hash: 'myhome',   name: '마이홈',          path: 'category/myhome/',       active: true },
             { hash: 'diary',    name: '다이어리',        path: 'category/diary/',        active: true },
             { hash: 'javier',   name: 'Javier',          path: 'category/javier/',       active: true },
@@ -98,7 +95,7 @@
         ];
     </script>
 
-    <script src="site-settings.js?v=4"></script>
+    <script src="site-settings.js?v=5"></script>
     <script src="lightbox.js?v=2"></script>
     <script src="script.js?v=17"></script>
 </body>
