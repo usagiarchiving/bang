@@ -1204,7 +1204,7 @@ export function init() {
         st.chatFromBottom = oldChat ? oldChat.scrollHeight - oldChat.scrollTop - oldChat.clientHeight : null;
         const tabs = tabsOf(id), canList = id === 'library' || id === 'daily' || id === 'food' || id === 'state';
         if (id === 'sion') w.el.classList.toggle('kk-themed', !!KT.theme);
-        w.el.innerHTML = id === 'sion' ? (st.view === 'call' || st.view === 'ring' ? `<div class="mj-win-body kk-callbody">${VIEW[id](st)}</div>` : `
+        const html = id === 'sion' ? (st.view === 'call' || st.view === 'ring' ? `<div class="mj-win-body kk-callbody">${VIEW[id](st)}</div>` : `
             <div class="mj-win-head sn-head kk-head" data-drag>
                 <button class="kk-pill kk-back" data-act="sn-back" aria-label="뒤로">${KK.back}${!st.view || st.view === 'chat' ? `<span class="n">${(sion.data && sion.data.chat || []).length}</span>` : ''}</button>
                 ${!st.view || st.view === 'chat' ? `<span class="kk-name kk-mname">${(m => modelSel('by_chat', m, m ? null : [['', '모델 고르기']], 'kk-model'))(effModel({}, 'chat'))}</span>`
@@ -1222,9 +1222,34 @@ export function init() {
             ${tabs ? `<div class="mj-tabs">${tabs.map(t => `<button data-act="tab" data-v="${t}" class="${st.tab === t ? 'on' : ''}">${t}</button>`).join('')}
                 <span class="sp"></span>${canAdd(id, st) ? `<button class="mj-plus" data-act="plus" aria-label="추가">${PLUS_SVG}</button>` : ''}</div>` : ''}
             <div class="mj-win-body">${st.listedit ? listEditView(id) : VIEW[id](st)}</div>`;
+        if (!(id === 'sion' && sionSwapKeepBar(w, html))) w.el.innerHTML = html;
         w.el.querySelector('.mj-win-body').scrollTop = top;
         const nt = w.el.querySelector('.mj-tabs'); if (nt) nt.scrollLeft = tabsLeft;
         if (id === 'sion') sionAfterRender(w);
+    }
+    // 메시지 입력 중(키보드 올라와 있음)에 다시 그릴 땐 입력칸 줄은 그대로 두고 나머지만 바꿈
+    // (입력칸을 새로 만들면 키보드가 닫혔다 다시 열리면서 입력칸이 아래로 내려가 버림)
+    function sionSwapKeepBar(w, html) {
+        const oldBar = w.el.querySelector('.sn-bar'), ta = oldBar && oldBar.querySelector('[data-sn=msg]');
+        if (!ta || document.activeElement !== ta) return false;
+        const oldBody = oldBar.parentNode;
+        if (!oldBody || oldBody.parentNode !== w.el || !oldBody.classList.contains('mj-win-body')) return false;
+        const tpl = document.createElement('div'); tpl.innerHTML = html;
+        const newBar = tpl.querySelector('.sn-bar'), newBody = newBar && newBar.parentNode;
+        if (!newBar || !newBody || newBody.parentNode !== tpl || !newBody.classList.contains('mj-win-body')) return false;
+        // 창 머리 등 바깥 부분
+        [...w.el.children].forEach(n => { if (n !== oldBody) n.remove(); });
+        let before = true;
+        [...tpl.children].forEach(n => { if (n === newBody) { before = false; return; } if (before) w.el.insertBefore(n, oldBody); else w.el.appendChild(n); });
+        oldBody.className = newBody.className;
+        // 몸통: 입력칸 줄만 남기고 바꿈
+        [...oldBody.childNodes].forEach(n => { if (n !== oldBar) n.remove(); });
+        before = true;
+        [...newBody.childNodes].forEach(n => { if (n === newBar) { before = false; return; } if (before) oldBody.insertBefore(n, oldBar); else oldBody.appendChild(n); });
+        const v = w.st.draft || '';
+        if (ta.value !== v) { ta.value = v; ta.style.height = ''; }
+        const os = oldBar.querySelector('.sn-send'), ns = newBar.querySelector('.sn-send'); if (os && ns) os.className = ns.className;
+        return true;
     }
     // 탭 줄 오른쪽 + 버튼이 보이는 곳
     function canAdd(id, st) { return id === 'daily' && st.tab === 'Outfit' && !st.form && !st.listedit; }
@@ -2661,6 +2686,8 @@ export function init() {
         onDoubleTap(el, '.sn-b[data-id]', sionBubbleMenu);
         onDoubleTap(el, '.sn-b[data-bi]', b => briefMenuFor(b.dataset.bk, Number(b.dataset.bi), b, sionRefresh));
         // 메시지 입력 중엔 보내 준 폰처럼 화면 전체를 고정 (아이폰이 위아래로 밀지 않게)
+        // 보내기 버튼을 눌러도 입력칸에서 포커스가 빠지지 않게 (키보드 그대로)
+        el.addEventListener('mousedown', e => { if (e.target.closest('[data-act=sn-send]') && document.activeElement && document.activeElement.matches('[data-sn=msg]')) e.preventDefault(); });
         el.addEventListener('focusin', e => { if (e.target.matches('[data-sn=msg], [data-call=in]')) { document.documentElement.classList.add('sn-lock'); window.scrollTo(0, 0); } });
         el.addEventListener('focusout', e => { if (e.target.matches('[data-sn=msg], [data-call=in]')) document.documentElement.classList.remove('sn-lock'); });
         // Daily 목록: 꾹 누르면 그 날 지우기
