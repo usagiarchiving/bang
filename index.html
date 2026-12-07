@@ -22,7 +22,7 @@
     <script>try { document.documentElement.className = localStorage.getItem('theme') === 'theme-dark' ? 'theme-dark' : 'theme-light'; } catch (e) {}</script>
     
     <!-- 사이트 잠금: 비밀번호를 넣기 전에는 아무것도 안 그림 (데이터·사진은 저장소에 암호화돼 있음) -->
-    <script src="vault-core.js?v=1"></script>
+    <script src="vault-core.js?v=2"></script>
     <script src="vault.js?v=4"></script>
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <!-- '빛이 꺾이는 각도'(archive)만 아직 Supabase를 씁니다 -->
@@ -36,7 +36,7 @@
         (function () {
             var h = location.hash.replace('#', '') || ((/[?&]c=([^&#]+)/.exec(location.search) || [])[1] || '');
             if (!h) { try { h = (JSON.parse(localStorage.getItem('site_settings') || 'null') || {}).start || ''; } catch (e) {} }
-            if (/^(minjung|status|message|talk|myhome|diary|javier|simple|insta)$/.test(h)) document.body.classList.add('game-page');
+            if (/^(minjung|status|message|talk|myhome|diary|javier|simple|insta)$/.test(h) || /^ffreq=/.test(h)) document.body.classList.add('game-page');
         })();
     </script>
     <div id="wrap">
@@ -97,6 +97,6 @@
 
     <script src="site-settings.js?v=5"></script>
     <script src="lightbox.js?v=2"></script>
-    <script src="script.js?v=18"></script>
+    <script src="script.js?v=19"></script>
 </body>
 </html>

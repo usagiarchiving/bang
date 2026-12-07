@@ -38,7 +38,7 @@ def is_private(p):
     r = rel(p)
     if not r or not r.startswith(PRIVATE):
         return False
-    if r.startswith('data/images/appicons/') or '/assets/' in r or r == 'diary/ohaasa.json' or r.lower().endswith('.md'):
+    if r.startswith(('data/images/appicons/', 'data/share/')) or '/assets/' in r or r == 'diary/ohaasa.json' or r.lower().endswith('.md'):
         return False
     return True
 

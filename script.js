@@ -56,13 +56,13 @@ function initPageLoad() {
     if (start) targetPage = start.path;
 
     if (currentHash && typeof CATEGORIES !== 'undefined') {
-        const matched = CATEGORIES.find(cat => cat.hash === currentHash && cat.active);
+        const matched = CATEGORIES.find(cat => cat.hash === (isFriendReq(currentHash) ? 'insta' : currentHash) && cat.active);
         if (matched) {
             targetPage = matched.path;
         }
     }
     const cur = typeof CATEGORIES !== 'undefined' && CATEGORIES.find(cat => cat.path === targetPage);
-    if (cur) setCatUrl(cur.hash);
+    if (cur && !isFriendReq(currentHash)) setCatUrl(cur.hash);
     loadPage(targetPage);
 }
 
@@ -88,6 +88,13 @@ window.goBackCat = function (fallback) {
     if (window.catCanBack()) history.back();
     else if (location.hash.replace('#', '') !== fallback) loadPageByHash(fallback);
 };
+// 인스타 친구 요청 링크 (#ffreq=코드): 인스타를 열면 insta-friends 가 읽고 주소를 #insta 로 정리
+function isFriendReq(h) { return /^#?ffreq=/.test(h || ''); }
+window.addEventListener('hashchange', function () {
+    if (!isFriendReq(location.hash) || typeof CATEGORIES === 'undefined') return;
+    const m = CATEGORIES.find(cat => cat.hash === 'insta');
+    if (m && m.path !== curPage) loadPage(m.path);
+});
 // 뒤로 · 앞으로 가기: 주소의 카테고리를 다시 엶
 window.addEventListener('popstate', function () {
     if (typeof CATEGORIES === 'undefined') return;

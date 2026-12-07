@@ -43,6 +43,7 @@
         p = String(p || '').replace(/^\.?\//, '');
         if (!PRIVATE.some(function (x) { return p.indexOf(x) === 0; })) return false;
         if (p.indexOf('data/images/appicons/') === 0) return false;   // 홈 화면 아이콘 (폰이 직접 받아 감)
+        if (p.indexOf('data/share/') === 0) return false;             // 인스타 친구 공유 (친구 코드 열쇠로 따로 잠김)
         if (p.indexOf('/assets/') > -1) return false;                 // 화면 꾸밈 그림
         if (p === 'diary/ohaasa.json') return false;                  // 공개 운세
         if (/\.md$/i.test(p)) return false;

@@ -4,6 +4,7 @@
  *   기록: minjung/insta.json (잠금) · 사진: minjung/images/insta/ (잠금)
  *   시온 반응: .github/workflows/insta.yml (메시지와 같은 캐릭터 · 키) — 토큰에 Actions 읽기·쓰기 권한 필요
  *   다른 기기 · 시온이 바꾸면 실시간으로 다시 그림 (ghdb.live)
+ *   친구: 위 막대 사람+ 버튼 → 친구 코드(FEED1.…) 주고받기 · 요청 링크는 #ffreq=… 로 열리면 여기로 (script.js)
  */
 (function () {
     'use strict';
@@ -178,6 +179,17 @@
             });
         },
         onMessage: function (k) { if (k === 'sion' && window.loadPageByHash) window.loadPageByHash('message'); },
+        // 친구 코드 (insta-friends.js): 코드를 주고받은 사람끼리 서로 피드 · 좋아요 · 댓글
+        //   내 공유 파일 data/share/feed.enc (친구 코드 열쇠로 잠김 · 사이트 잠금과 별개) · 토큰은 이 사이트 토큰을 같이 씀
+        plugins: window.InstaFriends ? [window.InstaFriends({
+            repo: window.ghdb.owner + '/' + window.ghdb.repoName, branch: 'main', hash: 'insta',
+            token: function () { try { return localStorage.getItem('gh_token') || ''; } catch (e) { return ''; } },
+            bytes: function (p) {        // 잠긴 내 사진은 풀어서 (친구에게는 공유 열쇠로 다시 잠가 보냄)
+                if (/^(https?:|data:|blob:)/.test(p)) return null;
+                var u = local[p] || opened[p];
+                return (u ? Promise.resolve(u) : openImg(p)).then(function (x) { return fetch(x); }).then(function (r) { return r.arrayBuffer(); }).then(function (b) { return new Uint8Array(b); });
+            }
+        })] : [],
         ai: {
             askLabel: '시온에게 게시물 부탁하기',
             onPost: function (p) { if (p.by === 'minjung') return runSion({ task: 'post', id: p.id, cid: '' }); },

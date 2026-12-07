@@ -2,7 +2,7 @@
    + 잠긴 파일 풀기: 저장소의 데이터·사진은 암호화돼 있어서, 이 기기에 기억한 키로 풀어서 화면에 넘겨 줌
      (키가 없으면 못 품 → 비밀번호를 넣기 전에는 아무것도 안 보임)
    화면 캐시는 하지 않음 */
-importScripts('vault-core.js?v=1');
+importScripts('vault-core.js?v=2');
 
 const ICON = 'https://i.ibb.co/tTdNpX19/IMG-2904.jpg';
 self.addEventListener('install', () => self.skipWaiting());
