@@ -3,11 +3,12 @@
    - 저장된 사진 전체를 잘리지 않게 (원래 비율), 여러 장이면 좌우로 넘기기 (‹ › · 밀기 · 키보드)
    - 폰: 두 손가락 확대, 꾹 눌러 저장 (브라우저 기본)
    - 꾸밈 그림(아이콘·캐릭터·배경·스티커 등 assets 폴더, 작은 그림)은 제외
+   - 인스타(.ik)는 제외: 사진 칸 → 게시물 · 두 번 눌러 좋아요를 인스타가 직접
    - 다른 코드에서: window.lightbox.open([주소...], 몇 번째, { onDelete(i) })  → 삭제 버튼이 생김
    ========================================================================== */
 (function () {
     var GROUPS = '[data-lb-group], .mj-dedit, .mj-outfit-form, .mj-cimgs, .mj-diary, .mj-lib, .mj-libform, .mm-body, .dy-rte, .mj-bglist';
-    var SKIP = '.mj-outfits, .mj-nav, .mj-icons, .mj-badge, .mj-ico, .mj-file, .mj-stickers, .mj-char, .mj-bgs, .mj-pick, .mj-dlg-bg, .lb-root, [data-nolb], button.dy-icon, button.dy-app, .dy-menu, #dy-menu';
+    var SKIP = '.mj-outfits, .mj-nav, .mj-icons, .mj-badge, .mj-ico, .mj-file, .mj-stickers, .mj-char, .mj-bgs, .mj-pick, .mj-dlg-bg, .lb-root, [data-nolb], .ik, button.dy-icon, button.dy-app, .dy-menu, #dy-menu';
 
     var el, imgEl, countEl, delBtn, list = [], idx = 0, opts = {};
 
