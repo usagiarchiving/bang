@@ -198,3 +198,4 @@
 .ik-lic .ik-i { width: 20px; height: 20px; transform: rotate(-45deg); }
 .ik-ll b { display: block; font-size: 14px; font-weight: 600; }
 .ik-ll small { display: block; font-size: 13px; color: var(--ik-sub); }
+.ik-top > [data-top="exit"] { margin-left: -10px; }

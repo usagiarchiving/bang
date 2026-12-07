@@ -720,7 +720,7 @@ export function init() {
     }
     function closeStatus(e) {
         flushLook();
-        if (ONLY_STATUS && !(e && e.type === 'hashchange') && location.hash === '#status' && window.loadPageByHash) { window.loadPageByHash('minjung'); return; }   // Status 카테고리: 닫으면 김민정 방으로
+        if (ONLY_STATUS && !(e && e.type === 'hashchange') && location.hash === '#status' && window.goBackCat) { window.goBackCat('minjung'); return; }   // Status 카테고리: 닫으면 들어오기 전 화면 (처음 연 거면 김민정 방)
         const box = document.getElementById('mj-status');
         if (box) box.remove();
         document.documentElement.classList.remove('mj-status-open');
