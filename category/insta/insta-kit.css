@@ -141,7 +141,16 @@
 .ik-sheet.out { pointer-events: none !important; }
 .ik-sheet.out .ik-sheet-card { transition-duration: 300ms; }
 .ik-sheet.on .ik-sheet-bg { opacity: 1; } .ik-sheet.on .ik-sheet-card { transform: none; }
-.ik-sheet.tall .ik-sheet-card { height: min(86%, 760px); }
+/* 끌기: tall 은 반(62%) ↔ 가득 (위 상태줄만 남김) · 끄는 동안은 손가락만 따라감 */
+.ik-sheet.tall { padding-top: calc(10px + var(--ik-safe-t)); }
+.ik-sheet.tall .ik-sheet-card { height: 62%; max-height: none; transition: transform 380ms var(--ik-drawer), height 420ms var(--ik-drawer); }
+.ik-sheet.tall.full .ik-sheet-card { height: 100%; }
+.ik-sheet.tall .ik-sheet-card { will-change: transform, height; }
+.ik-sheet.drag .ik-sheet-card, .ik-sheet.drag .ik-sheet-bg { transition: none !important; }
+.ik-sheet.drag { -webkit-user-select: none; user-select: none; }
+.ik-sheet-card > header { touch-action: none; cursor: grab; }
+.ik-sheet.drag .ik-sheet-card > header { cursor: grabbing; }
+.ik-cl { overscroll-behavior-y: contain; }
 .ik-sheet-card > header { position: relative; text-align: center; font-weight: 700; font-size: 15px; padding: 16px 44px 10px; border-bottom: .5px solid var(--ik-line); }
 .ik-sheet-card > header::before { content: ""; position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: #c7c7c7; }
 .ik-x { position: absolute; right: 6px; top: 8px; border: 0; background: none; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; }

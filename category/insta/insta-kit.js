@@ -156,8 +156,80 @@
             el.innerHTML = '<div class="ik-sheet-bg"></div><div class="ik-sheet-card"><header>' + esc(title) + '<button type="button" class="ik-x" aria-label="닫기">' + fi('close') + '</button></header><div class="ik-sheet-body">' + html + '</div></div>';
             layer.appendChild(el);
             el.querySelector('.ik-sheet-bg').onclick = el.querySelector('.ik-x').onclick = closeSheet;
+            dragSheet(el);
             requestAnimationFrame(function () { el.classList.add('on'); });
             return el.querySelector('.ik-sheet-body');
+        }
+        // 끌어서 올리고 내리기 (진짜 인스타처럼): 손잡이 · 제목은 언제나, 목록은 맨 위에서 아래로 / 반만 열렸을 때 위로
+        // tall 창은 반 ↔ 가득 두 칸에 멈추고, 반보다 더 내리거나 휙 내리면 닫힘. 다른 창은 내리면 닫힘
+        function dragSheet(el) {
+            var card = el.querySelector('.ik-sheet-card'), bg = el.querySelector('.ik-sheet-bg'), tall = el.classList.contains('tall');
+            var g = null, moved = false;
+            var scrollerOf = function (t) {
+                for (var n = t; n && n !== card; n = n.parentNode)
+                    if (n.scrollHeight > n.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(n).overflowY)) return n;
+                return null;
+            };
+            var start = function (y, t, mouse) {
+                if (!el.classList.contains('on') || el.classList.contains('out')) return;
+                var head = t.closest('header');
+                if (mouse && !head) return;                       // 마우스는 제목 줄에서만 (글자 고르기 · 목록 스크롤은 그대로)
+                if (!head && t.closest('textarea, input, select')) return;
+                var r = card.getBoundingClientRect(), H = el.clientHeight;
+                var room = H - (parseFloat(getComputedStyle(el).paddingTop) || 0);       // 위 여백(상태줄) 뺀 만큼 = 가득
+                var half = tall ? Math.round(room * 0.62) : r.height, full = tall ? room : r.height;    // css .ik-sheet.tall 높이와 같게
+                g = { y: y, head: !!head, sc: head ? null : scrollerOf(t), h0: r.height, half: half, full: Math.max(half, full), on: false, pts: [[y, Date.now()]] };
+                moved = false;
+            };
+            var move = function (y, e) {
+                if (!g) return;
+                var dy = y - g.y;
+                if (!g.on) {
+                    if (Math.abs(dy) < 6) return;
+                    var ok = g.head || !g.sc || (dy > 0 && g.sc.scrollTop <= 0) || (dy < 0 && tall && g.h0 < g.full - 2);
+                    if (!ok) { g = null; return; }               // 목록 스크롤에 맡김
+                    g.on = moved = true; g.y = y; dy = 0;
+                    el.classList.add('drag');
+                    var a = document.activeElement; if (a && card.contains(a) && a.blur) a.blur();
+                }
+                if (e && e.cancelable) e.preventDefault();
+                g.pts.push([y, Date.now()]); if (g.pts.length > 12) g.pts.shift();
+                var pos = g.h0 - dy, base = g.half, h, off = 0;
+                if (pos > g.full) pos = g.full + Math.min(40, (pos - g.full) * 0.2);     // 끝에서 살짝 버팀
+                if (tall) { h = Math.max(pos, base); off = Math.max(0, base - pos); card.style.height = Math.min(h, g.full + 40) + 'px'; }
+                else off = Math.max(0, base - pos);
+                card.style.transform = 'translateY(' + off + 'px)';
+                bg.style.opacity = Math.max(0, Math.min(1, 1 - off / base));
+                g.pos = pos;
+            };
+            var end = function () {
+                if (!g) return;
+                var s = g; g = null;
+                if (!s.on) return;
+                el.classList.remove('drag');
+                var b = s.pts[s.pts.length - 1], a = s.pts.filter(function (q) { return b[1] - q[1] <= 100; })[0];        // 마지막 0.1초 빠르기
+                var v = b[1] - a[1] > 0 && Date.now() - b[1] < 120 ? (b[0] - a[0]) / (b[1] - a[1]) : 0;                  // px/ms, + 는 아래로 · 멈췄다 떼면 0
+                var pos = s.pos == null ? s.h0 : s.pos;
+                card.style.transform = ''; bg.style.opacity = ''; card.style.height = '';
+                var aim = pos - v * 200;          // 손 뗀 빠르기로 0.2초 뒤 갈 곳을 보고 가까운 칸으로 (iOS 시트처럼)
+                if (!tall) { if (aim < s.half * 0.65) closeSheet(); return; }
+                var to = aim < s.half * 0.65 ? 0 : (aim > (s.half + s.full) / 2 ? s.full : s.half);
+                if (to === 0) {          // 닫힘: 지금 높이를 잠깐 붙들고 아래로
+                    card.style.height = Math.max(pos, s.half) + 'px';
+                    return closeSheet();
+                }
+                el.classList.toggle('full', to === s.full && s.full > s.half);
+            };
+            card.addEventListener('touchstart', function (e) { if (e.touches.length === 1) start(e.touches[0].clientY, e.target); else g = null; }, { passive: true });
+            card.addEventListener('touchmove', function (e) { if (g) move(e.touches[0].clientY, e); }, { passive: false });
+            card.addEventListener('touchend', end); card.addEventListener('touchcancel', end);
+            card.addEventListener('mousedown', function (e) {
+                if (e.button) return;
+                start(e.clientY, e.target, true); if (!g) return;
+                var mm = function (ev) { move(ev.clientY, ev); }, mu = function () { window.removeEventListener('mousemove', mm); window.removeEventListener('mouseup', mu); end(); };
+                window.addEventListener('mousemove', mm); window.addEventListener('mouseup', mu);
+            });
+            card.addEventListener('click', function (e) { if (moved) { moved = false; e.stopPropagation(); e.preventDefault(); } }, true);
         }
         function closeSheet(now) {        // 내려가며 닫힘 (now === true: 바로 · 다른 창으로 바꿀 때)
             var s = layer.querySelector('.ik-sheet:not(.out)'); cmPid = null; if (!s) return;
@@ -437,7 +509,7 @@
                 if ((b = e.target.closest('[data-cdel]'))) { var id = b.dataset.cdel; return save(function (d) { d.posts.forEach(function (q) { if (q.id === pid) q.comments = (q.comments || []).filter(function (z) { return z.id !== id && z.to !== id; }); }); }); }
                 if ((b = e.target.closest('[data-prof]'))) { closeSheet(); go({ p: 'prof', who: b.dataset.prof }); }
             };
-            if (!keep) setTimeout(function () { ta.focus(); }, 250);
+            if (!keep && !matchMedia('(pointer: coarse)').matches) setTimeout(function () { ta.focus(); }, 250);     // 폰은 자판 없이 반만 열림 (인스타처럼)
         }
         function addMyComment(pid, v) {
             v = String(v || '').trim(); if (!v) return;
