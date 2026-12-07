@@ -1,0 +1,82 @@
+# 하시온 인스타 (토끼굴 → 인스타): 시온의 좋아요 · 댓글 · 답글 · 게시물 → minjung/insta.json
+#   - 사이트에서 실행: 내가 게시물을 올리면(post) · 시온 게시물이나 시온 댓글에 댓글을 달면(comment) · ☆ 게시물 부탁(ask)
+#   - 하루 몇 번(tick): 놓친 내 게시물에 반응 + 가끔 시온이 먼저 올림 (하루 한 개까지)
+# 키 · 캐릭터 · 모델은 메시지(letter.yml)와 같은 것: 저장소 Secrets · minjung/sion.json
+name: insta
+
+on:
+  schedule:
+    - cron: '23 1,4,8,11,13 * * *'   # 한국 시각 10:23 · 13:23 · 17:23 · 20:23 · 22:23
+  workflow_dispatch:
+    inputs:
+      task:
+        description: 'post = 내 게시물에 반응 · comment = 내 댓글에 답글 · ask = 시온 새 게시물 · tick = 놓친 것 + 가끔 먼저'
+        required: true
+        default: tick
+        type: choice
+        options: [post, comment, ask, tick]
+      id:
+        description: '게시물 id'
+        required: false
+        default: ''
+      cid:
+        description: 'comment 일 때: 댓글 id'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: insta
+  cancel-in-progress: false
+
+jobs:
+  react:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VAULT_KEY: ${{ secrets.VAULT_KEY }}     # 저장소 암호화 키
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet cryptography
+      - name: 만들기
+        env:
+          VERTEX_API_KEY: ${{ secrets.VERTEX_API_KEY }}
+          VERTEX_PROJECT: ${{ secrets.VERTEX_PROJECT || 'website-998e0' }}
+          VERTEX_LOCATION: ${{ secrets.VERTEX_LOCATION }}
+          GEMINI_API_KEY_PAID: ${{ secrets.GEMINI_API_KEY_PAID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+          SCHEDULE: ${{ github.event.schedule }}
+          TASK: ${{ inputs.task }}
+          PID: ${{ inputs.id }}
+          CID: ${{ inputs.cid }}
+        run: |
+          [ ! -f minjung/insta.json ] && [ -z "$SCHEDULE" ] && [ "$TASK" != "ask" ] && { echo '아직 인스타 기록이 없어요'; exit 0; }
+          [ ! -f minjung/insta.json ] && [ -n "$SCHEDULE" ] && { echo '아직 인스타를 안 열었어요'; exit 0; }
+          if [ -n "$SCHEDULE" ]; then args=(tick); else args=("$TASK" --id "$PID" --cid "$CID"); fi
+          python .github/scripts/insta.py "${args[@]}" --out "$RUNNER_TEMP/patch.json"
+      - name: 저장
+        run: |
+          if [ ! -f "$RUNNER_TEMP/patch.json" ]; then echo '변경 없음'; exit 0; fi
+          git config user.name 'sion-bot'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # 그 사이 사이트에서 좋아요 · 댓글을 달았어도 겹치지 않게: 최신본을 받고 결과만 덧붙여서 올림
+          for i in 1 2 3 4 5; do
+            git fetch -q origin "${GITHUB_REF_NAME}"
+            git reset -q --hard FETCH_HEAD
+            python .github/scripts/insta.py apply "$RUNNER_TEMP/patch.json"
+            python .github/scripts/vault.py assert-sealed minjung/insta.json
+            git add minjung/insta.json
+            git diff --cached --quiet && { echo '변경 없음'; exit 0; }
+            git commit -q -m '인스타: 시온'
+            if git push -q origin "HEAD:${GITHUB_REF_NAME}"; then exit 0; fi
+            sleep $((i * 3))
+          done
+          exit 1

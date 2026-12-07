@@ -36,7 +36,7 @@
         (function () {
             var h = location.hash.replace('#', '') || ((/[?&]c=([^&#]+)/.exec(location.search) || [])[1] || '');
             if (!h) { try { h = (JSON.parse(localStorage.getItem('site_settings') || 'null') || {}).start || ''; } catch (e) {} }
-            if (/^(minjung|status|message|talk|myhome|diary|javier|simple)$/.test(h)) document.body.classList.add('game-page');
+            if (/^(minjung|status|message|talk|myhome|diary|javier|simple|insta)$/.test(h)) document.body.classList.add('game-page');
         })();
     </script>
     <div id="wrap">
@@ -82,6 +82,7 @@
             { hash: 'status',   name: 'Status',          path: 'category/status/',       active: true },   // 김민정 → Status 를 따로 (웹앱으로도)
             { hash: 'message',  name: '메시지',          path: 'category/message/',      active: true },   // 시온 메시지만 (김민정 방 없이 · 웹앱으로도)
             { hash: 'talk',     name: '대화',            path: 'category/talk/',         active: true },   // 시온이랑 대화만 (Status 방 없이 · 웹앱으로도)
+            { hash: 'insta',    name: '인스타',          path: 'category/insta/',        active: true },   // 민정 ↔ 하시온 둘만 보는 인스타 (시온이 좋아요 · 댓글 · 게시물)
             { hash: 'myhome',   name: '마이홈',          path: 'category/myhome/',       active: true },
             { hash: 'diary',    name: '다이어리',        path: 'category/diary/',        active: true },
             { hash: 'javier',   name: 'Javier',          path: 'category/javier/',       active: true },
@@ -96,6 +97,6 @@
 
     <script src="site-settings.js?v=4"></script>
     <script src="lightbox.js?v=2"></script>
-    <script src="script.js?v=16"></script>
+    <script src="script.js?v=17"></script>
 </body>
 </html>

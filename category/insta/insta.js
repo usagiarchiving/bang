@@ -1,0 +1,192 @@
+/* 인스타 카테고리 (#insta) — insta-kit 화면을 토끼굴 저장소 · 하시온에 연결
+ *   나 = 김민정(minjung) · 상대 = 하시온(sion, 사진은 minjung/sion.json 의 시온 사진)
+ *   기록: minjung/insta.json (잠금) · 사진: minjung/images/insta/ (잠금)
+ *   시온 반응: .github/workflows/insta.yml (메시지와 같은 캐릭터 · 키) — 토큰에 Actions 읽기·쓰기 권한 필요
+ *   다른 기기 · 시온이 바꾸면 실시간으로 다시 그림 (ghdb.live)
+ */
+(function () {
+    'use strict';
+    var PATH = 'minjung/insta.json', IMG = 'minjung/images/insta/', WF = '/actions/workflows/insta.yml', CACHE = 'ig_cache';
+    var root = document.getElementById('ig-feed');
+    if (!root || !window.InstaKit || !window.ghdb) return;
+    var repo = window.ghdb.repo();
+    var local = {}, opened = {}, upFiles = {}, pending = 0, known = {}, snap = '', kit = null;
+
+    // ---------- 기본 세팅: 민정 ↔ 하시온 (프로필 편집에서 바꾸면 그게 저장돼서 위에 덮임)
+    var ACCOUNTS = {
+        minjung: { name: '김민정', handle: 'minjung', bio: '♡ @ha.sion', followers: 1, following: 1 },
+        sion: { name: '하시온', handle: 'ha.sion', bio: '♡ @minjung', followers: 1, following: 1 }
+    };
+
+    function toast(t) { if (kit) kit.toast(t); }
+    function needToken() { toast('저장하려면 오른쪽 위 자물쇠에 GitHub 토큰을 넣어 주세요'); }
+    function norm(d) {
+        d = d && typeof d === 'object' ? d : {};
+        if (!Array.isArray(d.posts)) d.posts = [];
+        if (!d.accounts || typeof d.accounts !== 'object') d.accounts = {};
+        return d;
+    }
+    // 이 기록이 쓰는 사진 (지운 게시물 · 바꾼 프로필 사진은 저장소에서도 지움)
+    function imgs(d) {
+        var o = {};
+        d.posts.forEach(function (p) { if (p.img && p.img.indexOf(IMG) === 0) o[p.img] = 1; });
+        Object.keys(d.accounts).forEach(function (k) { var ph = d.accounts[k] && d.accounts[k].photo; if (ph && ph.indexOf(IMG) === 0) o[ph] = 1; });
+        return o;
+    }
+    function sig(d) { return JSON.stringify(Object.assign({}, d, { actSeen: 0, updated_at: 0 })); }
+    function remember(d) {
+        known = imgs(d); snap = sig(d);
+        try { localStorage.setItem(CACHE, JSON.stringify(d)); } catch (e) {}
+    }
+    function cached() { try { var v = JSON.parse(localStorage.getItem(CACHE) || 'null'); return v && typeof v === 'object' ? norm(v) : null; } catch (e) { return null; } }
+    function fresh() { return repo.readJSON(PATH, {}).then(norm); }
+    function show(d) { if (pending) return; var same = sig(d) === snap; remember(d); if (kit && !same) kit.setData(d); }
+
+    // ---------- 사진: 저장소 경로 → 화면 주소 · 잠긴 사진은 화면에서 풀기
+    function src(p) { return local[p] || opened[p] || (/^(https?:|data:|blob:)/.test(p) ? p : repo.url(p)); }
+    function openImg(p) {
+        return fetch(repo.url(p), { cache: 'no-store' }).then(function (r) {
+            if (!r.ok) throw new Error(r.status);
+            return r.arrayBuffer();
+        }).then(function (buf) {
+            var bytes = new Uint8Array(buf), v = window.vault;
+            if (v && v.isSealed(bytes) && !v.unlocked()) throw new Error('locked');
+            return v ? v.open(bytes) : bytes;
+        }).then(function (out) {
+            var type = /\.png$/i.test(p) ? 'image/png' : /\.webp$/i.test(p) ? 'image/webp' : /\.gif$/i.test(p) ? 'image/gif' : 'image/jpeg';
+            return (opened[p] = URL.createObjectURL(new Blob([out], { type: type })));
+        });
+    }
+    function onImgError(img, p) {
+        if (/^(https?:|data:|blob:)/.test(p)) return;
+        openImg(p).then(function (u) { img.src = u; }).catch(function () { img.src = repo.rawUrl(p); });
+    }
+    function shrink(file, max) {
+        return new Promise(function (ok, no) {
+            var im = new Image(), u = URL.createObjectURL(file);
+            im.onload = function () {
+                var s = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+                c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s);
+                var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+                URL.revokeObjectURL(u);
+                c.toBlob(function (b) { b ? ok(b) : no(new Error('사진')); }, 'image/jpeg', 0.86);
+            };
+            im.onerror = function () { URL.revokeObjectURL(u); no(new Error('사진을 못 읽었어요')); };
+            im.src = u;
+        });
+    }
+    async function uploadImage(file) {
+        if (!window.ghdb.hasToken()) { needToken(); throw new Error('token'); }
+        var blob = await shrink(file, 1080);
+        var d = new Date(), ymd = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+        var path = IMG + ymd + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '.jpg';
+        upFiles[path] = await repo.putBlob(new Uint8Array(await blob.arrayBuffer()));   // 다음 저장 커밋에 같이 들어감
+        local[path] = URL.createObjectURL(blob);
+        return path;
+    }
+
+    // ---------- 저장: 바꾼 것(fn)만 저장소 최신본에 다시 얹어서 (다른 기기 · 시온과 안 겹치게)
+    var storage = {
+        load: function () {
+            var c = cached(), f = fresh();
+            if (!c) return f.then(function (d) { remember(d); return d; });
+            remember(c);
+            f.then(show).catch(function () {});
+            return Promise.resolve(c);
+        },
+        save: function (data, fn) {
+            if (sig(data) === snap) {            // 알림 읽음만 바뀜: 토큰 없는 기기는 이 기기에만
+                try { localStorage.setItem(CACHE, JSON.stringify(data)); } catch (e) {}
+                if (!window.ghdb.hasToken()) return Promise.resolve();
+            } else if (!window.ghdb.hasToken()) {
+                needToken();
+                setTimeout(function () { var c = cached(); if (c && kit) kit.setData(c); }, 900);   // 화면도 되돌림
+                return Promise.resolve();
+            }
+            var now = imgs(data), files = {};
+            Object.keys(upFiles).forEach(function (p) { if (now[p]) { files[p] = upFiles[p]; delete upFiles[p]; } });
+            Object.keys(known).forEach(function (p) { if (!now[p]) files[p] = null; });
+            known = now; snap = sig(data);
+            var json = {};
+            json[PATH] = { fallback: {}, mutate: function (cur) { cur = norm(cur); fn(cur); cur.updated_at = new Date().toISOString(); return cur; } };
+            pending++;
+            var go = function (f) { return repo.commit('인스타: 저장', f, json); };
+            return go(files).catch(function (e) {
+                // 이미 없는 사진을 지우려다 막혔으면 지우기는 빼고 한 번 더
+                var keep = {}, drop = false;
+                Object.keys(files).forEach(function (p) { if (files[p]) keep[p] = files[p]; else drop = true; });
+                if (drop) return go(keep);
+                throw e;
+            }).then(function (res) {
+                pending--;
+                if (res && res[PATH]) show(norm(res[PATH]));
+            }, function (e) {
+                pending--;
+                Object.keys(files).forEach(function (p) { if (files[p]) upFiles[p] = files[p]; });
+                fresh().then(function (d) { remember(d); if (kit) kit.setData(d); }).catch(function () {});
+                throw e;
+            });
+        }
+    };
+
+    // ---------- 하시온 반응 (GitHub Actions → 끝나면 새로 불러옴)
+    async function runSion(inputs) {
+        if (!window.ghdb.hasToken()) return needToken();
+        try {
+            await repo.queue;                     // 내 글이 먼저 저장된 뒤에
+            var since = Date.now() - 5000;
+            await repo.api(WF + '/dispatches', { method: 'POST', body: { ref: 'main', inputs: inputs } });
+            for (var i = 0; i < 90; i++) {        // 4초마다 확인 (6분까지)
+                await new Promise(function (r) { setTimeout(r, 4000); });
+                if (!root.isConnected) return;
+                var run = null;
+                try { var j = await repo.api(WF + '/runs?event=workflow_dispatch&per_page=5'); run = (j.workflow_runs || []).filter(function (x) { return new Date(x.created_at).getTime() >= since; })[0]; } catch (e) {}
+                if (!run || run.status !== 'completed') continue;
+                if (run.conclusion !== 'success') return toast('시온이 답하지 못했어요 · GitHub → Actions → insta 기록 확인');
+                var d = await fresh(); remember(d); kit.setData(d);
+                return;
+            }
+            toast('시온이 아직 보는 중이에요. 잠시 뒤 다시 열어 주세요');
+        } catch (e) {
+            console.error(e);
+            toast(e.status === 403 || e.status === 404 ? '토큰에 Actions 읽기·쓰기 권한을 켜 주세요' : '시온을 부르지 못했어요');
+        }
+    }
+    function forSion(post, c) {               // 시온 게시물 · 시온 댓글에 단 답글 · 시온을 부른 댓글만
+        if (post.by === 'sion') return true;
+        var to = c.to && (post.comments || []).filter(function (x) { return x.id === c.to; })[0];
+        return !!(to && to.by === 'sion') || /시온|@ha\.sion/.test(c.text || '');
+    }
+
+    kit = window.InstaKit.mount(root, {
+        me: 'minjung',
+        accounts: ACCOUNTS,
+        title: 'sion.gram',
+        storage: storage,
+        uploadImage: uploadImage,
+        src: src,
+        onImgError: onImgError,
+        onMessage: function (k) { if (k === 'sion' && window.loadPageByHash) window.loadPageByHash('message'); },
+        ai: {
+            askLabel: '시온에게 게시물 부탁하기',
+            onPost: function (p) { if (p.by === 'minjung') return runSion({ task: 'post', id: p.id, cid: '' }); },
+            onComment: function (p, c) { if (c.by === 'minjung' && forSion(p, c)) return runSion({ task: 'comment', id: p.id, cid: c.id }); },
+            onAskPost: function () { return runSion({ task: 'ask', id: '', cid: '' }); }
+        }
+    });
+
+    // 시온 사진 · 이름은 메시지에서 쓰는 그대로 (minjung/sion.json)
+    repo.readJSON('minjung/sion.json', null).then(function (c) {
+        if (!c) return;
+        var ph = c.photo || c.call_photo;
+        if (ph) { ACCOUNTS.sion.photo = ph; kit.render(); }
+    }).catch(function () {});
+
+    // 실시간: 다른 기기 · 시온이 바꾸면 (쓰는 중 · 저장 중에는 기다림)
+    if (window.ghdb.live) window.ghdb.live.on([PATH], function () {
+        if (pending) return;
+        var a = document.activeElement;
+        if (a && root.contains(a) && /^(TEXTAREA|INPUT)$/.test(a.tagName) && a.value) return;
+        fresh().then(show).catch(function () {});
+    }, root);
+})();
