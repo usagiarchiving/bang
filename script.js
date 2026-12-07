@@ -45,7 +45,7 @@ window.renderMenu = renderMenu;
 // 주소는 #카테고리 그대로 (예쁘게). ?c=카테고리 로 들어와도 그 카테고리로 열고, 주소는 #카테고리로 정리
 function setCatUrl(hash) {
     if (!location.search.includes('c=')) return;
-    history.replaceState(null, '', location.pathname + (hash ? '#' + hash : ''));
+    history.replaceState(history.state, '', location.pathname + (hash ? '#' + hash : ''));
 }
 
 function initPageLoad() {
@@ -68,16 +68,33 @@ function initPageLoad() {
 
 // 메뉴판 클릭 시 주소창 꼬리표를 바꾸고 화면을 전환하는 중계 함수
 window.loadPageByHash = loadPageByHash;
+//  카테고리를 옮길 때마다 방문 기록을 하나씩 쌓음 → 뒤로가기(브라우저 · 스와이프 · 화면 안 뒤로 버튼) = 그 전 화면
 function loadPageByHash(hashName) {
-    if (typeof CATEGORIES !== 'undefined') {
-        const matched = CATEGORIES.find(cat => cat.hash === hashName);
-        if (matched) {
-            window.location.hash = hashName;
-            setCatUrl(hashName);
-            loadPage(matched.path);
-        }
+    if (typeof CATEGORIES === 'undefined') return;
+    const matched = CATEGORIES.find(cat => cat.hash === hashName);
+    if (!matched) return;
+    if (location.hash !== '#' + hashName) {
+        const depth = (history.state && history.state.catDepth) || 0;
+        history.pushState({ catDepth: depth + 1 }, '', location.pathname + location.search + '#' + hashName);
+        try { window.dispatchEvent(new HashChangeEvent('hashchange')); } catch (e) {}   // 열려 있던 화면이 정리할 수 있게 (예전과 같은 신호)
     }
+    setCatUrl(hashName);
+    loadPage(matched.path);
 }
+// 화면 안 '뒤로 · 닫기' 버튼: 이 사이트 안에서 온 화면이 있으면 거기로, 처음 연 화면(웹앱 · 알림으로 바로 연 것)이면 토끼굴로
+window.catCanBack = () => !!(history.state && history.state.catDepth > 0);
+window.goBackCat = function (fallback) {
+    fallback = fallback || 'home';
+    if (window.catCanBack()) history.back();
+    else if (location.hash.replace('#', '') !== fallback) loadPageByHash(fallback);
+};
+// 뒤로 · 앞으로 가기: 주소의 카테고리를 다시 엶
+window.addEventListener('popstate', function () {
+    if (typeof CATEGORIES === 'undefined') return;
+    const h = location.hash.replace('#', '') || 'home';
+    const m = CATEGORIES.find(cat => cat.hash === h);
+    if (m && m.path !== curPage) loadPage(m.path);
+});
 
 // 김민정 · 마이홈 · 다이어리는 화면 가득 쓰는 게임 화면: 헤더를 얇게 하고 헤더 높이를 CSS에 알려 줌
 const GAME_PAGES = /category\/(minjung|status|message|talk|myhome|diary|javier|simple|insta)\//;
@@ -89,7 +106,9 @@ window.addEventListener('resize', setHeaderHeight);
 window.addEventListener('load', setHeaderHeight);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(setHeaderHeight);   // 아이콘 글꼴이 늦게 와도 높이 다시 잼
 
+let curPage = null;   // 지금 열린 화면 (뒤로가기 때 같은 화면이면 다시 안 불러옴)
 function loadPage(url) {
+    curPage = url;
     const contentArea = $('#content-area');
     // 홈 화면(웹앱) 사진·이름은 지금 카테고리 것으로, 설정 톱니바퀴는 토끼굴 메인에서만
     if (window.siteSettings) {

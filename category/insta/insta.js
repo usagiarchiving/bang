@@ -166,6 +166,8 @@
         uploadImage: uploadImage,
         src: src,
         onImgError: onImgError,
+        onExit: function () { if (window.goBackCat) window.goBackCat(); },   // 뒤로 = 들어오기 전 화면
+        canExit: function () { return !!(window.catCanBack && window.catCanBack()); },
         onMessage: function (k) { if (k === 'sion' && window.loadPageByHash) window.loadPageByHash('message'); },
         ai: {
             askLabel: '시온에게 게시물 부탁하기',

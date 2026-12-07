@@ -11,6 +11,7 @@
  *   - src(경로) 옵션: 저장소 사진 경로 → 화면 주소 · onImgError(img, 경로): 사진을 못 불러오면 (잠긴 사진을 화면에서 풀기)
  *   - storage.save(data, fn): 바꾼 내용(fn)도 같이 넘김 → 최신 파일에 그 바뀐 것만 다시 얹어서 저장 (다른 기기 · 시온 AI 와 안 겹치게)
  *   - api.setData(data): 저장소에서 받은 최신본으로 바꾸기 (실시간)
+ *   - onExit · canExit: 첫 화면 왼쪽 위 뒤로 버튼 (사이트의 그 전 화면으로)
  */
 (function (global) {
     'use strict';
@@ -95,7 +96,9 @@
             onMessage: null,               // (계정 키) => {}  있으면 남의 프로필에 '메시지' 버튼
             onChange: null,                // (data) => {}  저장할 때마다
             src: function (p) { return p; },   // 사진 경로 → 화면에 쓸 주소
-            onImgError: null               // (img, 경로) => {}  사진을 못 불러왔을 때
+            onImgError: null,              // (img, 경로) => {}  사진을 못 불러왔을 때
+            onExit: null,                  // () => {}  있으면 첫 화면 왼쪽 위에 뒤로 버튼 (붙인 사이트의 그 전 화면으로)
+            canExit: null                  // () => true/false  뒤로 버튼을 보일지 (없으면 늘)
         }, opt || {});
         var ME = opt.me, data = { posts: [], accounts: {}, actSeen: '' }, page = null, stack = [], more = {}, tap = 0,
             busy = 0, busyText = '', cmPid = null, reply = null, draft = '';
@@ -195,7 +198,7 @@
             var hb = function (id, ic, lb, dot) { return '<button type="button" class="ik-hb" data-top="' + id + '" aria-label="' + lb + '">' + fi(ic) + (dot ? '<i class="ik-dot"></i>' : '') + '</button>'; };
             var bk = '<button type="button" class="ik-hb" data-top="back" aria-label="뒤로">' + fi('back') + '</button>';
             if (!page) {
-                top.innerHTML = '<b class="ik-logo">' + esc(opt.title) + '</b>' + hb('act', 'heart', '알림', actNew()) +
+                top.innerHTML = (opt.onExit && (!opt.canExit || opt.canExit()) ? hb('exit', 'back', '뒤로') : '') + '<b class="ik-logo">' + esc(opt.title) + '</b>' + hb('act', 'heart', '알림', actNew()) +
                     (opt.ai.onAskPost ? hb('ask', 'spark', opt.ai.askLabel || '게시물 올려 달라고 하기') : '') + hb('new', 'plus', '새 게시물');
                 var ps = data.posts.slice().reverse();
                 list.innerHTML = '<div class="ik-stories">' + [ME].concat(keys().filter(function (k) { return k !== ME; })).map(function (k) {
@@ -385,6 +388,7 @@
             var b = e.target.closest('[data-top]'); if (!b) return;
             var t = b.dataset.top;
             if (t === 'back') return back();
+            if (t === 'exit') return opt.onExit && opt.onExit();
             if (t === 'act') return go({ p: 'act' });
             if (t === 'new') return newPost();
             if (t === 'ask') return hook(opt.ai.onAskPost, '게시물 올리는 중…', []);
