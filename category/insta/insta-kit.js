@@ -542,8 +542,11 @@
             };
             var rows = [];
             if (p.text && (p.img || p.fimg)) rows.push('<div class="ik-c cap">' + av(p.by, 'sm') + '<div class="ik-c-b"><p class="ik-c-h"><b>' + esc(handle(p.by)) + '</b><span>' + when(p.at) + '</span></p><p class="ik-c-t">' + linkify(p.text) + '</p></div></div>');
+            // 답글은 그 댓글 밑에 그대로 · 그 안에서는 늦게 단 게 아래로 (시각은 글자 말고 진짜 시각으로: 사이트 …Z · 시온 …+09:00)
+            var tm = function (c) { var t = Date.parse(c.at); return isNaN(t) ? 0 : t; };
+            var late = cm.map(function (c, i) { return [c, i]; }).sort(function (a, b) { return tm(a[0]) - tm(b[0]) || a[1] - b[1]; }).map(function (x) { return x[0]; });
             cm.filter(function (c) { return rootOf(c) === c; }).forEach(function (c) {
-                rows.push(one(c)); cm.forEach(function (k) { if (k !== c && rootOf(k) === c) rows.push(one(k, true)); });
+                rows.push(one(c)); late.forEach(function (k) { if (k !== c && rootOf(k) === c) rows.push(one(k, true)); });
             });
             var rep = reply && byId[reply];
             var html = '<div class="ik-cl">' + (rows.length ? rows.join('') : '<p class="ik-none"><b>아직 댓글이 없습니다</b>대화를 시작하세요.</p>') +
