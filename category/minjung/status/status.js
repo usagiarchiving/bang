@@ -1898,8 +1898,8 @@
     const whoOf = r => r.kind === 'act' || (r.kind !== 'line' && !noOoc(r.text)) ? null : (r.from === 'me' ? 'mj' : 'si');
     const nextOf = []; { let nx = null; for (let i = rows.length - 1; i >= 0; i--) { nextOf[i] = nx; if (r0(rows[i])) nx = rows[i]; } }
     function r0(r) { return r.kind === 'act' || r.kind === 'line' || !!noOoc(r.text); }
-    // 읽음: 시온이 대화로 답했거나, 답하지 않았어도 시온이 그 뒤에 한 번 봤으면 (떨어져 있어서 메시지로 답했을 때 · 대답할 게 없을 때도 Status 는 새로 적힘)
-    const lastSi = Math.max((ai().talk || []).reduce((m, r) => r.from !== 'me' ? Math.max(m, Date.parse(r.at) || 0) : m, 0), Date.parse((ai().sion || {}).seen || (ai().sion || {}).at || '') || 0);
+    // 읽음 = 시온이 대화로 답했을 때만 (답 안 하면 '1' 그대로)
+    const lastSi = (ai().talk || []).reduce((m, r) => r.from !== 'me' ? Math.max(m, Date.parse(r.at) || 0) : m, 0);
     const unread = r => !filtering && !thinking && r.from === 'me' && r.kind !== 'act' && Date.parse(r.at) > lastSi;
     const tmOf = (r, i, d) => {
       const nx = nextOf[i], showT = filtering || !nx || whoOf(nx) !== whoOf(r) || String(nx.at).slice(0, 16) !== String(r.at).slice(0, 16) || String(nx.at).slice(0, 10) !== String(r.at).slice(0, 10);

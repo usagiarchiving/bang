@@ -23,7 +23,7 @@
             window.__mjCat = 'ai';
             window.__mjEmbedClose = null;
             $b.innerHTML = '<div class="ai-empty">불러오는 중…</div>';
-            $($b).load('category/minjung/index.html?v=133');
+            $($b).load('category/minjung/index.html?v=134');
         }
     }
     page.addEventListener('click', e => { const b = e.target.closest('[data-ai-tab]'); if (b) setTab(b.dataset.aiTab); });
