@@ -77,6 +77,7 @@ def load_store():
         view.append(dict(r, text=t))
     s['chat'] = view
     SCAN[:] = [str(r.get('text') or '') for r in view[-60:] if r.get('text')]
+    BIO[:] = [str((s.get('profile_msg') or {}).get('text') or '')]
     return s
 
 
@@ -485,12 +486,32 @@ def system_prompt(cfg):
 
 
 PHOTO = re.compile(r'\(\s*사진\s*[:：]\s*([^()]+?)\s*\)')
+EMO = re.compile(r'\(\s*이모티콘\s*[:：]\s*([^()]+?)\s*\)')   # 시온 이모티콘 (BANG → Lore 아래 · sion.json emoticons)
+BIO_RE = re.compile(r'\[\s*한줄\s*(?:소개)?\s*[:：]\s*([^\]\n]{1,60}?)\s*\]')   # 프사 한줄소개 바꾸기
+BIO = ['']
+CHAT_IMG_DIR = 'minjung/images/chat/'
 PHOTO_RULE = ('- 아주 가끔(대화 몇 번에 한 번 정도) 사진을 보낼 수 있어. 그때는 말풍선 하나를 통째로 (사진: 무엇을 찍은 사진인지 짧은 설명) 형식으로 써. '
               '괄호는 사진에만 써.')
 
 
-def photo_rule(cfg):
-    return P(cfg, 'photo', PHOTO_RULE)
+def emoticons(cfg):
+    return [e for e in (cfg.get('emoticons') or []) if isinstance(e, dict) and e.get('name') and e.get('img')]
+
+
+def photo_rule(cfg, proactive=False):
+    """사진 규칙 + (가끔) 이번엔 사진 꼭 · 이모티콘 목록 · (가끔) 한줄소개 바꿀 기회"""
+    import random
+    out = P(cfg, 'photo', PHOTO_RULE)
+    if proactive and random.random() < num(AI(cfg, 'msg_photo_chance'), 15) / 100:
+        out += '\n- 이번 메시지에는 지금 시온이 있는 곳 · 보고 있는 것 · 셀카 같은 사진 한 장을 꼭 같이 보내 (말풍선 하나를 통째로 (사진: …)).'
+    em = emoticons(cfg)
+    if em:
+        out += ('\n- 가끔(대화 몇 번에 한 번) 카톡 이모티콘을 보낼 수 있어. 그때는 말풍선 하나를 통째로 (이모티콘: 이름) 으로 써. 고를 수 있는 이름: '
+                + ', '.join(e['name'] for e in em[:40]))
+    if random.random() < num(AI(cfg, 'bio_chance'), 8) / 100:
+        out += (f"\n- 카톡 프사 밑 한줄소개를 바꾸고 싶으면 (지금: {BIO[0] or '없음'}) 맨 끝 줄에 [한줄: 새 한줄소개] 라고 써. "
+                '지금 기분 · 민정 생각 · 요즘 일이 담긴 짧은 말. 바꾸고 싶을 때만, 평소엔 쓰지 마.')
+    return out
 
 
 # 공감(반응) 이모티콘: 카톡처럼 말풍선에 하나 — 사이트(메시지 · Status 대화)와 같은 목록
@@ -625,7 +646,7 @@ def clean(text):
     lines = []
     for l in text.split('\n'):
         t = l.strip()
-        if re.fullmatch(r'\([^()]*\)', t) and not PHOTO.fullmatch(t):
+        if re.fullmatch(r'\([^()]*\)', t) and not PHOTO.fullmatch(t) and not EMO.fullmatch(t):
             continue
         lines.append(l)
     return regex_apply('\n'.join(lines)).strip()
@@ -634,8 +655,11 @@ def clean(text):
 def bubbles(text, limit=4):
     """메시지 답을 말풍선 여러 개로 (줄바꿈 기준, 사진은 따로 한 칸)"""
     text = PHOTO.sub(lambda m: f'\n(사진: {m.group(1).strip()})\n', clean(text))
+    text = EMO.sub(lambda m: f'\n(이모티콘: {m.group(1).strip()})\n', text)
+    text = BIO_RE.sub(lambda m: f'\n[한줄: {m.group(1).strip()}]\n', text)
     parts = [p.strip().strip('"“”').strip() for p in re.split(r'\n+', text) if p.strip().strip('"“”').strip()]
-    return enforce_bubbles(parts, limit) or [text.strip() or '…']
+    bio = [p for p in parts if BIO_RE.fullmatch(p)][:1]   # 한줄소개 바꾸기는 말풍선 개수와 상관없이 (finish_chat 이 빼 감)
+    return (enforce_bubbles([p for p in parts if not BIO_RE.fullmatch(p)], limit) or [text.strip() or '…']) + bio
 
 
 SENT_END = re.compile(r'(?<=[.!?…~])\s+(?=\S)')
@@ -673,7 +697,7 @@ def enforce_bubbles(parts, limit=4):
     """메시지 규칙: 첫 말풍선은 한 문장, 말풍선 하나에 한 문장(두 문장짜리는 하나만), 최대 limit 개"""
     out, two_used = [], False
     for p in parts:
-        if PHOTO.fullmatch(p):
+        if PHOTO.fullmatch(p) or EMO.fullmatch(p) or BIO_RE.fullmatch(p):
             out.append(p)
             continue
         sents = [x.strip() for x in SENT_END.split(p) if x.strip()]
@@ -705,6 +729,8 @@ def chat_history(store, n=24, days=3):
         if r.get('kind') == 'call':   # 통화 기록
             what = '부재중 전화' if r.get('status') == 'missed' else f"통화 {r.get('text', '')}"
             return f"[{r['at'][5:16].replace('T', ' ')}] ({who(r)}이(가) 건 {what})"
+        if r.get('stk'):   # 이모티콘
+            return f"[{r['at'][5:16].replace('T', ' ')}] {who(r)}: (이모티콘: {r['stk']})" + react_note(r)
         if r.get('img'):
             return f"[{r['at'][5:16].replace('T', ' ')}] {who(r)}: (사진을 보냄{' — 아래 첨부' if r.get('_new') else ''}) {r.get('text') or ''}".rstrip() + react_note(r)
         return f"[{r['at'][5:16].replace('T', ' ')}] {who(r)}: {r['text']}{react_note(r)}"
@@ -1141,7 +1167,8 @@ def make_message(store, cfg, slot):
               f"# 오늘의 알림 (날씨·운세·일정)\n{brief_text((store.get('briefs') or {}).get(day) or {}) or '(없음)'}\n\n"
               f"# 다가오는 일정\n{upcoming(day) or '(없음)'}\n\n"
               f"# 오늘 지금까지 민정의 기록\n{gather(day, upto=t.strftime('%H:%M')) or '(아직 없음)'}\n\n"
-              f"# 쓰는 법\n- 말풍선마다 줄을 바꿔. 메시지 본문만.\n{photo_rule(cfg)}")
+              + (f"# 최근 인스타 (참고 · 얘기 꺼내도 됨)\n{insta_recent(cfg)}\n\n" if insta_recent(cfg) else '')
+              + f"# 쓰는 법\n- 말풍선마다 줄을 바꿔. 메시지 본문만.\n{photo_rule(cfg, True)}")
     text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, think=TH(cfg, 'proactive'), cat='proactive', cfg=cfg)
     at = stamp(t)
     return {'chat': [{'id': new_id('s'), 'from': 'ai', 'text': b, 'at': at, 'slot': slot, 'model': model} for b in bubbles(text, 4)]}
@@ -1350,7 +1377,8 @@ def make_miss(store, cfg, t):
               f"# 기억\n{memory(store)}\n\n"
               f"# 오늘 주고받은 메시지 (참고만. 이어서 답하는 게 아니라 새로 먼저 보내는 메시지야)\n{chat_history(store, 8, days=0.5) or '(없음)'}\n\n"
               f"# 오늘 지금까지 민정의 기록\n{gather(day, upto=t.strftime('%H:%M')) or '(아직 없음)'}\n\n"
-              f"# 쓰는 법\n- 말풍선마다 줄을 바꿔. 메시지 본문만.\n{photo_rule(cfg)}")
+              + (f"# 최근 인스타 (참고 · 얘기 꺼내도 됨)\n{insta_recent(cfg)}\n\n" if insta_recent(cfg) else '')
+              + f"# 쓰는 법\n- 말풍선마다 줄을 바꿔. 메시지 본문만.\n{photo_rule(cfg, True)}")
     text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, think=TH(cfg, 'proactive'), cat='proactive', cfg=cfg)
     print('[보고 싶을 때] 선톡 보냄')
     at = stamp(t)
@@ -1503,7 +1531,7 @@ def new_photos(chat, limit=3):
     for r in reversed(chat):
         if r['from'] == 'ai':
             break
-        if r.get('img'):
+        if r.get('img') and not r.get('stk'):   # 이모티콘은 이름으로 (사진 첨부 안 함)
             r['_new'] = True
             try:
                 data = vault.read_bytes(path(r['img']))
@@ -1535,7 +1563,8 @@ def make_chat(store, cfg):
               f"# 기억\n{memory(store)}\n\n"
               f"# 오늘 민정의 기록 (참고)\n{clip(gather(day, upto=t.strftime('%H:%M')), 2500) or '(아직 없음)'}\n\n"
               f"# 오늘의 알림·다가오는 일정\n{brief_text((store.get('briefs') or {}).get(day) or {})}\n{upcoming(day)}\n\n"
-              f"# 대화 (마지막이 방금 온 메시지)\n{chat_history(store, 16)}\n\n"
+              + (f"# 최근 인스타 (참고 · 얘기 나오면 자연스럽게)\n{insta_recent(cfg)}\n\n" if insta_recent(cfg) else '')
+              + f"# 대화 (마지막이 방금 온 메시지)\n{chat_history(store, 16)}\n\n"
               f"# 쓰는 법\n{P(cfg, 'chat', '짧은 말풍선 1~4개.')}\n- 말풍선마다 줄을 바꿔. 메시지 본문만.\n{photo_rule(cfg)}\n"
               + ('' if ringing else f"{P(cfg, 'callmsg', CALL_RULE)}\n")
               + (f"{react_rule(cfg)}\n- 공감을 달 때만 맨 첫 줄에 [반응: ❤️] 처럼 그 줄 하나만 따로 써 (민정의 마지막 메시지에 달림). 안 달면 쓰지 마.\n" if can_react else ''))
@@ -1556,6 +1585,94 @@ def make_chat(store, cfg):
     if ring:
         patch['call_new'] = {'id': new_id('k'), 'dir': 'in', 'status': 'ringing', 'at': stamp(), 'lines': []}
     return patch
+
+
+def chat_photo(cfg, desc):
+    """메시지 사진: 인스타 사진 설정(모델 · 외형 · 스타일 · 시온 사진 참고) 그대로 나노바나나 → (경로, 파일) 또는 None"""
+    import base64
+    if str(AI(cfg, 'msg_img', 'on')) == 'off':
+        return None
+    try:
+        import insta
+        got = insta.make_photo(cfg, desc, bool(re.search(r'셀카|셀피|selfie|거울', desc, re.I)))
+    except Exception as e:   # noqa: BLE001  사진이 안 돼도 메시지는 그대로 (사진 카드)
+        print(f'[메시지 사진 실패] {e}')
+        return None
+    if not got:
+        return None
+    data, mime = got
+    p = CHAT_IMG_DIR + now().strftime('%Y%m%d') + '-' + new_id('s') + ('.png' if 'png' in mime else '.webp' if 'webp' in mime else '.jpg')
+    return p, {'path': p, 'b64': base64.b64encode(data).decode()}
+
+
+def finish_chat(patch, cfg):
+    """시온 말풍선 마무리: [한줄: …] → 프사 한줄소개 · (이모티콘: 이름) → 이모티콘 그림 · (사진: …) → 진짜 사진 (한 번에 한 장)"""
+    rows = (patch or {}).get('chat') or []
+    if not rows:
+        return patch
+    em = {e['name'].strip(): e['img'] for e in emoticons(cfg)}
+    keep, shot = [], False
+    for r in rows:
+        if r.get('from') != 'ai':
+            keep.append(r)
+            continue
+        t = r.get('text') or ''
+        m = BIO_RE.search(t)
+        if m:
+            patch['profile_msg'] = {'text': m.group(1).strip(), 'at': r.get('at') or stamp()}
+            print(f"[한줄소개] {patch['profile_msg']['text']}")
+            t = BIO_RE.sub('', t).strip()
+            if not t:
+                continue
+            r['text'] = t
+        e = EMO.fullmatch(t.strip())
+        if e:
+            img = em.get(e.group(1).strip())
+            if not img:
+                continue   # 없는 이모티콘 → 빼기
+            r['img'], r['stk'] = img, e.group(1).strip()
+        ph = PHOTO.fullmatch(t.strip())
+        if ph and not shot:
+            got = chat_photo(cfg, ph.group(1))
+            if got:
+                r['img'] = got[0]
+                patch.setdefault('files', []).append(got[1])
+                shot = True
+        keep.append(r)
+    patch['chat'] = keep
+    return patch
+
+
+def insta_recent(cfg, days=2, n=4):
+    """최근 인스타 (민정 · 시온 게시물과 댓글) → 메시지에서도 자연스럽게 이어 말하게. BANG → Insta '오늘 나눈 메시지'와 같은 스위치"""
+    if str(AI(cfg, 'insta_chat', 'on')) == 'off':
+        return ''
+    try:
+        feed = load('minjung/insta.json', {}) or {}
+    except Exception:   # noqa: BLE001
+        return ''
+    cut = (now() - timedelta(days=days)).isoformat()
+    name = lambda k: {'minjung': '민정', 'sion': '시온'}.get(k, '민정의 친구')
+    out = []
+    for p in [x for x in feed.get('posts') or [] if str(x.get('at') or '') >= cut[:10]][-n:]:
+        what = p.get('text') or (f"(사진: {p['pic']})" if p.get('pic') else '(사진)')
+        out.append(f"[{str(p.get('at', ''))[5:16].replace('T', ' ')}] {name(p.get('by'))}의 게시물: {clip(what, 160)}")
+        out += [f"  - {name(c.get('by'))}: {clip(c.get('text', ''), 100)}" for c in (p.get('comments') or [])[-3:]]
+    return '\n'.join(out)
+
+
+def make_msgimg(store, cfg, mid):
+    """메시지 사진 다시 만들기 (사이트: 시온 사진 꾹 → 다시 만들기): 그 말풍선의 (사진: …) 설명대로"""
+    r = next((x for x in store.get('chat_all') or store['chat'] if x.get('id') == mid), None)
+    ph = r and PHOTO.search(r.get('text') or '')
+    if not ph:
+        print('다시 만들 사진이 없어요.')
+        return None
+    got = chat_photo(cfg, ph.group(1))
+    if not got:
+        print('사진을 만들지 못했어요.')
+        return None
+    return {'img_set': {'id': mid, 'img': got[0]}, 'files': [got[1]]}
 
 
 REACT_RE = re.compile(r'\[\s*(?:반응|공감)\s*[:：]?\s*([^\]\n]{0,12}?)\s*\]')
@@ -1844,6 +1961,24 @@ def apply(store, patch):
         for r in rows:
             if r.get('id') == rc.get('id') and rc.get('e') in REACTS:
                 r['rs'] = rc['e']
+    for f in patch.get('files') or []:   # 시온이 보낸 사진: 잠금이 켜져 있으면 잠가서
+        if f.get('path', '').startswith(CHAT_IMG_DIR):
+            import base64
+            raw = base64.b64decode(f['b64'])
+            os.makedirs(os.path.dirname(path(f['path'])), exist_ok=True)
+            with open(path(f['path']), 'wb') as fh:
+                fh.write(vault.seal_bin(raw) if vault.should_seal(path(f['path'])) else raw)
+    if patch.get('profile_msg'):
+        store['profile_msg'] = patch['profile_msg']
+    if patch.get('img_set'):   # 사진 다시 만들기: 새 사진으로 바꾸고 예전 사진(시온 사진)은 지움
+        ims = patch['img_set']
+        for r in store['chat']:
+            if r.get('id') == ims['id']:
+                old = r.get('img') or ''
+                r['img'] = ims['img']
+                r.pop('land', None)
+                if old.startswith(CHAT_IMG_DIR) and old != ims['img'] and os.path.exists(path(old)):
+                    os.remove(path(old))
     if patch.get('status_line'):
         st = store.setdefault('status', {})
         st['sion'] = dict(st.get('sion') or {}, **patch['status_line'])
@@ -1954,7 +2089,7 @@ def notices_of(patch, cfg):
     if patch.get('brief_new'):
         b = patch['brief']
         out += [{'title': title, 'body': '사진' if PHOTO.fullmatch(t) else clip(t, 180), 'tab': 'Notice', 'tag': f"sion-am-{b['date']}-{i}"} for i, t in enumerate(sion_lines(b))]
-    out += [{'title': title, 'body': '사진' if PHOTO.fullmatch(r['text']) else clip(r['text'], 180), 'tab': 'Message', 'tag': 'sion-' + r['id']}
+    out += [{'title': title, 'body': '사진' if PHOTO.fullmatch(r['text']) else '이모티콘' if r.get('stk') else clip(r['text'], 180), 'tab': 'Message', 'tag': 'sion-' + r['id']}
             for r in patch.get('chat') or [] if r['from'] == 'ai']
     out += [{'title': title, 'body': clip(r['text'], 180), 'tab': 'Status', 'tag': 'sion-' + r['id']}
             for r in patch.get('status_talk') or [] if r['from'] == 'ai' and r.get('kind') != 'act']   # Status 대사는 늘 알림 (메시지처럼)
@@ -2039,7 +2174,7 @@ def vertex_check(cfg):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('mode', choices=['digest', 'letter', 'message', 'chat', 'reply', 'weather', 'tick', 'remind', 'call', 'aftercall', 'receipt', 'status', 'apply', 'notify', 'preview', 'vertexcheck'])
+    ap.add_argument('mode', choices=['digest', 'letter', 'message', 'chat', 'reply', 'weather', 'tick', 'remind', 'call', 'aftercall', 'receipt', 'status', 'apply', 'notify', 'preview', 'vertexcheck', 'msgimg'])
     ap.add_argument('patch', nargs='?')
     ap.add_argument('--date')
     ap.add_argument('--slot', choices=list(SLOTS) + [''], default='')
@@ -2096,8 +2231,11 @@ def main():
         patch = make_remind(store, cfg)
     elif a.mode == 'receipt':
         patch = make_receipt(store, cfg, a.date or letter_day(), a.force)
+    elif a.mode == 'msgimg':
+        patch = make_msgimg(store, cfg, a.id)
     else:
         patch = make_reply(store, cfg, a.date or letter_day())
+    patch = finish_chat(patch, cfg) if patch else patch
     if patch and a.out:
         write(a.out, patch)
         print('만들었어요.')

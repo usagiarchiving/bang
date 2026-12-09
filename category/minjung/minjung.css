@@ -1262,3 +1262,44 @@ html.mj-status-open .st-sess-out { display: none !important; }
    ========================================================================== */
 .mj-embed .mj-desk { display: none !important; }
 .mj-embed .mj-win { position: fixed !important; inset: 0 !important; left: 0 !important; top: 0 !important; width: auto !important; height: auto !important; max-height: none !important; resize: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; animation: none; }
+
+/* 메시지: PC 에서는 가운데 적당한 폭 (끝없이 늘어나지 않게) */
+@media (min-width: 760px) {
+    .mj-embed .mj-win.mj-win-sion { left: max(0px, calc(50% - 280px)) !important; right: max(0px, calc(50% - 280px)) !important; box-shadow: 0 0 0 1px rgba(127, 127, 127, .12) !important; }
+}
+.kk-head .kk-name[data-act] { cursor: pointer; }
+.kk-av[data-act] { cursor: pointer; }
+.kk-modelrow { padding: 4px 14px 8px; }
+.kk-modelrow .kk-model { width: 100%; text-align: left; text-align-last: left; border: 1px solid rgba(127, 127, 127, .3); border-radius: 8px; padding: 8px 10px; font-weight: 500; }
+/* 이모티콘 */
+button.kk-smile { border: 0; padding: 0; cursor: pointer; font: inherit; }
+button.kk-smile.on { background: rgba(127, 127, 127, .32); color: inherit; }
+.sn-stk { width: 120px; max-width: 45%; line-height: 0; }
+.sn-stk img { width: 100%; height: auto; display: block; }
+.sn-emo { flex: none; max-height: 38vh; overflow-y: auto; padding: 6px 10px 12px; background: var(--kk-bar, rgba(127, 127, 127, .08)); border-top: 1px solid rgba(127, 127, 127, .15); }
+.sn-emo-top { display: flex; align-items: center; justify-content: space-between; font-size: 12px; opacity: .75; padding: 2px 2px 6px; }
+.sn-emo-top button { border: 0; background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; }
+.sn-emo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
+.sn-emo-grid button { border: 0; background: rgba(127, 127, 127, .08); border-radius: 10px; padding: 4px; cursor: pointer; color: inherit; font: inherit; display: flex; flex-direction: column; align-items: center; gap: 2px; aspect-ratio: 1 / 1.15; }
+.sn-emo-grid button img { width: 100%; flex: 1; min-height: 0; object-fit: contain; }
+.sn-emo-grid button small { font-size: 10px; opacity: .7; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sn-emo-grid button.add { font-size: 26px; justify-content: center; opacity: .7; }
+.sn-emo.edit .sn-emo-grid button:not(.add) { outline: 2px dashed #e0708f; outline-offset: -2px; }
+.sn-emo-none { font-size: 12px; opacity: .7; margin: 8px 2px 0; }
+/* 카톡 프로필 */
+.kk-prof { position: fixed; inset: 0; z-index: 3000; background: #6c7a89; color: #fff; display: flex; flex-direction: column; opacity: 0; transform: translateY(16px); transition: opacity .22s, transform .22s; font-family: inherit; }
+.kk-prof.on { opacity: 1; transform: none; }
+@media (min-width: 760px) { .kk-prof { left: max(0px, calc(50% - 280px)); right: max(0px, calc(50% - 280px)); } }
+.kp-bg { position: absolute; inset: 0; overflow: hidden; }
+.kp-bg img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.kp-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .25), rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, .1) 55%, rgba(0, 0, 0, .55)); }
+.kp-top { position: relative; display: flex; align-items: center; justify-content: space-between; padding: calc(env(safe-area-inset-top) + 12px) 16px 0; }
+.kp-top button { border: 0; background: none; color: #fff; font: inherit; font-size: 16px; cursor: pointer; padding: 6px; }
+.kp-main { position: relative; margin-top: auto; display: flex; flex-direction: column; align-items: center; padding: 0 24px 26px; text-align: center; }
+.kp-av { width: 96px; height: 96px; border-radius: 36%; overflow: hidden; background: rgba(255, 255, 255, .2); display: flex; align-items: center; justify-content: center; font-size: 44px; }
+.kp-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.kp-name { margin-top: 12px; font-size: 19px; font-weight: 700; }
+.kp-bio { margin: 6px 0 0; font-size: 14px; opacity: .85; line-height: 1.4; word-break: keep-all; }
+.kp-btns { position: relative; display: flex; justify-content: center; gap: 44px; padding: 18px 0 calc(env(safe-area-inset-bottom) + 30px); border-top: 1px solid rgba(255, 255, 255, .2); }
+.kp-btns button { border: 0; background: none; color: #fff; font: inherit; font-size: 12px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.kp-btns svg { width: 26px; height: 26px; }

@@ -1237,7 +1237,7 @@ export function init() {
         w.el.innerHTML = id === 'sion' ? (st.view === 'call' || st.view === 'ring' ? `<div class="mj-win-body kk-callbody">${VIEW[id](st)}</div>` : `
             <div class="mj-win-head sn-head kk-head" data-drag>
                 <button class="kk-pill kk-back" data-act="sn-back" aria-label="뒤로">${KK.back}${!st.view || st.view === 'chat' ? `<span class="n">${(sion.data && sion.data.chat || []).length}</span>` : ''}</button>
-                ${!st.view || st.view === 'chat' ? `<span class="kk-name kk-mname">${(m => modelSel('by_chat', m, m ? null : [['', '모델 고르기']], 'kk-model'))(effModel({}, 'chat'))}</span>`
+                ${!st.view || st.view === 'chat' ? `<b class="kk-name" data-act="sn-prof">${esc(contact())}</b>`
                     : `<b class="kk-name">${esc(st.view === 'kset' ? '채팅방 설정' : st.view === 'cedit' ? '프로필 편집' : '')}</b>`}
                 ${!st.view || st.view === 'chat' ? `<span class="kk-pill kk-r"><button data-act="sn-search" aria-label="검색">${KK.search}</button><button data-act="sn-contact" aria-label="전화">${KK.phone}</button><button data-act="sn-menu" aria-label="메뉴">${KK.menu}</button></span>`
                     : st.view === 'contact' ? '<span class="kk-pill kk-r kk-txt"><button data-act="call-edit">편집</button></span>' : '<span class="kk-r"></span>'}
@@ -1361,6 +1361,11 @@ export function init() {
                 case 'close': closeWin(id); break;
                 // 시온 메시지·편지
                 case 'sn-photo': sionSendPhoto(st); break;
+                case 'sn-prof': sionProfile(); break;
+                case 'sn-emo': st.emo = !st.emo; st.emoEdit = false; st.stick = true; fresh(); break;
+                case 'emo-add': emoAdd(); break;
+                case 'emo-edit': st.emoEdit = !st.emoEdit; fresh(); break;
+                case 'emo-send': if (st.emoEdit) emoDel(v); else emoSend(st, v); break;
                 case 'sn-send': if ((st.draft || '').trim()) sionSendChat(st); else { st.searching = true; st.q = ''; fresh(); const q = el.querySelector('[data-sn=q]'); if (q) q.focus(); } break;
                 case 'sn-letter': sionRun('letter', st.ldate); break;
                 case 'sn-lsend': sionSendLetterReply(st); break;
@@ -2735,6 +2740,7 @@ export function init() {
         el.addEventListener('change', e => { const t = e.target; if (t.matches('.kk-model, [data-qai]')) aiQuickChange(t).then(ok => { if (ok && t.matches('.kk-model')) toast('메시지 모델: ' + (GEMINI_MODELS.find(m => m[0] === t.value) || [0, t.value])[1]); }); });
         // 말풍선 두 번 누르기 → 수정 · 하트 · 삭제 (꾹 누르면 글자 선택해서 복사)
         onDoubleTap(el, '.sn-b[data-id]', sionBubbleMenu);
+        onLongPress(el, '.sn-img[data-id], .sn-stk[data-id]', sionImgMenu);
         onDoubleTap(el, '.sn-b[data-bi]', b => briefMenuFor(b.dataset.bk, Number(b.dataset.bi), b, sionRefresh));
         // 메시지 입력 중엔 보내 준 폰처럼 화면 전체를 고정 (아이폰이 위아래로 밀지 않게)
         el.addEventListener('focusin', e => { if (e.target.matches('[data-sn=msg], [data-call=in]')) { document.documentElement.classList.add('sn-lock'); window.scrollTo(0, 0); } });
@@ -2755,6 +2761,96 @@ export function init() {
         const gone = new Set(ids), drop = cur => { cur.chat = (cur.chat || []).filter(x => !gone.has(x.id)); };
         drop(sion.data); st.msel = null; renderWin('sion'); drawSionBtn();
         sionCommit('메시지 ' + ids.length + '개 삭제', drop).then(() => toast('지웠어요'), e => { mjAlert('지우지 못했어요.\n' + (e.message || e)); loadSion(true); });
+    }
+    // 시온 사진 · 이모티콘 꾹 누르기: 사진 다시 만들기(인스타 사진 설정 그대로) · 사진 빼기(사진 카드로) · 지우기
+    function sionImgMenu(b) {
+        const m = (sion.data.chat || []).find(x => x.id === b.dataset.id); if (!m) return;
+        const block = e => { e.stopPropagation(); e.preventDefault(); };   // 손 뗄 때 사진이 크게 열리지 않게
+        window.addEventListener('click', block, true); setTimeout(() => window.removeEventListener('click', block, true), 500);
+        const items = [];
+        if (!m.stk && m.from !== 'me' && PHOTO_RE.test(m.text || '')) {
+            items.push({ label: '사진 다시 만들기', run: () => { toast('사진 다시 만드는 중… (1~2분)'); sionRun('msgimg', '', '', m.id); } });
+            items.push({ label: '사진 빼기 (사진 카드로)', run: () => sionEditMsg(m.id, x => { delete x.img; delete x.land; }, '시온 사진 빼기') });
+        }
+        items.push({ label: '삭제', run: async () => { if (await mjConfirm('이 메시지를 지울까요?', '삭제')) sionEditMsg(m.id, null, '메시지 삭제'); } });
+        showPick(b, items);
+    }
+    // 이모티콘 (나 · 시온 둘 다): minjung/sion.json emoticons [{ name, img }] · 그림은 minjung/images/emoticons/
+    const emoList = () => ((sion.cfg && sion.cfg.emoticons) || []).filter(e => e && e.img);
+    function emoPanel(st) {
+        const l = emoList();
+        return `<div class="sn-emo${st.emoEdit ? ' edit' : ''}"><div class="sn-emo-top"><span>${st.emoEdit ? '눌러서 지우기' : '이모티콘'}</span><button data-act="emo-edit">${st.emoEdit ? '완료' : '편집'}</button></div>
+            <div class="sn-emo-grid">${l.map((e, i) => `<button data-act="emo-send" data-v="${i}" title="${esc(e.name)}">${imgTag(e.img, '')}<small>${esc(e.name)}</small></button>`).join('')}
+            <button class="add" data-act="emo-add" aria-label="이모티콘 추가">+</button></div>
+            ${l.length ? '' : '<p class="sn-emo-none">+ 로 그림을 넣으면 나도 시온도 쓸 수 있어요</p>'}</div>`;
+    }
+    function emoAdd() {
+        if (sionNeedToken() || !sion.cfg) return;
+        pickFile(async f => {
+            const name = ((await mjPrompt('이모티콘 이름 (시온이 고를 때 보는 이름)', (f.name || '').replace(/\.[^.]+$/, ''))) || '').trim().slice(0, 20);
+            if (!name) return;
+            try {
+                toast('올리는 중…');
+                const up = await uploadImage(f, 'emoticons', 400, 'image/png');
+                bangPromptSave({}, { [up.path]: up.sha }, c => { c.emoticons = (c.emoticons || []).filter(e => e.name !== name).concat([{ name, img: up.path }]); })
+                    .then(() => { if (wins.sion) renderWin('sion'); });
+            } catch (e) { mjAlert('올리지 못했어요.\n' + (e.message || e)); }
+        });
+    }
+    async function emoDel(i) {
+        const e = emoList()[+i]; if (!e || sionNeedToken()) return;
+        if (!await mjConfirm(`'${e.name}' 이모티콘을 지울까요?`, '삭제')) return;
+        const used = (sion.data.chat || []).some(r => r.img === e.img);   // 보낸 메시지에 쓰였으면 그림은 남김
+        bangPromptSave({}, used ? {} : { [e.img]: null }, c => { c.emoticons = (c.emoticons || []).filter(x => x.img !== e.img); }).then(() => { if (wins.sion) renderWin('sion'); });
+    }
+    function emoSend(st, i) {
+        const e = emoList()[+i]; if (!e || !sion.data || sionNeedToken()) return;
+        const m = { id: uid('m'), from: 'me', text: '(이모티콘: ' + e.name + ')', img: e.img, stk: e.name, at: stamp() };
+        sion.data.chat.push(m);
+        st.stick = true; st.favs = false; st.searching = false; st.q = '';
+        sionReplyLater(); renderWin('sion');
+        sionCommit('시온에게 이모티콘', cur => { if (!cur.chat.some(x => x.id === m.id)) cur.chat.push(m); }).catch(err => {
+            sionReplyCancel(); sion.data.chat = sion.data.chat.filter(x => x.id !== m.id); renderWin('sion');
+            mjAlert('보내지 못했어요.\n' + (err.message || err));
+        });
+    }
+    // 카톡처럼 프로필: 시온 프사(메시지 프사) · 배경 · 한줄소개 (시온이 가끔 바꿈 · 직접 고칠 수도)
+    function sionProfile() {
+        const old = document.getElementById('kk-prof'); if (old) old.remove();
+        const c = sion.cfg || {}, pm = (sion.data && sion.data.profile_msg) || {};
+        const el = document.createElement('div'); el.id = 'kk-prof'; el.className = 'kk-prof';
+        el.innerHTML = `<div class="kp-bg">${c.profile_bg ? imgTag(c.profile_bg, 'kp-bgimg') : ''}</div>
+            <div class="kp-top"><button data-kp="x" aria-label="닫기">✕</button><span></span><button data-kp="edit">편집</button></div>
+            <div class="kp-main"><div class="kp-av">${kkAvatar()}</div><b class="kp-name">${esc(contact())}</b>${pm.text ? `<p class="kp-bio">${esc(pm.text)}</p>` : ''}</div>
+            <div class="kp-btns"><button data-kp="chat">${KK.chat}<span>1:1 채팅</span></button><button data-kp="call">${KK.phone}<span>통화하기</span></button></div>`;
+        document.body.appendChild(el);
+        requestAnimationFrame(() => el.classList.add('on'));
+        const close = () => { el.classList.remove('on'); setTimeout(() => el.remove(), 250); };
+        el.addEventListener('click', e => {
+            const b = e.target.closest('[data-kp]'); if (!b) return;
+            const k = b.dataset.kp;
+            if (k === 'x' || k === 'chat') return close();
+            if (k === 'call') { close(); return startCall(); }
+            if (k === 'edit') showPick(b, [
+                { label: '배경 사진 바꾸기', run: () => pickFile(async f => {
+                    if (sionNeedToken()) return;
+                    try {
+                        toast('올리는 중…');
+                        const up = await uploadImage(f, 'sion', 1600, 'image/jpeg'), o = (sion.cfg || {}).profile_bg;
+                        await bangPromptSave({}, Object.assign({ [up.path]: up.sha }, o && o.startsWith(IMG_DIR) ? { [o]: null } : {}), x => { x.profile_bg = up.path; });
+                        sionProfile();
+                    } catch (er) { mjAlert('올리지 못했어요.\n' + (er.message || er)); }
+                }) },
+                ...(c.profile_bg ? [{ label: '배경 사진 빼기', run: async () => { const o = c.profile_bg; await bangPromptSave({}, o.startsWith(IMG_DIR) ? { [o]: null } : {}, x => { delete x.profile_bg; }); sionProfile(); } }] : []),
+                { label: '한줄소개 고치기', run: async () => {
+                    if (sionNeedToken()) return;
+                    const t = await mjPrompt('한줄소개 (시온도 가끔 바꿔요)', pm.text || ''); if (t == null) return;
+                    const v = { text: t.trim().slice(0, 60), at: stamp(), by: 'me' };
+                    sion.data.profile_msg = v; sionProfile();
+                    sionCommit('시온 한줄소개', cur => { cur.profile_msg = v; }).catch(er => mjAlert('저장하지 못했어요.\n' + (er.message || er)));
+                } }
+            ]);
+        });
     }
     function sionBubbleMenu(b) {
         if (wins.sion && wins.sion.st.msel) return;
@@ -2819,7 +2915,12 @@ export function init() {
                 html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row ${r.from === 'me' ? 'me' : 'you'} tail"><button class="sn-b sn-callb${missed ? ' missed' : ''}" data-act="${missed ? 'sn-callback' : 'call-log'}" data-v="${esc(r.call || '')}">${KK.phone}<span><b>${missed ? '부재중 전화' : r.from === 'me' ? '보이스톡' : '보이스톡'}</b><small>${missed ? '눌러서 다시 걸기' : r.status === 'noanswer' ? '응답 없음' : '통화 ' + esc(r.text || '')}</small></span></button>${tm}</div>`;
                 return;
             }
-            if (r.img) {   // 내가 보낸 사진 (누르면 크게)
+            if (r.stk) {   // 이모티콘 (말풍선 없이 그림만 · 꾹 누르면 지우기)
+                html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row ${r.from === 'me' ? 'me' : 'you'} tail"><div class="sn-stk" data-id="${esc(r.id)}">${imgTag(r.img, 'sn-stki')}</div>${tm}</div>${reRow(r, r.from !== 'me', false)}`;
+                return;
+            }
+            if (r.img) {   // 사진 (누르면 크게 · 시온 사진은 꾹 → 다시 만들기 · 빼기)
+                if (r.from !== 'me') { html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row you tail"><div class="sn-img${r.land ? ' land' : ''}" data-id="${esc(r.id)}" data-lb-group>${imgTag(r.img, 'sn-imgi').replace(' loading="lazy"', r.land == null ? ' onload="this.parentNode.classList.toggle(\'land\',this.naturalWidth>this.naturalHeight)"' : '')}</div>${tm}</div>${reRow(r, true, false)}`; return; }
                 html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row ${r.from === 'me' ? 'me' : 'you'} tail"><div class="sn-img${r.land ? ' land' : ''}" data-lb-group>${imgTag(r.img, 'sn-imgi').replace(' loading="lazy"', r.land == null ? ' onload="this.parentNode.classList.toggle(\'land\',this.naturalWidth>this.naturalHeight)"' : '')}</div>${tm}</div>${reRow(r, r.from !== 'me', false)}`;
                 return;
             }
@@ -2829,7 +2930,7 @@ export function init() {
             const first = head || !prev || prev.from !== r.from || prev.kind === 'call';
             const you = r.from !== 'me', prof = you && (KT.opt.showPic || KT.opt.showName);
             html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row ${you ? 'you' : 'me'}${tail && !ph ? ' tail' : ''}${first ? ' first' : ''}${ph ? ' photo' : ''}${prof ? ' kk-p' + (KT.opt.showPic ? ' pic' : '') : ''}">
-                ${prof && first && KT.opt.showPic ? `<span class="kk-av">${kkAvatar()}</span>` : ''}
+                ${prof && first && KT.opt.showPic ? `<span class="kk-av" data-act="sn-prof">${kkAvatar()}</span>` : ''}
                 ${prof && first && KT.opt.showName ? `<span class="kk-nm">${esc(contact())}</span>` : ''}
                 <div class="sn-b${ph ? ' sn-photo' : ''}" data-id="${esc(r.id)}">${inner}</div>${tm}</div>${reRow(r, you, prof && KT.opt.showPic)}`;
         });
@@ -2896,10 +2997,10 @@ export function init() {
                 <button class="kk-plus" data-act="sn-photo" aria-label="사진 보내기">+</button>
                 <div class="sn-field">
                     <textarea data-sn="msg" rows="1" maxlength="${SION_MAX}" placeholder="메시지 입력">${esc(st.draft || '')}</textarea>
-                    <span class="kk-smile">${KK.smile}</span>
+                    <button class="kk-smile${st.emo ? ' on' : ''}" data-act="sn-emo" aria-label="이모티콘">${KK.smile}</button>
                 </div>
                 <button class="sn-send kk-send${(st.draft || '').trim() ? ' on' : ''}" data-act="sn-send" aria-label="보내기"><span class="i-up">${KK.up}</span><span class="i-hash">${KK.hash}</span></button>
-            </div>`;
+            </div>${st.emo ? emoPanel(st) : ''}`;
     }
     function sionDays() {
         const ks = Object.keys((sion.data && sion.data.letters) || {});
@@ -3240,6 +3341,13 @@ export function init() {
                 ${row('사진 모델', `<select data-qm="by_insta_img">${optHtml(IMG_MODELS.concat(first(mval(st, 'by_insta_img')) && !IMG_MODELS.some(m => m[0] === first(mval(st, 'by_insta_img'))) ? [[first(mval(st, 'by_insta_img')), first(mval(st, 'by_insta_img')) + ' (직접)']] : []).concat([['__custom', '직접 입력…']]), first(mval(st, 'by_insta_img')) || IMG_MODELS[0][0])}</select>`, '막히면 다른 나노바나나로')}
                 ${row('셀카 때 시온 사진 참고', sel('insta_photo_ref', [['on', 'BANG 프로필 사진'], ['off', '안 씀']]))}
             </div>
+            <div class="bg-group">메시지 사진 · 프사</div>
+            <p class="bg-info">메시지에서 시온이 (사진: …) 을 보내면 위 사진 설정 그대로 진짜 사진을 만들어 붙여요. 시온 사진을 꾹 누르면 다시 만들기 · 빼기.</p>
+            <div class="bg-pf bg-ai">
+                ${row('메시지 사진', sel('msg_img', [['on', '진짜 사진'], ['off', '사진 카드만 (설명)']]))}
+                ${row('선톡에 사진', `<input type="number" inputmode="numeric" min="0" max="100" data-bf="%msg_photo_chance" value="${esc(aval(st, 'msg_photo_chance'))}">`, '% · 먼저 보낼 때 사진을 같이 보낼 확률')}
+                ${row('한줄소개 바꿀 기회', `<input type="number" inputmode="numeric" min="0" max="100" data-bf="%bio_chance" value="${esc(aval(st, 'bio_chance'))}">`, '% · 메시지마다 · 바꿀지는 시온 마음')}
+            </div>
             <div class="mj-sec">시온 외형 (셀카)</div>
             <p class="bg-info">셀카 사진을 만들 때 꼭 지키는 외형이에요. 1.5::태그:: 는 강조, -1::태그:: 는 빼기.</p>
             <div class="mj-form"><textarea data-bf="insta_look" rows="6">${esc(pval(st, 'insta_look'))}</textarea></div>
@@ -3330,7 +3438,7 @@ export function init() {
         ...Object.fromEntries(AI_CATS.map(([k]) => ['key_' + k, ''])),
         slot_lunch: 'on', slot_evening: 'on', slot_night: 'on', slot_dawn: 'on', slot_trip: 'on', slot_remind: 'on', dawn_chance: '25', remind_min: '5',
         slot_miss: 'on', miss_chance: '20', miss_gap: '2', miss_max: '3', miss_quiet: '',
-        gen_temp: '', gen_top_p: '', gen_top_k: '', gen_max: '', lore_depth: '10', lore_budget: '4000' };
+        msg_img: 'on', msg_photo_chance: '15', bio_chance: '8', gen_temp: '', gen_top_p: '', gen_top_k: '', gen_max: '', lore_depth: '10', lore_budget: '4000' };
     const aval = (st, k) => st.pd && st.pd['%' + k] != null ? st.pd['%' + k] : String(((sion.cfg || {}).ai || {})[k] ?? AI_DEF[k]);
     const mval = (st, k) => st.pd && st.pd['#' + k] != null ? st.pd['#' + k] : (((sion.cfg || {}).models || {})[k] || []).join('\n');
     const first = v => String(v || '').split(/\s*\n\s*/).filter(Boolean)[0] || '';
@@ -3866,6 +3974,8 @@ export function init() {
                 ${!me && you && first && o.showPic ? `<span class="kk-av">${kkAvatar()}</span>` : ''}${!me && you && first && o.showName ? `<span class="kk-nm">${esc(contact())}</span>` : ''}<div class="sn-b">${text}</div></div>`;
         const bg = th && th.img && th.img.bg ? ` style="background: url(${ktSrc(th.img.bg)}) center / cover"` : '';
         return `<div class="kk-set">
+            <div class="kk-sec">메시지 모델</div>
+            <div class="kk-modelrow">${(m => modelSel('by_chat', m, m ? null : [['', '모델 고르기']], 'kk-model'))(effModel({}, 'chat'))}</div>
             <div class="kk-sec">미리보기${KT.saved ? ' <em>· 아직 저장 안 됨</em>' : ''}</div>
             <div class="kk-preview"${bg}><div class="sn-when"><b>오늘</b> 오후 8:41</div>
                 ${row(false, true, false, '여보, 뭐 해요?')}${row(false, false, true, '…보고 싶어서.')}

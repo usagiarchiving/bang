@@ -24,7 +24,7 @@ on:
         required: true
         default: chat
         type: choice
-        options: [chat, letter, reply, message, weather, tick, call, aftercall, remind, receipt, status, digest, vertexcheck]
+        options: [chat, letter, reply, message, weather, tick, call, aftercall, remind, receipt, status, digest, vertexcheck, msgimg]
       date:
         description: '날짜 (YYYY-MM-DD, 비우면 오늘)'
         required: false
@@ -34,7 +34,7 @@ on:
         required: false
         default: ''
       id:
-        description: 'call일 때: 통화 id'
+        description: 'call일 때: 통화 id · msgimg일 때: 메시지 id'
         required: false
         default: ''
       force:
@@ -106,6 +106,8 @@ jobs:
             git add minjung/letters.json
             [ -d minjung/archive ] && git add minjung/archive
             [ -f diary/receipt.json ] && git add diary/receipt.json
+            [ -d minjung/images/chat ] && git add minjung/images/chat   # 시온이 보낸 사진 (잠금)
+            python .github/scripts/vault.py assert-sealed $(git diff --cached --name-only --diff-filter=A -- minjung/images/chat)
             git diff --cached --quiet && { echo '변경 없음'; exit 0; }
             git commit -q -m '김민정: 시온 메시지'
             if git push -q origin "HEAD:${GITHUB_REF_NAME}"; then echo saved=1 >> "$GITHUB_OUTPUT"; exit 0; fi
