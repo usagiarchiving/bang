@@ -128,7 +128,7 @@ function renderSideTools() {
     const box = document.getElementById('side-tools'); if (!box) return;
     const editing = window.siteEdit && window.siteEdit.isOn();
     const row = (act, ic, label, sub, on) => '<li><button type="button" class="menu-item' + (on ? ' on' : '') + '" data-tool="' + act + '"><span class="mi">' + CAT_ICON[ic] + '</span><span class="ml">' + label + '</span>' + (sub ? '<span class="ms">' + sub + '</span>' : '') + '</button></li>';
-    box.innerHTML = row('edit', 'edit', '편집 모드', editing ? '켜짐' : '', editing) + row('design', 'design', '디자인') + row('settings', 'gear', '설정');
+    box.innerHTML = row('edit', 'edit', editing ? '편집 끝내기' : '글 · 사진 편집', editing ? '켜짐' : '', editing) + row('design', 'design', '디자인 · 포인트 색') + row('settings', 'gear', '카테고리 관리');
 }
 window.renderSideTools = renderSideTools;
 $(document).on('click', '#side-tools [data-tool]', function () {

@@ -112,6 +112,12 @@
     }
 
     /* ---------------- 디자인 탭 (설정 창 안) ---------------- */
+    // 포인트 색 바로 고르기: [이름, 라이트, 다크]
+    var POINTS = [
+        ['연두 (기본)', '#7bad38', '#8fbf4d'], ['딸기', '#d4728c', '#e58aa3'], ['장미', '#d04978', '#e7709a'],
+        ['살구', '#e08a4f', '#eba06c'], ['노랑', '#d6a531', '#e2b94f'], ['민트', '#3fa58f', '#5cbaa5'],
+        ['하늘', '#4a90d9', '#6aa6e6'], ['라벤더', '#8a72c9', '#a08ad8'], ['먹', '#3f3d44', '#d8d6dc']
+    ];
     var draft = null, mode = 'light';
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function opts(map, cur) { return Object.keys(map).map(function (k) { return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + esc(map[k].label) + '</option>'; }).join(''); }
@@ -127,6 +133,15 @@
     function html() {
         var d = draft, c = d[mode];
         return '<p class="ss-hint">고르면 바로 화면에 보여요. <b>저장</b>하면 모든 기기에 같이 적용돼요. 김민정 · 마이홈 · 다이어리 같은 화면은 자기 디자인을 그대로 써요.</p>' +
+            '<div class="ss-sec">포인트 색</div><div class="dz-grid">' +
+                '<div class="dz-swatches">' + POINTS.map(function (p) {
+                    var on = d.light.primary.toLowerCase() === p[1];
+                    return '<button type="button" class="dz-sw' + (on ? ' on' : '') + '" data-dz-point="' + p[1] + '" data-dark="' + p[2] + '" style="--sw:' + p[1] + '" title="' + p[0] + '" aria-label="' + p[0] + '"></button>';
+                }).join('') +
+                    '<label class="dz-sw dz-sw-custom" title="직접 고르기"><input type="color" data-dz-point-custom value="' + d.light.primary + '"></label>' +
+                '</div>' +
+                '<p class="ss-hint" style="margin:0">버튼 · 선택된 메뉴 · 링크 강조에 쓰여요. 라이트 · 다크 둘 다 바뀌어요.</p>' +
+            '</div>' +
             '<div class="ss-sec">글꼴</div><div class="dz-grid">' +
                 '<div class="dz-row"><label for="dz-ko">한글</label><select id="dz-ko" data-dz="ko">' + opts(KO, d.ko) + '</select></div>' +
                 '<div class="dz-row"><label for="dz-en">영문 · 숫자</label><select id="dz-en" data-dz="en">' + opts(EN, d.en) + '</select></div>' +
@@ -159,6 +174,7 @@
         box.innerHTML = html();
         box.oninput = function (e) {
             var t = e.target, k = t.dataset.dz, ck = t.dataset.dzColor;
+            if (t.hasAttribute('data-dz-point-custom')) { draft.light.primary = t.value; draft.dark.primary = t.value; apply(draft); return; }
             if (ck) { draft[mode][ck] = t.value; var sm = t.parentNode.querySelector('small'); if (sm) sm.textContent = t.value; return apply(draft); }
             if (!k) return;
             if (t.type === 'checkbox') draft[k] = t.checked;
@@ -168,8 +184,9 @@
         };
         box.onchange = box.oninput;
         box.onclick = function (e) {
-            var b = e.target.closest('[data-dz-mode],[data-dz-motion]'); if (!b) return;
-            if (b.dataset.dzMode) {
+            var b = e.target.closest('[data-dz-mode],[data-dz-motion],[data-dz-point]'); if (!b) return;
+            if (b.dataset.dzPoint) { draft.light.primary = b.dataset.dzPoint; draft.dark.primary = b.dataset.dark; apply(draft); }
+            else if (b.dataset.dzMode) {
                 mode = b.dataset.dzMode;
                 // 고르는 쪽 색을 바로 보이게 테마도 같이
                 if (window.setTheme) window.setTheme(mode === 'dark' ? 'theme-dark' : 'theme-light');
