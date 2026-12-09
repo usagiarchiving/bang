@@ -1835,7 +1835,7 @@
     const items = [
       [CM_ICON.fav(talkFav), talkFav ? '하트 모아 보기 닫기' : '하트 모아 보기', () => { talkFav = !talkFav; talkQ = null; talkSel = null; drawTalk(true); }],
       [CM_ICON.del(), talkSel ? '삭제 그만' : '메시지 삭제', () => { talkSel = talkSel ? null : new Set(); talkQ = null; talkFav = false; drawTalk(); }],
-      [CM_ICON.act(), talkOpt().act ? '🐱🐰 행동 줄 숨기기' : '🐱🐰 행동 줄 보이기', () => { setCfg({ talk: Object.assign({}, cfg.talk || {}, { act: !talkOpt().act }) }, 'Status: 행동 줄 ' + (talkOpt().act ? '숨기기' : '보이기')); talkLook(); drawTalk(); }],
+      [CM_ICON.act(), talkOpt().act ? '행동 줄 숨기기' : '행동 줄 보이기', () => { setCfg({ talk: Object.assign({}, cfg.talk || {}, { act: !talkOpt().act }) }, 'Status: 행동 줄 ' + (talkOpt().act ? '숨기기' : '보이기')); talkLook(); drawTalk(); }],
       [CM_ICON.ai(), 'AI 설정', () => openExtra('ai')],
       [CM_ICON.set(), '채팅방 설정', () => openExtra('tset')]];
     if (P && P.goMessage) items.push([CM_ICON.go(), '메시지로 가기', () => P.goMessage(), 'go']);
