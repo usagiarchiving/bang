@@ -1955,7 +1955,7 @@ def apply(store, patch):
     if patch.get('status_talk'):
         st = store.setdefault('status', {})
         ids = {r.get('id') for r in st.get('talk') or []}
-        st['talk'] = ((st.get('talk') or []) + [r for r in patch['status_talk'] if r['id'] not in ids])[-200:]   # 들어온 순서 그대로 (날짜 거슬러가기 없음)
+        st['talk'] = ((st.get('talk') or []) + [r for r in patch['status_talk'] if r['id'] not in ids])[-3000:]   # 들어온 순서 그대로 (날짜 거슬러가기 없음)
     for rc in patch.get('react') or []:   # 시온 공감 (말풍선에 이모티콘)
         rows = store['chat'] if rc.get('in') == 'chat' else (store.get('status') or {}).get('talk') or []
         for r in rows:

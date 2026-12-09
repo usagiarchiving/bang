@@ -645,7 +645,7 @@
       const prev = snapMe(), rid = 'a' + Date.now().toString(36);
       const me = Object.assign({ acts: [act], etc: '', at, row: rid }, name ? { memo: name } : {});
       P.ai.local(st => { st.me = me; });
-      tellSion('같이 하기 시작', st => { st.me = me; st.talk = (st.talk || []).concat([{ id: rid, prevMe: prev, sess: at, from: 'me', kind: 'act', src: 'record', text: act === '숙면' ? '▶ 잠들기' + (name ? ' (' + name + ')' : '') : '▶ ' + (name ? name + ' (' + act + ')' : act) + ' 시작', at }]).slice(-200); });
+      tellSion('같이 하기 시작', st => { st.me = me; st.talk = (st.talk || []).concat([{ id: rid, prevMe: prev, sess: at, from: 'me', kind: 'act', src: 'record', text: act === '숙면' ? '▶ 잠들기' + (name ? ' (' + name + ')' : '') : '▶ ' + (name ? name + ' (' + act + ')' : act) + ' 시작', at }]).slice(-3000); });
     }
     apply(); drawSess();
   }
@@ -658,7 +658,7 @@
       const prev = snapMe(), rid = 'a' + Date.now().toString(36);
       P.ai.local(st => { st.me = { acts: [], etc: '', at, row: rid }; });
       tellSion('같이 하기 끝', st => { st.me = { acts: [], etc: '', at, row: rid };
-        st.talk = (st.talk || []).concat([Object.assign(SessBar.endRow(x, ms, at, rid), { prevMe: prev })]).slice(-200); });   // 끝 줄 모양은 sess-bar.js 와 같은 것
+        st.talk = (st.talk || []).concat([Object.assign(SessBar.endRow(x, ms, at, rid), { prevMe: prev })]).slice(-3000); });   // 끝 줄 모양은 sess-bar.js 와 같은 것
     }
     apply(); drawSess();
   }
@@ -1049,7 +1049,8 @@
           ${themeMode(o, d.theme) === 'own' ? `<div class="st-seg"><button type="button" data-tth="file">${card.busy ? '읽는 중…' : d.theme && d.theme.bubbles ? '바꾸기 · ' + esc(d.theme.name || '카톡 테마') : '테마 파일 넣기'}</button>${d.theme && d.theme.bubbles ? '<button type="button" data-tth="reset">빼기</button>' : ''}</div>` : ''}</div>
         <div class="st-f col"><span>날짜 글자색 (자동 = 테마 색)</span>
           <div class="st-actc"><label class="st-acol"><i>날짜</i><input type="color" data-dc value="${o.dayColor || '#897164'}"><button type="button" data-dcauto aria-pressed="${!o.dayColor}">자동</button></label></div></div>
-        <div class="st-f col"><span>🐱🐰 행동 줄 색 (안쪽만 고르면 테두리·글자는 자동)</span>
+        <div class="st-f col"><span>🐱🐰 행동 줄 모양</span>${segB('actStyle', [['pill', '알약'], ['text', '텍스트 (작고 옅게)']])}</div>
+        <div class="st-f col"><span>🐱🐰 행동 줄 색 (알약일 때 · 안쪽만 고르면 테두리·글자는 자동)</span>
           ${[['si', '시온'], ['mj', '민정']].map(([w, l]) => { const c = actColors(o, w) || Object.assign({ bg: ACT_DEF[w], bdAuto: true, fgAuto: true }, actAuto(ACT_DEF[w]));
             const one = (k, lab, auto) => `<label class="st-acol"><i>${lab}</i><input type="color" data-ac="${w}.${k}" value="${c[k]}">${k === 'bg' ? '' : `<button type="button" data-acauto="${w}.${k}" aria-pressed="${auto}">자동</button>`}</label>`;
             return `<div class="st-actc"><b>${l}</b>${one('bg', '안쪽')}${one('bd', '테두리', c.bdAuto)}${one('fg', '글자', c.fgAuto)}${(o.actColor || {})[w] ? `<button type="button" class="st-acreset" data-acreset="${w}">기본</button>` : ''}</div>`; }).join('')}</div>
@@ -1326,7 +1327,7 @@
         sayLine = P && P.myLineObj ? P.myLineObj() : { id: card.id, text: t };
         closeCard(); say(names().mj, t, MJ, true);
         // 한 줄 바뀐 것도 대화 기록에 → 시온이 그걸 보고 대답
-        tellSion('민정 한 줄', st => { st.talk = (st.talk || []).concat([{ id: 'l' + Date.now().toString(36), from: 'me', kind: 'line', text: t, at: new Date().toISOString() }]).slice(-200); });
+        tellSion('민정 한 줄', st => { st.talk = (st.talk || []).concat([{ id: 'l' + Date.now().toString(36), from: 'me', kind: 'line', text: t, at: new Date().toISOString() }]).slice(-3000); });
       }
       return;
     }
@@ -1408,7 +1409,7 @@
       apply();
       const now = acts.filter(a => a !== 'etc.'), done = was.filter(a => !now.includes(a));
       const what = (memo || doingTxt(now, etc) || '쉬는 중') + (done.length ? ` (${done.join(' · ')} 끝)` : '');
-      const row = st => { st.me = me; st.talk = (st.talk || []).concat([withPrev({ id: rid, from: 'me', kind: 'act', text: what, at: new Date().toISOString() }, prev)]).slice(-200); };
+      const row = st => { st.me = me; st.talk = (st.talk || []).concat([withPrev({ id: rid, from: 'me', kind: 'act', text: what, at: new Date().toISOString() }, prev)]).slice(-3000); };
       // '저장': 시온한테 안 알림 (대화 기록엔 남김) · '저장♡': 시온한테 알림
       if (sm.hasAttribute('data-quiet')) { if (P.ai.hasToken()) P.ai.write('Status: 민정 하는 일', row).catch(er => console.warn(er)); else P.ai.local(row); if (openSheet === 'talk') drawTalk(true); return; }
       tellSion('민정 하는 일', row);
@@ -1675,7 +1676,7 @@
   }
   // 대화 전체화면 (메시지 창처럼 화면 가득) · 이 기기에서 기억
 
-  let talkQ = null, talkFav = false;   // 검색어 (null = 검색 안 함) · 하트 모아 보기
+  let talkQ = null, talkFav = false, talkShow = 80;   // 검색어 (null = 검색 안 함) · 하트 모아 보기 · 화면에 그리는 최근 줄 수 (위 '이전 대화 보기'로 늘림)
   let talkWho = null, talkArrive = false, talkChip = false;   // 찾기 물방울 (fav · si · me) — find-fx.js
   // 공감(반응) 이모티콘: 메시지와 같은 목록 · 민정 = fav(❤️) 또는 rm · 시온 = rs (시온 AI가 가끔 민정 말에)
   const REACTS = ['❤️', '👍', '😆', '😮', '😢', '🥺'];
@@ -1694,14 +1695,14 @@
     return `<i class="st-re" title="${esc(who)}" aria-label="${esc(who)}">${list.map(emoImg).join('')}<small>${(m ? 1 : 0) + (s2 ? 1 : 0)}</small></i>`;
   }
   // 채팅방 설정 (Status 설정 cfg.talk): 글꼴 · 글씨 크기 · 프사 · 행동 줄 보이기
-  const TALK_DEF = { font: 'pretendard', size: 'm', pic: true, name: true, act: true };
+  const TALK_DEF = { font: 'pretendard', size: 'm', pic: true, name: true, act: true, actStyle: 'pill' };
   const talkOpt = () => Object.assign({}, TALK_DEF, cfg.talk || {});
   function lookOn(el, o, th) {
     const mine = o.font === 'mine' && th && th.font && th.font.path;
     ['pretendard', 'galmuri', 'system'].forEach(f => el.classList.toggle('tf-' + f, o.font === f));
     el.classList.toggle('tf-mine', !!mine);
     ['s', 'm', 'l'].forEach(z => el.classList.toggle('tz-' + z, o.size === z));
-    el.classList.toggle('show-pic', !!o.pic); el.classList.toggle('show-name', !!o.name); el.classList.toggle('no-act', !o.act);
+    el.classList.toggle('show-pic', !!o.pic); el.classList.toggle('show-name', !!o.name); el.classList.toggle('no-act', !o.act); el.classList.toggle('act-text', o.actStyle === 'text');
     if (mine) fontOn(th.font.path);
     if (TALK_ONLY && el === SHEETS.talk)   // 대화 화면 전체(메뉴 · 설정 · 팝업)도 채팅방 글꼴 하나로 (chat-ui.css)
       document.documentElement.style.setProperty('--chat-font', mine ? "'STMine', 'Pretendard Variable', Pretendard, sans-serif"
@@ -1816,6 +1817,7 @@
   const CM_ICON = {
     fav: on => CM_SVG(`<path d="M12 19.5s-7-4.3-7-9.4A3.9 3.9 0 0 1 12 7.8a3.9 3.9 0 0 1 7 2.3c0 5.1-7 9.4-7 9.4z"${on ? ' fill="currentColor"' : ''}/>`),
     del: () => CM_SVG('<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10.5 10.5v5.5M13.5 10.5v5.5"/>'),
+    act: () => '<b class="st-cm-emo">🐱🐰</b>',
     ai: () => CM_SVG('<path d="M12 4.5 13.6 9l4.4 1.6-4.4 1.6L12 16.7l-1.6-4.5L6 10.6 10.4 9z"/><path d="M18 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>'),
     set: () => CM_SVG('<path d="M5 7h9M18 7h1M5 12h3M12 12h7M5 17h11M20 17h-1"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="17" r="2"/>'),
     go: () => CM_SVG('<path d="M12 4.5c-4.7 0-8.5 2.9-8.5 6.5 0 2.1 1.3 4 3.4 5.2L6.3 19.5l3.8-2.1c.6.1 1.2.2 1.9.2 4.7 0 8.5-2.9 8.5-6.6s-3.8-6.5-8.5-6.5z"/>')
@@ -1824,6 +1826,7 @@
     const items = [
       [CM_ICON.fav(talkFav), talkFav ? '하트 모아 보기 닫기' : '하트 모아 보기', () => { talkFav = !talkFav; talkQ = null; talkSel = null; drawTalk(true); }],
       [CM_ICON.del(), talkSel ? '삭제 그만' : '메시지 삭제', () => { talkSel = talkSel ? null : new Set(); talkQ = null; talkFav = false; drawTalk(); }],
+      [CM_ICON.act(), talkOpt().act ? '🐱🐰 행동 줄 숨기기' : '🐱🐰 행동 줄 보이기', () => { setCfg({ talk: Object.assign({}, cfg.talk || {}, { act: !talkOpt().act }) }, 'Status: 행동 줄 ' + (talkOpt().act ? '숨기기' : '보이기')); talkLook(); drawTalk(); }],
       [CM_ICON.ai(), 'AI 설정', () => openExtra('ai')],
       [CM_ICON.set(), '채팅방 설정', () => openExtra('tset')]];
     if (P && P.goMessage) items.push([CM_ICON.go(), '메시지로 가기', () => P.goMessage(), 'go']);
@@ -1877,7 +1880,7 @@
     // 대화방은 들어온 순서 그대로 · 날짜는 거슬러 가지 않음: 이미 지나간 날짜로 나중에 추가된 기록은 대화방엔 안 보임 (기록·시온 기억엔 그대로)
     const today = dayKey({ at: new Date().toISOString() });   // 날짜가 잘못돼 '내일'로 된 줄이 있어도 오늘 것까지 숨기지 않게 (오늘 줄은 늘 보임)
     let maxDay = 0; const all = (ai().talk || []).filter(r => { const k = Math.min(dayKey(r) || 0, today); if (k && k < today && k < maxDay) return false; if (k > maxDay) maxDay = k; return true; });
-    const rows = filtering ? all.filter(r => (!talkFav || r.fav) && (!q || noOoc(r.text).toLowerCase().includes(q)) && (!who || (who === 'fav' ? r.fav : who === 'me' ? r.from === 'me' : r.from !== 'me'))) : all.slice(-80);
+    const rows = filtering ? all.filter(r => (!talkFav || r.fav) && (!q || noOoc(r.text).toLowerCase().includes(q)) && (!who || (who === 'fav' ? r.fav : who === 'me' ? r.from === 'me' : r.from !== 'me'))) : all.slice(-talkShow);
     const mark = t => { const h = esc(t); if (!q) return h; const qq = esc(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return h.replace(new RegExp(qq, 'gi'), x => `<mark>${x}</mark>`); };
     const list = box.querySelector('.st-talk-list'), keep = list && list.scrollHeight - list.scrollTop - list.clientHeight < 40;
     let lastDay = '', prev = '';   // prev: 바로 앞 말풍선 보낸 사람 (같은 사람이 이어 말하면 02 말풍선)
@@ -1893,7 +1896,8 @@
       const one = unread(r) ? '<b class="rd">1</b>' : '';
       return showT || one ? `<span class="st-talk-t">${one}${showT ? hm(d) : ''}</span>` : '';
     };
-    const items = rows.map((r, i) => {
+    const more = !filtering && all.length > talkShow ? '<button type="button" class="st-talk-more" data-tmore>이전 대화 보기</button>' : '';
+    const items = more + rows.map((r, i) => {
       const d = new Date(r.at), day = `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`;   // 카톡처럼: 2026년 12월 6일 일요일 >
       const sep = day !== lastDay ? `<p class="st-talk-day">${day}<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></p>` : '';
       if (sep) prev = '';
@@ -1951,6 +1955,10 @@
       } else lastTap = { el, t: now, x: e.clientX, y: e.clientY };
     });
     nl.addEventListener('dblclick', e => e.preventDefault());
+    nl.addEventListener('click', e => {   // 이전 대화 보기: 위로 더 그리고 보던 자리 그대로
+      if (!e.target.closest('[data-tmore]')) return;
+      const h = nl.scrollHeight, y = nl.scrollTop; talkShow += 150; drawTalk(); nl.scrollTop = nl.scrollHeight - h + y;
+    });
     }
     box.classList.add('full'); document.body.classList.add('talk-full');   // 대화는 늘 화면 가득 (대화 전용 화면에서만 열림)
     const nl = box.querySelector('.st-talk-list'), sb = box.querySelector('.st-talk-selbar');
@@ -1978,7 +1986,7 @@
   function logTalk(kind, text, msg) {
     if (!P || !P.ai || !text) return;
     const row = { id: (kind === 'act' ? 'a' : 'p') + Date.now().toString(36), from: 'me', kind: 'act', text, at: new Date().toISOString() };
-    const add = st => { st.talk = (st.talk || []).concat([row]).slice(-200); };
+    const add = st => { st.talk = (st.talk || []).concat([row]).slice(-3000); };
     if (P.ai.hasToken()) P.ai.write(msg || 'Status: 기록', add).catch(er => console.warn(er)); else P.ai.local(add);
     if (openSheet === 'talk') drawTalk(true);
   }
@@ -2093,7 +2101,7 @@
         add.push(withPrev({ id: 'a' + t0.toString(36), from: 'me', kind: 'act', text: act, at: new Date(t0).toISOString() }, prev, st.me));
       }
       if (text) add.push({ id: 'm' + t0.toString(36), from: 'me', text, at: new Date(t0 + 1).toISOString() });
-      st.talk = (st.talk || []).concat(add).slice(-200);
+      st.talk = (st.talk || []).concat(add).slice(-3000);
     }).catch(er => { console.warn(er); say('', '저장하지 못했어요. 잠시 뒤 다시 보내 주세요.', -1); });
     if (openSheet === 'talk') drawTalk(true);
     if (act) setTimeout(apply, 50);

@@ -686,7 +686,7 @@ export function init() {
                         const del = new Set(mine.talkDel || []), ids = new Set((st.talk || []).map(r => r.id));
                         const my = new Map((mine.talk || []).filter(r => r.edited).map(r => [r.id, r]));
                         st.talk = (st.talk || []).map(r => { const m = my.get(r.id); return m && m.edited !== r.edited ? Object.assign({}, r, { text: m.text, fav: m.fav, rm: m.rm, edited: m.edited }, m.mins != null ? { mins: m.mins, start: m.start, at: m.at } : {}, m.sess ? { sess: m.sess, at: m.at } : {}, m.prevSess ? { prevSess: m.prevSess } : {}) : r; })   // 고친 말·하트 · 같이 하기 시간
-                            .concat((mine.talk || []).filter(r => !ids.has(r.id))).filter(r => !del.has(r.id)).slice(-200);   // 지운 말은 빼고
+                            .concat((mine.talk || []).filter(r => !ids.has(r.id))).filter(r => !del.has(r.id)).slice(-3000);   // 지운 말은 빼고
                     }
                     ['sion_note', 'examples'].forEach(k => { if (mine[k]) st[k] = mine[k]; else delete st[k]; });
                 }, undefined, dishExtra(mine.me));
@@ -713,7 +713,7 @@ export function init() {
         // 불러오는 동안 까맣게 안 보이게: Status 로딩 화면 색 · 대화로 바로면 대화 테마 색
         let th = null; if (talk === true) try { th = JSON.parse(localStorage.getItem('st-talk-theme') || 'null'); } catch (e) {}
         box.style.background = talk === true ? ((th && th.colors && th.colors.bg) || '#fff') : '';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re29' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re30' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)
@@ -4313,7 +4313,7 @@ export function init() {
     }
     function sionTellRecord(text, cid) {
         const at = new Date().toISOString(), row = Object.assign({ id: 'h' + Date.now().toString(36), from: 'me', kind: 'act', src: 'record', text, at }, cid ? { cid } : {});
-        sionCommit('Status 기록 ' + text, cur => { const st = cur.status = cur.status || {}; st.talk = (st.talk || []).concat([row]).slice(-200); })
+        sionCommit('Status 기록 ' + text, cur => { const st = cur.status = cur.status || {}; st.talk = (st.talk || []).concat([row]).slice(-3000); })
             .then(() => sionRun('status')).catch(e => console.warn('sion record', e));
     }
     // Status 에서 설거지를 하면 → 마이홈 싱크대(설거지)에도 오늘 체크 (같은 커밋으로 myhome/myhome.json)
@@ -4343,7 +4343,7 @@ export function init() {
     function keepPending(oldSt) {
         const st = sion.data.status = sion.data.status || {}, talk = st.talk || [], ids = new Set(talk.map(r => r.id)), recent = Date.now() - 15 * 60000;
         const keep = ((oldSt || {}).talk || []).filter(r => r && r.id && !ids.has(r.id) && !pend.del.has(r.id) && (Date.parse(r.at) || 0) > recent);
-        if (keep.length) st.talk = talk.concat(keep).slice(-200);
+        if (keep.length) st.talk = talk.concat(keep).slice(-3000);
         if (pend.me && (pend.me.t < recent || ((st.me || {}).at || '') >= (pend.me.me.at || ''))) pend.me = null;
         if (pend.me) st.me = pend.me.me;
     }

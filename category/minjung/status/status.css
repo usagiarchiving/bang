@@ -1070,3 +1070,11 @@ img.emo { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: 
 .hm-talk.kt.custom .st-act-btn svg { width: 15px; height: 15px; }
 .hm-talk.kt.custom .st-talk-in .st-send { width: 30px; height: 30px; margin-left: 4px; }
 .hm-talk.kt.custom .st-talk-in .st-send svg { width: 14px; height: 14px; }
+
+/* 행동 줄: 텍스트 모양 (알약 없이 작고 옅은 회색 글자) — 채팅방 설정 · 행동 줄 모양 */
+.hm-talk.act-text .st-talk-act, .hm-talk.act-text.act-si .st-talk-act.si, .hm-talk.act-text.act-mj .st-talk-act.mj { background: none !important; border: 0 !important; box-shadow: none !important; color: rgba(120, 120, 120, .75) !important; padding: 1px 8px; font-size: 10.5px; }
+.hm-talk.act-text .st-talk-act b { font-size: 10.5px; opacity: .8; }
+.hm-talk.act-text .st-talk-act span { opacity: .65; }
+/* 이전 대화 보기 */
+.st-talk-more { display: block; margin: 8px auto 12px; border: 0; border-radius: 14px; padding: 6px 14px; background: rgba(127, 127, 127, .15); color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.st-cm-emo { font-size: 13px; letter-spacing: -2px; font-weight: 400; }
