@@ -4,7 +4,7 @@
 @font-face { font-family: 'Galmuri9'; src: url('../../../vendor/galmuri/Galmuri9.woff2') format('woff2'); font-weight: 400; font-display: swap; }
 .st-sess, .st-sess-pick { --sf: var(--f-body, 'Galmuri11', 'Gowun Dodum', sans-serif); box-sizing: border-box; line-height: 1.2; }
 .st-sess *, .st-sess-pick * { box-sizing: border-box; }
-.st-sess-out { -webkit-font-smoothing: none; z-index: 900 !important; --sf: 'Galmuri11', 'Gowun Dodum', sans-serif; }   /* 다른 화면에서도 갈무리 */
+.st-sess-out { -webkit-font-smoothing: none; z-index: 9400 !important; --sf: 'Galmuri11', 'Gowun Dodum', sans-serif; }   /* 다른 화면에서도 갈무리 */
 .st-sess-out .tm { font-family: 'Galmuri11', monospace !important; }
 .st-sess-out .cap { font-family: 'Galmuri9', sans-serif !important; }
 /* 같이 하기 진행 막대 (위 가운데, 작게) — 식사 막대도 같은 기본 모양 */
@@ -80,7 +80,7 @@
 .st-sess[data-look="glass"] .bt i, .st-sess[data-look="clear"] .bt i { font-size: 7px; }
 
 /* 끝낼까요? 확인 창 (갈무리 · 하얀 카드) */
-.st-sess-ask { position: fixed; inset: 0; z-index: 1000 !important; display: grid; place-items: center; background: rgba(60, 30, 40, 0); transition: background .2s; font-family: 'Galmuri11', 'Gowun Dodum', sans-serif; }
+.st-sess-ask { position: fixed; inset: 0; z-index: 9600 !important; display: grid; place-items: center; background: rgba(60, 30, 40, 0); transition: background .2s; font-family: 'Galmuri11', 'Gowun Dodum', sans-serif; }
 .st-sess-ask.on { background: rgba(60, 30, 40, .18); }
 .st-sess-ask .box { --sp: #ed96b7; min-width: 200px; max-width: calc(100vw - 48px); padding: 16px 16px 12px; border-radius: 10px; text-align: center; color: #786b73;
   background: rgba(255, 250, 252, .96); border: 2px solid #fff; outline: 1px solid #e1cfd8; box-shadow: 0 0 0 3px rgba(255, 250, 253, .4), 0 10px 30px rgba(60, 30, 40, .16);
@@ -92,3 +92,6 @@
 .st-sess-ask .row { display: flex; gap: 6px; justify-content: center; }
 .st-sess-ask button { min-width: 70px; padding: 6px 12px; border: 1px solid #decbd3; border-radius: 4px; background: #fff; color: #8b7983; font: inherit; font-size: 11px; cursor: pointer; }
 .st-sess-ask button.ok { background: #f4bfd2; border-color: #edb3c9; color: #795a69; }
+/* 사이트 전체 타이머: 모든 화면 위 (서랍 · 확인 창만 그 위) */
+.st-sess-pick.st-sess-out { z-index: 9401 !important; }
+.st-sess.solo .ht { opacity: .35; }

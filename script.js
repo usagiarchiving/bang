@@ -16,7 +16,11 @@ $(document).ready(function () {
     edgeSwipe();
 
     // 첫 페이지 로드 시, 주소창에 적힌 꼬리표(#)를 먼저 감지하여 문을 엽니다. (잠금을 푼 뒤에 — vault.js)
-    (window.vault ? window.vault.ready : Promise.resolve()).then(initPageLoad);
+    (window.vault ? window.vault.ready : Promise.resolve()).then(() => {
+        initPageLoad();
+        // 같이 하기 · 혼자 하기 타이머: 사이트 전체에 하나만 (김민정 · Status · 마이홈 · 다이어리가 따로 띄우지 않음)
+        try { if (window.SessBar && window.ghdb) window.SessBar.mount(document.body, { global: true }); } catch (e) { console.warn('sess', e); }
+    });
 });
 
 /* ---------------- 서랍 ---------------- */
@@ -86,6 +90,7 @@ const CAT_ICON = (function () {
         myhome: sv('<path d="M5 11V8.5A2.5 2.5 0 0 1 7.5 6h9A2.5 2.5 0 0 1 19 8.5V11"/><path d="M4 11.5a1.5 1.5 0 0 1 3 0V14h10v-2.5a1.5 1.5 0 0 1 3 0V17H4z"/><path d="M6 17v2M18 17v2"/>'),
         diary: sv('<path d="M6 4.5h10.5a1.5 1.5 0 0 1 1.5 1.5v13.5H7.5A1.5 1.5 0 0 1 6 18z"/><path d="M6 17.5a1.5 1.5 0 0 1 1.5-1.5H18M9.5 8.5h5"/>'),
         javier: sv('<path d="M19 5c-6 0-11 4-12 12l-2 2"/><path d="M7 17c5 0 9-3 10-8"/>'),
+        ai: sv('<path d="M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6L5.5 10l4.6-1.9z"/><path d="M18.5 15.5l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z"/>'),
         todo: sv('<circle cx="12" cy="12" r="8"/><path d="m8.5 12.3 2.4 2.4 4.6-5"/>'),
         memo: sv('<path d="M6 4h9l3 3v13H6z"/><path d="M15 4v3h3M9 11h6M9 15h4"/>'),
         hasion: sv('<path d="M6 4h9l3 3v13H6z"/><path d="M15 4v3h3M9 11h6M9 15h4"/>'),

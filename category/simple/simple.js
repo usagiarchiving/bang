@@ -553,7 +553,7 @@ function openEmbed(mode) {
     el.hidden = false;
     el.innerHTML = '<div class="ld">불러오는 중…</div>';
     window.__mjOnly = mode === 'talk' ? 'talk' : 'sion';
-    fetch('category/minjung/index.html?v=129', { cache: 'no-cache' }).then(r => r.text()).then(html => {
+    fetch('category/minjung/index.html?v=130', { cache: 'no-cache' }).then(r => r.text()).then(html => {
         if (!root.isConnected) return;
         if (window.jQuery) return window.jQuery(el).html(html);
         el.innerHTML = html;   // jQuery 가 없으면 스크립트를 직접 다시 넣어서 실행
@@ -1244,7 +1244,7 @@ async function onClick(e) {
             return Hub.write('sion', 'Status: 민정 하는 일', d => {
                 const prev = d.status.me ? clone(d.status.me) : null;
                 d.status.me = Object.assign({ acts, etc: '', at: new Date().toISOString(), row: rid }, memo.trim() ? { memo: memo.trim() } : {});
-                d.status.talk = (d.status.talk || []).concat([{ id: rid, from: 'me', kind: 'act', text, at: new Date(t0).toISOString(), prevMe: prev }]).slice(-200);
+                d.status.talk = (d.status.talk || []).concat([{ id: rid, from: 'me', kind: 'act', text, at: new Date(t0).toISOString(), prevMe: prev }]).slice(-3000);
                 d.status.ctx = Object.assign({}, d.status.ctx || {}, situationCtx());
             }).then(() => { toast('저장했어요'); runSion('status'); }, () => {});
         }

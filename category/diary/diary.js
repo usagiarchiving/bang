@@ -1,5 +1,5 @@
 // 같이 하기 타이머 (sess-bar.js · Status 와 같은 것) — 같이 하기 할 때만 뜸
-function withSessBar(fn) { if (window.SessBar) return fn(); const sc = document.createElement('script'); sc.src = 'category/minjung/status/sess-bar.js?v=6'; sc.onload = fn; document.head.appendChild(sc); }
+function withSessBar(fn) { if (window.SessBar) return fn(); const sc = document.createElement('script'); sc.src = 'category/minjung/status/sess-bar.js?v=7'; sc.onload = fn; document.head.appendChild(sc); }
 /* ==========================================================================
    다이어리 — 바탕화면 + 창(다이어리 / 할 일 / 영수증 / 메모) + 꾸미기
    - 기록: 이 저장소의 diary/diary.json (마이홈처럼 GitHub에 커밋)

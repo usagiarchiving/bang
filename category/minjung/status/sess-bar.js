@@ -19,9 +19,9 @@
         ? Object.assign({}, x, { paused: undefined, pausedMs: (x.pausedMs || 0) + (Date.now() - Date.parse(x.paused)) })
         : Object.assign({}, x, { paused: new Date().toISOString() });
     // 끝낼 때 대화에 남는 줄 (Status 와 같은 모양)
-    const endRow = (x, ms, at, id) => ({ id, prevSess: x, from: 'me', kind: 'act', src: 'record',
-        text: x.act === '숙면' ? '■ ' + durTxt(ms) + ' 잠 · 일어남' : '■ ' + (x.name || x.act) + ' ' + durTxt(ms) + ' 끝',
-        act: x.act, name: x.name || '', mins: Math.round(ms / 60000), start: x.at, at });
+    const endRow = (x, ms, at, id) => Object.assign({ id, prevSess: x, from: 'me', kind: 'act', src: 'record',
+        text: x.act === '숙면' ? '■ ' + durTxt(ms) + ' 잠 · 일어남' : '■ ' + (x.name || x.act) + ' ' + durTxt(ms) + ' 끝' + (x.solo ? ' (혼자)' : ''),
+        act: x.act, name: x.name || '', mins: Math.round(ms / 60000), start: x.at, at }, x.solo ? { solo: true } : {});
 
     /* ---- 같은 폰 안 실시간 (메인 · Status iframe · 다른 탭) ---- */
     const bus = (() => { try { return new BroadcastChannel('mj-sess'); } catch (e) { return null; } })();
@@ -80,7 +80,8 @@
             const sec = Math.floor(sessMs(x) / 1000), h = Math.floor(sec / 3600);
             bar.querySelector('.tm').textContent = (h ? h + ':' : '') + pad(Math.floor(sec / 60) % 60) + ':' + pad(sec % 60);
             const sp = bar.querySelector('[data-sp]'); sp.firstChild.textContent = x.paused ? '▶' : 'Ⅱ'; sp.lastChild.textContent = x.paused ? '계속' : '잠깐';
-            bar.querySelector('.cap').textContent = x.paused ? '잠깐 쉬는 중' : (x.act === '숙면' ? 'GOOD NIGHT' : 'WITH SION');
+            bar.querySelector('.cap').textContent = x.paused ? '잠깐 쉬는 중' : (x.act === '숙면' ? 'GOOD NIGHT' : x.solo ? 'SOLO' : 'WITH SION');
+            bar.classList.toggle('solo', !!x.solo);
             bar.classList.toggle('paused', !!x.paused); bar.dataset.g = GROUP[x.act] || 'etc';
             const key = JSON.stringify(ui());
             if (was || key !== lastLook) { lastLook = key; place(); }
@@ -133,21 +134,31 @@
        opts.peek(): 이 화면이 들고 있는 settings.status (메인) · opts.local(fn): 그 사본도 같이 고침
        opts.letters(fn): 이 화면이 들고 있는 대화 데이터도 바로 · opts.after(): 저장 뒤 */
     let live = null;   // 화면을 옮겨 다녀도 하나만
+    // 사이트 전체 타이머 (index.html → script.js 가 한 번 붙임): 카테고리를 옮겨 다녀도 그대로 · 화면마다 따로 띄우지 않음
+    //   그 뒤에 화면(김민정 · 마이홈 · 다이어리)이 mount 를 부르면 새로 띄우지 않고, 그 화면의 사본 고치기(local · letters · after)만 붙여 둠
+    let global = null;
+    const hooks = new Set();
+    const hookList = own => [own].concat([...hooks].filter(h => { if (h.anchor.isConnected) return true; hooks.delete(h); return false; }).map(h => h.opts));
     function mount(anchor, opts) {
         opts = opts || {};
+        if (global && !opts.global) {
+            if (opts.local || opts.letters || opts.after) hooks.add({ anchor, opts });
+            global.load();
+            return;
+        }
         if (live) live.stop();
         const gh = window.ghdb; if (!gh || !anchor) return;
         const repo = gh.repo();
         if (!document.getElementById('st-sessbar-css')) {
             const l = document.createElement('link'); l.id = 'st-sessbar-css'; l.rel = 'stylesheet';
-            l.href = 'category/minjung/status/sess-bar.css?v=3'; document.head.appendChild(l);
+            l.href = 'category/minjung/status/sess-bar.css?v=4'; document.head.appendChild(l);
         }
         let st = opts.peek ? pick(opts.peek()) : {}, busy = 0;
         const setSt = s => { st = pick(s); ui.draw(); };
         async function load() {
             if (busy) return;
             try { const d = await repo.readJSON(DATA, {}); if (busy) return; const s = ((d || {}).settings || {}).status || {};
-                if (opts.local) opts.local(o => { SYNC.forEach(k => { if (s[k] === undefined) delete o[k]; else o[k] = s[k]; }); });
+                hookList(opts).forEach(o2 => { if (o2.local) try { o2.local(o => { SYNC.forEach(k => { if (s[k] === undefined) delete o[k]; else o[k] = s[k]; }); }); } catch (e) { console.warn(e); } });
                 setSt(s); } catch (e) { console.warn('sess', e); }
         }
         // settings.status 만 고쳐서 저장 (가져온 최신 파일 위에) · 바로 화면·다른 창에도
@@ -155,13 +166,13 @@
             if (!gh.hasToken()) { ask('저장하려면 GitHub 토큰이 필요해요.'); return; }
             const fix = s => { fn(s); Object.keys(s).forEach(k => s[k] === undefined && delete s[k]); return s; };
             const next = fix(Object.assign({}, st)); setSt(next); post(next);
-            if (opts.local) try { opts.local(fix); } catch (e) { console.warn(e); }
+            hookList(opts).forEach(o2 => { if (o2.local) try { o2.local(fix); } catch (e) { console.warn(e); } });
             busy++;
             try {
                 await repo.commit(msg, {}, Object.assign({ [DATA]: { fallback: {}, mutate: c => { c = c || {}; c.settings = c.settings || {}; c.settings.status = fix(Object.assign({}, c.settings.status || {})); return c; } } }, extra || {}));
             } catch (e) { console.warn(e); ask('저장하지 못했어요. 다시 해 주세요.'); busy--; return load(); }
             busy--;
-            if (opts.after) try { opts.after(); } catch (e) {}
+            hookList(opts).forEach(o2 => { if (o2.after) try { o2.after(); } catch (e) {} });
         }
         const ui = create({
             out: true,
@@ -171,12 +182,12 @@
             pause: () => { const x = st.session; if (!x) return; const nx = togglePause(x);
                 save(x.paused ? 'Status: 같이 하기 다시' : 'Status: 같이 하기 잠깐 멈춤', s => { if (s.session && s.session.at === x.at) s.session = nx; }); },
             end: () => { const x = st.session; if (!x) return;
-                ask('같이 하기를 끝낼까요?', '끝내기').then(ok => {
+                ask(x.solo ? '타이머를 끝낼까요?' : '같이 하기를 끝낼까요?', '끝내기').then(ok => {
                     if (!ok) return;
                     const at = new Date().toISOString(), rid = 'a' + Date.now().toString(36), row = endRow(x, sessMs(x), at, rid);
-                    const talkFn = c => { c = c || {}; const t = c.status = c.status || {}; if ((t.talk || []).some(r => r.id === rid)) return c; row.prevMe = t.me || null; t.me = { acts: [], etc: '', at, row: rid }; t.talk = (t.talk || []).concat([row]).slice(-200); return c; };
-                    if (opts.letters) try { opts.letters(talkFn); } catch (e) { console.warn(e); }
-                    save('Status: 같이 하기 끝', s => { if (s.session && s.session.at === x.at) s.session = undefined; if (x.act === '식사') s.eatStop = at; },   // 식사를 끝내면 밥 먹는 장면도 끝
+                    const talkFn = c => { c = c || {}; const t = c.status = c.status || {}; if ((t.talk || []).some(r => r.id === rid)) return c; row.prevMe = t.me || null; t.me = { acts: [], etc: '', at, row: rid }; t.talk = (t.talk || []).concat([row]).slice(-3000); return c; };
+                    hookList(opts).forEach(o2 => { if (o2.letters) try { o2.letters(talkFn); } catch (e) { console.warn(e); } });
+                    save('Status: ' + (x.solo ? '혼자 하기' : '같이 하기') + ' 끝', s => { if (s.session && s.session.at === x.at) s.session = undefined; if (x.act === '식사') s.eatStop = at; },   // 식사를 끝내면 밥 먹는 장면도 끝
                         { [TALK]: { fallback: {}, mutate: talkFn } })
                         .then(() => repo.api('/actions/workflows/letter.yml/dispatches', { method: 'POST', body: { ref: 'main', inputs: { mode: 'status', date: '' } } }).catch(e => console.warn('sion', e)));
                 });
@@ -190,9 +201,11 @@
         else { document.addEventListener('visibilitychange', vis); poll = setInterval(() => { if (!anchor.isConnected) return stop(); if (document.visibilityState === 'visible') load(); }, 20000); }
         function stop() { clearInterval(poll); if (offLive) offLive(); off(); document.removeEventListener('visibilitychange', vis); ui.destroy(); if (live && live.stop === stop) live = null; }
         live = { stop, load, refresh: () => { if (opts.peek) setSt(opts.peek()); } };
+        if (opts.global) global = live;
         if (!opts.peek) load(); else setTimeout(load, 1500);
     }
-    const reload = () => { if (live) live.refresh(); };
+    const reload = () => { if (global) global.load(); else if (live) live.refresh(); };
+    const hasGlobal = () => !!global;
 
-    window.SessBar = { create, mount, reload, post, listen, ask, togglePause, sessMs, endRow, durTxt };
+    window.SessBar = { create, mount, reload, post, listen, ask, togglePause, sessMs, endRow, durTxt, hasGlobal };
 })();

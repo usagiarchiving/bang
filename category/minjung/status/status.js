@@ -284,7 +284,8 @@
       const b = v === 'mj' ? bgMj : bgSi;
       return { me, si, ph, mode, key, inSi, inMj, apart, view: v, showSi: v === 'si', showMj: v === 'mj', bg: now || b, auto: b, my, ms };
     }
-    const desk = mode === 'home' && inSi && inMj && sessAct() === '공부' ? 'desk' : '';   // 공부 → 공부 자리
+    const solo = !!(cfg.session && cfg.session.solo);   // 혼자 하기: 시온 없이 민정만 (몸짓 · 자리는 같이 하기처럼)
+    const desk = mode === 'home' && (inSi || solo) && inMj && sessAct() === '공부' ? 'desk' : '';   // 공부 → 공부 자리
     const sioC = ai().sion || {}, siCook = mode === 'home' && inSi && !sessAct() && fresh(sioC.at, 1.5) && COOK_RE.test(sioC.act || '');
     // 밥 먹기: 같이 하기 '식사' · 하는 일에 식사 · 방금(40분 안) 남긴 식사 기록 · 시온이 밥 먹는 중 → 둘이 식탁에서 (요리 중이면 요리가 먼저)
     const eatTxt = /식사|밥 ?먹|먹는 ?중|먹어|먹기|챙겨 ?먹|점심 ?먹|저녁 ?먹|아침 ?먹|야식|간식|디저트|냠/;
@@ -295,9 +296,9 @@
     const recentMeal = (ai().talk || []).some(r => r.from === 'me' && mealRow(r) && Date.now() - Date.parse(r.at) < 40 * 60000 && after(r.at));
     const mjEat = sessAct() === '식사' || ((my.acts.includes('식사') || eatTxt.test((my.memo || '') + ' ' + (my.etc || ''))) && after(meAt)) || recentMeal;
     const siEat = fresh(sioC.at, 1.5) && eatTxt.test(sioC.act || '') && !COOK_RE.test(sioC.act || '') && after(sioC.at);
-    const eat = mode === 'home' && inSi && inMj && sessAct() !== '요리' && !siCook && (mjEat || siEat);
+    const eat = mode === 'home' && (inSi || (solo && sessAct() === '식사')) && inMj && sessAct() !== '요리' && !siCook && (mjEat || siEat);
     const cook = mode === 'home' && inMj && sessAct() === '요리' ? 'mj' : siCook ? 'si' : eat ? 'eat' : '';   // 요리: 같이 하기 요리면 민정이, 시온이 요리를 시작하면 시온이 · 밥 먹기
-    return { me, si, ph, mode, key, inSi, inMj, apart: false, view: '', showSi: inSi, showMj: inMj, cook, bg: now || shop || desk || (cook ? 'cookroom' : '') || room || map[key], auto: shop || desk || (cook ? 'cookroom' : '') || room || map[key], my, ms };
+    return { me, si, ph, mode, key, inSi, inMj, apart: false, view: '', showSi: inSi && !solo, showMj: inMj, solo, cook, bg: now || shop || desk || (cook ? 'cookroom' : '') || room || map[key], auto: shop || desk || (cook ? 'cookroom' : '') || room || map[key], my, ms };
   }
   function apply(force) {
     const s = situation();
@@ -566,7 +567,7 @@
   }
   /* ---------------- 같이 하기: 민정이 집안일 중이면 앞치마 + 빗자루로 계속 쓸기 (중간 리액션), 시온은 섞어서 (구경 · 가끔 같이 쓸기 · 방해) ---------------- */
   const working = s => !!(s && s.inMj && s.mode !== 'sleep' && sessAct() === '집안일');
-  const studying = s => !!(s && s.inMj && s.inSi && s.mode === 'home' && sessAct() === '공부');   // 공부 자리 (둘 다 집)
+  const studying = s => !!(s && s.inMj && (s.inSi || s.solo) && s.mode === 'home' && sessAct() === '공부');   // 공부 자리 (둘 다 집 · 혼자 하기면 민정만)
   let workOn = false, workT = 0, workSmile = false, siJoin = 0;
   function workTick() {
     clearTimeout(workT);
@@ -611,11 +612,13 @@
   const sessMs = () => window.SessBar ? SessBar.sessMs(cfg.session) : 0;
   const durTxt = ms => window.SessBar ? SessBar.durTxt(ms) : Math.round(ms / 60000) + '분';
   // 같이 하기 타이머 (모양·자리·꾹 눌러 고르기는 sess-bar.js — 메인·마이홈·다이어리와 같은 것)
-  const sessUiBar = window.SessBar ? SessBar.create({
+  // 사이트 안에서 열렸으면(부모 화면에 사이트 전체 타이머가 있으면) 여기서는 따로 띄우지 않음 → 타이머는 하나
+  const parentBar = (() => { try { return window.parent !== window && window.parent.SessBar && window.parent.SessBar.hasGlobal && window.parent.SessBar.hasGlobal(); } catch (e) { return false; } })();
+  const sessUiBar = window.SessBar && !parentBar ? SessBar.create({
     get: () => ({ session: cfg.session, sessUi: cfg.sessUi }),
     saveUi: u => setCfg({ sessUi: u }, 'Status: 같이 하기 타이머 모양·자리'),
     pause: () => { const x = cfg.session; setCfg({ session: SessBar.togglePause(x) }, x.paused ? 'Status: 같이 하기 다시' : 'Status: 같이 하기 잠깐 멈춤'); drawSess(); },
-    end: () => stConfirm('같이 하기를 끝낼까요?', '끝내기').then(ok => { if (ok) sessEnd(); }),
+    end: () => stConfirm(cfg.session && cfg.session.solo ? '타이머를 끝낼까요?' : '같이 하기를 끝낼까요?', '끝내기').then(ok => { if (ok) sessEnd(); }),
     fix: () => openExtra('sfix', { live: true })   // 이름·시간을 누르면 시간 고치기
   }) : null;
   function drawSess() { if (sessUiBar) sessUiBar.draw(); }
@@ -638,14 +641,15 @@
     ['session', 'sessUi', 'eatStop'].forEach(k => { if (d[k] === undefined) delete cfg[k]; else cfg[k] = d[k]; });
     apply(); drawSess();
   });
-  function sessStart(act, name) {
+  // solo: 혼자 하기 (타이머 · 민정 몸짓은 같게, 시온은 안 끼어듦)
+  function sessStart(act, name, solo) {
     const at = new Date().toISOString();
-    setCfg({ session: { act, name, at } }, 'Status: 같이 하기 ' + act);
+    setCfg({ session: Object.assign({ act, name, at }, solo ? { solo: true } : {}) }, 'Status: ' + (solo ? '혼자 하기 ' : '같이 하기 ') + act);
     if (P && P.ai) {
       const prev = snapMe(), rid = 'a' + Date.now().toString(36);
       const me = Object.assign({ acts: [act], etc: '', at, row: rid }, name ? { memo: name } : {});
       P.ai.local(st => { st.me = me; });
-      tellSion('같이 하기 시작', st => { st.me = me; st.talk = (st.talk || []).concat([{ id: rid, prevMe: prev, sess: at, from: 'me', kind: 'act', src: 'record', text: act === '숙면' ? '▶ 잠들기' + (name ? ' (' + name + ')' : '') : '▶ ' + (name ? name + ' (' + act + ')' : act) + ' 시작', at }]).slice(-3000); });
+      tellSion(solo ? '혼자 하기 시작' : '같이 하기 시작', st => { st.me = me; st.talk = (st.talk || []).concat([{ id: rid, prevMe: prev, sess: at, from: 'me', kind: 'act', src: 'record', text: act === '숙면' ? '▶ 잠들기' + (name ? ' (' + name + ')' : '') : '▶ ' + (solo ? '혼자 ' : '') + (name ? name + ' (' + act + ')' : act) + ' 시작', at }]).slice(-3000); });
     }
     apply(); drawSess();
   }
@@ -653,11 +657,11 @@
     const x = cfg.session; if (!x) return;
     const endT = endAt ? Math.min(Date.now(), Math.max(Date.parse(x.at), endAt)) : null;
     const ms = endT ? Math.max(0, (x.paused ? Math.min(endT, Date.parse(x.paused)) : endT) - Date.parse(x.at) - (x.pausedMs || 0)) : sessMs(), at = new Date(endT || Date.now()).toISOString();
-    setCfg(Object.assign({ session: undefined }, x.act === '식사' ? { eatStop: at } : {}), 'Status: 같이 하기 끝');   // 식사를 끝내면 밥 먹는 장면도 끝
+    setCfg(Object.assign({ session: undefined }, x.act === '식사' ? { eatStop: at } : {}), 'Status: ' + (x.solo ? '혼자 하기' : '같이 하기') + ' 끝');   // 식사를 끝내면 밥 먹는 장면도 끝
     if (P && P.ai) {
       const prev = snapMe(), rid = 'a' + Date.now().toString(36);
       P.ai.local(st => { st.me = { acts: [], etc: '', at, row: rid }; });
-      tellSion('같이 하기 끝', st => { st.me = { acts: [], etc: '', at, row: rid };
+      tellSion(x.solo ? '혼자 하기 끝' : '같이 하기 끝', st => { st.me = { acts: [], etc: '', at, row: rid };
         st.talk = (st.talk || []).concat([Object.assign(SessBar.endRow(x, ms, at, rid), { prevMe: prev })]).slice(-3000); });   // 끝 줄 모양은 sess-bar.js 와 같은 것
     }
     apply(); drawSess();
@@ -1014,10 +1018,10 @@
     }
     if (card.kind === 'together') {
       const list = actList().filter(a => a !== 'etc.');
-      el.innerHTML = head('같이 하기', '시온이랑') + `
+      el.innerHTML = head('타이머', '혼자 · 시온이랑') + `
         <div class="st-f col"><div class="st-chips st-achips">${actChips(list, 'data-tact', a => a === card.act)}</div></div>
         <label class="st-f col"><span>이름 (예: 영어 독해 · 안 써도 돼요)</span><input class="st-in" id="stTname" maxlength="24" value="${esc(card.name || '')}"></label>
-        <div class="st-btns"><button class="st-btn main" type="button" data-tstart>Start</button></div>`;
+        <div class="st-btns"><button class="st-btn ghost" type="button" data-tstart="solo">혼자 ▶</button><button class="st-btn main" type="button" data-tstart>같이 ▶</button></div>`;
       return;
     }
     if (card.kind === 'now') {
@@ -1147,7 +1151,7 @@
         <div class="st-f col"><span>표정 (고르면 1시간 유지${fCur !== 'auto' ? ' · ' + hm(Date.parse(cfg.mjFaceAt) + FACE_HOLD) + '까지' : ''})</span>${seg('face', MJ_FACES, fCur)}</div>
         <div class="st-f col"><span class="st-fh">하는 일 (여러 개)<button type="button" class="st-mini" data-aedit>목록 고치기</button></span><div class="st-chips st-achips">${actChips(actList(), 'data-act', a => card.acts.has(a))}</div>
           <p class="st-hint">${s.my.auto ? (calNow.length ? `캘린더에서 지금: ${esc(calNow.join(', '))} → 자동으로 골라 뒀어요` : '캘린더에 지금 진행 중인 일이 없어요') : '직접 고른 게 3시간 동안 먼저 보여요'} · ATracker Sleep은 숙면</p></div>
-        <div class="st-seg st-with-seg"><button type="button" data-together aria-pressed="${!!card.together}">같이 하기${cfg.session ? ' · 하는 중' : ''}</button></div>
+        <div class="st-f col"><span>타이머 (고른 일로 바로 시작)</span><div class="st-btns st-timer-btns">${cfg.session ? `<button class="st-btn ghost" type="button" data-tend>■ ${esc(cfg.session.name || cfg.session.act)} 끝내기</button>` : ''}<button class="st-btn ghost" type="button" data-tgo="solo">혼자 ▶</button><button class="st-btn ghost" type="button" data-tgo="with">같이 ▶</button></div></div>
         <label class="st-f col"${card.acts.has('etc.') ? '' : ' hidden'} id="stEtcBox"><span>etc. — 직접 쓰기 (시온이 읽고 알아서 판단해요)</span><textarea class="st-in" id="stEtc" rows="2" maxlength="200" placeholder="${esc(card.etcPrev || '예: 과제 마감이라 예민함')}"></textarea></label>
         <label class="st-f col"><span>메모</span><textarea class="st-in" id="stMemo" rows="2" maxlength="300" placeholder="${esc(card.memoPrev || '')}"></textarea></label>
         <div class="st-btns"><button class="st-btn ghost" type="button" data-save-me data-quiet>저장</button><button class="st-btn main" type="button" data-save-me>저장♡</button></div>`;
@@ -1280,7 +1284,8 @@
     if (card.kind === 'together') {
       const b = e.target.closest('[data-tact]');
       if (b) { card.act = b.dataset.tact; card.name = ($('#stTname') || {}).value || ''; return drawExtra(); }
-      if (e.target.closest('[data-tstart]')) { const name = (($('#stTname') || {}).value || '').trim(), act = card.act || '공부'; closeCard(); sessStart(act, name); }   // 고른 일로 (닫기 전에 읽음)
+      const tsb = e.target.closest('[data-tstart]');
+      if (tsb) { const name = (($('#stTname') || {}).value || '').trim(), act = card.act || '공부', solo = tsb.dataset.tstart === 'solo'; closeCard(); if (cfg.session) sessEnd(); sessStart(act, name, solo); }   // 고른 일로 (닫기 전에 읽음) · 하던 타이머는 끝내고
       return;
     }
     if (card.kind === 'now') {
@@ -1372,7 +1377,14 @@
         card.aedit = false; return drawCard();
       }
     }
-    if (card.who === MJ && e.target.closest('[data-together]')) { card.together = !card.together; e.target.closest('[data-together]').setAttribute('aria-pressed', String(card.together)); return; }
+    if (card.who === MJ && e.target.closest('[data-tend]')) { closeCard(); return sessEnd(); }
+    const tgo = card.who === MJ && e.target.closest('[data-tgo]');
+    if (tgo) {   // 한 번 누르면 바로 타이머 (하는 일 줄은 시작 줄 하나만)
+      const acts = [...card.acts], memo = (($('#stMemo') || {}).value || '').trim(), etc = acts.includes('etc.') ? (($('#stEtc') || {}).value || '').trim() : '';
+      const act = (card.lastAct && acts.includes(card.lastAct) && card.lastAct !== 'etc.' ? card.lastAct : acts.find(a => a !== 'etc.')) || etc;
+      if (!act) { stConfirm('무슨 일인지 먼저 골라 주세요.'); return; }
+      closeCard(); if (cfg.session) sessEnd(); return sessStart(act, memo, tgo.dataset.tgo === 'solo');
+    }
     const tb = e.target.closest('[data-tab]');
     if (tb) { card.tab = tb.dataset.tab; return drawCard(); }
     const rb = e.target.closest('[data-react]');
@@ -1397,10 +1409,7 @@
     const sm = e.target.closest('[data-save-me]');
     if (sm) {
       const acts = [...card.acts], etc = acts.includes('etc.') ? (($('#stEtc').value || '').trim() || card.etcPrev || '') : '', memo = (($('#stMemo') || {}).value || '').trim();
-      const tg = card.together, tAct = (card.lastAct && acts.includes(card.lastAct) && card.lastAct !== 'etc.' ? card.lastAct : acts.find(a => a !== 'etc.')) || etc;   // 같이 하기는 마지막에 고른 일로
-      if (tg && tAct && (!cfg.session || cfg.session.act !== tAct)) { closeCard(); if (cfg.session) sessEnd(); return sessStart(tAct, memo); }   // 같이 하기 켜고 저장 → 시작
-      if (!tg && cfg.session) { closeCard(); return sessEnd(); }
-      closeCard();
+      closeCard();   // 타이머는 위 '혼자 ▶ · 같이 ▶' 로 (저장은 하는 일 기록만, 하던 타이머는 그대로)
       if (!P || !P.ai) return;
       const was = ((ai().me || {}).acts || []).filter(a => a !== 'etc.'), prev = snapMe();
       const me = Object.assign({ acts, etc, at: new Date().toISOString() }, memo ? { memo } : {}), rid = 'a' + Date.now().toString(36);

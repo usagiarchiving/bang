@@ -23,6 +23,7 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import usage  # noqa: E402  AI 사용량 기록 (토끼굴 → AI → 사용량)
 import vault  # noqa: E402  저장소 암호화 (VAULT_KEY)
 
 KST = timezone(timedelta(hours=9))
@@ -242,6 +243,7 @@ def api_url(name, model):
     return f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
 SPENT = set()   # 이번 실행에서 한도가 찬 (키, 모델) — 다음 호출 때 바로 건너뜀
 NO_THINK = set()   # thinkingLevel 을 모르는 모델
+SLEPT = []   # 이번 실행에서 한도 때문에 이미 기다렸음
 
 
 def api_keys(first=None, paid_first=True):
@@ -321,6 +323,7 @@ def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=
                     api_url(name, model),
                     data=json.dumps(body).encode(), method='POST',
                     headers={'Content-Type': 'application/json', 'x-goog-api-key': key})
+                t0 = time.time()
                 try:
                     with urllib.request.urlopen(req, timeout=40 if fast else 180) as r:
                         data = json.load(r)
@@ -328,13 +331,16 @@ def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=
                     text = ''.join(p.get('text', '') for p in (cand.get('content') or {}).get('parts') or [] if not p.get('thought')).strip()
                     if text:
                         print(f'[모델] {model} · {name}')
+                        usage.log(model, name, cat, data, t0=t0)
                         return text, model
+                    usage.log(model, name, cat, data, err=f'빈 응답 ({cand.get("finishReason") or "막힘"})', t0=t0)
                     errors.append(f'{model} · {name}: 빈 응답 ({cand.get("finishReason") or data.get("promptFeedback")})')
                     skip_model = True       # 막힘·길이 초과는 키를 바꿔도 같음 → 다음 모델로
                     break
                 except urllib.error.HTTPError as e:
                     msg = e.read().decode(errors='replace')[:300]
                     errors.append(f'{model} · {name}: HTTP {e.code} {msg}')
+                    usage.log(model, name, cat, err=f'HTTP {e.code} {usage_reason(e.code, msg)}', t0=t0)
                     if e.code == 400 and 'thinkingConfig' in body['generationConfig'] and 'think' in msg.lower():
                         del body['generationConfig']['thinkingConfig']   # 이 모델은 thinkingLevel 을 모름
                         NO_THINK.add(model)
@@ -351,7 +357,8 @@ def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=
                         break
                     if e.code == 429:
                         # 분당 한도면 잠깐 기다렸다 한 번 더, 하루 한도면 바로 다음 키
-                        if not fast and attempt == 0 and 'PerDay' not in msg and 'per day' not in msg.lower():
+                        if not fast and attempt == 0 and name != VERTEX_KEY and not SLEPT and 'PerDay' not in msg and 'per day' not in msg.lower():
+                            SLEPT.append(1)   # 기다리는 건 한 실행에 한 번만 (여러 번 기다리면 답이 몇 분씩 밀려서 한꺼번에 옴)
                             time.sleep(20)
                             continue
                         SPENT.add((name, model))
@@ -371,8 +378,27 @@ def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=
                     break
                 except Exception as e:
                     errors.append(f'{model} · {name}: {e}')
+                    usage.log(model, name, cat, err=str(e)[:120], t0=t0)
                     break
     sys.exit('AI 호출 실패\n' + '\n'.join(errors))
+
+
+def usage_reason(code, msg):
+    """사용량 기록에 남길 실패 이유 (짧게)"""
+    m = (msg or '').lower()
+    if code == 429:
+        return '한도 초과 (잠시 뒤 다시 · 할당량 확인)'
+    if code == 404:
+        return '이 키로는 없는 모델'
+    if code in (401, 403):
+        return '키가 막힘 · 권한 없음'
+    if code == 402:
+        return '결제 필요'
+    if code in (500, 503):
+        return '구글 서버가 붐빔'
+    if code == 400:
+        return '요청 오류' + (' (생각 단계)' if 'think' in m else ' (키)' if 'api key' in m else '')
+    return ''
 
 
 # BANG → AI 칸에서 고치는 설정 (minjung/sion.json 의 ai)
@@ -1722,6 +1748,32 @@ STATUS_MOODS = {'calm': '평온(기본)', 'happy': '너무너무 행복함(정�
                 'bored': '지루함', 'sulky': '삐짐', 'tired': '피곤'}
 
 
+EAT_RE = re.compile(r'식사|🍽️|🍚|밥|아침|점심|저녁|야식|간식|먹')
+
+
+def meal_answered(talk, said, mins=40):
+    """방금 남긴 식사 기록 전에, 40분 안에 남긴 다른 식사 줄(식사 기록 · 하는 일 식사 · 같이 하기 식사)에 시온이 이미 대답했는지"""
+    try:
+        t0 = datetime.fromisoformat(str(said.get('at')).replace('Z', '+00:00')) - timedelta(minutes=mins)
+    except ValueError:
+        return False
+    seen_meal = False
+    for r in talk:
+        if r is said or r.get('id') == said.get('id'):
+            break
+        try:
+            at = datetime.fromisoformat(str(r.get('at')).replace('Z', '+00:00'))
+        except ValueError:
+            continue
+        if at < t0:
+            continue
+        if r.get('from') == 'me' and (r.get('kind') == 'act' or r.get('src')) and EAT_RE.search(str(r.get('text') or '') + ' ' + str(r.get('act') or '')):
+            seen_meal = True
+        elif seen_meal and r.get('from') == 'ai' and r.get('kind') != 'act':
+            return True
+    return False
+
+
 def make_status(store, cfg):
     st = store.get('status') or {}
     ctx, me = st.get('ctx') or {}, st.get('me') or {}
@@ -1750,6 +1802,26 @@ def make_status(store, cfg):
             run.reverse()
             short_ooc = [m.strip() for r in run for m in OOC_RE.findall(str(r.get('text') or '')) if m.strip()]
             said = dict(said, text='\n'.join(str(r.get('text') or '') for r in run))
+    # 같은 기록 · 같은 말에 두 번 대답하지 않기 (줄 서 있던 실행이 이어서 돌거나, 떨어져 있어서 문자로 답한 뒤에도 그 말이 마지막에 남아 있을 때)
+    last = st.get('sion') or {}
+    asked = (ctx.get('at') or '') > (last.get('at') or '')   # Status 에서 '시온한테 물어보기' 등으로 방금 다시 물었으면 대답
+    if said and said.get('id') and said.get('id') == last.get('re') and not asked:
+        said = None
+    if not said and not asked and last.get('at') and last['at'] >= (t - timedelta(minutes=10)).isoformat():
+        print('새로 대답할 게 없어요 (방금 대답함).')
+        return None
+    if said and not asked and said.get('src') in ('myhome', 'record') and EAT_RE.search(str(said.get('text') or '')) and meal_answered(talk, said):
+        print('같은 식사에 이미 대답했어요 (식사 기록 · 하는 일 · 같이 하기가 겹침).')
+        return None
+    if said and said.get('src') in ('myhome', 'record'):   # 마이홈 · 김민정 기록을 몰아서 남겼으면 (시온이 아직 대답 안 한 것 전부) 한 번에
+        run = []
+        for r in reversed(says):
+            if r.get('from') != 'me' or r.get('src') not in ('myhome', 'record') or r.get('id') == last.get('re'):
+                break
+            run.append(r)
+        if len(run) > 1:
+            run.reverse()
+            said = dict(said, text='\n'.join(str(r.get('text') or '') for r in run), batch=len(run))
     if said:
         said = dict(said, text=re.sub(r'[ \t]{2,}', ' ', OOC_RE.sub(' ', str(said.get('text') or ''))).strip())
         if not said['text'] and said.get('kind') is None:
@@ -1771,7 +1843,7 @@ def make_status(store, cfg):
               f"# 최근 메시지·대화 ('(옆에서)'가 붙은 건 실제로 옆에서 한 말, 나머지는 문자로 주고받은 것)\n{chat_history(store, 8, days=1) or '(없음)'}\n\n"
               f"# 시온이 최근에 한 일·말 (같은 행동·같은 말·같은 표현을 반복하지 말 것)\n{log}\n\n"
               f"{('# 옆에서 하는 말 예시 (말투만 참고, 그대로 쓰지 말 것)' + chr(10) + clip(ex, 1200) + chr(10) + chr(10)) if ex else ''}"
-              f"{(('# 민정이 방금 자기 한 줄(상태 메시지)을 바꿨어 (이걸 보고 반응해)' if said.get('kind') == 'line' else '# 민정이 방금 집안일·요리·식사 기록을 남겼어 (이걸 보고 메시지처럼 칭찬하거나 장난치거나 챙겨 줘)' if said.get('src') in ('myhome', 'record') else '# 민정이 방금 옆에서 한 말 (여기에 대답해)') + chr(10) + said['text'] + chr(10) + chr(10)) if said else ''}"
+              f"{(('# 민정이 방금 자기 한 줄(상태 메시지)을 바꿨어 (이걸 보고 반응해)' if said.get('kind') == 'line' else ('# 민정이 아까 한 집안일·요리·식사를 몰아서 기록했어 (지금 막 한 게 아니야. 하나하나 말고 한 번에 묶어서 칭찬하거나 챙겨 줘)' if said.get('batch') else '# 민정이 방금 집안일·요리·식사 기록을 남겼어 (이걸 보고 메시지처럼 칭찬하거나 장난치거나 챙겨 줘)') if said.get('src') in ('myhome', 'record') else '# 민정이 방금 옆에서 한 말 (여기에 대답해)') + chr(10) + said['text'] + chr(10) + chr(10)) if said else ''}"
               f"# 말풍선 나누기 (line)\n{P(cfg, 'status_bubble', PROMPT_DEFAULTS['status_bubble'])}\n"
               f"- 줄(말풍선)은 꼭 {status_max(cfg)}개 이하. 넘는 줄은 잘려서 민정에게 안 보여.\n\n"
               "# 할 일\n시온이 지금 뭘 하고 있는지 자연스럽게 정하고, 민정에게 지금 건넬 말을 해. "
@@ -1801,6 +1873,8 @@ def make_status(store, cfg):
         print('비어 있는 답이에요.')
         return None
     out = {'act': act, 'line': line or '…', 'mood': j.get('mood') if j.get('mood') in STATUS_MOODS else 'calm', 'at': stamp(t), 'model': model}
+    if said and said.get('id'):
+        out['re'] = said['id']   # 이 말 · 기록에는 대답했음 (다음 실행이 또 대답하지 않게)
     if j.get('room') in ('living', 'kitchen', 'study', 'bedroom'):   # 둘이 있을 방 (Status 배경)
         out['room'] = j['room']
     mk = re.sub(r'\s+', ' ', str(j.get('mj_kao') or '')).strip()
@@ -2208,6 +2282,7 @@ def main():
         if patch:
             notify(patch, cfg)
         return
+    usage.start('letter', a.mode)
     store = load_store()
     if a.mode == 'digest':   # 하루 결산: 날짜를 안 주면 어제
         patch = make_digest(store, cfg, a.date or (now() - timedelta(days=1)).strftime('%Y-%m-%d'), a.force)

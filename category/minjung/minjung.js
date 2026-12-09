@@ -10,7 +10,7 @@
 /* ---------------- 설정 ---------------- */
 const DATA = 'minjung/minjung.json';
 // 같이 하기 타이머 (sess-bar.js · Status 와 같은 것) — 없으면 불러서
-function withSessBar(fn) { if (window.SessBar) return fn(); const sc = document.createElement('script'); sc.src = 'category/minjung/status/sess-bar.js?v=6'; sc.onload = fn; document.head.appendChild(sc); }
+function withSessBar(fn) { if (window.SessBar) return fn(); const sc = document.createElement('script'); sc.src = 'category/minjung/status/sess-bar.js?v=7'; sc.onload = fn; document.head.appendChild(sc); }
 const TT_URL = {}, TT_P = {};   // Status 대화 테마 그림: 경로 → 풀어 둔 주소 (iframe 을 다시 열어도 바로)
 const IMG_DIR = 'minjung/images/';
 /* 하시온(Sion) 메시지·편지: GitHub Actions(.github/workflows/letter.yml)가 Gemini로 쓰고 minjung/letters.json 에 저장 */
@@ -232,10 +232,15 @@ export function init() {
     const ONLY = window.__mjOnly; window.__mjOnly = null;
     const ONLY_STATUS = ONLY === 'status';
     // simple 화면 안에서: 방은 그리지 않고 메시지(sion) 창 · Status 대화(talk)만 그대로 띄움 (닫으면 simple 로)
-    const EMBED = ONLY === 'sion' || ONLY === 'talk' ? ONLY : '';
+    const EMBED = ONLY === 'sion' || ONLY === 'talk' || ONLY === 'bang' ? ONLY : '';   // bang: AI 카테고리 안에 BANG 설정만
     // 메시지(#message) · 대화(#talk) 카테고리에서 왔으면: 서로 오갈 때도 카테고리로 (simple 안에서는 그 자리에서)
     const CAT = window.__mjCat || ''; window.__mjCat = null;
     let embedOpened = false;
+    function embedOpen() {
+        if (EMBED === 'talk') openStatus(true);
+        else if (EMBED === 'bang') openWin('bang');
+        else openSion('Message');
+    }
     if (EMBED) root.classList.add('mj-embed');
     const embedClose = () => { if (EMBED && window.__mjEmbedClose) try { window.__mjEmbedClose(); } catch (e) {} };
     // 메시지 · 대화는 김민정 방 위에 겹쳐 열지 않고 각자 카테고리로 (겹친 화면이 반짝이거나 닫을 때 방이 비치지 않게)
@@ -346,7 +351,7 @@ export function init() {
         root.classList.remove('mj-booting');
         if (!EMBED) sessMount();   // 메시지 · 대화만 볼 때는 방의 같이 하기 타이머 안 붙임
         if (ONLY_STATUS && !document.getElementById('mj-status')) openStatus();   // 기록을 받은 다음 (옛 사본으로 덮어쓰지 않게)
-        if (EMBED && !embedOpened) { embedOpened = true; if (EMBED === 'talk') openStatus(true); else openSion('Message'); }
+        if (EMBED && !embedOpened) { embedOpened = true; embedOpen(); }
     }
     // 메인 화면에도 같이 하기 타이머 (Status 와 같은 모양·자리) — 이 화면이 들고 있는 설정으로, 바꾸면 같이 고침
     let sessOn = false;
@@ -689,7 +694,7 @@ export function init() {
                             .concat((mine.talk || []).filter(r => !ids.has(r.id))).filter(r => !del.has(r.id)).slice(-3000);   // 지운 말은 빼고
                     }
                     ['sion_note', 'examples'].forEach(k => { if (mine[k]) st[k] = mine[k]; else delete st[k]; });
-                }, undefined, dishExtra(mine.me));
+                }, undefined, homeExtra(mine.me));
             },
             // 시온 AI 실행 (GitHub Actions letter.yml status) → 끝나면 새 letters.json 을 받아 둠
             run: () => sionRun('status'),
@@ -713,7 +718,7 @@ export function init() {
         // 불러오는 동안 까맣게 안 보이게: Status 로딩 화면 색 · 대화로 바로면 대화 테마 색
         let th = null; if (talk === true) try { th = JSON.parse(localStorage.getItem('st-talk-theme') || 'null'); } catch (e) {}
         box.style.background = talk === true ? ((th && th.colors && th.colors.bg) || '#fff') : '';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re30' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re31' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)
@@ -1057,7 +1062,7 @@ export function init() {
         if (!n.pick) { closePick(); openWin(n.id); return; }
         const items = n.pick === 'soon'
             ? [{ icon: iconHtml('library'), label: 'Library', run: () => openWin('library') },
-               { icon: iconHtml('bang'), label: 'BANG', run: () => { openWin('bang'); if (!sion.data) loadSion(); } }]
+               { icon: iconHtml('bang'), label: 'AI', run: () => goCat('ai') }]   // BANG 은 토끼굴 → AI 로 옮김
                 .concat(SOON.map(([k, l]) => ({ icon: ICON[k], label: l, run: () => toast(l + ' · Coming soon ♡') })))
             : n.pick.map(([k, l]) => ({ icon: iconHtml(k), label: l, run: () => openWin(k) }));
         showPick(b, items, n.title);
@@ -1933,7 +1938,10 @@ export function init() {
             return;
         }
         st.form = (id === 'hp' || id === 'lines') ? {} : null;
-        const isNew = !db[list].some(x => x.id === item.id);
+        let isNew = !db[list].some(x => x.id === item.id);
+        // 마이홈 요리에서 이미 들어온 같은 끼니가 있으면 새로 만들지 않고 그 기록을 고침 (식사가 두 번 들어가지 않게 · 시온한테도 한 번만)
+        const twin = isNew && item.type === 'meal' ? db.condition.find(x => x.type === 'meal' && x.from === 'myhome-cook' && x.date === item.date && x.slot === item.slot) : null;
+        if (twin) { item.id = twin.id; item.from = twin.from; if (!item.memo) item.memo = twin.memo; isNew = false; }
         upsert(list, item, msg);
         if (item.type === 'meal' && isNew && item.date === todayKey() && window.ghdb.hasToken())
             sionTellRecord('🍽️ ' + (label(MEAL_SLOTS, item.slot || '') || '식사') + (item.memo ? ' ' + String(item.memo).replace(/<[^>]+>/g, ' ').trim().slice(0, 80) : ''), item.id);
@@ -3334,6 +3342,7 @@ export function init() {
                 ${row('시온이 먼저 올리기', `<input type="number" inputmode="numeric" min="0" max="100" data-bf="%insta_post_chance" value="${esc(aval(st, 'insta_post_chance'))}">`, '% · 확인할 때마다 · 하루 한 개까지')}
                 ${row('그중 사진 게시물', `<input type="number" inputmode="numeric" min="0" max="100" data-bf="%insta_photo_chance" value="${esc(aval(st, 'insta_photo_chance'))}">`, '% · ☆ 부탁할 때도 · 나머지는 글 게시물')}
                 ${row('사진 중 셀카', `<input type="number" inputmode="numeric" min="0" max="100" data-bf="%insta_selfie_chance" value="${esc(aval(st, 'insta_selfie_chance'))}">`, '% · 나머지는 시온이 본 장면')}
+                ${row('하루 최소', `<input type="number" inputmode="numeric" min="0" max="5" data-bf="%insta_daily_min" value="${esc(aval(st, 'insta_daily_min'))}">`, '개 · 못 채울 것 같으면 남은 확인 때 꼭 올림')}
                 ${row('하루 최대', `<input type="number" inputmode="numeric" min="0" max="5" data-bf="%insta_daily_max" value="${esc(aval(st, 'insta_daily_max'))}">`, '개 · 확인은 하루 5번 (10:23 · 13:23 · 17:23 · 20:23 · 22:23)')}
             </div>
             <div class="bg-group">사진 (나노바나나)</div>
@@ -3437,7 +3446,7 @@ export function init() {
     const THINK_OPTS = [['low', '낮음 · 빠름'], ['medium', '보통'], ['high', '높음 · 느림']];
     const KEY_OPTS = [['', '자동 · Vertex 먼저'], ['vertex', 'Vertex (크레딧)'], ['paid', 'Vertex → 유료 키'], ['1', 'Vertex → 1번'], ['2', 'Vertex → 2번'], ['3', 'Vertex → 3번'], ['4', 'Vertex → 4번']];
     const AI_DEF = { think_chat: 'high', think_proactive: 'high', think_letter: 'high', think_reply: '', think_call: 'medium', call_key: '4', think_status: 'medium', status_key: '3', think_etc: 'medium', think_insta: 'medium',
-        insta_memory: 'off', insta_chat: 'on', insta_auto: 'on', insta_post_chance: '30', insta_photo_chance: '50', insta_daily_max: '2', insta_selfie_chance: '30', insta_img: 'on', insta_photo_ref: 'on',
+        insta_memory: 'off', insta_chat: 'on', insta_auto: 'on', insta_post_chance: '30', insta_photo_chance: '50', insta_daily_min: '0', insta_daily_max: '2', insta_selfie_chance: '30', insta_img: 'on', insta_photo_ref: 'on',
         ...Object.fromEntries(AI_CATS.map(([k]) => ['key_' + k, ''])),
         slot_lunch: 'on', slot_evening: 'on', slot_night: 'on', slot_dawn: 'on', slot_trip: 'on', slot_remind: 'on', dawn_chance: '25', remind_min: '5',
         slot_miss: 'on', miss_chance: '20', miss_gap: '2', miss_max: '3', miss_quiet: '',
@@ -4413,6 +4422,27 @@ export function init() {
     //   민정 하는 일(하는 일·etc.·메모)에 '설거지'가 들어 있으면 한 번. 2시간 안에 또 저장하면(시작 → 끝) 횟수는 안 늘림
     //   마이홈에서 기록해서 Status 로 넘어온 것(src: myhome)은 이미 마이홈에 있으니 건너뜀
     const MYHOME_DATA = 'myhome/myhome.json', DISH_SEEN = 'mh_dish_seen';
+    // Status 에서 요리를 하면 → 마이홈 요리(지금 끼니 칸)에도 (마이홈에서 온 요리 · 이미 적어 둔 끼니는 그대로)
+    const COOK_SEEN = 'mh_cook_seen';
+    function cookExtra(me) {
+        if (!me || me.src === 'myhome' || me.auto || !me.row) return null;
+        const text = [me.memo, me.etc].concat(me.acts || []).filter(Boolean).join(' ');
+        if (!/요리/.test(text)) return null;
+        let seen = ''; try { seen = localStorage.getItem(COOK_SEEN) || ''; } catch (e) {}
+        if (seen === me.row) return null;
+        try { localStorage.setItem(COOK_SEEN, me.row); } catch (e) {}
+        const d = new Date(), hm = d.getHours() * 60 + d.getMinutes();
+        const slot = hm < 630 ? 'breakfast' : hm < 900 ? 'lunch' : hm < 1260 ? 'dinner' : 'night';
+        const memo = String(me.memo || '').trim() || '요리';
+        return { [MYHOME_DATA]: { fallback: { log: {} }, mutate: cur => {
+            cur = cur && typeof cur === 'object' ? cur : {}; cur.log = cur.log || {};
+            const day = todayKey(), L = cur.log.cook = cur.log.cook || {}, r = Object.assign({}, L[day] || {}), meals = Object.assign({}, r.meals || {});
+            if (meals[slot] && meals[slot].memo) return cur;
+            meals[slot] = { memo, time: pad(d.getHours()) + ':' + pad(d.getMinutes()), from: 'status' };
+            r.meals = meals; r.at = stamp(); L[day] = r; cur.updated_at = stamp();
+            return cur; } } };
+    }
+    function homeExtra(me) { return Object.assign({}, dishExtra(me) || {}, cookExtra(me) || {}); }
     function dishExtra(me) {
         if (!me || me.src === 'myhome' || me.auto || !me.row) return null;
         const text = [me.memo, me.etc].concat(me.acts || []).filter(Boolean).join(' ');
@@ -4641,9 +4671,9 @@ export function init() {
         drawMenus();
         drawScreen();
         if (remembered) requestAnimationFrame(() => root.classList.remove('mj-booting'));
-    } else if (cachedDb) {   // 메시지 · 대화: 기억해 둔 기록으로 바로 열고, 새 기록은 뒤에서 (빈 화면 · 깜빡임 없이)
+    } else if (cachedDb || EMBED === 'bang') {   // 메시지 · 대화: 기억해 둔 기록으로 바로 열고, 새 기록은 뒤에서 (빈 화면 · 깜빡임 없이)
         embedOpened = true;
-        if (EMBED === 'talk') openStatus(true); else openSion('Message');
+        embedOpen();
     }
     load();
 

@@ -1,5 +1,5 @@
 // 같이 하기 타이머 (sess-bar.js · Status 와 같은 것) — 같이 하기 할 때만 뜸
-function withSessBar(fn) { if (window.SessBar) return fn(); const sc = document.createElement('script'); sc.src = 'category/minjung/status/sess-bar.js?v=6'; sc.onload = fn; document.head.appendChild(sc); }
+function withSessBar(fn) { if (window.SessBar) return fn(); const sc = document.createElement('script'); sc.src = 'category/minjung/status/sess-bar.js?v=7'; sc.onload = fn; document.head.appendChild(sc); }
 /* ==========================================================================
    마이홈 — 내 방 디오라마 + 가구별 해빗 트래커
    - 방: three.js (vendor/three), 좌우 360도 회전, 카메라 쪽 벽은 자동으로 숨김
@@ -1062,8 +1062,8 @@ export function init() {
         const at = new Date().toISOString(), row = Object.assign({ id: 'h' + Date.now().toString(36), from: 'me', kind: 'act', src: 'myhome', text, at }, ref ? { ref } : {});
         const memo = text.replace(/^\S+\s/, '');   // 이모지 뗀 글
         const cook = /^🍳/.test(text);
-        const me = cook ? { acts: ['etc.'], etc: '요리', memo, at, src: 'myhome' } : { acts: ['집안일'], etc: '', memo, at, src: 'myhome' };   // Status 민정 하는 중 바로 바뀜 (요리 → 부엌)
-        return Object.assign({}, extra || {}, { [SION_TALK]: { fallback: {}, mutate: cur => { cur = cur || {}; const st = cur.status = cur.status || {}; st.talk = (st.talk || []).concat([row]).slice(-200); st.me = me; return cur; } } });
+        const me = cook ? { acts: ['요리'], etc: '', memo, at, src: 'myhome' } : { acts: ['집안일'], etc: '', memo, at, src: 'myhome' };   // Status 민정 하는 중 바로 바뀜 (요리 → Status '요리' · 부엌)
+        return Object.assign({}, extra || {}, { [SION_TALK]: { fallback: {}, mutate: cur => { cur = cur || {}; const st = cur.status = cur.status || {}; st.talk = (st.talk || []).concat([row]).slice(-3000); st.me = me; return cur; } } });
     }
     function runSion() {   // GitHub Actions letter.yml → status (시온이 반응 · 알림)
         repo.api('/actions/workflows/letter.yml/dispatches', { method: 'POST', body: { ref: 'main', inputs: { mode: 'status', date: '' } } }).catch(e => console.warn('sion', e));
@@ -1206,6 +1206,9 @@ export function init() {
             cur = cur && typeof cur === 'object' ? cur : {};
             cur.condition = Array.isArray(cur.condition) ? cur.condition : [];
             const i = cur.condition.findIndex(x => x.id === mid);
+            // 김민정에서 같은 끼니 식사를 이미 적었으면 따로 만들지 않음 (식사가 두 번 들어가지 않게 · 메모가 비어 있으면 채워 줌)
+            const twin = i < 0 && cur.condition.find(x => x.type === 'meal' && x.date === k && x.slot === slot && x.from !== 'myhome-cook');
+            if (twin) { if (m && m.memo && !twin.memo) { twin.memo = m.memo; twin.at = stamp(); cur.updated_at = stamp(); } return cur; }
             if (!m || !m.memo) { if (i >= 0) cur.condition.splice(i, 1); }
             else {
                 const now = new Date();

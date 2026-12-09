@@ -1078,3 +1078,6 @@ img.emo { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: 
 /* 이전 대화 보기 */
 .st-talk-more { display: block; margin: 8px auto 12px; border: 0; border-radius: 14px; padding: 6px 14px; background: rgba(127, 127, 127, .15); color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
 .st-cm-emo { font-size: 13px; letter-spacing: -2px; font-weight: 400; }
+/* 하는 일 카드: 타이머 바로 시작 (혼자 ▶ · 같이 ▶) */
+.st-timer-btns { margin-top: 4px; flex-wrap: wrap; }
+.st-timer-btns .st-btn { flex: 1 1 0; }

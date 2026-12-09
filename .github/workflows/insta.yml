@@ -1,12 +1,12 @@
 # 하시온 인스타 (토끼굴 → 인스타): 시온의 좋아요 · 댓글 · 답글 · 게시물(나노바나나 사진 포함) → minjung/insta.json · minjung/images/insta/
 #   - 사이트에서 실행: 내가 게시물을 올리면(post) · 시온 게시물이나 시온 댓글에 댓글을 달면(comment) · ☆ 게시물 부탁(ask)
-#   - 하루 몇 번(tick): 놓친 내 게시물에 반응 + 가끔 시온이 먼저 올림 (하루 한 개까지)
+#   - 하루 몇 번(tick): 놓친 내 게시물에 반응 + 가끔 시온이 먼저 올림 (BANG → Insta 하루 최소 ~ 최대)
+#     메시지 30분 확인(letter.yml)이 정해 둔 시각 · 최소를 채워야 할 때 이 tick 을 깨움
 # 키 · 캐릭터 · 모델은 메시지(letter.yml)와 같은 것: 저장소 Secrets · minjung/sion.json
 name: insta
 
 on:
-  schedule:
-    - cron: '23 1,4,8,11,13 * * *'   # 한국 시각 10:23 · 13:23 · 17:23 · 20:23 · 22:23
+  # 예약 실행은 따로 두지 않음: 메시지 30분 확인(letter.yml)이 한국 시각 10 · 13 · 17 · 20 · 22시에 tick 을 깨움 (두 번 돌지 않게)
   workflow_dispatch:
     inputs:
       task:
@@ -82,11 +82,17 @@ jobs:
             git fetch -q origin "${GITHUB_REF_NAME}"
             git reset -q --hard FETCH_HEAD
             python .github/scripts/insta.py apply "$RUNNER_TEMP/patch.json"
+            python .github/scripts/usage.py add "$RUNNER_TEMP/usage.json" >/dev/null && { python .github/scripts/vault.py assert-sealed data/ai/usage.json; git add -A data/ai; git add -u .github; }   # AI 사용량도 같은 커밋으로
             git add minjung/insta.json minjung/images/insta 2>/dev/null || git add minjung/insta.json
             python .github/scripts/vault.py assert-sealed minjung/insta.json $(git diff --cached --name-only --diff-filter=A -- minjung/images/insta)
             git diff --cached --quiet && { echo '변경 없음'; exit 0; }
             git commit -q -m '인스타: 시온'
-            if git push -q origin "HEAD:${GITHUB_REF_NAME}"; then exit 0; fi
+            if git push -q origin "HEAD:${GITHUB_REF_NAME}"; then rm -f "$RUNNER_TEMP/usage.json"; exit 0; fi
             sleep $((i * 3))
           done
           exit 1
+      - name: AI 사용량
+        if: always()
+        env:
+          VAULT_KEY: ${{ secrets.VAULT_KEY }}
+        run: bash .github/scripts/usage-save.sh

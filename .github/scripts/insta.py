@@ -10,7 +10,7 @@
 설정은 BANG → Insta: 모델 · 생각 · 키 (ai 카테고리 'insta') · 인스타 말투 (prompt.insta)
   · 장기기억은 기본으로 안 씀 (ai.insta_memory) — 민정의 오늘 일정 · 할 일에 집중
   · 놓친 게시물 챙기기 (ai.insta_auto) · 시온이 먼저 올릴 확률 % (ai.insta_post_chance) · 그중 사진 게시물 % (ai.insta_photo_chance)
-  · 하루 최대 게시물 (ai.insta_daily_max) · 사진 중 셀카 % (ai.insta_selfie_chance)
+  · 하루 최소 · 최대 게시물 (ai.insta_daily_min · insta_daily_max) · 사진 중 셀카 % (ai.insta_selfie_chance)
   · 셀카: 시온 외형 (prompt.insta_look) · 의상 (prompt.insta_outfit, [상황] 아래 옷 · 비우면 AI 가 어울리는 옷)
   · 시온 사진 게시물: 나노바나나(Gemini 이미지 모델)로 진짜 사진을 만들어 minjung/images/insta/ 에 (잠금) → {'img', 'pic': 무엇을 찍었는지}
     만들지 못하면 {'pic'} 만 (사이트에서 사진 카드로) · BANG → Insta: 사진 만들기 · 사진 모델(models.by_insta_img) · 셀카 때 시온 사진 참고 · 사진 스타일(prompt.insta_photo)
@@ -24,11 +24,13 @@ import urllib.request
 import random
 import re
 import sys
+import time
 from datetime import timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import letter as L  # noqa: E402  시온 캐릭터 · Gemini · 기억 · 저장소 읽기/쓰기 그대로
 import vault  # noqa: E402
+import usage  # noqa: E402  AI 사용량 기록
 
 STORE = 'minjung/insta.json'
 IMG_DIR = 'minjung/images/insta/'
@@ -64,6 +66,35 @@ def selfie_chance(cfg):
 
 def daily_max(cfg):
     return max(0, int(L.num(L.AI(cfg, 'insta_daily_max', 2), 2)))
+
+
+def daily_min(cfg):
+    """하루 최소 게시물 (BANG → Insta) · 최대보다 클 수 없음"""
+    return max(0, min(daily_max(cfg), int(L.num(L.AI(cfg, 'insta_daily_min', 0), 0))))
+
+
+TICK_H = (10, 13, 17, 20, 22)   # 하루 확인 시각 (한국 시각, 매시 23분쯤) — 메시지 30분 확인(letter.yml tick)이 이 시각에 인스타도 깨움
+
+
+def posted_today(feed):
+    today = L.now().strftime('%Y-%m-%d')
+    return sum(1 for p in feed['posts'] if p.get('by') == SION and kst(p.get('at'), '%Y-%m-%d') == today)
+
+
+def must_post(feed, cfg):
+    """최소 개수를 채우려면 이번에 꼭 올려야 하나 (남은 확인 시각이 모자랄 때)"""
+    h = L.now().hour
+    left = sum(1 for x in TICK_H if x > h) + 1
+    need = daily_min(cfg) - posted_today(feed)
+    return need > 0 and left <= need
+
+
+def tick_due(feed, cfg):
+    """메시지 30분 확인 때 인스타 확인도 할까: 정해 둔 시각(앞 30분)이거나, 최소 개수를 채워야 할 때"""
+    t = L.now()
+    if t.hour in TICK_H and t.minute < 30:
+        return True
+    return 10 <= t.hour <= 23 and must_post(feed, cfg) and posted_today(feed) < daily_max(cfg)
 
 
 def look(cfg):
@@ -309,6 +340,7 @@ def make_photo(cfg, desc, selfie, outfit=''):
             for _ in range(2):
                 req = urllib.request.Request(L.api_url(name, model), data=json.dumps(body).encode(), method='POST',
                                              headers={'Content-Type': 'application/json', 'x-goog-api-key': key})
+                t0 = time.time()
                 try:
                     with urllib.request.urlopen(req, timeout=180) as r:
                         data = json.load(r)
@@ -316,18 +348,22 @@ def make_photo(cfg, desc, selfie, outfit=''):
                         d = part.get('inlineData') or part.get('inline_data')
                         if d and d.get('data'):
                             print(f'[사진] {model} · {name}')
+                            usage.log(model, name, 'insta_img', data, img=1, t0=t0)
                             return base64.b64decode(d['data']), d.get('mimeType') or d.get('mime_type') or 'image/png'
                     print(f'[사진 없음] {model} · {name}: {str(data)[:200]}')
+                    usage.log(model, name, 'insta_img', data, err='사진 없이 답함', t0=t0)
                     break
                 except urllib.error.HTTPError as e:
                     msg = e.read().decode(errors='replace')[:300]
                     print(f'[사진 실패] {model} · {name}: HTTP {e.code} {msg}')
+                    usage.log(model, name, 'insta_img', err=f'HTTP {e.code} {L.usage_reason(e.code, msg)}', t0=t0)
                     if e.code == 400 and 'imageConfig' in body['generationConfig'] and re.search(r'image_?config|aspect', msg, re.I):
                         del body['generationConfig']['imageConfig']   # 비율 설정을 모르는 모델 → 빼고 한 번 더
                         continue
                     break
                 except Exception as e:   # noqa: BLE001  시간 초과 등 → 다음 키
                     print(f'[사진 실패] {model} · {name}: {e}')
+                    usage.log(model, name, 'insta_img', err=str(e)[:120], t0=t0)
                     break
     return None
 
@@ -388,9 +424,9 @@ def make_tick(feed, store, cfg):
         if not seen:
             ops += react_to_post(feed, store, cfg, p)
     h = L.now().hour
-    today = L.now().strftime('%Y-%m-%d')
-    posted = sum(1 for p in feed['posts'] if p.get('by') == SION and kst(p.get('at'), '%Y-%m-%d') == today)
-    if posted < daily_max(cfg) and 10 <= h <= 23 and random.random() < post_chance(cfg):
+    posted = posted_today(feed)
+    # 하루 최소 ~ 최대: 최소를 못 채울 것 같으면 꼭 올리고, 최대를 채웠으면 안 올림
+    if posted < daily_max(cfg) and 10 <= h <= 23 and (must_post(feed, cfg) or random.random() < post_chance(cfg)):
         op = new_sion_post(feed, store, cfg)
         if op:
             ops.append(op)
@@ -429,7 +465,7 @@ def apply(feed, patch):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('mode', choices=['post', 'comment', 'ask', 'tick', 'apply', 'reroll', 'fcomment'])
+    ap.add_argument('mode', choices=['post', 'comment', 'ask', 'tick', 'apply', 'reroll', 'fcomment', 'due'])
     ap.add_argument('patch', nargs='?')
     ap.add_argument('--id', default='')
     ap.add_argument('--cid', default='')
@@ -450,6 +486,11 @@ def main():
     cfg = L.load(L.CONFIG, None)
     if not cfg:
         sys.exit(f'{L.CONFIG}을 읽지 못했어요.')
+    if a.mode == 'due':   # letter.yml tick: 지금 인스타 확인을 깨울까 (0 = 깨움)
+        due = tick_due(load_feed(), cfg)
+        print('인스타 확인: ' + ('지금' if due else '아직'))
+        sys.exit(0 if due else 1)
+    usage.start('insta', a.mode)
     store, feed = L.load_store(), load_feed()
     if a.mode == 'post':
         patch = make_post(feed, store, cfg, a.id)

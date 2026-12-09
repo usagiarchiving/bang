@@ -45,6 +45,7 @@ on:
 
 permissions:
   contents: write
+  actions: write   # 30분 확인 때 인스타 확인(insta.yml)도 깨움
 
 jobs:
   write:
@@ -102,6 +103,7 @@ jobs:
             git fetch -q origin "${GITHUB_REF_NAME}"
             git reset -q --hard FETCH_HEAD
             python .github/scripts/letter.py apply "$RUNNER_TEMP/patch.json"
+            python .github/scripts/usage.py add "$RUNNER_TEMP/usage.json" >/dev/null && { python .github/scripts/vault.py assert-sealed data/ai/usage.json; git add -A data/ai; git add -u .github; }   # AI 사용량도 같은 커밋으로
             python .github/scripts/vault.py assert-sealed minjung/letters.json diary/receipt.json
             git add minjung/letters.json
             [ -d minjung/archive ] && git add minjung/archive
@@ -110,7 +112,7 @@ jobs:
             python .github/scripts/vault.py assert-sealed $(git diff --cached --name-only --diff-filter=A -- minjung/images/chat)
             git diff --cached --quiet && { echo '변경 없음'; exit 0; }
             git commit -q -m '김민정: 시온 메시지'
-            if git push -q origin "HEAD:${GITHUB_REF_NAME}"; then echo saved=1 >> "$GITHUB_OUTPUT"; exit 0; fi
+            if git push -q origin "HEAD:${GITHUB_REF_NAME}"; then rm -f "$RUNNER_TEMP/usage.json"; echo saved=1 >> "$GITHUB_OUTPUT"; exit 0; fi
             sleep $((i * 3))
           done
           exit 1
@@ -122,6 +124,20 @@ jobs:
           python .github/scripts/letter.py notify "$RUNNER_TEMP/patch.json"
 
   # 내가 미리 넣은 일정 5분 전 메시지: 30분 확인 때 곧 시작하는 일정이 있으면 떠서, 5분 전까지 기다렸다가 보냄
+      - name: AI 사용량
+        if: always()
+        env:
+          VAULT_KEY: ${{ secrets.VAULT_KEY }}
+        run: bash .github/scripts/usage-save.sh
+      # 인스타: 정해 둔 시각이거나 하루 최소 게시물을 채워야 하면 insta.yml tick 을 깨움 (GitHub 예약 실행은 자주 빠져서)
+      - name: 인스타 확인
+        if: always() && (github.event.schedule != '' || inputs.mode == 'tick')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch -q origin "${GITHUB_REF_NAME}" && git reset -q --hard FETCH_HEAD
+          if python .github/scripts/insta.py due; then gh workflow run insta.yml --ref "${GITHUB_REF_NAME}" -f task=tick; fi
+
   remind:
     needs: write
     if: always() && needs.write.outputs.remind == '1'
@@ -159,12 +175,13 @@ jobs:
             git fetch -q origin "${GITHUB_REF_NAME}"
             git reset -q --hard FETCH_HEAD
             python .github/scripts/letter.py apply "$RUNNER_TEMP/patch.json"
+            python .github/scripts/usage.py add "$RUNNER_TEMP/usage.json" >/dev/null && { python .github/scripts/vault.py assert-sealed data/ai/usage.json; git add -A data/ai; git add -u .github; }   # AI 사용량도 같은 커밋으로
             python .github/scripts/vault.py assert-sealed minjung/letters.json
             git add minjung/letters.json
             [ -d minjung/archive ] && git add minjung/archive
             git diff --cached --quiet && { echo '변경 없음'; exit 0; }
             git commit -q -m '김민정: 시온 일정 메시지'
-            if git push -q origin "HEAD:${GITHUB_REF_NAME}"; then echo saved=1 >> "$GITHUB_OUTPUT"; exit 0; fi
+            if git push -q origin "HEAD:${GITHUB_REF_NAME}"; then rm -f "$RUNNER_TEMP/usage.json"; echo saved=1 >> "$GITHUB_OUTPUT"; exit 0; fi
             sleep $((i * 3))
           done
           exit 1
@@ -174,3 +191,8 @@ jobs:
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
         run: |
           python .github/scripts/letter.py notify "$RUNNER_TEMP/patch.json"
+      - name: AI 사용량
+        if: always()
+        env:
+          VAULT_KEY: ${{ secrets.VAULT_KEY }}
+        run: bash .github/scripts/usage-save.sh
