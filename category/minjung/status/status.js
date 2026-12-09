@@ -1859,8 +1859,18 @@
     plan.forEach(p => { if (!p) return; p.el.style.marginTop = p.dy + 'px'; if (p.dy < 0) p.el.style.marginBottom = (-p.dy + 4) + 'px';   /* 끌어올린 만큼 아래는 비워 둠 (다음 말풍선이 그림에 안 겹치게) */ if (p.you) p.el.style.paddingLeft = Math.max(0, p.pad) + 'px'; else p.el.style.paddingRight = Math.max(0, p.pad) + 'px'; });
   }
   const TALK_FIND = [{ k: 'fav', icon: '♡', label: '하트' }, { k: 'si', icon: '🐱', label: '시온' }, { k: 'me', icon: '🐰', label: '나' }];
+  function kbHold(scope) {   // 다시 그리기 전: 입력칸에 커서가 있으면 숨은 칸으로 잠깐 옮김 → 폰 키보드가 안 내려감 (카톡처럼 이어 보내기)
+    const a = document.activeElement;
+    if (!a || !scope || !scope.contains(a) || a.tagName !== 'TEXTAREA') return false;
+    let k = document.getElementById('kb-hold');
+    if (!k) { k = document.createElement('textarea'); k.id = 'kb-hold'; k.tabIndex = -1; k.setAttribute('aria-hidden', 'true'); k.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0;margin:0;resize:none;pointer-events:none'; document.body.appendChild(k); }
+    k.focus({ preventScroll: true });
+    return true;
+  }
+  function kbBack(t) { if (!t) return; t.focus(); const n = t.value.length; try { t.setSelectionRange(n, n); } catch (e) {} }   // 그냥 focus: 폰이 입력칸을 키보드 위로 다시 올려 줌
   function drawTalk(jump) {
     const box = SHEETS.talk;
+    const kb = kbHold(box);
     if (!box) return;
     const q = (talkQ || '').trim().toLowerCase(), who = talkQ != null && talkWho, filtering = !!q || talkFav || !!who;
     const n = names(), dayKey = r => { const d = new Date(r.at); return isNaN(d) ? '' : d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
@@ -1924,6 +1934,7 @@
     });
     const ta = box.querySelector('textarea'), nl = box.querySelector('.st-talk-list');
     ta.value = talkDraft;
+    if (kb) kbBack(ta);
     ta.addEventListener('input', () => { talkDraft = ta.value; });
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendTalk(); } });   // 엔터 = 바로 보내기 (폰도, 줄바꿈은 Shift+Enter)
     box.querySelector('form').addEventListener('submit', e => { e.preventDefault(); sendTalk(); });

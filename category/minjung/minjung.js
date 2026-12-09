@@ -1214,8 +1214,18 @@ export function init() {
             if (list === 'beauty_slots') rows.forEach(r => { if (!Array.isArray(d.beauty_steps[r.key])) d.beauty_steps[r.key] = []; });
         });
     }
+    function kbHold(scope) {   // 다시 그리기 전: 입력칸에 커서가 있으면 숨은 칸으로 잠깐 옮김 → 폰 키보드가 안 내려감 (카톡처럼 이어 보내기)
+      const a = document.activeElement;
+      if (!a || !scope || !scope.contains(a) || a.tagName !== 'TEXTAREA') return false;
+      let k = document.getElementById('kb-hold');
+      if (!k) { k = document.createElement('textarea'); k.id = 'kb-hold'; k.tabIndex = -1; k.setAttribute('aria-hidden', 'true'); k.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0;margin:0;resize:none;pointer-events:none'; document.body.appendChild(k); }
+      k.focus({ preventScroll: true });
+      return true;
+    }
+    function kbBack(t) { if (!t) return; t.focus(); const n = t.value.length; try { t.setSelectionRange(n, n); } catch (e) {} }   // 그냥 focus: 폰이 입력칸을 키보드 위로 다시 올려 줌
     function renderWin(id) {
         const w = wins[id]; if (!w) return;
+        const kb = id === 'sion' && kbHold(w.el);
         const def = WIN[id], st = w.st;
         const body = w.el.querySelector('.mj-win-body');
         const top = body ? body.scrollTop : 0;
@@ -1245,6 +1255,7 @@ export function init() {
         w.el.querySelector('.mj-win-body').scrollTop = top;
         const nt = w.el.querySelector('.mj-tabs'); if (nt) nt.scrollLeft = tabsLeft;
         if (id === 'sion') sionAfterRender(w);
+        if (kb) kbBack(w.el.querySelector('[data-sn=msg]'));
     }
     // 탭 줄 오른쪽 + 버튼이 보이는 곳
     function canAdd(id, st) { return id === 'daily' && st.tab === 'Outfit' && !st.form && !st.listedit; }
