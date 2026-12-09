@@ -23,7 +23,7 @@
             window.__mjCat = 'ai';
             window.__mjEmbedClose = null;
             $b.innerHTML = '<div class="ai-empty">불러오는 중…</div>';
-            $($b).load('category/minjung/index.html?v=135');
+            $($b).load('category/minjung/index.html?v=136');
         }
     }
     page.addEventListener('click', e => { const b = e.target.closest('[data-ai-tab]'); if (b) setTab(b.dataset.aiTab); });
@@ -64,6 +64,8 @@
     // 기본값은 아는 모델만 (구글 공개 가격 · 바뀔 수 있음) — 모르는 모델은 '단가 모름', 아래에서 직접 적으면 됨
     const DEF_PRICES = {
         usd_krw: 1450,
+        // Vertex 크레딧 (Google Cloud 결제 → 크레딧에서 본 값 · 고치기로 새로 적으면 돼요)
+        credit: { total: 403070, left: 383376.56, at: '2026-12-10T04:10:00+09:00', key: '버텍스' },
         free_keys: [],
         models: {
             'gemini-2.5-pro': { in: 1.25, out: 10 },
@@ -152,7 +154,7 @@
             ${fromBackfill ? '<p class="ai-note">아직 새 사용량 기록이 없어서, 12월부터 Actions 실행 기록에서 되살린 기록만 보여요. 다음 AI 호출부터 토큰 수까지 쌓여요.</p>' : ''}
             ${loadErr ? `<p class="ai-note bad">불러오지 못했어요 · ${esc(loadErr)}</p>` : ''}`;
 
-        const sum = `
+        const sum = creditView() + `
             <div class="ai-stats">
                 <div class="ai-stat"><span class="k">호출</span><b>${num(calls)}</b><span class="s">${fails ? `실패 <em class="bad">${num(fails)}</em>` : '실패 0'}</span></div>
                 <div class="ai-stat"><span class="k">사진</span><b>${num(imgs)}</b><span class="s">장 만듦</span></div>
@@ -205,6 +207,46 @@
 
         $u.innerHTML = head + sum + `<div class="ai-sec-head"><h2>모델별</h2></div>` + list + log + priceView(Object.keys(usage.months || {}).length ? allModels() : models);
     }
+    /* ---------------- 크레딧 (Vertex) ---------------- */
+    // 쓴 돈 ÷ 그때까지 Vertex 호출 수 = 한 번에 대략 얼마 → 적은 뒤 호출 수만큼 빼서 지금쯤 남은 것 · 최근 7일 속도로 며칠 남았는지
+    function creditView() {
+        const c = prices.credit || {};
+        if (ui.creditEdit) return `<section class="ai-credit edit">
+            <div class="ai-credit-h"><h2>크레딧</h2></div>
+            <div class="ai-credit-form">
+                <label>원래 값 <input inputmode="decimal" data-cr="total" value="${esc(c.total || '')}" placeholder="403070"> 원</label>
+                <label>잔액 <input inputmode="decimal" data-cr="left" value="${esc(c.left || '')}" placeholder="383376.56"> 원</label>
+                <label>쓰는 키 <input data-cr="key" value="${esc(c.key || '버텍스')}"></label>
+            </div>
+            <p class="ai-mini">Google Cloud → 결제 → 크레딧에 보이는 '원래 값' · '잔액'. 저장한 때를 기준으로 그 뒤 호출만큼 줄여서 보여요.</p>
+            <div class="ai-btns"><button type="button" class="ai-btn ghost" data-act="cr-cancel">취소</button><button type="button" class="ai-btn" data-act="cr-save">저장</button></div>
+        </section>`;
+        const total = +c.total || 0, left = +c.left || 0;
+        if (!total) return `<section class="ai-credit"><div class="ai-credit-h"><h2>크레딧</h2><button type="button" class="ai-link" data-act="cr-edit">적기</button></div><p class="ai-mini">Vertex 크레딧 잔액을 적으면 얼마나 남았는지 보여요.</p></section>`;
+        const key = c.key || '버텍스', at = Date.parse(c.at) || Date.now();
+        const vx = (usage.items || []).filter(r => r.ok && r.key === key);
+        const before = vx.filter(r => Date.parse(r.at) <= at).length, after = vx.filter(r => Date.parse(r.at) > at).length;
+        const spent = Math.max(0, total - left), per = before ? spent / before : 0;
+        const nowLeft = Math.max(0, left - after * per);
+        const week = vx.filter(r => Date.parse(r.at) > Date.now() - 7 * 86400000);
+        const days = Math.min(7, Math.max(1, (Date.now() - Math.min(...week.map(r => Date.parse(r.at)), Date.now())) / 86400000));
+        const perDay = week.length && per ? week.length / days * per : 0;
+        const pct = Math.min(100, Math.max(0, nowLeft / total * 100));
+        const d = new Date(at), when2 = `${d.getMonth() + 1}.${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        return `<section class="ai-credit">
+            <div class="ai-credit-h"><h2>크레딧</h2><span class="sub">${esc(key)}</span><button type="button" class="ai-link" data-act="cr-edit">잔액 고치기</button></div>
+            <div class="ai-credit-n"><b>${krw(nowLeft)}</b><span class="sub">/ ${krw(total)}${after ? ' · 지금쯤 (대략)' : ''}</span></div>
+            <div class="ai-meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct.toFixed(0)}" aria-label="남은 크레딧"><i style="width:${pct.toFixed(1)}%"></i></div>
+            <dl class="ai-nums ai-credit-d">
+                <div><dt>쓴 돈</dt><dd>${krw(total - nowLeft)} <span class="sub">(${(100 - pct).toFixed(1)}%)</span></dd></div>
+                <div><dt>한 번에 대략</dt><dd>${per ? krw(per) : '—'} <span class="sub">${before ? `(${num(before)}번 기준)` : ''}</span></dd></div>
+                <div><dt>하루에 대략</dt><dd>${perDay ? krw(perDay) : '—'} <span class="sub">${week.length ? `(최근 ${num(week.length)}번)` : ''}</span></dd></div>
+                <div><dt>이 속도면</dt><dd>${perDay ? `약 ${num(nowLeft / perDay)}일` : '—'}</dd></div>
+            </dl>
+            <p class="ai-mini">잔액 ${krw(left)} 은 ${esc(when2)} 에 적은 값${after ? ` · 그 뒤 ${esc(key)} 호출 ${num(after)}번만큼 뺐어요` : ''}. 사진 · 긴 답은 더 들어서 실제와 조금 달라요.</p>
+        </section>`;
+    }
+
     function allModels() {
         const s = new Set();
         Object.values(usage.months || {}).forEach(m => Object.keys(m).forEach(k => s.add(k)));
@@ -238,7 +280,7 @@
     }
     function readPriceForm() {
         const box = $u.querySelector('.ai-price');
-        const out = { usd_krw: +(box.querySelector('[data-rate]').value || 0) || 0, free_keys: [], models: {} };
+        const out = { usd_krw: +(box.querySelector('[data-rate]').value || 0) || 0, free_keys: [], models: {}, credit: prices.credit };
         box.querySelectorAll('[data-free]').forEach(c => { if (c.checked) out.free_keys.push(c.dataset.free); });
         box.querySelectorAll('[data-pm]').forEach(row => {
             const p = {};
@@ -247,12 +289,13 @@
         });
         return out;
     }
-    async function savePrices(next, btn) {
+    async function savePrices(next, btn, msg) {
         if (btn) { btn.disabled = true; btn.textContent = '저장 중…'; }
         try {
-            await repo.commit('AI: 단가', {}, { [PRICES]: { fallback: {}, mutate: () => next } });
+            await repo.commit(msg || 'AI: 단가', {}, { [PRICES]: { fallback: {}, mutate: () => next } });
             prices = Object.assign({}, DEF_PRICES, next, { models: Object.assign({}, next.models) });
-            ui.editing = true; draw();
+            if (!msg) ui.editing = true;
+            draw();
         } catch (e) {
             alert('저장하지 못했어요. (자물쇠 아이콘으로 글쓰기를 켰는지 확인)\n' + (e.message || e));
             if (btn) { btn.disabled = false; btn.textContent = '저장'; }
@@ -265,9 +308,17 @@
         if (b.dataset.only) { ui.only = b.dataset.only; ui.shown = 40; draw(); return; }
         const act = b.dataset.act;
         if (act === 'more') { ui.shown += 60; draw(); }
+        else if (act === 'cr-edit') { ui.creditEdit = true; draw(); const i = $u.querySelector('[data-cr=left]'); if (i) i.focus(); }
+        else if (act === 'cr-cancel') { ui.creditEdit = false; draw(); }
+        else if (act === 'cr-save') {
+            const f = k => ($u.querySelector(`[data-cr=${k}]`).value || '').trim().replace(/[₩,\s원]/g, '');
+            const credit = { total: +f('total') || 0, left: +f('left') || 0, at: new Date().toISOString(), key: ($u.querySelector('[data-cr=key]').value || '').trim() || '버텍스' };
+            ui.creditEdit = false;
+            savePrices(Object.assign({}, prices, { credit }), b, 'AI: 크레딧 잔액');
+        }
         else if (act === 'reload') { b.textContent = '불러오는 중…'; load(); }
         else if (act === 'price-save') savePrices(readPriceForm(), b);
-        else if (act === 'price-reset') { if (confirm('단가를 처음 값으로 되돌릴까요?')) savePrices(JSON.parse(JSON.stringify(DEF_PRICES)), b); }
+        else if (act === 'price-reset') { if (confirm('단가를 처음 값으로 되돌릴까요?')) savePrices(Object.assign(JSON.parse(JSON.stringify(DEF_PRICES)), { credit: prices.credit }), b); }
     });
     $u.addEventListener('toggle', e => { if (e.target.matches('.ai-price')) ui.editing = e.target.open; }, true);
 

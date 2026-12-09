@@ -194,3 +194,21 @@
 .ai-pimg.on { opacity: 1; }
 .ai-pop-pic { margin: 10px 0 0 !important; font-size: var(--fs-xs); color: var(--color-font-sub); line-height: var(--line-h); }
 .ai-pop-err { color: var(--color-like); font-size: var(--fs-s); margin-bottom: 6px !important; }
+
+/* ---------------- 크레딧 ---------------- */
+.ai-credit { padding: 18px; border-radius: var(--round-l); border: var(--border); margin-bottom: 12px; }
+.ai-credit-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.ai-credit-h h2 { font-size: var(--fs); font-weight: var(--w-bold); }
+.ai-credit-h .sub { font-size: var(--fs-xs); }
+.ai-credit-h .ai-link { margin-left: auto; }
+.ai-credit-n { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.ai-credit-n b { font-size: var(--fs-xxl); font-weight: var(--w-heavy); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.ai-credit-n .sub { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.ai-meter { height: 8px; border-radius: var(--round-pill); background: var(--color-content-sub); overflow: hidden; margin-bottom: 14px; }
+.ai-meter i { display: block; height: 100%; border-radius: inherit; background: var(--color-primary); transition: width .4s var(--ease-out); }
+.ai-credit-d { margin-bottom: 4px; }
+.ai-credit-form { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 4px 0 8px; }
+.ai-credit-form label { display: flex; align-items: center; gap: 6px; font-size: var(--fs-s); }
+.ai-credit-form input { width: 120px; box-sizing: border-box; padding: 6px 8px; border: var(--border); border-radius: var(--round-s); background: var(--color-bg); font: inherit; font-size: var(--fs-s); font-variant-numeric: tabular-nums; outline: none; }
+.ai-credit-form input:focus { border-color: var(--color-primary); }
+.ai-credit.edit .ai-btns { margin-top: 10px; }

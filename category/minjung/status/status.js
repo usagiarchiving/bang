@@ -975,9 +975,19 @@
   gl.addEventListener('pointerdown', e => {
     clearTimeout(lp && lp.t);
     const x = e.clientX, y = e.clientY;
-    lp = { x, y, t: setTimeout(() => { lp = null;
+    lp = { x, y, t: setTimeout(() => { lp = null; lpAt = Date.now();
       if (pickLamp(x, y)) { setCfg({ lampOff: cfg.lampOff ? undefined : true }, cfg.lampOff ? 'Status: 무드등 켬' : 'Status: 무드등 끔'); if (navigator.vibrate) try { navigator.vibrate(12); } catch (er) {} if (H) { H.rebuild(); apply(); } return; }
       const fi = pickFrame(x, y); if (fi >= 0) return openExtra('frame', { i: fi }); const i = pickChar(x, y); if (navigator.vibrate) try { navigator.vibrate(12); } catch (er) {} if (i >= 0) openCard(i); else openExtra('now'); }, 520) };   // 빈 배경을 꾹 → NOW 배경
+  });
+  // 고양이(시온)를 그냥 누르면: 대사창에 시온 지금 한마디 (민정 대사 · 알림이 떠 있었거나 전체화면이어도)
+  let lpAt = 0;
+  gl.addEventListener('click', e => {
+    if (Date.now() - lpAt < 800) return;   // 꾹 눌러 카드 연 손을 뗄 때는 아님
+    if (pickChar(e.clientX, e.clientY) !== SI) return;
+    if (clean) setClean(false);
+    const sio = ai().sion || {}, m = siMain || [names().si, sio.line || '…'];
+    say(m[0], m[1], SI);
+    if (wide()) applyWide();
   });
   gl.addEventListener('pointermove', e => { if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 9) { clearTimeout(lp.t); lp = null; } });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => gl.addEventListener(ev, () => { if (lp) { clearTimeout(lp.t); lp = null; } }));
