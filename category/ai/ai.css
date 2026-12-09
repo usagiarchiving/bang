@@ -151,3 +151,46 @@
 .ai-bang .bg-photo, .ai-bang .mj-badge { box-shadow: none; }
 .ai-bang .bg-bar { bottom: 0; margin: 16px 0 0; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: var(--color-bg); }
 .ai-bang .mj-root .mj-toast { position: fixed; }
+
+/* ---------------- 기록 누르기 → 자세히 (카드 팝업) ---------------- */
+.ai-row[data-rid] { cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: background-color .2s ease, transform .16s var(--ease-out); }
+.ai-row.press { transform: scale(.985); background: var(--color-content-sub); }
+@media (hover: hover) and (pointer: fine) { .ai-row[data-rid]:hover { background: var(--color-content-sub); } }
+.ai-row[data-rid]:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.ai-empty.sm { padding: 18px 0; }
+
+.ai-pop-bg {
+    position: fixed; inset: 0; z-index: 9800; display: flex; align-items: center; justify-content: center; padding: 20px;
+    background: rgba(20, 18, 26, .32); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+    animation: aiFade .2s ease-out;
+}
+.ai-pop {
+    position: relative; width: 100%; max-width: 420px; max-height: min(80vh, 640px); overflow-y: auto; overscroll-behavior: contain;
+    padding: 20px 20px 22px; border-radius: var(--round-xl); background: var(--color-bg); box-shadow: 0 20px 50px rgba(20, 18, 26, .22);
+    animation: aiPop .24s var(--ease-out);
+}
+.ai-pop-bg.out { animation: aiFadeOut .16s ease-in forwards; }
+.ai-pop-bg.out .ai-pop { animation: aiPopOut .16s ease-in forwards; }
+@keyframes aiFade { from { opacity: 0; } }
+@keyframes aiFadeOut { to { opacity: 0; } }
+@keyframes aiPop { from { opacity: 0; transform: scale(.96) translateY(8px); } }
+@keyframes aiPopOut { to { opacity: 0; transform: scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .ai-pop, .ai-pop-bg, .ai-pop-bg.out, .ai-pop-bg.out .ai-pop { animation-duration: .01s; } }
+.ai-pop-x { position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: var(--color-font-sub); cursor: pointer; display: grid; place-items: center; transition: background-color .2s ease, transform .16s var(--ease-out); }
+.ai-pop-x:active { transform: scale(.94); }
+@media (hover: hover) and (pointer: fine) { .ai-pop-x:hover { background: var(--color-content-sub); color: var(--color-font); } }
+.ai-pop-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; font-size: var(--fs-xs); padding-right: 36px; }
+.ai-pop-meta time { color: var(--color-font-sub); font-variant-numeric: tabular-nums; }
+.ai-pop-meta .tag { font-size: var(--fs-xxs); padding: 1px 7px; border-radius: var(--round-pill); background: var(--color-content-sub); color: var(--color-font-sub); }
+.ai-pop h3 { margin: 6px 0 14px; font-size: var(--fs-l); font-weight: var(--w-bold); word-break: break-all; }
+.ai-pop-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; padding: 12px 14px; border-radius: var(--round-l); background: var(--color-content-sub); margin: 0 0 16px; }
+.ai-pop-nums dt { font-size: var(--fs-xxs); color: var(--color-font-sub); }
+.ai-pop-nums dd { margin: 0; font-size: var(--fs-s); font-weight: var(--w-medium); font-variant-numeric: tabular-nums; }
+.ai-pop-nums dd .sub { font-size: var(--fs-xxs); font-weight: var(--w-regular); }
+.ai-pop-where { font-size: var(--fs-xs); color: var(--color-font-sub); margin-bottom: 8px; }
+.ai-pop-chat { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.ai-bub { margin: 0; max-width: 92%; padding: 9px 13px; border-radius: 4px 16px 16px 16px; background: var(--color-content-sub); font-size: var(--fs-s); line-height: var(--line-h-s); word-break: keep-all; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.ai-pimg { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: var(--round-l); background: var(--color-content-sub); opacity: 0; transition: opacity .3s ease; }
+.ai-pimg.on { opacity: 1; }
+.ai-pop-pic { margin: 10px 0 0 !important; font-size: var(--fs-xs); color: var(--color-font-sub); line-height: var(--line-h); }
+.ai-pop-err { color: var(--color-like); font-size: var(--fs-s); margin-bottom: 6px !important; }

@@ -3344,6 +3344,7 @@ export function init() {
                 ${row('사진 중 셀카', `<input type="number" inputmode="numeric" min="0" max="100" data-bf="%insta_selfie_chance" value="${esc(aval(st, 'insta_selfie_chance'))}">`, '% · 나머지는 시온이 본 장면')}
                 ${row('하루 최소', `<input type="number" inputmode="numeric" min="0" max="5" data-bf="%insta_daily_min" value="${esc(aval(st, 'insta_daily_min'))}">`, '개 · 못 채울 것 같으면 남은 확인 때 꼭 올림')}
                 ${row('하루 최대', `<input type="number" inputmode="numeric" min="0" max="5" data-bf="%insta_daily_max" value="${esc(aval(st, 'insta_daily_max'))}">`, '개 · 확인은 하루 5번 (10:23 · 13:23 · 17:23 · 20:23 · 22:23)')}
+                ${row('친구 댓글 답글', `<input type="number" inputmode="numeric" min="0" max="100" data-bf="%insta_friend_reply" value="${esc(aval(st, 'insta_friend_reply'))}">`, '% · 민정 게시물에 친구가 단 댓글 (시온 게시물 · 시온을 부른 댓글은 늘 답함)')}
             </div>
             <div class="bg-group">사진 (나노바나나)</div>
             <p class="bg-info">시온의 사진 게시물을 Gemini 이미지 모델로 진짜 사진으로 만들어요 (잠가서 저장). 만들지 못하면 '무엇을 찍었는지' 사진 카드로 올라가요. 이미지 모델은 글 모델보다 크레딧을 더 써요.</p>
@@ -3446,7 +3447,7 @@ export function init() {
     const THINK_OPTS = [['low', '낮음 · 빠름'], ['medium', '보통'], ['high', '높음 · 느림']];
     const KEY_OPTS = [['', '자동 · Vertex 먼저'], ['vertex', 'Vertex (크레딧)'], ['paid', 'Vertex → 유료 키'], ['1', 'Vertex → 1번'], ['2', 'Vertex → 2번'], ['3', 'Vertex → 3번'], ['4', 'Vertex → 4번']];
     const AI_DEF = { think_chat: 'high', think_proactive: 'high', think_letter: 'high', think_reply: '', think_call: 'medium', call_key: '4', think_status: 'medium', status_key: '3', think_etc: 'medium', think_insta: 'medium',
-        insta_memory: 'off', insta_chat: 'on', insta_auto: 'on', insta_post_chance: '30', insta_photo_chance: '50', insta_daily_min: '0', insta_daily_max: '2', insta_selfie_chance: '30', insta_img: 'on', insta_photo_ref: 'on',
+        insta_memory: 'off', insta_chat: 'on', insta_auto: 'on', insta_post_chance: '30', insta_photo_chance: '50', insta_daily_min: '0', insta_daily_max: '2', insta_friend_reply: '100', insta_selfie_chance: '30', insta_img: 'on', insta_photo_ref: 'on',
         ...Object.fromEntries(AI_CATS.map(([k]) => ['key_' + k, ''])),
         slot_lunch: 'on', slot_evening: 'on', slot_night: 'on', slot_dawn: 'on', slot_trip: 'on', slot_remind: 'on', dawn_chance: '25', remind_min: '5',
         slot_miss: 'on', miss_chance: '20', miss_gap: '2', miss_max: '3', miss_quiet: '',

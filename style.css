@@ -74,17 +74,17 @@ html, body, #wrap { position: relative; height: 100%; }
 @media (hover: hover) and (pointer: fine) { .hd-menu:hover .hd-grip { width: 7px; height: 48px; background: var(--color-primary); } }
 .hd-menu:active .hd-grip { width: 7px; background: var(--color-primary); }
 body.game-page .hd-grip { background: rgba(140, 130, 135, .45); box-shadow: 0 0 0 1px rgba(255, 255, 255, .5); }
-/* 홈: 왼쪽 위 아이콘 */
-body.is-home .hd-menu {
+/* 홈 · 보통 카테고리: 왼쪽 위 아이콘 (게임 화면만 가장자리 손잡이) */
+body:not(.game-page) .hd-menu {
     top: calc(14px + env(safe-area-inset-top, 0px)); left: 14px; margin: 0; width: 36px; height: 36px;
     border: var(--border); border-radius: var(--round); background: color-mix(in srgb, var(--color-bg) 88%, transparent);
     -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); color: var(--color-font);
     transition: transform 160ms var(--ease-out), color var(--transition), border-color var(--transition);
 }
-body.is-home .hd-menu svg { display: block; }
-body.is-home .hd-grip { display: none; }
-body.is-home .hd-menu:active { transform: scale(.94); }
-@media (hover: hover) and (pointer: fine) { body.is-home .hd-menu:hover { color: var(--color-primary); border-color: var(--color-primary); } }
+body:not(.game-page) .hd-menu svg { display: block; }
+body:not(.game-page) .hd-grip { display: none; }
+body:not(.game-page) .hd-menu:active { transform: scale(.94); }
+@media (hover: hover) and (pointer: fine) { body:not(.game-page) .hd-menu:hover { color: var(--color-primary); border-color: var(--color-primary); } }
 html.side-open .hd-menu { opacity: 0; pointer-events: none; }
 
 /* 사이드바 맨 위: 라이트/다크 · 편집 · 잠금 · 글쓰기 */
@@ -122,8 +122,7 @@ html.side-open .hd-menu { opacity: 0; pointer-events: none; }
 .theme-dark .theme-btn:active::before { transform: translateX(17px); }
 
 /* ---------------- 본문 자리 ---------------- */
-.inner_index { max-width: calc(var(--content-width) + 48px); margin: 48px auto 96px; padding: 0 24px; }
-body.is-home .inner_index { margin-top: 72px; }
+.inner_index { max-width: calc(var(--content-width) + 48px); margin: 72px auto 96px; padding: 0 24px; }   /* 위 왼쪽 메뉴 아이콘 자리만큼 */
 body.game-page .inner_index { max-width: 700px; margin: 0 auto; }
 body.game-page .mh-wrap { padding-top: 0; }
 body.game-page .mh-stage { margin-top: 0; height: calc(100vh - var(--hdr-h, 40px)); height: calc(100svh - var(--hdr-h, 40px)); }

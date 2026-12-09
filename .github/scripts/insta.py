@@ -10,7 +10,7 @@
 설정은 BANG → Insta: 모델 · 생각 · 키 (ai 카테고리 'insta') · 인스타 말투 (prompt.insta)
   · 장기기억은 기본으로 안 씀 (ai.insta_memory) — 민정의 오늘 일정 · 할 일에 집중
   · 놓친 게시물 챙기기 (ai.insta_auto) · 시온이 먼저 올릴 확률 % (ai.insta_post_chance) · 그중 사진 게시물 % (ai.insta_photo_chance)
-  · 하루 최소 · 최대 게시물 (ai.insta_daily_min · insta_daily_max) · 사진 중 셀카 % (ai.insta_selfie_chance)
+  · 하루 최소 · 최대 게시물 (ai.insta_daily_min · insta_daily_max) · 친구 댓글 답글 % (ai.insta_friend_reply) · 사진 중 셀카 % (ai.insta_selfie_chance)
   · 셀카: 시온 외형 (prompt.insta_look) · 의상 (prompt.insta_outfit, [상황] 아래 옷 · 비우면 AI 가 어울리는 옷)
   · 시온 사진 게시물: 나노바나나(Gemini 이미지 모델)로 진짜 사진을 만들어 minjung/images/insta/ 에 (잠금) → {'img', 'pic': 무엇을 찍었는지}
     만들지 못하면 {'pic'} 만 (사이트에서 사진 카드로) · BANG → Insta: 사진 만들기 · 사진 모델(models.by_insta_img) · 셀카 때 시온 사진 참고 · 사진 스타일(prompt.insta_photo)
@@ -95,6 +95,11 @@ def tick_due(feed, cfg):
     if t.hour in TICK_H and t.minute < 30:
         return True
     return 10 <= t.hour <= 23 and must_post(feed, cfg) and posted_today(feed) < daily_max(cfg)
+
+
+def friend_reply(cfg):
+    """민정 게시물에 친구가 단 댓글에 시온이 답할 확률 (Prompt → Insta '친구 댓글 답글' %)"""
+    return max(0.0, min(1.0, L.num(L.AI(cfg, 'insta_friend_reply', 100), 100) / 100))
 
 
 def look(cfg):
@@ -259,9 +264,17 @@ def make_fcomment(feed, store, cfg, pid, cid, text, name):
         print('이미 답했어요.')
         return None
     name = (name or '친구').strip()[:40]
+    called = p.get('by') == SION or bool(re.search(r'시온|@bang\b', text))   # 시온 게시물 · 시온을 부른 댓글은 늘 답함
+    if not called and random.random() >= friend_reply(cfg):
+        print('친구 댓글: 이번엔 안 답함 (Prompt → Insta 친구 댓글 답글 %)')
+        return None
     t = L.now()
-    prompt = (f"지금은 {L.date_label(t.strftime('%Y-%m-%d'))} {t.strftime('%H:%M')}. 인스타 게시물에 민정의 친구 '{name}'이(가) 댓글을 달았어. 시온이 답글을 달아.\n"
-              '- 상대는 민정이 아니라 민정의 친구야. 친구한테 쓰는 시온다운 말투로, 짧게 한 줄. 민정과 둘만의 얘기는 꺼내지 마.\n\n'
+    whose = '시온의 게시물' if p.get('by') == SION else '민정의 게시물'
+    prompt = (f"지금은 {L.date_label(t.strftime('%Y-%m-%d'))} {t.strftime('%H:%M')}. {whose}에 민정의 친구 '{name}'이(가) 댓글을 달았어. 시온이 답글을 달아.\n"
+              '- 상대는 민정이 아니라 민정의 친구야. 솔직히 시온한테는 좀 귀찮은 상대지만, 민정 친구라서 민정 체면 생각해 예의는 차려.\n'
+              '- 짧고 무난하게, 살짝 건성으로 한 줄 (고마워요 · 그러게요 · ㅎㅎ 정도의 온도). 무례하거나 비꼬지는 말고, 너무 다정하지도 않게.\n'
+              '- 민정과 둘만의 얘기 · 애칭(여보 등)은 꺼내지 마. 친구가 민정 칭찬을 하면 은근히 자기 사람 티는 내도 돼.\n'
+              '- 존댓말이 기본 (친구가 반말로 친하게 굴어도 시온은 선을 지켜).\n\n'
               f"{feed_rule(cfg)}\n\n{context(store, cfg)}"
               f"# 게시물과 댓글\n{describe(p)}\n  - {name} (방금 단 친구 댓글): {text}\n\n"
               '# 답하는 법\nJSON 하나만: {"reply": "답글 한 줄"}')
@@ -287,6 +300,7 @@ def make_reroll(feed, store, cfg, pid):
         return None
     data, mime = got
     path = IMG_DIR + L.now().strftime('%Y%m%d') + '-' + pid + '-' + L.new_id('r')[-5:] + ('.png' if 'png' in mime else '.webp' if 'webp' in mime else '.jpg')
+    usage.note(ref=path)   # 사용량 → 꾹 누르면 이 사진
     return {'ops': [{'t': 'img', 'post': pid, 'file': {'path': path, 'b64': base64.b64encode(data).decode()}}]}
 
 
@@ -348,7 +362,7 @@ def make_photo(cfg, desc, selfie, outfit=''):
                         d = part.get('inlineData') or part.get('inline_data')
                         if d and d.get('data'):
                             print(f'[사진] {model} · {name}')
-                            usage.log(model, name, 'insta_img', data, img=1, t0=t0)
+                            usage.log(model, name, 'insta_img', data, img=1, t0=t0, text=desc)
                             return base64.b64decode(d['data']), d.get('mimeType') or d.get('mime_type') or 'image/png'
                     print(f'[사진 없음] {model} · {name}: {str(data)[:200]}')
                     usage.log(model, name, 'insta_img', data, err='사진 없이 답함', t0=t0)
@@ -406,6 +420,7 @@ def new_sion_post(feed, store, cfg, force_photo=False):
             data, mime = got
             path = IMG_DIR + L.now().strftime('%Y%m%d') + '-' + p['id'] + ('.png' if 'png' in mime else '.webp' if 'webp' in mime else '.jpg')
             p['img'] = path
+            usage.note(ref=path)
             op['file'] = {'path': path, 'b64': base64.b64encode(data).decode()}   # apply 때 잠가서 저장
     return op
 

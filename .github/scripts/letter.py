@@ -331,7 +331,7 @@ def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=
                     text = ''.join(p.get('text', '') for p in (cand.get('content') or {}).get('parts') or [] if not p.get('thought')).strip()
                     if text:
                         print(f'[모델] {model} · {name}')
-                        usage.log(model, name, cat, data, t0=t0)
+                        usage.log(model, name, cat, data, t0=t0, text=text)
                         return text, model
                     usage.log(model, name, cat, data, err=f'빈 응답 ({cand.get("finishReason") or "막힘"})', t0=t0)
                     errors.append(f'{model} · {name}: 빈 응답 ({cand.get("finishReason") or data.get("promptFeedback")})')

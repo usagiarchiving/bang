@@ -7,7 +7,7 @@ letter.py · insta.py 가 AI 를 부를 때마다 한 줄씩 모아 두고 (log)
   (저장 단계가 못 붙인 기록 — 실패한 실행 등 — 은 워크플로 마지막 단계 usage-save.sh 가 따로 커밋)
 
 data/ai/usage.json
-  items: 최근 기록 (최대 KEEP 줄) — {id, at, wf, mode, cat, model, key, in, out, think, img, ok, err, ms}
+  items: 최근 기록 (최대 KEEP 줄) — {id, at, wf, mode, cat, model, key, in, out, think, img, ok, err, ms, text(쓴 글 앞부분), ref(만든 사진 경로)}
   months: 달별 · 모델별 합계 (지워지지 않음) — {"2026-12": {"gemini-4-neon": {n, fail, in, out, think, img, unk, keys: {키: {n, in, out, think, img}}}}}
   in · out · think 가 null 이면 토큰 수를 모르는 기록 (사용량 기록을 시작하기 전, Actions 실행 기록에서 되살린 것)
 """
@@ -23,6 +23,7 @@ import vault  # noqa: E402
 
 FILE = 'data/ai/usage.json'
 KEEP = 3000
+TEXT_MAX = 600   # 한 줄에 남기는 글 길이
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 KST = timezone(timedelta(hours=9))
 ITEMS = []
@@ -41,8 +42,8 @@ def start(wf, mode):
     CTX['wf'], CTX['mode'] = wf, mode or ''
 
 
-def log(model, key, cat='', data=None, err='', img=0, t0=None):
-    """AI 를 한 번 부른 결과. data: 응답 JSON (usageMetadata 로 토큰 수) · err: 실패 이유 (있으면 실패)"""
+def log(model, key, cat='', data=None, err='', img=0, t0=None, text=''):
+    """AI 를 한 번 부른 결과. data: 응답 JSON (usageMetadata 로 토큰 수) · err: 실패 이유 (있으면 실패) · text: 쓴 글 앞부분 (사용량 → 꾹 누르면 보임)"""
     u = (data or {}).get('usageMetadata') or {}
     _n[0] += 1
     row = {'id': f"{int(time.time() * 1000):x}{os.getpid() % 997:03d}{_n[0]}", 'at': stamp(), 'wf': CTX['wf'], 'mode': CTX['mode'],
@@ -57,7 +58,15 @@ def log(model, key, cat='', data=None, err='', img=0, t0=None):
         row['err'] = str(err)[:300]
     if t0:
         row['ms'] = int((time.time() - t0) * 1000)
+    if text and not err:
+        row['text'] = str(text)[:TEXT_MAX]
     ITEMS.append(row)
+
+
+def note(**kw):
+    """방금 기록한 줄에 덧붙임 (예: 만든 사진을 저장한 경로 ref)"""
+    if ITEMS:
+        ITEMS[-1].update({k: v for k, v in kw.items() if v})
 
 
 @atexit.register

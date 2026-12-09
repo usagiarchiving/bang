@@ -2,7 +2,7 @@
    - 사용량: data/ai/usage.json (letter.yml · insta.yml 이 AI 를 부를 때마다 한 줄씩 · usage.py)
      아직 파일이 없으면 .github/ai-usage-backfill.json (12월 초 Actions 실행 기록에서 되살린 것) 을 대신 보여 줌
    - 단가: data/ai/prices.json — 모델별 $/100만 토큰 · 사진 1장 · 환율 · 요금 안 나오는 키
-   - BANG: 김민정 화면 코드를 그대로 불러서 BANG 창만 이 페이지 안에 (window.__mjOnly = 'bang') */
+   - Prompt (예전 BANG): 김민정 화면 코드를 그대로 불러서 BANG 창만 이 페이지 안에 (window.__mjOnly = 'bang') */
 (function () {
     const page = document.getElementById('ai-page');
     if (!page || !window.ghdb) return;
@@ -23,7 +23,7 @@
             window.__mjCat = 'ai';
             window.__mjEmbedClose = null;
             $b.innerHTML = '<div class="ai-empty">불러오는 중…</div>';
-            $($b).load('category/minjung/index.html?v=130');
+            $($b).load('category/minjung/index.html?v=131');
         }
     }
     page.addEventListener('click', e => { const b = e.target.closest('[data-ai-tab]'); if (b) setTab(b.dataset.aiTab); });
@@ -187,7 +187,7 @@
         const rows = items.slice(0, ui.shown).map(r => {
             const t = r.in == null ? (r.ok ? '<span class="sub">토큰 모름</span>' : '') :
                 `입력 ${num(r.in)} · 출력 ${num((r.out || 0) + (r.think || 0))}${r.think ? ` <span class="sub">(생각 ${num(r.think)})</span>` : ''}`;
-            return `<li class="ai-row${r.ok ? '' : ' fail'}">
+            return `<li class="ai-row${r.ok ? '' : ' fail'}" data-rid="${esc(r.id)}" tabindex="0">
                 <div class="ai-row-a"><time>${esc(when(r.at))}</time><b>${esc(shortModel(r.model))}</b><span class="tag">${esc(catName(r.cat))}</span>${r.key ? `<span class="sub">${esc(r.key)}</span>` : ''}</div>
                 <div class="ai-row-b">${r.ok ? t + (r.img ? ` · 사진 ${num(r.img)}장` : '') + (r.ms ? ` <span class="sub">· ${(r.ms / 1000).toFixed(1)}초</span>` : '') : `실패 · ${esc(r.err || '이유 모름')}`}</div>
             </li>`;
@@ -200,6 +200,7 @@
                 </div></div>
             ${rows ? `<ul class="ai-log">${rows}</ul>` : '<div class="ai-empty">기록이 없어요.</div>'}
             ${items.length > ui.shown ? `<button type="button" class="ai-more" data-act="more">더 보기 (${num(items.length - ui.shown)})</button>` : ''}
+            ${rows ? '<p class="ai-mini">기록을 누르면 (꾹 눌러도) 그 호출로 쓴 글 · 사진이 보여요.</p>' : ''}
             ${(usage.items || []).length >= 3000 ? '<p class="ai-mini">최근 3,000번만 하나하나 남겨요. 위 합계는 처음부터 전부예요.</p>' : ''}`;
 
         $u.innerHTML = head + sum + `<div class="ai-sec-head"><h2>모델별</h2></div>` + list + log + priceView(Object.keys(usage.months || {}).length ? allModels() : models);
@@ -269,6 +270,110 @@
         else if (act === 'price-reset') { if (confirm('단가를 처음 값으로 되돌릴까요?')) savePrices(JSON.parse(JSON.stringify(DEF_PRICES)), b); }
     });
     $u.addEventListener('toggle', e => { if (e.target.matches('.ai-price')) ui.editing = e.target.open; }, true);
+
+    /* ---------------- 꾹 누르면: 이 호출로 쓴 글 · 사진 ---------------- */
+    // 새 기록은 text(쓴 글 앞부분) · ref(만든 사진) 를 들고 있고, 그 전 기록은 시간 · 모델이 맞는 메시지 · 인스타를 찾아서 보여 줌
+    let srcP = null;
+    function sources() {
+        if (!srcP) srcP = Promise.all([repo.readJSON('minjung/letters.json', {}).catch(() => ({})), repo.readJSON('minjung/insta.json', {}).catch(() => ({}))]).then(([L, I]) => {
+            const t = x => +new Date(x.at);
+            const msgs = [];
+            (L.chat || []).forEach(x => { if (x && x.from === 'ai' && x.at) msgs.push({ t: t(x), at: x.at, model: x.model, text: x.text, where: '메시지' }); });
+            ((L.status || {}).talk || []).forEach(x => { if (x && x.from === 'ai' && x.at) msgs.push({ t: t(x), at: x.at, model: x.model, text: x.text, where: 'Status 대화' }); });
+            const ig = [];
+            ((I && I.posts) || []).forEach(p => {
+                if (p.by === 'sion' && p.at) ig.push({ t: t(p), at: p.at, text: p.text, img: p.img, pic: p.pic, where: '인스타 게시물' });
+                (p.comments || []).forEach(c => { if (c.by === 'sion' && c.at) ig.push({ t: t(c), at: c.at, text: c.text, where: '인스타 댓글' + (p.by === 'sion' ? '' : ' (민정 글)') }); });
+            });
+            return { msgs, ig };
+        });
+        return srcP;
+    }
+    function matchOut(r, src) {
+        const t = +new Date(r.at);
+        const insta = /^insta/.test(r.cat || '') || r.wf === 'insta';
+        let pool = insta ? src.ig : src.msgs;
+        if (r.cat === 'insta_img') pool = pool.filter(x => x.img || x.pic);
+        pool = pool.filter(x => (!x.model || !r.model || x.model === r.model) && x.t - t <= 3 * 60000 && t - x.t <= 10 * 60000);
+        if (!pool.length) return [];
+        const best = pool.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a);
+        return pool.filter(x => x.where === best.where && Math.abs(x.t - best.t) < 3000).sort((a, b) => a.t - b.t);
+    }
+    function imgHtml(path, cls) {
+        const id = 'aim' + Math.random().toString(36).slice(2, 8);
+        const set = u => { const el = document.getElementById(id); if (el) { el.src = u; el.classList.add('on'); } };
+        setTimeout(() => {
+            if (/^https?:/.test(path)) return set(path);
+            if (window.vault && window.vault.pageUrl && window.vault.unlocked()) window.vault.pageUrl(path).then(set, () => set(repo.url(path)));
+            else set(repo.url(path));
+        });
+        return `<img id="${id}" class="${cls || 'ai-pimg'}" alt="">`;
+    }
+    function callCost(r) {
+        const p = priceOf(r.model);
+        if (!hasPrice(p) || r.in == null || (prices.free_keys || []).includes(r.key)) return null;
+        return (r.in || 0) * (+p.in || 0) / 1e6 + ((r.out || 0) + (r.think || 0)) * (+p.out || 0) / 1e6 + (r.img || 0) * (+p.img || 0);
+    }
+    function textOf(raw) {   // JSON 으로 답한 것(Status 등)은 말한 부분만
+        try { const j = JSON.parse(raw); const pick = v => typeof v === 'string' ? v : Array.isArray(v) ? v.map(pick).filter(Boolean).join('\n') : v && typeof v === 'object' ? (v.say || v.text || v.reply || v.line || '') : ''; return pick(j.say || j.text || j.reply || j.chat || j.lines || j) || raw; } catch (e) { return raw; }
+    }
+    let pop = null;
+    function closePop() { if (!pop) return; const el = pop; pop = null; el.classList.add('out'); setTimeout(() => el.remove(), 160); document.removeEventListener('keydown', popKey, true); }
+    function popKey(e) { if (e.key === 'Escape') { e.preventDefault(); closePop(); } }
+    async function openPop(r) {
+        closePop();
+        const c = r.ok ? callCost(r) : null, rate = +prices.usd_krw || 0;
+        const el = document.createElement('div');
+        el.className = 'ai-pop-bg';
+        el.innerHTML = `<div class="ai-pop" role="dialog" aria-label="이 호출 자세히">
+            <button type="button" class="ai-pop-x" aria-label="닫기"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+            <div class="ai-pop-meta"><time>${esc(when(r.at))}</time><span class="tag">${esc(catName(r.cat))}</span>${r.key ? `<span class="sub">${esc(r.key)}</span>` : ''}</div>
+            <h3 class="${r.ok ? '' : 'bad'}">${esc(shortModel(r.model))}</h3>
+            ${(n => n.trim() ? `<dl class="ai-pop-nums">${n}</dl>` : '')(`
+                ${r.in != null ? `<div><dt>입력</dt><dd>${num(r.in)}</dd></div><div><dt>출력</dt><dd>${num((r.out || 0) + (r.think || 0))}${r.think ? ` <span class="sub">(생각 ${num(r.think)})</span>` : ''}</dd></div>` : (r.ok ? '<div><dt>토큰</dt><dd class="sub">모름 (기록 시작 전)</dd></div>' : '')}
+                ${r.img ? `<div><dt>사진</dt><dd>${num(r.img)}장</dd></div>` : ''}
+                ${r.ok ? `<div><dt>비용</dt><dd>${c == null ? '<span class="sub">' + (priceOf(r.model) && hasPrice(priceOf(r.model)) ? (prices.free_keys || []).includes(r.key) ? '무료 키' : '토큰 모름' : '단가 모름') + '</span>' : usd(c) + (rate ? ` <span class="sub">${krw(c * rate)}</span>` : '')}</dd></div>` : ''}
+                ${r.ms ? `<div><dt>걸린 시간</dt><dd>${(r.ms / 1000).toFixed(1)}초</dd></div>` : ''}`)}
+            <div class="ai-pop-out">${r.ok ? '<div class="ai-empty sm">찾는 중…</div>' : `<p class="ai-pop-err">실패 · ${esc(r.err || '이유 모름')}</p><p class="ai-mini">실패한 호출이라 쓴 글은 없어요.</p>`}</div>
+        </div>`;
+        page.appendChild(el);
+        pop = el;
+        el.addEventListener('click', e => { if (e.target === el || e.target.closest('.ai-pop-x')) closePop(); });
+        document.addEventListener('keydown', popKey, true);
+        el.querySelector('.ai-pop-x').focus({ preventScroll: true });
+        if (!r.ok) return;
+        const box = el.querySelector('.ai-pop-out');
+        let found = [];
+        try { found = matchOut(r, await sources()); } catch (e) {}
+        if (pop !== el) return;
+        const img = r.ref || (found.find(x => x.img) || {}).img;
+        const where = found.length ? found[0].where : '';
+        const lines = found.length ? found.map(x => x.text).filter(Boolean) : (r.text ? [textOf(r.text)] : []);
+        const pic = (found.find(x => x.pic) || {}).pic || (r.cat === 'insta_img' && r.text ? r.text : '');
+        box.innerHTML = (where ? `<div class="ai-pop-where">${esc(where)}${found.length ? ' · ' + esc(when(found[0].at)) : ''}</div>` : '')
+            + (img ? imgHtml(img) : '')
+            + (pic && r.cat === 'insta_img' ? `<p class="ai-pop-pic">${esc(pic)}</p>` : '')
+            + (r.cat !== 'insta_img' && lines.length ? `<div class="ai-pop-chat">${lines.map(t => `<p class="ai-bub">${esc(t).replace(/\n/g, '<br>')}</p>`).join('')}</div>` : '')
+            + (!img && !lines.length ? '<p class="ai-mini">이 호출로 쓴 글을 찾지 못했어요. (정리 · 기억 같은 안 보이는 일에 썼거나, 그 글이 지워졌어요)</p>' : '')
+            + (!found.length && r.text && r.cat !== 'insta_img' ? '<p class="ai-mini">AI 가 답한 그대로예요 (화면에 보낼 때 나뉘거나 다듬어졌을 수 있어요).</p>' : '');
+    }
+    // 꾹 누르기 (휴대폰) · 누르기 (PC · 휴대폰 둘 다 됨)
+    (function () {
+        let tm = null, sx = 0, sy = 0, fired = false;
+        const rowOf = e => e.target.closest('.ai-row[data-rid]');
+        const open = li => { const r = (usage.items || []).find(x => x.id === li.dataset.rid); if (r) openPop(r); };
+        $u.addEventListener('pointerdown', e => {
+            const li = rowOf(e); if (!li) return;
+            sx = e.clientX; sy = e.clientY; fired = false; li.classList.add('press');
+            clearTimeout(tm); tm = setTimeout(() => { tm = null; fired = true; li.classList.remove('press'); if (navigator.vibrate) try { navigator.vibrate(12); } catch (er) {} open(li); }, 450);
+        });
+        const stop = () => { clearTimeout(tm); tm = null; $u.querySelectorAll('.ai-row.press').forEach(x => x.classList.remove('press')); };
+        $u.addEventListener('pointermove', e => { if (tm && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) stop(); });
+        $u.addEventListener('pointerup', stop); $u.addEventListener('pointercancel', stop);
+        $u.addEventListener('contextmenu', e => { if (rowOf(e)) e.preventDefault(); });
+        $u.addEventListener('click', e => { const li = rowOf(e); if (!li) return; if (fired) { fired = false; return; } open(li); });
+        $u.addEventListener('keydown', e => { const li = rowOf(e); if (li && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(li); } });
+    })();
 
     setTab(first);
     draw();
