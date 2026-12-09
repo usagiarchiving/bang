@@ -3252,7 +3252,7 @@ export function init() {
             <div class="mj-form"><textarea data-bf="insta" rows="7">${esc(pval(st, 'insta'))}</textarea></div>`;
     }
     // 나노바나나 (Gemini 이미지 모델) — insta.py IMG_MODELS 와 같은 순서
-    const IMG_MODELS = [['gemini-2.5-flash-image', 'Nano Banana · 2.5 Flash Image'], ['gemini-3-pro-image-preview', 'Nano Banana Pro · 3 Pro Image']];
+    const IMG_MODELS = [['gemini-nano-banana-2.1', 'Nano Banana 2.1'], ['gemini-3.1-flash-image', 'Nano Banana 2 · 3.1 Flash Image'], ['gemini-2.5-flash-image', 'Nano Banana · 2.5 Flash Image'], ['gemini-3-pro-image-preview', 'Nano Banana Pro · 3 Pro Image']];
     const fval = (st, k) => st.pd && st.pd['@' + k] != null ? st.pd['@' + k] : (sion.cfg || {})[k] || '';
     function bangView(st) {
         if (!sion.data || !sion.cfg) return empty('불러오는 중…');

@@ -194,7 +194,13 @@
             askLabel: '시온에게 게시물 부탁하기',
             onPost: function (p) { if (p.by === 'minjung') return runSion({ task: 'post', id: p.id, cid: '' }); },
             onComment: function (p, c) { if (c.by === 'minjung' && forSion(p, c)) return runSion({ task: 'comment', id: p.id, cid: c.id }); },
-            onAskPost: function () { return runSion({ task: 'ask', id: '', cid: '' }); }
+            onAskPost: function () { return runSion({ task: 'ask', id: '', cid: '' }); },
+            onReroll: function (p) { if (p.pic) return runSion({ task: 'reroll', id: p.id, cid: '' }); },   // 시온 사진 다시 만들기 (사진 설명대로)
+            // 친구가 시온 게시물 · 시온 댓글에 단 댓글, 시온을 부른 댓글 → 시온이 답글 (친구 댓글은 친구 파일에 있어서 글을 같이 보냄)
+            onFriendComment: function (p, c) {
+                if (p.fr || !forSion(p, c) || !kit) return;
+                return runSion({ task: 'fcomment', id: p.id, cid: c.id, text: String(c.text || '').slice(0, 500), who: kit.account(c.by).name || kit.account(c.by).handle || '친구' });
+            }
         }
     });
 

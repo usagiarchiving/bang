@@ -10,17 +10,25 @@ on:
   workflow_dispatch:
     inputs:
       task:
-        description: 'post = 내 게시물에 반응 · comment = 내 댓글에 답글 · ask = 시온 새 게시물 · tick = 놓친 것 + 가끔 먼저'
+        description: 'post = 내 게시물에 반응 · comment = 내 댓글에 답글 · ask = 시온 새 게시물 · tick = 놓친 것 + 가끔 먼저 · reroll = 시온 사진 다시 · fcomment = 친구 댓글에 답글'
         required: true
         default: tick
         type: choice
-        options: [post, comment, ask, tick]
+        options: [post, comment, ask, tick, reroll, fcomment]
       id:
         description: '게시물 id'
         required: false
         default: ''
       cid:
         description: 'comment 일 때: 댓글 id'
+        required: false
+        default: ''
+      text:
+        description: 'fcomment 일 때: 친구 댓글 글'
+        required: false
+        default: ''
+      who:
+        description: 'fcomment 일 때: 친구 이름'
         required: false
         default: ''
 
@@ -57,10 +65,12 @@ jobs:
           TASK: ${{ inputs.task }}
           PID: ${{ inputs.id }}
           CID: ${{ inputs.cid }}
+          FTEXT: ${{ inputs.text }}
+          FWHO: ${{ inputs.who }}
         run: |
           [ ! -f minjung/insta.json ] && [ -z "$SCHEDULE" ] && [ "$TASK" != "ask" ] && { echo '아직 인스타 기록이 없어요'; exit 0; }
           [ ! -f minjung/insta.json ] && [ -n "$SCHEDULE" ] && { echo '아직 인스타를 안 열었어요'; exit 0; }
-          if [ -n "$SCHEDULE" ]; then args=(tick); else args=("$TASK" --id "$PID" --cid "$CID"); fi
+          if [ -n "$SCHEDULE" ]; then args=(tick); else args=("$TASK" --id "$PID" --cid "$CID" --text "$FTEXT" --who "$FWHO"); fi
           python .github/scripts/insta.py "${args[@]}" --out "$RUNNER_TEMP/patch.json"
       - name: 저장
         run: |

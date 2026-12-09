@@ -32,7 +32,7 @@ import vault  # noqa: E402
 
 STORE = 'minjung/insta.json'
 IMG_DIR = 'minjung/images/insta/'
-IMG_MODELS = ['gemini-2.5-flash-image', 'gemini-3-pro-image-preview']   # 나노바나나 · 나노바나나 프로 (BANG 에서 고른 게 먼저)
+IMG_MODELS = ['gemini-nano-banana-2.1', 'gemini-2.5-flash-image', 'gemini-3-pro-image-preview']   # 나노바나나 · 나노바나나 프로 (BANG 에서 고른 게 먼저)
 LOOK_DEFAULT = ('handsome mature male, dominant, tall man, fit body, v-taper ,pale skin, calm smile, cool expression, smirk, -1.5::blush::, '
                 '1.5::straight eyebrows, colored eyebrows::, -1::thick eyebrows::, 1.5::sharp gray eyes::, no highlights, 1.7:: half-closed eyes::, '
                 'messy hair, short hair, 1.4:: mint grey hair, grey hair:: ,2:8 ::asymmetrical parted bangs::, pixie cut , natural flow hair, '
@@ -217,6 +217,59 @@ def make_comment(feed, store, cfg, pid, cid):
     return {'ops': [comment(pid, text, cid)]} if text else None
 
 
+def make_fcomment(feed, store, cfg, pid, cid, text, name):
+    """친구(인스타 친구 코드)가 단 댓글에 시온이 답글 — 친구 댓글은 친구 파일에 있어서 사이트가 글을 같이 보내 줌"""
+    p = post_of(feed, pid)
+    text = (text or '').strip()[:500]
+    if not p or not cid or not text:
+        print('답할 친구 댓글이 없어요.')
+        return None
+    if any(x.get('to') == cid and x.get('by') == SION for x in p.get('comments') or []):
+        print('이미 답했어요.')
+        return None
+    name = (name or '친구').strip()[:40]
+    t = L.now()
+    prompt = (f"지금은 {L.date_label(t.strftime('%Y-%m-%d'))} {t.strftime('%H:%M')}. 인스타 게시물에 민정의 친구 '{name}'이(가) 댓글을 달았어. 시온이 답글을 달아.\n"
+              '- 상대는 민정이 아니라 민정의 친구야. 친구한테 쓰는 시온다운 말투로, 짧게 한 줄. 민정과 둘만의 얘기는 꺼내지 마.\n\n'
+              f"{feed_rule(cfg)}\n\n{context(store, cfg)}"
+              f"# 게시물과 댓글\n{describe(p)}\n  - {name} (방금 단 친구 댓글): {text}\n\n"
+              '# 답하는 법\nJSON 하나만: {"reply": "답글 한 줄"}')
+    out = one_line(ask(cfg, prompt, image(p)).get('reply'))
+    if not out:
+        return None
+    op = comment(pid, out, cid)
+    op['free'] = True   # 답할 댓글이 이 기록에 없음 (친구 파일)
+    return {'ops': [op]}
+
+
+def make_reroll(feed, store, cfg, pid):
+    """시온 사진 다시 만들기: 게시물의 사진 설명(pic)대로 나노바나나 한 번 더"""
+    p = post_of(feed, pid)
+    pic = (p or {}).get('pic') or ''
+    if not pic:
+        print('다시 만들 사진 설명이 없어요.')
+        return None
+    selfie = bool(p.get('selfie')) or bool(re.search(r'셀카|셀피|selfie|거울', pic, re.I))
+    got = make_photo(cfg, pic, selfie, p.get('outfit') or '')
+    if not got:
+        print('사진을 만들지 못했어요.')
+        return None
+    data, mime = got
+    path = IMG_DIR + L.now().strftime('%Y%m%d') + '-' + pid + '-' + L.new_id('r')[-5:] + ('.png' if 'png' in mime else '.webp' if 'webp' in mime else '.jpg')
+    return {'ops': [{'t': 'img', 'post': pid, 'file': {'path': path, 'b64': base64.b64encode(data).decode()}}]}
+
+
+def put_file(f):
+    """시온 사진: 잠금이 켜져 있으면 잠가서"""
+    if not f or not f.get('path', '').startswith(IMG_DIR):
+        return False
+    raw = base64.b64decode(f['b64'])
+    os.makedirs(os.path.dirname(L.path(f['path'])), exist_ok=True)
+    with open(L.path(f['path']), 'wb') as fh:
+        fh.write(vault.seal_bin(raw) if vault.should_seal(L.path(f['path'])) else raw)
+    return True
+
+
 def sion_ref(cfg):
     """셀카일 때 같은 사람으로 보이게: BANG 프로필 사진 (저장소 사진만)"""
     ph = cfg.get('photo') or cfg.get('call_photo') or ''
@@ -307,7 +360,12 @@ def new_sion_post(feed, store, cfg, force_photo=False):
     op = {'t': 'post', 'p': p}
     if pic:
         p['pic'] = pic
-        got = make_photo(cfg, pic, selfie, one_line(v.get('outfit'), 300) if selfie else '')
+        wear_now = one_line(v.get('outfit'), 300) if selfie else ''
+        if selfie:
+            p['selfie'] = True
+            if wear_now:
+                p['outfit'] = wear_now   # 다시 만들기에도 같은 옷
+        got = make_photo(cfg, pic, selfie, wear_now)
         if got:
             data, mime = got
             path = IMG_DIR + L.now().strftime('%Y%m%d') + '-' + p['id'] + ('.png' if 'png' in mime else '.webp' if 'webp' in mime else '.jpg')
@@ -343,24 +401,26 @@ def apply(feed, patch):
     for op in patch.get('ops') or []:
         if op['t'] == 'post':
             if not post_of(feed, op['p']['id']):
-                f = op.get('file')
-                if f and f.get('path', '').startswith(IMG_DIR):   # 시온 사진: 잠금이 켜져 있으면 잠가서
-                    raw = base64.b64decode(f['b64'])
-                    os.makedirs(os.path.dirname(L.path(f['path'])), exist_ok=True)
-                    with open(L.path(f['path']), 'wb') as fh:
-                        fh.write(vault.seal_bin(raw) if vault.should_seal(L.path(f['path'])) else raw)
+                put_file(op.get('file'))
                 feed['posts'].append(op['p'])
             continue
         p = post_of(feed, op.get('post'))
         if not p:
             continue   # 그 사이 지운 게시물
+        if op['t'] == 'img':   # 사진 다시 만들기: 새 사진으로 바꾸고 예전 사진(시온 사진만)은 지움
+            if put_file(op.get('file')):
+                old = p.get('img') or ''
+                p['img'] = op['file']['path']
+                if old.startswith(IMG_DIR) and old != p['img'] and os.path.exists(L.path(old)):
+                    os.remove(L.path(old))
+            continue
         if op['t'] == 'like' and SION not in (p.get('likes') or []):
             p.setdefault('likes', []).append(SION)
             p.setdefault('likeAt', {})[SION] = op['at']
         elif op['t'] == 'comment':
             cs = p.setdefault('comments', [])
             to = op['c'].get('to')
-            if op['c']['id'] not in {c.get('id') for c in cs} and (not to or any(c.get('id') == to for c in cs)):
+            if op['c']['id'] not in {c.get('id') for c in cs} and (not to or op.get('free') or any(c.get('id') == to for c in cs)):
                 cs.append(op['c'])
     feed['posts'].sort(key=lambda p: kst(p.get('at'), '%Y-%m-%d %H:%M:%S'))
     feed['updated_at'] = L.stamp()
@@ -369,10 +429,12 @@ def apply(feed, patch):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('mode', choices=['post', 'comment', 'ask', 'tick', 'apply'])
+    ap.add_argument('mode', choices=['post', 'comment', 'ask', 'tick', 'apply', 'reroll', 'fcomment'])
     ap.add_argument('patch', nargs='?')
     ap.add_argument('--id', default='')
     ap.add_argument('--cid', default='')
+    ap.add_argument('--text', default='')
+    ap.add_argument('--who', default='')
     ap.add_argument('--out')
     a = ap.parse_args()
 
@@ -393,6 +455,10 @@ def main():
         patch = make_post(feed, store, cfg, a.id)
     elif a.mode == 'comment':
         patch = make_comment(feed, store, cfg, a.id, a.cid)
+    elif a.mode == 'reroll':
+        patch = make_reroll(feed, store, cfg, a.id)
+    elif a.mode == 'fcomment':
+        patch = make_fcomment(feed, store, cfg, a.id, a.cid, a.text, a.who)
     elif a.mode == 'ask':
         patch = make_ask(feed, store, cfg)
     else:

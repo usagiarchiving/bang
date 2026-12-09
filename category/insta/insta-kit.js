@@ -111,7 +111,7 @@
             plugins: []                    // [InstaFriends({...}), …]  끼우는 기능 (아래 '끼우는 기능' 참고)
         }, opt || {});
         var ME = opt.me, data = { posts: [], accounts: {}, actSeen: '' }, page = null, stack = [], more = {}, tap = 0, anim = '', tabKey = 'home', q = '',
-            busy = 0, busyText = '', cmPid = null, reply = null, draft = '', P = [];
+            busy = 0, busyText = '', cmPid = null, reply = null, draft = '', P = [], cOpen = {}, cTap = null;
 
         root.classList.add('ik');
         root.innerHTML = '<div class="ik-top"></div><div class="ik-list"></div><nav class="ik-nav"></nav><div class="ik-layer"></div>';
@@ -505,7 +505,8 @@
         function postHTML(p) {
             if (!isPhoto(p)) return threadHTML(p);
             var lk = likes(p), on = lk.indexOf(ME) >= 0, cm = p.comments || [];
-            var pic = '<div class="ik-pic" data-like="' + esc(p.id) + '">' + (p.img || p.fimg ? media(p) : pcard(p)) + '</div>';
+            var orig = page && (page.p === 'post' || page.p === 'feed') && (p.img || p.fimg);      // 게시물 화면: 원본 비율
+            var pic = '<div class="ik-pic' + (orig ? ' orig' : '') + '" data-like="' + esc(p.id) + '">' + (p.img || p.fimg ? media(p) : pcard(p)) + '</div>';
             var who = '';
             if (lk.length) {
                 var first = on && lk.length > 1 ? lk.filter(function (x) { return x !== ME; })[0] : lk[0];
@@ -523,7 +524,7 @@
                 '<button type="button" data-sendp="' + esc(p.id) + '" aria-label="공유">' + fi('send') + '</button>' +
                 '<button type="button" class="ik-save' + ((p.saved || []).indexOf(ME) >= 0 ? ' on' : '') + '" data-save="' + esc(p.id) + '" aria-label="저장">' + fi('save') + '</button></div>' +
                 who + cap + (cm.length > 2 ? '<button type="button" class="ik-allc" data-cm="' + esc(p.id) + '">댓글 ' + cm.length + '개 모두 보기</button>' : '') +
-                cm.slice(-2).map(function (c) { return '<p class="ik-cprev"><b data-prof="' + esc(c.by) + '">' + esc(handle(c.by)) + '</b> ' + esc(c.text) + '</p>'; }).join('') +
+                cm.slice(-2).map(function (c) { return '<p class="ik-cprev" data-cm="' + esc(p.id) + '"><b data-prof="' + esc(c.by) + '">' + esc(handle(c.by)) + '</b> ' + esc(c.text) + '</p>'; }).join('') +
                 '<button type="button" class="ik-addc" data-cm="' + esc(p.id) + '">' + av(ME, 'xs') + '<span>댓글 달기…</span></button><p class="ik-time">' + when(p.at) + '</p></article>';
         }
 
@@ -536,9 +537,10 @@
             cm.forEach(function (c) { byId[c.id] = c; });
             var rootOf = function (c) { var n = 0; while (c.to && byId[c.to] && n++ < 50) c = byId[c.to]; return c; };     // 답글의 답글도 맨 위 댓글 밑에
             var one = function (c, sub) {
-                return '<div class="ik-c' + (sub ? ' sub' : '') + '" data-cid="' + esc(c.id) + '">' + av(c.by, 'sm') + '<div class="ik-c-b"><p class="ik-c-h"><b data-prof="' + esc(c.by) + '">' + esc(handle(c.by)) + '</b><span>' + when(c.at) + '</span></p>' +
+                return '<div class="ik-c' + (sub ? ' sub' : '') + (cOpen[c.id] ? ' x' : '') + '" data-cid="' + esc(c.id) + '">' + av(c.by, 'sm') + '<div class="ik-c-b"><p class="ik-c-h"><b data-prof="' + esc(c.by) + '">' + esc(handle(c.by)) + '</b><span>' + when(c.at) + '</span></p>' +
                     '<p class="ik-c-t">' + (sub && c.to && byId[c.to] && byId[c.to].by !== c.by ? '<em>@' + esc(handle(byId[c.to].by)) + '</em> ' : '') + esc(c.text) + '</p>' +
-                    '<button type="button" data-rep="' + esc(c.id) + '">답글 달기</button>' + (c.by === ME || (!p.fr && p.by === ME && own(c.by)) ? '<button type="button" data-cdel="' + esc(c.id) + '">삭제</button>' : '') + '</div></div>';
+                    '<button type="button" data-rep="' + esc(c.id) + '">답글 달기</button>' +
+                    (own(c.by) && (!p.fr || c.by === ME) ? '<span class="ik-c-x"><button type="button" data-cedit="' + esc(c.id) + '">수정</button><button type="button" data-cdel="' + esc(c.id) + '">삭제</button></span>' : '') + '</div></div>';
             };
             var rows = [];
             if (p.text && (p.img || p.fimg)) rows.push('<div class="ik-c cap">' + av(p.by, 'sm') + '<div class="ik-c-b"><p class="ik-c-h"><b>' + esc(handle(p.by)) + '</b><span>' + when(p.at) + '</span></p><p class="ik-c-t">' + linkify(p.text) + '</p></div></div>');
@@ -565,11 +567,25 @@
                 if (e.target.closest('[data-cgo]')) return addMyComment(pid, ta.value);
                 if (e.target.closest('[data-unrep]')) { reply = null; return comments(pid, true); }
                 if ((b = e.target.closest('[data-rep]'))) { reply = b.dataset.rep; comments(pid, true); return body.querySelector('#ikCmIn').focus(); }
+                if ((b = e.target.closest('[data-cedit]'))) {          // 댓글 고치기 (두 번 눌러야 보임)
+                    var eid = b.dataset.cedit, ec = (p.comments || []).filter(function (z) { return z.id === eid; })[0]; if (!ec) return;
+                    return ask('댓글 수정', '완료', false, ec.text || '').then(function (v) {
+                        v = v == null ? '' : v.trim(); if (!v || v === ec.text) return;
+                        var fix = function (a) { (a || []).forEach(function (z) { if (z.id === eid) { z.text = v.slice(0, 500); z.edited = stamp(); } }); };
+                        if (p.fr) { editFr(p, function (a) { fix(a.comments); }); return refreshComments(); }
+                        save(function (d) { d.posts.forEach(function (q) { if (q.id === pid) fix(q.comments); }); }); refreshComments();
+                    });
+                }
                 if ((b = e.target.closest('[data-cdel]'))) {
                     var id = b.dataset.cdel, cut = function (a) { return (a || []).filter(function (z) { return z.id !== id && z.to !== id; }); };
                     if (p.fr) return editFr(p, function (a) { a.comments = cut(a.comments); });
                     return save(function (d) { d.posts.forEach(function (q) { if (q.id === pid) q.comments = (q.comments || []).filter(function (z) { return z.id !== id && z.to !== id; }); }); }); }
-                if ((b = e.target.closest('[data-prof]'))) { closeSheet(); go({ p: 'prof', who: b.dataset.prof }); }
+                if ((b = e.target.closest('[data-prof]'))) { closeSheet(); go({ p: 'prof', who: b.dataset.prof }); return; }
+                if ((b = e.target.closest('.ik-c[data-cid]')) && !e.target.closest('button, a')) {      // 댓글 두 번 누르기 → 수정 · 삭제
+                    var now = Date.now(), cid = b.dataset.cid;
+                    if (cTap && cTap[0] === cid && now - cTap[1] < 400) { cTap = null; cOpen[cid] = !cOpen[cid]; b.classList.toggle('x', !!cOpen[cid]); }
+                    else cTap = [cid, now];
+                }
             };
             call('afterRender', [body]);
             if (!keep && !matchMedia('(pointer: coarse)').matches) setTimeout(function () { ta.focus(); }, 250);     // 폰은 자판 없이 반만 열림 (인스타처럼)
@@ -603,6 +619,34 @@
                 await save(function (d) { d.posts.push(p); });
                 list.scrollTop = 0;
                 hook(opt.ai.onPost, '보는 중…', [clone(p)]);
+            };
+        }
+        // 게시물 고치기: 글 · 사진 바꾸기/빼기 · (AI 사진) 사진 설명 · 다시 만들기
+        function editPost(pid) {
+            var po = post(pid); if (!po) return;
+            var file = null, img = po.img || '', canRe = !!(opt.ai.onReroll && (po.pic || po.by !== ME));
+            var prev = function () { return file ? '<img src="' + URL.createObjectURL(file) + '" alt="">' : img ? '<img src="' + esc(opt.src(img)) + '" data-src="' + esc(img) + '" alt="">' : fi('cam') + '<span>사진 넣기</span>'; };
+            var body = sheet('게시물 수정', '<div class="ik-new"><div class="ik-newcap">' + av(po.by, 'sm') + '<textarea data-e="text" rows="3" maxlength="2200" placeholder="문구">' + esc(po.text || '') + '</textarea></div>' +
+                '<button type="button" class="ik-pick' + (img ? ' has' : '') + '" data-epick="1">' + prev() + '</button><input type="file" accept="image/*" hidden>' +
+                '<div class="ik-ebtns">' + (img ? '<button type="button" data-eclr="1">사진 빼기</button>' : '') + (canRe ? '<button type="button" data-ere="1">' + fi('spark') + '사진 다시 만들기</button>' : '') + '</div>' +
+                (canRe ? '<label class="ik-row"><span>사진 설명 (다시 만들 때 이대로 그려요)</span><textarea data-e="pic" rows="3" maxlength="400" placeholder="무엇을 찍은 사진인지">' + esc(po.pic || '') + '</textarea></label>' : '') +
+                '<button type="button" class="ik-pri" data-edone="1">완료</button></div>', 'tall');
+            var inp = body.querySelector('input[type=file]'), pick = body.querySelector('.ik-pick');
+            inp.onchange = function () { file = inp.files[0] || null; if (file) { pick.innerHTML = prev(); pick.classList.add('has'); } };
+            body.onclick = async function (e) {
+                if (e.target.closest('[data-epick]')) return inp.click();
+                if (e.target.closest('[data-eclr]')) { file = null; img = ''; pick.innerHTML = prev(); pick.classList.remove('has'); e.target.closest('[data-eclr]').remove(); return; }
+                var re = e.target.closest('[data-ere]'), b = e.target.closest('[data-edone]'); if (!re && !b) return;
+                (re || b).disabled = true;
+                if (file) { try { img = await opt.uploadImage(file); file = null; } catch (x) { (re || b).disabled = false; return toast('사진을 올리지 못했어요'); } }
+                var tx = body.querySelector('[data-e=text]').value.trim().slice(0, 2200), pe = body.querySelector('[data-e=pic]'), pc = pe ? pe.value.trim().slice(0, 400) : null;
+                closeSheet();
+                await save(function (d) { d.posts.forEach(function (y) {
+                    if (y.id !== pid) return; y.text = tx; if (img) y.img = img; else delete y.img;
+                    if (pc != null) { if (pc) y.pic = pc; else delete y.pic; }
+                }); });
+                if (re) hook(opt.ai.onReroll, '사진 다시 만드는 중…', [clone(post(pid))]);
+                else toast('고쳤어요');
             };
         }
         function editProfile(k) {
@@ -733,7 +777,7 @@
                 var pid = x.dataset.more, po = post(pid); if (!po) return;
                 var it = [];
                 if (po.text) it.push(['글 복사', function () { copy(po.text); }]);
-                if (po.by === ME && !po.fr) it.push(['수정', function () { ask('글 수정', '완료', false, po.text || '').then(function (v) { if (v != null) save(function (d) { d.posts.forEach(function (y) { if (y.id === pid) y.text = v.trim().slice(0, 2200); }); }); }); }]);
+                if (own(po.by) && !po.fr) it.push(['수정', function () { editPost(pid); }]);
                 if (!po.fr) it.push(['삭제', function () {
                     ask('게시물을 삭제할까요? 댓글도 같이 지워져요.', '삭제', true).then(function (ok) {
                         if (!ok) return; if (page && page.p === 'post' && page.id === pid) back();
