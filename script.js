@@ -127,8 +127,8 @@ function markMenu(url) {
 function renderSideTools() {
     const box = document.getElementById('side-tools'); if (!box) return;
     const editing = window.siteEdit && window.siteEdit.isOn();
-    const row = (act, ic, label, sub, on) => '<li><button type="button" class="menu-item' + (on ? ' on' : '') + '" data-tool="' + act + '"><span class="mi">' + CAT_ICON[ic] + '</span><span class="ml">' + label + '</span>' + (sub ? '<span class="ms">' + sub + '</span>' : '') + '</button></li>';
-    box.innerHTML = row('edit', 'edit', editing ? '편집 끝내기' : '글 · 사진 편집', editing ? '켜짐' : '', editing) + row('design', 'design', '디자인 · 포인트 색') + row('settings', 'gear', '카테고리 관리');
+    const btn = (act, ic, label, on) => '<li><button type="button" class="tool-btn' + (on ? ' on' : '') + '" data-tool="' + act + '" title="' + label + '" aria-label="' + label + '"' + (act === 'edit' ? ' aria-pressed="' + (on ? 'true' : 'false') + '"' : '') + '>' + CAT_ICON[ic] + '</button></li>';
+    box.innerHTML = btn('edit', 'edit', editing ? '편집 끝내기' : '글 · 사진 편집', editing) + btn('design', 'design', '디자인 · 포인트 색') + btn('settings', 'gear', '카테고리 관리');
 }
 window.renderSideTools = renderSideTools;
 $(document).on('click', '#side-tools [data-tool]', function () {

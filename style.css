@@ -464,3 +464,15 @@ html.editing .ed-hide-edit { display: none !important; }
 .sb-tools { padding-top: 0; }
 .sb-tools .menu-list { margin-top: 0; }
 .dz-val { white-space: nowrap; }
+
+/* 사이드바 꾸미기: 아이콘만 */
+.sb-tools .menu-list { flex-direction: row; gap: 8px; }
+.tool-btn {
+    width: 38px; height: 38px; display: grid; place-items: center; padding: 0; cursor: pointer;
+    border: var(--border); border-radius: var(--round); background: var(--color-bg); color: var(--color-font-sub);
+    transition: transform 160ms var(--ease-out), color var(--transition), border-color var(--transition), background-color var(--transition);
+}
+.tool-btn svg { width: 16px; height: 16px; }
+.tool-btn:active { transform: scale(.94); }
+@media (hover: hover) and (pointer: fine) { .tool-btn:hover { color: var(--color-primary); border-color: var(--color-primary); } }
+.tool-btn.on { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-icon); }
