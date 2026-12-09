@@ -1804,9 +1804,18 @@ def make_status(store, cfg):
             said = dict(said, text='\n'.join(str(r.get('text') or '') for r in run))
     # 같은 기록 · 같은 말에 두 번 대답하지 않기 (줄 서 있던 실행이 이어서 돌거나, 떨어져 있어서 문자로 답한 뒤에도 그 말이 마지막에 남아 있을 때)
     last = st.get('sion') or {}
-    asked = (ctx.get('at') or '') > (last.get('at') or '')   # Status 에서 '시온한테 물어보기' 등으로 방금 다시 물었으면 대답
+    # Status 에서 '시온한테 물어보기' · 지시사항으로 방금 직접 물었으면 새 말이 없어도 대답
+    #   (대화 · 기록 때문에 부른 건 아님 — 그건 아래 said 로: 시온이 생각하는 동안 또 부르면 같은 말에 두 번 답하던 것)
+    asked = (ctx.get('at') or '') > (last.get('at') or '') and (ctx.get('why') or '시온 상태') in ('시온 상태', '시온 지시사항')
     if said and said.get('id') and said.get('id') == last.get('re') and not asked:
         said = None
+    if not said and last.get('re'):   # 시온이 생각하는 동안 민정이 더 보낸 말 (시온 답 위에 끼어 있음) → 그것만 한 번에
+        ids = [r.get('id') for r in talk]
+        if last['re'] in ids:
+            later = [r for r in talk[ids.index(last['re']) + 1:] if r.get('from') == 'me' and r.get('kind') is None and not r.get('src')]
+            if later:
+                said = dict(later[-1], text='\n'.join(str(r.get('text') or '') for r in later))
+                short_ooc = [m.strip() for r in later for m in OOC_RE.findall(str(r.get('text') or '')) if m.strip()]
     if not said and not asked and last.get('at') and last['at'] >= (t - timedelta(minutes=10)).isoformat():
         print('새로 대답할 게 없어요 (방금 대답함).')
         return None

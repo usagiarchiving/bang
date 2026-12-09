@@ -896,7 +896,7 @@
     thinking = true; drawTop(s); if (!quiet) say(n.si, '…', SI);
     try {
       const wp = P.ai.write('Status: ' + (why || '시온 상태'), st => {
-        st.ctx = { gapH: Math.round(gapH), mode: s.mode, me: s.inMj ? 'home' : 'out', place: s.ms.place, si: s.inSi ? 'home' : s.si === 'work' ? 'work' : 'out', ph: s.ph, bg: (BG.find(b => b[0] === s.bg) || [0, ''])[1], weather: wx ? `${wx.d} ${wx.t}°` : '', at: new Date().toISOString() };
+        st.ctx = { gapH: Math.round(gapH), mode: s.mode, me: s.inMj ? 'home' : 'out', place: s.ms.place, si: s.inSi ? 'home' : s.si === 'work' ? 'work' : 'out', ph: s.ph, bg: (BG.find(b => b[0] === s.bg) || [0, ''])[1], weather: wx ? `${wx.d} ${wx.t}°` : '', at: new Date().toISOString(), why: why || '시온 상태' };   // why: 직접 물어본 것(시온 상태 · 지시사항)만 새 말 없이도 대답
         if (s.my.auto) st.me = { acts: s.my.acts, etc: '', at: new Date().toISOString(), auto: true };   // 캘린더에서 자동으로 고른 것도 시온이 알게
         if (pre) pre(st);
       });
