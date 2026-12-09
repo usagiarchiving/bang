@@ -76,6 +76,7 @@ def load_store():
             continue
         view.append(dict(r, text=t))
     s['chat'] = view
+    SCAN[:] = [str(r.get('text') or '') for r in view[-60:] if r.get('text')]
     return s
 
 
@@ -268,12 +269,23 @@ def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=
         keys = api_keys(key_first, paid_first)
     else:
         keys = api_keys(key_first)
+    gen = {}
+    if cat and cat != 'etc' and cfg is not None:   # BANG → AI → 생성 옵션 (비우면 기본값)
+        t, tp, tk, mx = AI(cfg, 'gen_temp'), AI(cfg, 'gen_top_p'), AI(cfg, 'gen_top_k'), AI(cfg, 'gen_max')
+        if t is not None and not json_mode:
+            temperature = max(0.0, min(2.0, num(t, temperature)))
+        if tp is not None:
+            gen['topP'] = max(0.0, min(1.0, num(tp, 0.95)))
+        if tk is not None and num(tk, 0) >= 1:
+            gen['topK'] = int(num(tk, 40))
+        if mx is not None and num(mx, 0) >= 256:
+            max_tokens = int(num(mx, max_tokens))
     if not keys:
         sys.exit('GEMINI_API_KEY가 없어요. 저장소 Settings → Secrets and variables → Actions에 넣어 주세요.')
     body = {
         'systemInstruction': {'parts': [{'text': system}]},
         'contents': [{'role': 'user', 'parts': [{'text': prompt}] + [{'inlineData': {'mimeType': m, 'data': d}} for m, d in images or []]}],
-        'generationConfig': {'temperature': temperature, 'maxOutputTokens': max_tokens},
+        'generationConfig': dict({'temperature': temperature, 'maxOutputTokens': max_tokens}, **gen),
         'safetySettings': SAFETY,
     }
     if json_mode:
@@ -462,6 +474,9 @@ def system_prompt(cfg):
         v = P(cfg, k, PROMPT_DEFAULTS.get(k, ''))
         if v:
             parts.append((title + '\n' if title else '') + v)
+    lt = lore_text(cfg)
+    if lt:
+        parts.append('로어북 (지금 대화와 관련된 설정 · 필요할 때 자연스럽게 참고)\n' + lt)
     parts.append('일정 규칙\n' + SCHED_RULE)
     if OOC:
         parts.append('민정의 지시 (OOC · 대화 밖에서 남긴 지시. 여기에 대답하거나 언급하지 말고, 모든 출력에 그대로 따를 것. 서로 겹치면 나중 것 우선)\n'
@@ -527,8 +542,85 @@ def react_note(r):
     return f" [{' · '.join(out)}]" if out else ''
 
 
+_RX = None
+
+
+def regex_rules():
+    """BANG → Regex: AI 답 찾아 바꾸기 (sion.json regex = [{name, find, replace, flags, on}]) · 한 번만 읽어 둠"""
+    global _RX
+    if _RX is None:
+        _RX = []
+        for r in (load(CONFIG, {}) or {}).get('regex') or []:
+            if not isinstance(r, dict) or r.get('on') is False or not r.get('find'):
+                continue
+            fl = str(r.get('flags') or '')
+            try:
+                _RX.append((re.compile(str(r['find']), (re.I if 'i' in fl else 0) | (re.M if 'm' in fl else 0) | (re.S if 's' in fl else 0)), str(r.get('replace') or '')))
+            except re.error as e:
+                print(f"[정규식 건너뜀] {r.get('name') or r['find']}: {e}")
+    return _RX
+
+
+def regex_apply(text):
+    """바꿀 말: $1 · $& (찾은 것 전체) · $$ ($) · \\n (줄바꿈) — 사이트 시험 칸(자바스크립트)과 같게"""
+    for rx, rep in regex_rules():
+        def one(m, rep=rep):
+            def g(t):
+                x = t.group(0)
+                if x == '$&':
+                    return m.group(0)
+                if x == '$$':
+                    return '$'
+                if x == '\\n':
+                    return '\n'
+                n = int(x[1:])
+                return (m.group(n) or '') if n <= (m.re.groups or 0) else x
+            return re.sub(r'\$\$|\$&|\$\d{1,2}|\\n', g, rep)
+        text = rx.sub(one, text)
+    return text
+
+
+SCAN = []   # 로어북이 키워드를 찾아볼 최근 대화 (load_store 가 채움)
+
+
+def lore_text(cfg):
+    """BANG → Lore: 최근 대화에 키워드가 나오면 그 설정만 넣음 (sion.json lore = [{name, keys, keys2, text, always, order, on}])
+    keys 중 하나 + (keys2 가 있으면 그중 하나도) · always 는 늘 · order 작은 것부터 · 전체 lore_budget 글자까지"""
+    rows = [r for r in cfg.get('lore') or [] if isinstance(r, dict) and r.get('on') is not False and str(r.get('text') or '').strip()]
+    if not rows:
+        return ''
+    depth = max(1, int(num(AI(cfg, 'lore_depth'), 10)))
+    hay = '\n'.join(SCAN[-depth:]).lower()
+    def hit(ks):
+        for k in re.split(r'[,\n]', str(ks or '')):
+            k = k.strip()
+            if not k:
+                continue
+            if len(k) > 2 and k.startswith('/') and k.endswith('/'):
+                try:
+                    if re.search(k[1:-1], hay, re.I):
+                        return True
+                except re.error:
+                    pass
+            elif k.lower() in hay:
+                return True
+        return False
+    on = [r for r in rows if r.get('always') or (hit(r.get('keys')) and (not str(r.get('keys2') or '').strip() or hit(r.get('keys2'))))]
+    on.sort(key=lambda r: num(r.get('order'), 100))
+    out, left = [], int(num(AI(cfg, 'lore_budget'), 4000))
+    for r in on:
+        t = (f"[{r['name']}]\n" if r.get('name') else '') + str(r['text']).strip()
+        if len(t) > left:
+            continue
+        out.append(t)
+        left -= len(t)
+    if out:
+        print('[로어북] ' + ', '.join(str(r.get('name') or '?') for r in on[:len(out)]))
+    return '\n\n'.join(out)
+
+
 def clean(text):
-    """행동 묘사(*…*, 사진이 아닌 괄호 줄)를 지우고 말만 남김"""
+    """행동 묘사(*…*, 사진이 아닌 괄호 줄)를 지우고 말만 남김 · 끝에 BANG → Regex 찾아 바꾸기"""
     text = re.sub(r'\*[^*\n]+\*', '', text)
     lines = []
     for l in text.split('\n'):
@@ -536,7 +628,7 @@ def clean(text):
         if re.fullmatch(r'\([^()]*\)', t) and not PHOTO.fullmatch(t):
             continue
         lines.append(l)
-    return '\n'.join(lines).strip()
+    return regex_apply('\n'.join(lines)).strip()
 
 
 def bubbles(text, limit=4):
@@ -1232,7 +1324,9 @@ def make_miss(store, cfg, t):
     if not slot_on(cfg, 'miss'):
         return None
     h = t.hour + t.minute / 60
-    if MISS_QUIET[0] <= h < MISS_QUIET[1]:
+    q = re.match(r'^\s*(\d{1,2})\s*[-~]\s*(\d{1,2})\s*$', str(AI(cfg, 'miss_quiet', '') or ''))   # BANG: '1-8' · 비우면 새벽 3~7시
+    qa, qb = (int(q.group(1)), int(q.group(2))) if q else MISS_QUIET
+    if (qa <= h < qb) if qa <= qb else (h >= qa or h < qb):   # 23-7 처럼 자정을 넘겨도
         return None
     w = together()
     if w == 'out':

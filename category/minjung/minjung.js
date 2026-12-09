@@ -104,7 +104,7 @@ const WIN = {
     room:      { title: 'Backgrounds', w: 420 },
     lines:     { title: 'Lines',     w: 360 },
     sion:      { title: '내 여보♡',  tabs: ['Message'], w: 390 },
-    bang:      { title: 'BANG',      tabs: ['Profile', 'Prompt', 'Status', 'Insta', 'AI', 'Memory', 'Log'], w: 430 }
+    bang:      { title: 'BANG',      tabs: ['Profile', 'Prompt', 'Status', 'Insta', 'Lore', 'AI', 'Memory', 'Log'], w: 430 }
 };
 /* 아래 메뉴 / 바탕화면 아이콘 5개 — pick이 있으면 누를 때 작은 고르기 팝업이 먼저 뜸 */
 const NAV = [
@@ -1336,6 +1336,13 @@ export function init() {
         if (id === 'bang') el.addEventListener('input', e => {
             const t = e.target;
             if (t.matches('[data-bg=mem]')) { w.st.mdraft = t.value; const n = el.querySelector('.bg-count'); if (n) n.textContent = t.value.length + '자'; }
+            if (t.matches('[data-lr], [data-rx]')) {   // Lore 칸: 작업본 고치고 → '^lore' · '^regex' 한 줄로 (Save 눌러야 저장)
+                const lr = t.dataset.lr != null, f = lr ? t.dataset.lr : t.dataset.rx, o = (lr ? loreList(w.st) : rxList(w.st))[+t.dataset.i];
+                if (o) { o[f] = t.type === 'checkbox' ? t.checked : f === 'order' ? (t.value === '' ? undefined : Number(t.value)) : t.value; bangLoreDirty(w); }
+                if (!lr) { const out = el.querySelector('.bg-rxout .tx'); if (out) out.innerHTML = nl(rxRun(rxList(w.st), w.st.rxtest || '')); }
+                return;
+            }
+            if (t.matches('[data-rxtest]')) { w.st.rxtest = t.value; const out = el.querySelector('.bg-rxout .tx'); if (out) out.innerHTML = nl(rxRun(rxList(w.st), t.value)); return; }
             if (t.matches('[data-qm]')) { t.dataset.bf = '#' + t.dataset.qm; t.dataset.mv = modelPicked(t); }   // 모델 고르기 → '#이름' 한 줄 (Save 눌러야 저장)
             if (t.matches('[data-bf]')) {
                 const first = !(w.st.pd && Object.keys(w.st.pd).length);
@@ -1343,6 +1350,7 @@ export function init() {
                 if (first) { el.querySelectorAll('.bg-bar').forEach(bar => { bar.querySelector('.bg-count').textContent = '고친 내용이 있어요'; const sv = bar.querySelector('[data-act=bg-psave]'); if (sv) sv.disabled = false; }); }
             }
         });
+        if (id === 'bang') el.addEventListener('change', e => { if (e.target.type === 'checkbox' && e.target.matches('[data-lr], [data-rx]')) e.target.dispatchEvent(new Event('input', { bubbles: true })); });
         el.addEventListener('click', e => {
             if (el.dataset.noclick) return;
             const b = e.target.closest('[data-act]');
@@ -1359,7 +1367,10 @@ export function init() {
                 case 'sn-retry': sionRun(v, st.ldate); break;
                 case 'bg-save': bangSave(st); break;
                 case 'bg-psave': bangPromptSave(st); break;
-                case 'bg-pcancel': st.pd = null; fresh(); break;
+                case 'bg-pcancel': st.pd = null; st.lore = st.rx = null; fresh(); break;
+                case 'lr-add': loreList(st).push({ name: '', keys: '', text: '', on: true, _new: 1 }); bangLoreDirty(w); fresh(); break;
+                case 'rx-add': rxList(st).push({ name: '', find: '', replace: '', flags: '', on: true, _new: 1 }); bangLoreDirty(w); fresh(); break;
+                case 'lr-del': case 'rx-del': mjConfirm('지울까요?', '삭제').then(ok => { if (ok) { (act === 'lr-del' ? loreList(st) : rxList(st)).splice(+v, 1); bangLoreDirty(w); fresh(); } }); break;
                 case 'bg-photo': bangPhoto(st); break;
                 case 'bg-photo-del': bangPhoto(st, true); break;
                 case 'bg-reset': st.mdraft = null; fresh(); break;
@@ -3270,6 +3281,7 @@ export function init() {
         if (st.tab === 'AI') return bangAiView(st) + saveBar;
         if (st.tab === 'Status') return bangStatusView(st) + saveBar;
         if (st.tab === 'Insta') return bangInstaView(st) + saveBar;
+        if (st.tab === 'Lore') return bangLoreView(st) + saveBar;
         const m = sion.data.memory || {}, every = sion.cfg.memory_every || 3;
         if (st.tab === 'Log') {
             const log = (sion.data.memory_log || []).map((x, i) => Object.assign({ _i: i }, x)).reverse();
@@ -3317,7 +3329,8 @@ export function init() {
         insta_memory: 'off', insta_chat: 'on', insta_auto: 'on', insta_post_chance: '30', insta_photo_chance: '50', insta_daily_max: '2', insta_selfie_chance: '30', insta_img: 'on', insta_photo_ref: 'on',
         ...Object.fromEntries(AI_CATS.map(([k]) => ['key_' + k, ''])),
         slot_lunch: 'on', slot_evening: 'on', slot_night: 'on', slot_dawn: 'on', slot_trip: 'on', slot_remind: 'on', dawn_chance: '25', remind_min: '5',
-        slot_miss: 'on', miss_chance: '20', miss_gap: '2', miss_max: '3' };
+        slot_miss: 'on', miss_chance: '20', miss_gap: '2', miss_max: '3', miss_quiet: '',
+        gen_temp: '', gen_top_p: '', gen_top_k: '', gen_max: '', lore_depth: '10', lore_budget: '4000' };
     const aval = (st, k) => st.pd && st.pd['%' + k] != null ? st.pd['%' + k] : String(((sion.cfg || {}).ai || {})[k] ?? AI_DEF[k]);
     const mval = (st, k) => st.pd && st.pd['#' + k] != null ? st.pd['#' + k] : (((sion.cfg || {}).models || {})[k] || []).join('\n');
     const first = v => String(v || '').split(/\s*\n\s*/).filter(Boolean)[0] || '';
@@ -3348,6 +3361,7 @@ export function init() {
         const onoff = k => sel(k, [['on', '켜기'], ['off', '끄기']]);
         const numIn = (k, src, min, max) => `<input type="number" inputmode="numeric" min="${min}" max="${max}" data-bf="${src}${k}" value="${esc(src === '%' ? aval(st, k) : fval(st, k) || '')}">`;
         const row = (l, c, sub) => `<label><span>${l}</span>${c}${sub ? `<em>${sub}</em>` : ''}</label>`;
+        const numDec = (k, min, max, step) => `<input type="number" inputmode="decimal" min="${min}" max="${max}" step="${step}" data-bf="%${k}" placeholder="기본" value="${esc(aval(st, k))}">`;
         return `<div class="bg-group">모델</div>
             <p class="bg-info">기능마다 쓸 모델을 골라요. 메시지 모델은 메시지 창 위에서도 바로 바꿀 수 있어요.<br>고른 모델이 막히면 예비 모델로 넘어가요. '· Vertex' 모델은 Vertex AI(무료 체험 크레딧)로 먼저 불러요.</p>
             <div class="bg-pf bg-ai">
@@ -3364,6 +3378,12 @@ export function init() {
             <div class="mj-sec">공통</div><div class="mj-form"><textarea data-bf="!common" rows="4" placeholder="예: 이모티콘은 쓰지 말 것">${esc(nval(st, 'common'))}</textarea></div>
             ${noteModels().map(([id, l]) => { const v = nval(st, id);
                 return `<details class="bg-note"${v ? ' open' : ''}><summary>${esc(l)}${v ? ' ·' : ''}</summary><div class="mj-form"><textarea data-bf="!${esc(id)}" rows="4" placeholder="${esc(l)}이 답할 때만 붙는 지시사항">${esc(v)}</textarea></div></details>`; }).join('')}
+            <div class="bg-group">생성 옵션</div>
+            <p class="bg-info">메시지 · 선톡 · 편지 · 전화 · Status · 인스타에 붙어요. 비우면 기본값.<br>온도 높을수록 말이 다채롭고 엉뚱해져요 · Top P / Top K 낮을수록 무난한 말만 골라요.</p>
+            <div class="bg-pf bg-ai">
+                ${row('온도', numDec('gen_temp', 0, 2, 0.05), '0 ~ 2')}${row('Top P', numDec('gen_top_p', 0, 1, 0.05), '0 ~ 1')}
+                ${row('Top K', numDec('gen_top_k', 1, 500, 1), '1 이상')}${row('최대 토큰', numDec('gen_max', 256, 65536, 256), '답 길이 한도')}
+            </div>
             <div class="bg-group">한도</div>
             <div class="bg-pf bg-ai">
                 ${row('하루 답장', numIn('max_chat_replies_per_day', '@', 1, 500), '번')}
@@ -3379,6 +3399,7 @@ export function init() {
                 ${row('보고 싶을 때', onoff('slot_miss'), '시간대 상관없이 · 같이 집에 있어도 문자로')}
                 ${row('보고 싶을 때 확률', numIn('miss_chance', '%', 0, 100), '% (30분마다)')}
                 ${row('조용하면 몇 시간 뒤', numIn('miss_gap', '%', 1, 24), '시간')}${row('보고 싶을 때 하루 최대', numIn('miss_max', '%', 0, 20), '번')}
+                ${row('안 보내는 시간', `<input data-bf="%miss_quiet" placeholder="3-7" value="${esc(aval(st, 'miss_quiet'))}" style="flex:none;width:70px">`, '시 (예: 1-8 · 비우면 3-7)')}
             </div>`;
     }
     // 바로 바꾸기 (메시지 창 위 모델 · Status → 대화 메뉴 → AI 설정): 고르면 바로 저장 · BANG → AI 와 같은 값
@@ -3399,6 +3420,65 @@ export function init() {
         t.dataset.was = t.value;
         return bangPromptSave({ pd }).then(() => true);
     }
+    function bangLoreDirty(w) {
+        const st = w.st, clean = a => JSON.stringify(a.map(x => { const y = Object.assign({}, x); delete y._new; return y; }));
+        st.pd = st.pd || {};
+        if (st.lore) st.pd['^lore'] = clean(st.lore);
+        if (st.rx) st.pd['^regex'] = clean(st.rx);
+        w.el.querySelectorAll('.bg-bar').forEach(bar => { bar.querySelector('.bg-count').textContent = '고친 내용이 있어요'; const sv = bar.querySelector('[data-act=bg-psave]'); if (sv) sv.disabled = false; });
+    }
+    // Lore 칸: 로어북 (키워드가 최근 대화에 나오면 그 설정을 프롬프트에) · 정규식 (AI 답을 찾아 바꾸기) — sion.json lore · regex
+    const loreList = st => st.lore || (st.lore = JSON.parse(JSON.stringify((sion.cfg || {}).lore || [])));
+    const rxList = st => st.rx || (st.rx = JSON.parse(JSON.stringify((sion.cfg || {}).regex || [])));
+    function rxRun(list, text) {
+        let out = String(text || '');
+        list.forEach(r => {
+            if (r.on === false || !r.find) return;
+            let re; try { re = new RegExp(r.find, 'g' + (r.flags || '').replace(/[^ims]/g, '')); } catch (e) { return; }
+            out = out.replace(re, (...m) => { const g = m.slice(0, m.findIndex(x => typeof x === 'number'));
+                return String(r.replace || '').replace(/\$\$|\$&|\$\d{1,2}|\\n/g, t => t === '$$' ? '$' : t === '$&' ? g[0] : t === '\\n' ? '\n' : (g[+t.slice(1)] ?? '')); });
+        });
+        return out;
+    }
+    function bangLoreView(st) {
+        const L = loreList(st), R = rxList(st);
+        const row = (l, c, sub) => `<label><span>${l}</span>${c}${sub ? `<em>${sub}</em>` : ''}</label>`;
+        const chk = (a, i, f, v, l) => `<label class="bg-chk"><input type="checkbox" data-${a}="${f}" data-i="${i}"${v ? ' checked' : ''}> ${l}</label>`;
+        const lore = L.map((x, i) => `<details class="bg-note bg-lore"${x._new ? ' open' : ''}><summary>${esc(x.name || '이름 없음')}${x.on === false ? ' · 꺼짐' : x.always ? ' · 항상' : x.keys ? ' · ' + esc(String(x.keys).split(/[,\n]/)[0].trim()) + '…' : ''}</summary>
+                <div class="bg-pf">
+                    <label><span>이름</span><input data-lr="name" data-i="${i}" value="${esc(x.name || '')}"></label>
+                    <label><span>키워드</span><input data-lr="keys" data-i="${i}" value="${esc(x.keys || '')}" placeholder="쉼표로 · /정규식/ 도 돼요"></label>
+                    <label><span>같이 있어야</span><input data-lr="keys2" data-i="${i}" value="${esc(x.keys2 || '')}" placeholder="비우면 상관없음"></label>
+                    <label><span>순서</span><input data-lr="order" data-i="${i}" type="number" inputmode="numeric" value="${esc(x.order ?? '')}" placeholder="작을수록 앞"></label>
+                </div>
+                <div class="mj-form"><textarea data-lr="text" data-i="${i}" rows="5" placeholder="이 키워드가 나오면 시온이 알아야 할 설정">${esc(x.text || '')}</textarea></div>
+                <div class="mj-btns">${chk('lr', i, 'on', x.on !== false, '켜기')}${chk('lr', i, 'always', x.always, '항상 넣기')}<span class="sp"></span><button class="mj-link" data-act="lr-del" data-v="${i}">지우기</button></div>
+            </details>`).join('');
+        const rx = R.map((x, i) => `<details class="bg-note bg-lore"${x._new ? ' open' : ''}><summary>${esc(x.name || x.find || '새 규칙')}${x.on === false ? ' · 꺼짐' : ''}</summary>
+                <div class="bg-pf">
+                    <label><span>이름</span><input data-rx="name" data-i="${i}" value="${esc(x.name || '')}"></label>
+                    <label><span>찾기</span><input data-rx="find" data-i="${i}" value="${esc(x.find || '')}" placeholder="정규식 · 예: \\*[^*]+\\*" autocapitalize="off" spellcheck="false"></label>
+                    <label><span>바꾸기</span><input data-rx="replace" data-i="${i}" value="${esc(x.replace || '')}" placeholder="비우면 지우기 · $1 · \\n" autocapitalize="off" spellcheck="false"></label>
+                    <label><span>플래그</span><input data-rx="flags" data-i="${i}" value="${esc(x.flags || '')}" placeholder="i m s" autocapitalize="off" spellcheck="false"></label>
+                </div>
+                <div class="mj-btns">${chk('rx', i, 'on', x.on !== false, '켜기')}<span class="sp"></span><button class="mj-link" data-act="rx-del" data-v="${i}">지우기</button></div>
+            </details>`).join('');
+        return `<div class="bg-group">로어북</div>
+            <p class="bg-info">최근 대화에 키워드가 나오면 그 설정을 시온 프롬프트에 넣어요 (메시지 · 선톡 · 편지 · 전화 · Status · 인스타). '항상 넣기'는 키워드 상관없이.</p>
+            <div class="bg-pf bg-ai">
+                ${row('최근 몇 개', `<input type="number" inputmode="numeric" min="1" max="60" data-bf="%lore_depth" value="${esc(aval(st, 'lore_depth'))}">`, '메시지에서 찾기')}
+                ${row('최대 글자', `<input type="number" inputmode="numeric" min="200" max="20000" data-bf="%lore_budget" value="${esc(aval(st, 'lore_budget'))}">`, '넘으면 순서 뒤부터 빼요')}
+            </div>
+            ${lore || empty('아직 로어북이 없어요.')}
+            <div class="mj-btns"><span class="sp"></span><button class="mj-btn ghost" data-act="lr-add">+ 로어북</button></div>
+            <div class="bg-group">정규식 (답 고치기)</div>
+            <p class="bg-info">AI 답이 나오면 위에서부터 차례로 찾아 바꿔요. 바꾸기를 비우면 지워요.</p>
+            ${rx || empty('아직 규칙이 없어요.')}
+            <div class="mj-btns"><span class="sp"></span><button class="mj-btn ghost" data-act="rx-add">+ 규칙</button></div>
+            <div class="mj-sec">시험해 보기</div>
+            <div class="mj-form"><textarea data-rxtest rows="3" placeholder="여기 적으면 규칙을 거친 결과가 아래 나와요">${esc(st.rxtest || '')}</textarea></div>
+            <div class="bg-log bg-rxout"><div class="tx">${nl(rxRun(R, st.rxtest || ''))}</div></div>`;
+    }
     // 시온 설정(minjung/sion.json) 저장: 고친 칸만 (files = 사진 올리기·지우기)
     function bangPromptSave(st, files, extra) {
         if (sionNeedToken()) return Promise.resolve();
@@ -3407,7 +3487,8 @@ export function init() {
             c.prompt = c.prompt || {};
             Object.keys(pd).forEach(k => {
                 const v = pd[k].trim();
-                if (k[0] === '%') (c.ai = c.ai || {})[k.slice(1)] = v;
+                if (k[0] === '^') c[k.slice(1)] = JSON.parse(v);   // Lore 칸: 로어북 · 정규식 통째로
+                else if (k[0] === '%') (c.ai = c.ai || {})[k.slice(1)] = v;
                 else if (k[0] === '#') {   // 기본 모델은 비우지 못함 · 카테고리별(by_*)은 비우면 기본 모델로
                     const list = v.split(/\s*\n\s*/).filter(Boolean), name = k.slice(1);
                     if (list.length) (c.models = c.models || {})[name] = name.startsWith('by_') || name === 'backup' ? list.slice(0, 1) : list;
@@ -3425,7 +3506,7 @@ export function init() {
             if (extra) extra(c);
             return c;
         };
-        apply(sion.cfg); st.pd = null; WIN.sion.title = contact();
+        apply(sion.cfg); st.pd = null; st.lore = st.rx = null; WIN.sion.title = contact();
         renderWin('bang'); drawSionBtn();
         return repo.commit('김민정: 시온 설정', files || {}, { [SION_CFG]: { fallback: {}, mutate: apply } })
             .then(() => toast('저장했어요'), e => { mjAlert('저장하지 못했어요.\n' + (e.message || e)); loadSion(true); });
