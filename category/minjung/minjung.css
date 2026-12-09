@@ -1303,3 +1303,7 @@ button.kk-smile.on { background: rgba(127, 127, 127, .32); color: inherit; }
 .kp-btns { position: relative; display: flex; justify-content: center; gap: 44px; padding: 18px 0 calc(env(safe-area-inset-bottom) + 30px); border-top: 1px solid rgba(255, 255, 255, .2); }
 .kp-btns button { border: 0; background: none; color: #fff; font: inherit; font-size: 12px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .kp-btns svg { width: 26px; height: 26px; }
+
+/* BANG → Prompt: 캐릭터 카드 */
+.bg-card { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0 2px; }
+.bg-card span { font-size: 11px; opacity: .7; margin-right: auto; }

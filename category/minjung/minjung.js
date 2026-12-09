@@ -1373,6 +1373,8 @@ export function init() {
                 case 'bg-save': bangSave(st); break;
                 case 'bg-psave': bangPromptSave(st); break;
                 case 'bg-pcancel': st.pd = null; st.lore = st.rx = null; fresh(); break;
+                case 'card-in': cardImport(w); break;
+                case 'card-out': cardExport(v).catch(e => mjAlert('내보내지 못했어요.\n' + (e.message || e))); break;
                 case 'lr-add': loreList(st).push({ name: '', keys: '', text: '', on: true, _new: 1 }); bangLoreDirty(w); fresh(); break;
                 case 'rx-add': rxList(st).push({ name: '', find: '', replace: '', flags: '', on: true, _new: 1 }); bangLoreDirty(w); fresh(); break;
                 case 'lr-del': case 'rx-del': mjConfirm('지울까요?', '삭제').then(ok => { if (ok) { (act === 'lr-del' ? loreList(st) : rxList(st)).splice(+v, 1); bangLoreDirty(w); fresh(); } }); break;
@@ -3383,7 +3385,8 @@ export function init() {
                 ${saveBar}`;
         }
         if (st.tab === 'Prompt') {
-            return PROMPT_GROUPS.map(([g, items]) => `<div class="bg-group">${g}</div>` + items.map(([k, l]) => `<div class="mj-sec">${l}</div>
+            return `<div class="bg-card"><span>캐릭터 카드</span><button class="mj-btn ghost" data-act="card-in">불러오기</button><button class="mj-btn ghost" data-act="card-out" data-v="png">내보내기 PNG</button><button class="mj-btn ghost" data-act="card-out" data-v="json">JSON</button></div>
+                <p class="bg-info">불러오면 칸에 먼저 채워져요 (Save 눌러야 저장 · Cancel 로 되돌리기). 로어북도 같이 들어와요. 내보내면 다른 AI 채팅 앱(카드 v2)에서도 열 수 있어요.</p>` + PROMPT_GROUPS.map(([g, items]) => `<div class="bg-group">${g}</div>` + items.map(([k, l]) => `<div class="mj-sec">${l}</div>
                     <div class="mj-form"><textarea data-bf="${k}" rows="${k === 'examples' ? 18 : ['profile', 'personality', 'relationship', 'writing', 'rules'].includes(k) ? 12 : 6}">${esc(pval(st, k))}</textarea></div>`).join('')).join('') + saveBar;
         }
         if (st.tab === 'AI') return bangAiView(st) + saveBar;
@@ -3534,6 +3537,96 @@ export function init() {
         if (st.lore) st.pd['^lore'] = clean(st.lore);
         if (st.rx) st.pd['^regex'] = clean(st.rx);
         w.el.querySelectorAll('.bg-bar').forEach(bar => { bar.querySelector('.bg-count').textContent = '고친 내용이 있어요'; const sv = bar.querySelector('[data-act=bg-psave]'); if (sv) sv.disabled = false; });
+    }
+    // ---------- 캐릭터 카드 (chara_card_v2 · SillyTavern 등과 같은 모양): 내보내기 JSON · PNG(그림 안에 카드) / 불러오기
+    //   우리 칸 → 카드: profile+life = description · personality · relationship = scenario · examples(+msgex) = mes_example · rules = system_prompt · writing = post_history_instructions · lore = character_book
+    //   우리 설정 전체는 extensions.white 에도 넣어 둠 (다시 불러오면 그대로)
+    const CRC_T = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+    const crc32 = b => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+    const b64utf8 = t => { const b = new TextEncoder().encode(t); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
+    const utf8b64 = t => new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s+/g, '')), c => c.charCodeAt(0)));
+    function cardOf() {
+        const c = sion.cfg || {}, pr = c.prompt || {}, g = k => (pr[k] || PROMPT_DEF[k] || '').trim(), join = (...a) => a.filter(Boolean).join('\n\n');
+        const ai = c.ai || {}, lore = (c.lore || []).filter(x => x && (x.text || '').trim());
+        const keys = v => String(v || '').split(/[,\n]/).map(x => x.trim()).filter(Boolean);
+        return { spec: 'chara_card_v2', spec_version: '2.0', data: {
+            name: c.name || '하시온', description: join(g('profile'), g('life') && '[생활]\n' + g('life')), personality: g('personality'), scenario: g('relationship'),
+            first_mes: '', mes_example: join(g('examples'), g('msgex')), creator_notes: '토끼굴(BANG)에서 내보냄', system_prompt: join(g('speech') && '[말투]\n' + g('speech'), g('rules')),
+            post_history_instructions: g('writing'), alternate_greetings: [], tags: [], creator: '', character_version: '',
+            character_book: lore.length ? { name: (c.name || '하시온') + ' 로어북', scan_depth: Number(ai.lore_depth) || 10, token_budget: Number(ai.lore_budget) || 4000, recursive_scanning: false, extensions: {},
+                entries: lore.map((x, i) => ({ id: i, name: x.name || '', keys: keys(x.keys), secondary_keys: keys(x.keys2), selective: !!keys(x.keys2).length, content: x.text, enabled: x.on !== false, constant: !!x.always, insertion_order: x.order != null ? Number(x.order) : 100, extensions: {} })) } : undefined,
+            extensions: { white: { v: 1, name: c.name, contact: c.contact, prompt: pr, lore: c.lore || [], regex: c.regex || [], notes: c.notes || {} } } } };
+    }
+    function download(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+    async function cardExport(kind) {
+        if (!sion.cfg) return;
+        const card = cardOf(), json = JSON.stringify(card), base = (card.data.name || 'sion').replace(/[\\/:*?"<>|]/g, '');
+        if (kind === 'json') return download(base + '.json', new Blob([JSON.stringify(card, null, 2)], { type: 'application/json' }));
+        // PNG: 시온 프사(없으면 이름 그림)에 카드 글을 tEXt 'chara' 로
+        const ph = sion.cfg.photo || sion.cfg.call_photo, cv = document.createElement('canvas'); cv.width = 400; cv.height = 600;
+        const g = cv.getContext('2d'); g.fillStyle = '#2b2730'; g.fillRect(0, 0, 400, 600);
+        let im = null;
+        if (ph) {
+            const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-9999px;top:0;width:10px;height:10px;overflow:hidden'; box.innerHTML = imgTag(ph, ''); document.body.appendChild(box);
+            const el = box.querySelector('img'); el.removeAttribute('loading');
+            for (let i = 0; i < 50 && !(el.complete && el.naturalWidth); i++) await new Promise(r => setTimeout(r, 100));
+            if (el.naturalWidth) im = el; box.remove();
+        }
+        if (im) { const r = Math.max(400 / im.naturalWidth, 600 / im.naturalHeight), w = im.naturalWidth * r, h = im.naturalHeight * r; try { g.drawImage(im, (400 - w) / 2, (600 - h) / 2, w, h); } catch (e) {} }
+        else { g.fillStyle = '#f3b3c5'; g.font = 'bold 40px sans-serif'; g.textAlign = 'center'; g.fillText(card.data.name, 200, 310); }
+        let png;
+        try { png = new Uint8Array(await (await new Promise(r => cv.toBlob(r, 'image/png'))).arrayBuffer()); }
+        catch (e) { const c2 = document.createElement('canvas'); c2.width = 400; c2.height = 600; const g2 = c2.getContext('2d'); g2.fillStyle = '#2b2730'; g2.fillRect(0, 0, 400, 600); png = new Uint8Array(await (await new Promise(r => c2.toBlob(r, 'image/png'))).arrayBuffer()); }
+        const text = new TextEncoder().encode('chara\0' + b64utf8(json)), type = new TextEncoder().encode('tEXt');
+        const chunk = new Uint8Array(12 + text.length), dv = new DataView(chunk.buffer);
+        dv.setUint32(0, text.length); chunk.set(type, 4); chunk.set(text, 8);
+        const crcIn = new Uint8Array(4 + text.length); crcIn.set(type, 0); crcIn.set(text, 4); dv.setUint32(8 + text.length, crc32(crcIn));
+        const end = png.length - 12, out = new Uint8Array(png.length + chunk.length);   // IEND 앞에
+        out.set(png.subarray(0, end), 0); out.set(chunk, end); out.set(png.subarray(end), end + chunk.length);
+        download(base + '.png', new Blob([out], { type: 'image/png' }));
+    }
+    function cardRead(buf) {
+        const b = new Uint8Array(buf);
+        if (b[0] === 0x89 && b[1] === 0x50) {   // PNG: tEXt chara / ccv3
+            const dv = new DataView(buf); let p = 8, got = {};
+            while (p + 8 <= b.length) {
+                const len = dv.getUint32(p), type = String.fromCharCode(...b.subarray(p + 4, p + 8));
+                if (type === 'tEXt') { const d = b.subarray(p + 8, p + 8 + len), z = d.indexOf(0), k = new TextDecoder('latin1').decode(d.subarray(0, z)); got[k] = new TextDecoder('latin1').decode(d.subarray(z + 1)); }
+                if (type === 'IEND') break;
+                p += 12 + len;
+            }
+            const t = got.ccv3 || got.chara; if (!t) throw new Error('카드 글이 없는 그림이에요');
+            return JSON.parse(utf8b64(t));
+        }
+        return JSON.parse(new TextDecoder().decode(b).replace(/^\uFEFF/, ''));
+    }
+    function cardImport(w) {
+        pickFile(async f => {
+            let card;
+            try { card = cardRead(await f.arrayBuffer()); } catch (e) { return mjAlert('카드를 읽지 못했어요.\n' + (e.message || e)); }
+            const d = card.data || card, st = w.st, pd = st.pd = st.pd || {};
+            const nm = d.name || '', fix = t => String(t || '').replace(/\{\{char\}\}|<BOT>/gi, nm || '시온').replace(/\{\{user\}\}|<USER>/gi, '민정').trim();
+            const wh = d.extensions && d.extensions.white;
+            if (wh && wh.prompt) {   // 토끼굴에서 내보낸 카드: 그대로
+                Object.keys(wh.prompt).forEach(k => { pd[k] = String(wh.prompt[k] || ''); });
+                if (wh.name) pd['@name'] = wh.name;
+                st.lore = JSON.parse(JSON.stringify(wh.lore || [])); st.rx = JSON.parse(JSON.stringify(wh.regex || []));
+            } else {
+                if (nm && await mjConfirm(`이름도 '${nm}'(으)로 바꿀까요?`, '바꾸기')) pd['@name'] = nm;
+                const put = (k, v) => { v = fix(v); if (v) pd[k] = v; };
+                put('profile', d.description); put('personality', d.personality); put('relationship', d.scenario);
+                put('examples', [d.mes_example, d.first_mes && '[첫 메시지]\n' + d.first_mes].filter(Boolean).join('\n\n'));
+                put('rules', [d.system_prompt, d.post_history_instructions].filter(Boolean).join('\n\n'));
+                const bk = d.character_book;
+                if (bk && Array.isArray(bk.entries) && bk.entries.length) {
+                    st.lore = loreList(st).concat(bk.entries.filter(e => e && e.content).map(e => ({ name: e.name || e.comment || (e.keys || [])[0] || '', keys: (e.keys || []).join(', '), keys2: e.selective ? (e.secondary_keys || []).join(', ') : '',
+                        text: fix(e.content), always: !!e.constant, on: e.enabled !== false, order: e.insertion_order != null ? e.insertion_order : undefined })));
+                }
+            }
+            bangLoreDirty(w);
+            renderWin('bang');
+            toast(`'${nm || '카드'}' 불러왔어요 · 확인하고 Save`);
+        });
     }
     // Lore 칸: 로어북 (키워드가 최근 대화에 나오면 그 설정을 프롬프트에) · 정규식 (AI 답을 찾아 바꾸기) — sion.json lore · regex
     const loreList = st => st.lore || (st.lore = JSON.parse(JSON.stringify((sion.cfg || {}).lore || [])));
