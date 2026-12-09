@@ -75,8 +75,10 @@
         if (!window.ghdb) return Promise.resolve();
         return window.ghdb.repo().readJSON(FILE, null).then(function (c) {
             if (!c) return;
+            if (window.siteDesign) window.siteDesign.setRemote(c.design);
             if (JSON.stringify(c) === JSON.stringify(readCache())) return;
             writeCache(c); apply(c);
+            if (window.siteDesign) window.siteDesign.setRemote(c.design);
             if (window.renderMenu) window.renderMenu();
             identity(current());
         }).catch(function (e) { console.warn('site settings', e); });
@@ -91,9 +93,11 @@
         if (c.active) return Promise.resolve(true);
         return fetch(c.path, { method: 'HEAD', cache: 'no-store' }).then(function (r) { return r.ok; }, function () { return false; });
     }
-    function open() {
+    function open(tab) {
+        if (document.getElementById('ss-bg')) return;
         Promise.all(CATEGORIES.map(exists)).then(function (ok) {
             st = {
+                tab: tab === 'design' ? 'design' : 'cate',
                 start: window.SITE_START || 'home',
                 rows: CATEGORIES.filter(function (c, i) { return ok[i]; }).map(function (c) {
                     return { hash: c.hash, def: (BASE.find(function (b) { return b.hash === c.hash; }) || c).name, name: c.name, active: c.active, icon: c.icon || '', app: c.app || '', file: null, preview: '' };
@@ -103,7 +107,10 @@
             render();
         });
     }
-    function close() { var bg = document.getElementById('ss-bg'); if (bg) bg.remove(); st = null; }
+    function close() {
+        if (window.siteDesign) window.siteDesign.cancel();   // 저장 안 한 디자인은 되돌림
+        var bg = document.getElementById('ss-bg'); if (bg) bg.remove(); st = null;
+    }
     function rowHtml(r, i, n) {
         var src = r.preview || iconUrl(r.icon) || DEFAULT_ICON;
         var home = r.hash === 'home';
@@ -121,23 +128,33 @@
         var bg = document.getElementById('ss-bg');
         if (!bg) {
             bg = document.createElement('div'); bg.id = 'ss-bg'; bg.className = 'ss-bg';
+            bg.innerHTML = '<div class="ss-card" role="dialog" aria-label="설정">' +
+                '<div class="ss-head"><div class="ss-tabs" role="tablist">' +
+                    '<button type="button" data-act="tab" data-v="cate" role="tab">카테고리</button>' +
+                    '<button type="button" data-act="tab" data-v="design" role="tab">디자인</button>' +
+                '</div><button class="ss-x" data-act="close" aria-label="닫기">✕</button></div>' +
+                '<div class="ss-scroll"><div class="ss-pane" data-pane="cate"></div><div class="ss-pane" data-pane="design"></div></div>' +
+                '<div class="ss-foot"><span class="ss-msg"></span>' +
+                    '<button class="ss-btn ghost dz-only" data-act="dz-reset">기본값으로</button>' +
+                    '<button class="ss-btn ghost dz-only" data-act="peek" title="누르고 있는 동안 창을 투명하게">미리보기</button>' +
+                    '<button class="ss-btn ghost" data-act="close">취소</button><button class="ss-btn" data-act="save">저장</button></div>' +
+                '</div>';
             document.body.appendChild(bg);
             bind(bg);
+            if (window.siteDesign) window.siteDesign.mount(bg.querySelector('[data-pane=design]'));
         }
-        var list = bg.querySelector('.ss-list'), top = list ? list.scrollTop : 0;
+        bg.querySelectorAll('.ss-tabs button').forEach(function (b) { var on = b.dataset.v === st.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+        bg.querySelectorAll('.ss-pane').forEach(function (p) { p.hidden = p.dataset.pane !== st.tab; });
+        bg.querySelectorAll('.dz-only').forEach(function (b) { b.hidden = st.tab !== 'design'; });
+        var pane = bg.querySelector('[data-pane=cate]'), list = pane.querySelector('.ss-list'), top = list ? list.scrollTop : 0;
         var actives = st.rows.filter(function (r) { return r.active; });
-        bg.innerHTML = '<div class="ss-card" role="dialog" aria-label="설정">' +
-            '<div class="ss-head"><b>설정</b><button class="ss-x" data-act="close" aria-label="닫기">✕</button></div>' +
-            '<div class="ss-scroll">' +
+        pane.innerHTML =
                 '<div class="ss-sec">카테고리</div>' +
                 '<p class="ss-hint">순서 · 메뉴 이름 · 메뉴에 보이기 · 홈 화면 사진과 이름. 사진을 누르면 바꿀 수 있어요.<br>홈 화면에 추가하면 <b>그때 보고 있는 카테고리</b>의 사진과 이름으로 추가돼요.</p>' +
                 '<div class="ss-list">' + st.rows.map(function (r, i) { return rowHtml(r, i, st.rows.length); }).join('') + '</div>' +
                 '<div class="ss-sec">처음 열 화면</div>' +
-                '<select class="ss-select" data-f="start">' + actives.map(function (r) { return '<option value="' + r.hash + '"' + (r.hash === st.start ? ' selected' : '') + '>' + esc(r.name || r.def) + '</option>'; }).join('') + '</select>' +
-            '</div>' +
-            '<div class="ss-foot"><span class="ss-msg"></span><button class="ss-btn ghost" data-act="close">취소</button><button class="ss-btn" data-act="save">저장</button></div>' +
-            '</div>';
-        bg.querySelector('.ss-list').scrollTop = top;
+                '<select class="ss-select" data-f="start">' + actives.map(function (r) { return '<option value="' + r.hash + '"' + (r.hash === st.start ? ' selected' : '') + '>' + esc(r.name || r.def) + '</option>'; }).join('') + '</select>';
+        pane.querySelector('.ss-list').scrollTop = top;
     }
     function bind(bg) {
         bg.addEventListener('click', function (e) {
@@ -146,6 +163,8 @@
             var row = b.closest('.ss-row'), i = row ? Number(row.dataset.i) : -1, act = b.dataset.act;
             if (act === 'close') return close();
             if (act === 'save') return save();
+            if (act === 'tab') { st.tab = b.dataset.v; return render(); }
+            if (act === 'dz-reset') return window.siteDesign && window.siteDesign.reset(bg.querySelector('[data-pane=design]'));
             if (act === 'up' || act === 'down') {
                 var j = act === 'up' ? i - 1 : i + 1;
                 var t = st.rows[i]; st.rows[i] = st.rows[j]; st.rows[j] = t;
@@ -153,6 +172,13 @@
             }
             if (act === 'icon') return iconMenu(b, i);
             if (act === 'pick') { var pop = b.closest('.ss-pop'); pop.remove(); return iconAction(b.dataset.v, Number(pop.dataset.i)); }
+        });
+        // 미리보기: 누르고 있는 동안 창을 투명하게 → 뒤의 화면이 보임
+        bg.addEventListener('pointerdown', function (e) {
+            if (!e.target.closest('[data-act=peek]')) return;
+            bg.classList.add('peek');
+            var off = function () { bg.classList.remove('peek'); document.removeEventListener('pointerup', off); document.removeEventListener('pointercancel', off); };
+            document.addEventListener('pointerup', off); document.addEventListener('pointercancel', off);
         });
         bg.addEventListener('input', function (e) {
             var f = e.target.dataset.f; if (!f) return;
@@ -216,9 +242,23 @@
             img.src = URL.createObjectURL(file);
         });
     }
+    function cateChanged() {
+        var cur = CATEGORIES.filter(function (c) { return st.rows.some(function (r) { return r.hash === c.hash; }); });
+        if (st.start !== (window.SITE_START || 'home') || cur.length !== st.rows.length) return true;
+        return st.rows.some(function (r, i) { var c = cur[i]; return r.file || c.hash !== r.hash || (r.name || c.name) !== c.name || r.active !== c.active || (r.icon || '') !== (c.icon || '') || (r.app || '') !== (c.app || ''); });
+    }
     function save() {
-        if (!window.ghdb.hasToken()) return alert('저장하려면 오른쪽 위 자물쇠에 GitHub 토큰을 넣어 주세요.');
         var msg = document.querySelector('.ss-msg'), btn = document.querySelector('.ss-btn[data-act=save]');
+        var dz = window.siteDesign && window.siteDesign.dirty(), cate = cateChanged();
+        if (!dz && !cate) return close();
+        if (dz && !cate) {
+            btn.disabled = true; msg.textContent = '저장 중…';
+            return window.siteDesign.save().then(function (where) {
+                if (where === 'local') alert('이 기기에만 저장했어요.\n모든 기기에 적용하려면 오른쪽 위 자물쇠에 GitHub 토큰을 넣고 다시 저장해 주세요.');
+                close();
+            }, function (e) { btn.disabled = false; msg.textContent = ''; alert('저장하지 못했어요.\n' + (e.message || e)); });
+        }
+        if (!window.ghdb.hasToken()) return alert('저장하려면 오른쪽 위 자물쇠에 GitHub 토큰을 넣어 주세요.');
         btn.disabled = true; msg.textContent = '저장 중…';
         var repo = window.ghdb.repo(), files = {}, old = {};
         (cfg && cfg.categories || []).forEach(function (c) { if (c.icon) old[c.hash] = c.icon; });
@@ -240,8 +280,12 @@
                     return o;
                 }).concat(st.hidden.map(function (h) { return { hash: h, active: false }; }))   // 파일이 없는 카테고리는 꺼 둔 채로 뒤에
             };
-            var j = {}; j[FILE] = { fallback: {}, mutate: function () { next.updated_at = new Date().toISOString(); return next; } };
-            return repo.commit('설정: 카테고리', files, j).then(function () {
+            var j = {}; j[FILE] = { fallback: {}, mutate: function (cur) {
+                // 디자인 등 다른 설정은 그대로 두고 카테고리만
+                var out = Object.assign({}, cur && typeof cur === 'object' ? cur : {}, next);
+                out.updated_at = new Date().toISOString(); return out;
+            } };
+            return (dz ? window.siteDesign.save() : Promise.resolve()).then(function () { return repo.commit('설정: 카테고리', files, j); }).then(function () {
                 writeCache(next); apply(next);
                 if (window.renderMenu) window.renderMenu();
                 identity(current());

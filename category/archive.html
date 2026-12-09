@@ -20,24 +20,24 @@
     .search-inner { position: relative; display: flex; align-items: center; }
     #archive-search {
         background: transparent; border: none; border-bottom: 1px solid transparent;
-        color: var(--main-color); font-family: 'Noto Serif KR', serif; font-size: 12px;
+        color: var(--main-color); font-family: var(--font); font-size: var(--fs-s);
         outline: none; padding: 2px 22px 2px 0; width: 0px; opacity: 0;
         transition: width 0.4s ease, opacity 0.3s, border-color 0.4s;
     }
     #search-icon {
         position: absolute; right: 0; color: var(--sub-color); opacity: 0.35;
-        cursor: pointer; font-size: 15px; transition: opacity 0.3s; z-index: 10;
+        cursor: pointer; font-size: var(--fs-l); transition: opacity 0.3s; z-index: 10;
     }
     #search-icon:hover { opacity: 0.7; }
 
     /* 태그 모음 패널 */
     #tags-panel {
         display: none; flex-wrap: wrap; gap: 8px; margin-bottom: 25px; 
-        padding: 15px; background: rgba(0,0,0,0.02); border-radius: 6px; 
+        padding: 15px; background: rgba(0,0,0,0.02); border-radius: var(--round); 
         border: 1px solid var(--divider-bg);
     }
     .tag-pill {
-        font-family: 'Noto Serif KR', serif; font-size: 11.5px; color: var(--sub-color);
+        font-family: var(--font); font-size: var(--fs-xs); color: var(--sub-color);
         cursor: pointer; padding: 4px 10px; border-radius: 12px; 
         background: #fff; border: 1px solid var(--divider-bg); transition: all 0.2s;
     }
@@ -57,13 +57,13 @@
     /* 점선 테두리 입력칸 */
     .upload-container {
         display: none; 
-        border: 1px dashed var(--point-color); border-radius: 4px; padding: 20px;
+        border: 1px dashed var(--point-color); border-radius: var(--round-s); padding: 20px;
         text-align: center; margin-bottom: 25px; background: transparent; position: relative;
     }
     #remove-preview {
         position: absolute; top: -10px; right: -10px; background: #ff3b30; color: #fff;
         border: none; border-radius: 50%; width: 24px; height: 24px; cursor: pointer;
-        display: flex; align-items: center; justify-content: center; font-size: 12px; box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        display: flex; align-items: center; justify-content: center; font-size: var(--fs-s); box-shadow: 0 2px 5px rgba(0,0,0,0.2);
         z-index: 20;
     }
 
@@ -76,7 +76,7 @@
     
     .preview-thumb-wrap {
         position: relative; width: 100px; height: 100px; flex-shrink: 0;
-        cursor: pointer; border-radius: 4px; border: 2px solid transparent;
+        cursor: pointer; border-radius: var(--round-s); border: 2px solid transparent;
         transition: border-color 0.2s; background: rgba(0,0,0,0.04);
     }
     .preview-thumb-wrap.is-main { border-color: var(--point-color); }
@@ -84,14 +84,14 @@
     
     .main-badge {
         position: absolute; top: 4px; left: 4px; background: var(--point-color); color: #fff;
-        font-size: 9px; padding: 2px 5px; border-radius: 2px; display: none; z-index: 5;
+        font-size: var(--fs-xxs); padding: 2px 5px; border-radius: 2px; display: none; z-index: 5;
     }
     .preview-thumb-wrap.is-main .main-badge { display: block; }
 
     /* 제목, 기록, 태그 입력 폼 */
     .archive-input-item {
         width: 100%; background: transparent; border: none; color: var(--main-color);
-        font-family: 'Noto Serif KR', serif; font-size: 13px; outline: none;
+        font-family: var(--font); font-size: var(--fs); outline: none;
         border-bottom: 1px solid var(--divider-bg); padding-bottom: 8px;
     }
     
@@ -100,7 +100,7 @@
     }
     #archive-date-picker {
         background: transparent; border: none; outline: none; color: var(--sub-color);
-        font-family: 'Noto Serif KR', serif; font-size: 11px; cursor: pointer;
+        font-family: var(--font); font-size: var(--fs-xs); cursor: pointer;
     }
     .archive-submit-btn {
         background: none; border: none; color: var(--point-color);
@@ -118,7 +118,7 @@
     }
 
     .gallery-item {
-        position: relative; aspect-ratio: 1; border-radius: 4px; overflow: hidden;
+        position: relative; aspect-ratio: 1; border-radius: var(--round-s); overflow: hidden;
         cursor: pointer; border: 1px solid var(--divider-bg); background: rgba(0,0,0,0.02);
         /* 길게 누르기 대비: 롱프레스 시 이미지 메뉴/글자 선택이 뜨지 않도록 */
         -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
@@ -138,21 +138,21 @@
         display: flex; flex-direction: column; justify-content: space-between; padding: 10px;
     }
     .gallery-item:hover .gallery-overlay { opacity: 1; }
-    .gallery-date { color: rgba(255,255,255,0.9); font-family: 'Noto Serif KR', serif; font-size: 10px; }
+    .gallery-date { color: rgba(255,255,255,0.9); font-family: var(--font); font-size: var(--fs-xxs); }
     .gallery-hover-title {
-        color: rgba(255,255,255,1); font-family: 'Noto Serif KR', serif; font-size: 12px; font-weight: 600;
+        color: rgba(255,255,255,1); font-family: var(--font); font-size: var(--fs-s); font-weight: 600;
         text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
 
     /* 즐겨찾기 하트: 썸네일 왼쪽 아래 작은 하트 (아이폰 사진앱처럼) */
     .gallery-fav-badge {
         position: absolute; left: 7px; bottom: 6px; z-index: 2; pointer-events: none;
-        color: #fff; font-size: 13px; text-shadow: 0 1px 4px rgba(0,0,0,0.45);
+        color: #fff; font-size: var(--fs); text-shadow: 0 1px 4px rgba(0,0,0,0.45);
     }
 
     /* 팝업 안 하트 버튼 */
     .fav-btn {
-        color: var(--sub-color); opacity: 0.5; font-size: 15px; cursor: pointer;
+        color: var(--sub-color); opacity: 0.5; font-size: var(--fs-l); cursor: pointer;
         padding: 2px; transition: opacity 0.25s, color 0.25s;
     }
     .fav-btn:hover { opacity: 0.85; }
@@ -173,9 +173,9 @@
     .tool-tip {
         position: absolute; top: 28px; left: 50%;
         transform: translateX(-50%) translateY(-3px);
-        white-space: nowrap; font-family: 'Noto Serif KR', serif; font-size: 10.5px;
+        white-space: nowrap; font-family: var(--font); font-size: var(--fs-xs);
         color: var(--main-color); background: #fff; border: 1px solid var(--divider-bg);
-        border-radius: 4px; padding: 4px 9px; box-shadow: 0 4px 14px rgba(0,0,0,0.07);
+        border-radius: var(--round-s); padding: 4px 9px; box-shadow: 0 4px 14px rgba(0,0,0,0.07);
         opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; z-index: 50;
     }
     .tool-tip.show { opacity: 1; transform: translateX(-50%) translateY(0); }
@@ -183,13 +183,13 @@
     /* 보기 방식 메뉴 (전체 / 월별 / 월별 앨범) */
     #view-menu {
         display: none; position: absolute; right: -6px; top: 30px; z-index: 60;
-        background: #fff; border: 1px solid var(--divider-bg); border-radius: 6px;
+        background: #fff; border: 1px solid var(--divider-bg); border-radius: var(--round);
         box-shadow: 0 8px 24px rgba(0,0,0,0.08); padding: 6px; min-width: 120px;
         text-align: left; cursor: default;
     }
     .vm-item {
-        font-family: 'Noto Serif KR', serif; font-size: 12px; color: var(--main-color);
-        padding: 9px 12px; border-radius: 4px; cursor: pointer; white-space: nowrap;
+        font-family: var(--font); font-size: var(--fs-s); color: var(--main-color);
+        padding: 9px 12px; border-radius: var(--round-s); cursor: pointer; white-space: nowrap;
     }
     .vm-item:hover { color: var(--point-color); background: rgba(0,0,0,0.03); }
     .vm-item.on { color: var(--point-color); font-weight: 600; }
@@ -198,12 +198,12 @@
     .month-header {
         grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px;
         margin: 22px 0 2px; padding: 0 2px 8px; border-bottom: 1px solid var(--divider-bg);
-        font-family: 'Noto Serif KR', serif;
+        font-family: var(--font);
     }
     .gallery-grid > .month-header:first-child { margin-top: 0; }
-    .month-name { font-size: 15px; font-weight: 600; color: var(--main-color); letter-spacing: -0.2px; }
-    .month-year { font-size: 11px; color: var(--sub-color); opacity: 0.7; letter-spacing: 0.5px; }
-    .month-count { margin-left: auto; font-size: 10.5px; color: var(--sub-color); opacity: 0.55; }
+    .month-name { font-size: var(--fs-l); font-weight: 600; color: var(--main-color); letter-spacing: -0.2px; }
+    .month-year { font-size: var(--fs-xs); color: var(--sub-color); opacity: 0.7; letter-spacing: 0.5px; }
+    .month-count { margin-left: auto; font-size: var(--fs-xs); color: var(--sub-color); opacity: 0.55; }
 
     /* 월별 앨범: 달 안으로 들어갔을 때 맨 위 뒤로가기 헤더 */
     .album-back { cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -216,7 +216,7 @@
         .gallery-grid.album-mode { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
     }
     .album-card {
-        position: relative; aspect-ratio: 1; border-radius: 4px; overflow: hidden; cursor: pointer;
+        position: relative; aspect-ratio: 1; border-radius: var(--round-s); overflow: hidden; cursor: pointer;
         border: 1px solid var(--divider-bg); background: rgba(0,0,0,0.02);
         -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;
     }
@@ -224,12 +224,12 @@
     .album-card:hover img { transform: scale(1.04); }
     .album-info {
         position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: baseline; gap: 6px;
-        padding: 34px 12px 11px; color: #fff; font-family: 'Noto Serif KR', serif;
+        padding: 34px 12px 11px; color: #fff; font-family: var(--font);
         background: linear-gradient(to top, rgba(0,0,0,0.55), rgba(0,0,0,0));
     }
-    .album-month { font-size: 17px; font-weight: 600; letter-spacing: -0.2px; text-shadow: 0 1px 4px rgba(0,0,0,0.25); }
-    .album-year { font-size: 10.5px; opacity: 0.85; letter-spacing: 0.5px; }
-    .album-count { margin-left: auto; font-size: 11px; opacity: 0.9; }
+    .album-month { font-size: var(--fs-l); font-weight: 600; letter-spacing: -0.2px; text-shadow: 0 1px 4px rgba(0,0,0,0.25); }
+    .album-year { font-size: var(--fs-xs); opacity: 0.85; letter-spacing: 0.5px; }
+    .album-count { margin-left: auto; font-size: var(--fs-xs); opacity: 0.9; }
 
     /* ✅ 선택 모드 */
     #select-mode-btn {
@@ -239,12 +239,12 @@
 
     #select-menu {
         display: none; position: absolute; right: 0; top: 38px; z-index: 60;
-        background: #fff; border: 1px solid var(--divider-bg); border-radius: 6px;
+        background: #fff; border: 1px solid var(--divider-bg); border-radius: var(--round);
         box-shadow: 0 8px 24px rgba(0,0,0,0.08); padding: 6px; min-width: 130px;
     }
     .sm-item {
-        font-family: 'Noto Serif KR', serif; font-size: 12px; color: var(--main-color);
-        padding: 9px 12px; border-radius: 4px; cursor: pointer; white-space: nowrap;
+        font-family: var(--font); font-size: var(--fs-s); color: var(--main-color);
+        padding: 9px 12px; border-radius: var(--round-s); cursor: pointer; white-space: nowrap;
     }
     .sm-item:hover { color: var(--point-color); background: rgba(0,0,0,0.03); }
     .sm-item.danger:hover { color: #ff3b30; }
@@ -255,7 +255,7 @@
     .gallery-grid.select-mode .gallery-item::after {
         content: ''; position: absolute; top: 6px; left: 6px; width: 20px; height: 20px; box-sizing: border-box;
         border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.95); background: rgba(0,0,0,0.18);
-        z-index: 3; color: #fff; font-family: 'Noto Serif KR', serif; font-size: 11px;
+        z-index: 3; color: #fff; font-family: var(--font); font-size: var(--fs-xs);
         line-height: 17px; text-align: center;
     }
     .gallery-grid.select-mode .gallery-item.is-selected::after {
@@ -270,12 +270,12 @@
         bottom: calc(22px + env(safe-area-inset-bottom, 0px)); z-index: 10000;
         align-items: center; gap: 14px; padding: 8px 10px 8px 18px;
         background: #fff; border: 1px solid var(--divider-bg); border-radius: 30px;
-        box-shadow: 0 8px 28px rgba(0,0,0,0.14); font-family: 'Noto Serif KR', serif;
+        box-shadow: 0 8px 28px rgba(0,0,0,0.14); font-family: var(--font);
         white-space: nowrap; max-width: calc(100vw - 24px); box-sizing: border-box;
     }
     #select-bar.pick { gap: 6px; padding-left: 16px; }
-    #select-label { font-size: 12px; color: var(--main-color); overflow: hidden; text-overflow: ellipsis; margin-right: 4px; }
-    .select-bar-btn { background: none; border: none; cursor: pointer; font-family: inherit; font-size: 12px; padding: 6px 4px; }
+    #select-label { font-size: var(--fs-s); color: var(--main-color); overflow: hidden; text-overflow: ellipsis; margin-right: 4px; }
+    .select-bar-btn { background: none; border: none; cursor: pointer; font-family: inherit; font-size: var(--fs-s); padding: 6px 4px; }
     #select-cancel { color: var(--sub-color); }
     #select-done { color: #fff; background: var(--point-color); border-radius: 18px; padding: 7px 16px; font-weight: 600; }
     #select-actions { display: none; align-items: center; gap: 4px; }
@@ -286,7 +286,7 @@
 
     /* 맨 아래 이미지 총 개수 (스크롤 안 따라옴) */
     #archive-total-count {
-        text-align: right; font-family: 'Noto Serif KR', serif; font-size: 9px;
+        text-align: right; font-family: var(--font); font-size: var(--fs-xxs);
         color: var(--sub-color); opacity: 0.4; padding: 0 2px 36px 0; margin-top: 6px; letter-spacing: 0.5px;
     }
 
@@ -298,7 +298,7 @@
         box-sizing: border-box; /* 🚨 모바일 폴라로이드 다운그레이드 해결 1 */
     }
     .archive-lightbox-card {
-        background: #ffffff; border: 1px solid var(--divider-bg); border-radius: 4px;
+        background: #ffffff; border: 1px solid var(--divider-bg); border-radius: var(--round-s);
         padding: 25px; width: 100%; max-width: 450px; max-height: 90vh; overflow-y: auto;
         box-shadow: 0 15px 40px rgba(0,0,0,0.1); cursor: default;
         animation: memoZoom 0.25s ease-out; display: flex; flex-direction: column; gap: 15px;
@@ -351,17 +351,17 @@
         <div class="preview-grid" id="preview-grid"></div>
         
         <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 15px;">
-            <label style="font-size: 12.5px; color: var(--main-color); cursor: pointer; display: flex; align-items: center; gap: 6px;">
+            <label style="font-size: var(--fs-s); color: var(--main-color); cursor: pointer; display: flex; align-items: center; gap: 6px;">
                 <input type="checkbox" id="group-upload-cb" onchange="toggleGroupMode()" style="accent-color: var(--point-color);"> 
                 여러 장
             </label>
-            <select id="archive-img-quality" style="background: transparent; border: none; outline: none; color: var(--sub-color); font-family: 'Noto Serif KR', serif; font-size: 11px; cursor: pointer;">
+            <select id="archive-img-quality" style="background: transparent; border: none; outline: none; color: var(--sub-color); font-family: var(--font); font-size: var(--fs-xs); cursor: pointer;">
                 <option value="original" selected>원본</option>
                 <option value="high">고화질</option>
                 <option value="low">저화질</option>
             </select>
         </div>
-        <div id="group-help" style="display: none; text-align: left; font-size: 11.5px; color: var(--point-color); margin-top: -8px; margin-bottom: 15px; padding-left: 20px;">
+        <div id="group-help" style="display: none; text-align: left; font-size: var(--fs-xs); color: var(--point-color); margin-top: -8px; margin-bottom: 15px; padding-left: 20px;">
             * 대표 사진 선택
         </div>
         
@@ -400,18 +400,18 @@
 <div id="bulk-edit-modal" class="archive-lightbox" onclick="if(event.target === this) closeBulkEditModal()">
     <div class="archive-lightbox-card" style="max-width: 340px; gap: 14px;">
         <div style="display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 1px solid var(--divider-bg); padding-bottom: 8px;">
-            <div style="font-family: 'Noto Serif KR', serif; font-size: 14px; font-weight: 600; color: var(--main-color);">일괄 수정</div>
-            <div id="bulk-edit-sub" style="font-family: 'Noto Serif KR', serif; font-size: 11px; color: var(--sub-color);"></div>
+            <div style="font-family: var(--font); font-size: var(--fs); font-weight: 600; color: var(--main-color);">일괄 수정</div>
+            <div id="bulk-edit-sub" style="font-family: var(--font); font-size: var(--fs-xs); color: var(--sub-color);"></div>
         </div>
-        <input type="text" id="bulk-title" autocomplete="off" placeholder="제목 (비워두면 그대로)" style="width:100%; background:transparent; border:none; border-bottom:1px solid var(--point-color); color:var(--main-color); font-family:'Noto Serif KR', serif; font-size:13px; padding:4px 0; outline:none;">
-        <input type="text" id="bulk-tags" autocomplete="off" placeholder="태그 (비워두면 그대로) #daily #film" style="width:100%; background:transparent; border:none; border-bottom:1px solid var(--point-color); color:var(--main-color); font-family:'Noto Serif KR', serif; font-size:13px; padding:4px 0; outline:none;">
-        <select id="bulk-tag-mode" style="background: transparent; border: none; outline: none; color: var(--sub-color); font-family: 'Noto Serif KR', serif; font-size: 11.5px; cursor: pointer; align-self: flex-start;">
+        <input type="text" id="bulk-title" autocomplete="off" placeholder="제목 (비워두면 그대로)" style="width:100%; background:transparent; border:none; border-bottom:1px solid var(--point-color); color:var(--main-color); font-family: var(--font); font-size:var(--fs); padding:4px 0; outline:none;">
+        <input type="text" id="bulk-tags" autocomplete="off" placeholder="태그 (비워두면 그대로) #daily #film" style="width:100%; background:transparent; border:none; border-bottom:1px solid var(--point-color); color:var(--main-color); font-family: var(--font); font-size:var(--fs); padding:4px 0; outline:none;">
+        <select id="bulk-tag-mode" style="background: transparent; border: none; outline: none; color: var(--sub-color); font-family: var(--font); font-size: var(--fs-xs); cursor: pointer; align-self: flex-start;">
             <option value="add" selected>태그: 기존에 추가</option>
             <option value="replace">태그: 덮어쓰기</option>
         </select>
         <div style="display: flex; justify-content: flex-end; gap: 14px; margin-top: 2px;">
-            <button onclick="confirmBulkEdit()" style="background:none; border:none; color:var(--point-color); font-size: 12px; font-family:'Noto Serif KR', serif; font-weight:600; cursor:pointer; padding:0;">확인</button>
-            <button onclick="closeBulkEditModal()" style="background:none; border:none; color:var(--sub-color); font-size: 12px; font-family:'Noto Serif KR', serif; cursor:pointer; padding:0;">취소</button>
+            <button onclick="confirmBulkEdit()" style="background:none; border:none; color:var(--point-color); font-size: var(--fs-s); font-family: var(--font); font-weight:600; cursor:pointer; padding:0;">확인</button>
+            <button onclick="closeBulkEditModal()" style="background:none; border:none; color:var(--sub-color); font-size: var(--fs-s); font-family: var(--font); cursor:pointer; padding:0;">취소</button>
         </div>
     </div>
 </div>
@@ -424,32 +424,32 @@
         
         <div id="lightbox-read-mode">
             <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 12px; border-bottom: 1px solid var(--divider-bg); padding-bottom: 8px;">
-                <div id="lightbox-archive-title" style="font-family: 'Noto Serif KR', serif; font-size: 14px; font-weight: 600; color: var(--main-color);"></div>
-                <div id="lightbox-archive-date" style="font-family: 'Noto Serif KR', serif; font-size: 11px; color: var(--sub-color);"></div>
+                <div id="lightbox-archive-title" style="font-family: var(--font); font-size: var(--fs); font-weight: 600; color: var(--main-color);"></div>
+                <div id="lightbox-archive-date" style="font-family: var(--font); font-size: var(--fs-xs); color: var(--sub-color);"></div>
             </div>
             
-            <div id="lightbox-archive-caption" style="font-family: 'Noto Serif KR', serif; font-size: 13px; color: var(--main-color); line-height: 1.7; word-break: break-all; margin-bottom: 8px;"></div>
+            <div id="lightbox-archive-caption" style="font-family: var(--font); font-size: var(--fs); color: var(--main-color); line-height: 1.7; word-break: break-all; margin-bottom: 8px;"></div>
             
-            <div id="lightbox-archive-tags" onclick="triggerTagSearch(this.innerText)" style="font-family: 'Noto Serif KR', serif; font-size: 11.5px; color: var(--sub-color); cursor: pointer; transition: color 0.2s;" onmouseover="this.style.color='var(--point-color)'" onmouseout="this.style.color='var(--sub-color)'"></div>
+            <div id="lightbox-archive-tags" onclick="triggerTagSearch(this.innerText)" style="font-family: var(--font); font-size: var(--fs-xs); color: var(--sub-color); cursor: pointer; transition: color 0.2s;" onmouseover="this.style.color='var(--point-color)'" onmouseout="this.style.color='var(--sub-color)'"></div>
             
             <div style="display: flex; justify-content: flex-end; align-items: center; gap: 15px; margin-top: 20px;">
                 <i class="xi-heart-o fav-btn" id="lightbox-fav-btn" onclick="toggleArchiveFavorite()" title="Favorite"></i>
-                <i class="xi-pen" onclick="startArchiveEdit()" title="Edit" style="color:var(--sub-color); opacity: 0.35; font-size: 11px; cursor:pointer; transition: 0.3s;" onmouseover="this.style.opacity='0.7'" onmouseout="this.style.opacity='0.35'"></i>
-                <i class="xi-trash" onclick="deleteArchiveFromLightbox()" title="Delete" style="color:var(--sub-color); opacity: 0.35; font-size: 11px; cursor:pointer; transition: 0.3s;" onmouseover="this.style.opacity='0.7'; this.style.color='#ff3b30'" onmouseout="this.style.opacity='0.35'; this.style.color='var(--sub-color)'"></i>
+                <i class="xi-pen" onclick="startArchiveEdit()" title="Edit" style="color:var(--sub-color); opacity: 0.35; font-size: var(--fs-xs); cursor:pointer; transition: 0.3s;" onmouseover="this.style.opacity='0.7'" onmouseout="this.style.opacity='0.35'"></i>
+                <i class="xi-trash" onclick="deleteArchiveFromLightbox()" title="Delete" style="color:var(--sub-color); opacity: 0.35; font-size: var(--fs-xs); cursor:pointer; transition: 0.3s;" onmouseover="this.style.opacity='0.7'; this.style.color='#ff3b30'" onmouseout="this.style.opacity='0.35'; this.style.color='var(--sub-color)'"></i>
             </div>
         </div>
 
         <div id="lightbox-edit-mode" style="display: none; flex-direction: column; gap: 12px;">
-            <input type="text" id="edit-archive-title" placeholder="Title" style="width:100%; background:transparent; border:none; border-bottom:1px solid var(--point-color); color:var(--main-color); font-family:'Noto Serif KR', serif; font-size:13px; padding:4px 0; outline:none;">
-            <textarea id="edit-archive-caption" placeholder="Caption" style="width:100%; min-height:80px; background:transparent; border:1px solid var(--point-color); border-radius:2px; color:var(--main-color); font-family:'Noto Serif KR', serif; font-size:13px; padding:10px; outline:none; resize:none; line-height:1.6;"></textarea>
+            <input type="text" id="edit-archive-title" placeholder="Title" style="width:100%; background:transparent; border:none; border-bottom:1px solid var(--point-color); color:var(--main-color); font-family: var(--font); font-size:var(--fs); padding:4px 0; outline:none;">
+            <textarea id="edit-archive-caption" placeholder="Caption" style="width:100%; min-height:80px; background:transparent; border:1px solid var(--point-color); border-radius:2px; color:var(--main-color); font-family: var(--font); font-size:var(--fs); padding:10px; outline:none; resize:none; line-height:1.6;"></textarea>
             
-            <input type="text" id="edit-archive-tags" placeholder="Tags" style="width:100%; background:transparent; border:none; border-bottom:1px solid var(--point-color); color:var(--main-color); font-family:'Noto Serif KR', serif; font-size:13px; padding:4px 0; outline:none;">
+            <input type="text" id="edit-archive-tags" placeholder="Tags" style="width:100%; background:transparent; border:none; border-bottom:1px solid var(--point-color); color:var(--main-color); font-family: var(--font); font-size:var(--fs); padding:4px 0; outline:none;">
             
-            <input type="date" id="edit-archive-date" style="width: 120px; background: transparent; border: none; border-bottom: 1px solid var(--point-color); color: var(--sub-color); font-family: 'Noto Serif KR', serif; font-size: 11px; padding: 2px 0; outline: none; cursor:pointer;">
+            <input type="date" id="edit-archive-date" style="width: 120px; background: transparent; border: none; border-bottom: 1px solid var(--point-color); color: var(--sub-color); font-family: var(--font); font-size: var(--fs-xs); padding: 2px 0; outline: none; cursor:pointer;">
             
             <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 4px;">
-                <button onclick="saveArchiveEdit()" style="background:none; border:none; color:var(--point-color); font-size: 11px; font-family:'Noto Serif KR', serif; font-weight:600; cursor:pointer; padding:0;">Save</button>
-                <button onclick="cancelArchiveEdit()" style="background:none; border:none; color:var(--sub-color); font-size: 11px; font-family:'Noto Serif KR', serif; cursor:pointer; padding:0;">Cancel</button>
+                <button onclick="saveArchiveEdit()" style="background:none; border:none; color:var(--point-color); font-size: var(--fs-xs); font-family: var(--font); font-weight:600; cursor:pointer; padding:0;">Save</button>
+                <button onclick="cancelArchiveEdit()" style="background:none; border:none; color:var(--sub-color); font-size: var(--fs-xs); font-family: var(--font); cursor:pointer; padding:0;">Cancel</button>
             </div>
         </div>
 
@@ -758,7 +758,7 @@
             // 모든 파일 스토리지 업로드 (압축 엔진 통과)
             for (var idx = 0; idx < total; idx++) {
                 var file = selectedFiles[idx];
-                btn.html('<span style="font-size:11px;">' + (idx + 1) + '/' + total + '</span>');
+                btn.html('<span style="font-size:var(--fs-xs);">' + (idx + 1) + '/' + total + '</span>');
 
                 var compressed = await compressImage(file, qualityOption);
                 var fileExt = compressed.ext || 'jpg';
@@ -980,7 +980,7 @@
 
         if (archivePosts.length === 0) {
             feed.removeClass('album-mode');
-            feed.html('<p style="grid-column: 1 / -1; text-align:center; color:var(--sub-color); font-size:11px; padding:30px 0; font-family:\'Noto Serif KR\', serif;">No archives found.</p>');
+            feed.html('<p style="grid-column: 1 / -1; text-align:center; color:var(--sub-color); font-size:var(--fs-xs); padding:30px 0; font-family:\'Noto Serif KR\', serif;">No archives found.</p>');
             return;
         }
 
@@ -1028,7 +1028,7 @@
             return `<span class="tag-pill" data-tag="${escAttr(tag)}">${escAttr(tag)}</span>`;
         }).join('');
         if (allTags.size === 0) {
-            tagsHtml += '<span style="font-size:11px; color:var(--sub-color);">생성된 태그가 없습니다.</span>';
+            tagsHtml += '<span style="font-size:var(--fs-xs); color:var(--sub-color);">생성된 태그가 없습니다.</span>';
         }
         $('#tags-panel').html(tagsHtml);
     }
@@ -1036,7 +1036,7 @@
     async function loadGalleryPosts() {
         var feedContainer = $('#gallery-feed');
         feedContainer.removeClass('album-mode');
-        feedContainer.html('<p style="grid-column: 1 / -1; text-align:center; color:var(--sub-color); font-size:11px; padding:30px 0; opacity:0.6;">Loading...</p>');
+        feedContainer.html('<p style="grid-column: 1 / -1; text-align:center; color:var(--sub-color); font-size:var(--fs-xs); padding:30px 0; opacity:0.6;">Loading...</p>');
 
         try {
             var { data, error } = await archiveSupabase.from('posts').select('id,title,content,created_at').eq('category', 'archive');
@@ -1058,7 +1058,7 @@
             updateTotalCount();
 
         } catch (error) {
-            feedContainer.html('<p style="grid-column: 1 / -1; text-align:center; color:#ff3b30; font-size:12px; padding:30px 0;">Failed to load.</p>');
+            feedContainer.html('<p style="grid-column: 1 / -1; text-align:center; color:#ff3b30; font-size:var(--fs-s); padding:30px 0;">Failed to load.</p>');
         }
     }
 

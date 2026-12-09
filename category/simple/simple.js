@@ -379,29 +379,40 @@ function render() {
     document.title = 'simple · ' + v.name;
     drawNav();
     const keepTop = main.dataset.view === v.id ? root.scrollTop : 0;
+    main.classList.toggle('still', main.dataset.view === v.id);   // 같은 화면을 다시 그릴 때는 움직이지 않게 (화면을 옮길 때만 살짝)
     const html = (VIEW_FN[v.id] || (() => ''))();
     main.innerHTML = html;
     main.dataset.view = v.id;
     $('sp-fab').hidden = !FAB[v.id];
     root.scrollTop = keepTop;
+    root.style.setProperty('--hdr', $('sp-top').offsetHeight + 'px');
 }
-function navItems(cls) {
-    return VIEWS.map(v => {
-        const dot = v.id === 'message' && sionUnread() ? '<span class="dot" aria-label="새 메시지"></span>' : '';
-        return `<a href="#simple" data-a="go" data-v="${v.id}" class="${v.id === V.view ? 'on' : ''}"${v.id === V.view ? ' aria-current="page"' : ''}><span class="ic">${I[v.id]}</span><span class="lb">${esc(v.name)}</span>${dot}</a>`;
-    }).join('');
+// simple 안의 화면 목록 — PC: 왼쪽 (Gravity 사이드바) / 휴대폰: 제목 아래 탭. 사이트 카테고리 이동은 사이트 사이드바(왼쪽 손잡이)가 맡음
+function navBadge(id) {
+    if (id === 'message' && sionUnread()) return '<span class="dot" aria-label="새 메시지"></span>';
+    if (id === 'todo') { const n = todosFor(todayKey()).filter(x => !x.is_completed).length; return n ? `<span class="cnt-b">${n}</span>` : ''; }
+    return '';
+}
+function navItems() {
+    return VIEWS.map(v => `<a href="#simple" data-a="go" data-v="${v.id}" class="nv${v.id === V.view ? ' on' : ''}"${v.id === V.view ? ' aria-current="page"' : ''}><span class="ic">${I[v.id]}</span><span class="lb">${esc(v.name)}</span>${navBadge(v.id)}</a>`).join('');
 }
 function drawNav() {
-    $('sp-side').innerHTML = navItems() + '<hr>' + ORIGINALS.map(([h, n]) => `<a href="#${h}" data-a="orig" data-v="${h}"><span class="ic">${I.back}</span><span class="lb">${esc(n)}</span></a>`).join('');
-    const m = $('sp-menu');
-    if (!m.hidden) m.innerHTML = menuHtml();
+    const t = new Date();
+    $('sp-side').innerHTML =
+        `<div class="sd-day"><b>${t.getDate()}</b><span><em>${KDOW[t.getDay()]}요일</em><small>${t.getFullYear()}. ${t.getMonth() + 1}</small></span></div>` +
+        `<h4 class="sd-title">MENU</h4><div class="sd-list">${navItems()}</div>`;
+    const tabs = $('sp-tabs');
+    tabs.innerHTML = navItems();
+    // 고른 탭이 보이게 가운데로
+    const on = tabs.querySelector('.on');
+    if (on && tabs.dataset.view !== V.view) {
+        tabs.dataset.view = V.view;
+        const x = on.offsetLeft - (tabs.clientWidth - on.offsetWidth) / 2;
+        tabs.scrollTo({ left: Math.max(0, x), behavior: tabs.dataset.ready ? 'smooth' : 'auto' });
+        tabs.dataset.ready = '1';
+    }
 }
-function menuHtml() {
-    return navItems() + '<hr>' +
-        `<button type="button" data-a="token"><span class="ic">${I.key}</span><span class="lb">기기 연결</span><span class="sub">${Hub.canWrite() ? '켜짐' : '꺼짐'}</span></button>` +
-        '<hr><div class="small">원래 화면</div>' +
-        ORIGINALS.map(([h, n]) => `<a href="#${h}" data-a="orig" data-v="${h}"><span class="ic">${I.back}</span><span class="lb">${esc(n)}</span></a>`).join('');
-}
+function menuHtml() { return ''; }
 
 /* ---------------- 오늘 ---------------- */
 function viewToday() {
@@ -1052,6 +1063,7 @@ function toggleSearch(on) {
 }
 function toggleMenu(on) {
     const m = $('sp-menu'), btn = $('sp-menu-btn');
+    if (!m || !btn) return;   // 메뉴는 사이트 사이드바 · simple 탭으로 옮김
     on = on == null ? m.hidden || m.classList.contains('closed') : on;
     btn.setAttribute('aria-expanded', on);
     if (on) {
@@ -1302,14 +1314,12 @@ export function init() {
 
     $('sp-search-btn').innerHTML = I.search;
     $('sp-search-ic').innerHTML = I.search;
-    $('sp-menu-btn').innerHTML = I.menu;
     $('sp-fab').innerHTML = I.plus;
 
     bindLongPress();
     root.addEventListener('click', onClick);
     root.addEventListener('submit', onSubmit);
     $('sp-fab').addEventListener('click', onFab);
-    $('sp-menu-btn').addEventListener('click', e => { e.stopPropagation(); toggleMenu(); });
     $('sp-search-btn').addEventListener('click', e => { e.stopPropagation(); toggleSearch(); });
     $('sp-today').addEventListener('click', () => {
         const n = new Date(); V.y = n.getFullYear(); V.m = n.getMonth(); V.sel = todayKey(); V.tdate = todayKey();

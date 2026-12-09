@@ -20,12 +20,12 @@
                 <option value="4">제거</option>
             </select>
             
-            <label style="font-size: 9px; color: var(--sub-color); display: flex; align-items: center; gap: 3px; cursor: pointer; margin-right: 4px; user-select: none;">
+            <label style="font-size: var(--fs-xxs); color: var(--sub-color); display: flex; align-items: center; gap: 3px; cursor: pointer; margin-right: 4px; user-select: none;">
                 <input type="checkbox" id="qa-instant-complete" style="accent-color: var(--point-color); width: 10px; height: 10px; cursor: pointer;"> 즉시완료
             </label>
             
             <button class="btn-icon" onclick="openDetailedModal()"><i class="xi-expand"></i></button>
-            <button class="btn-icon" onclick="quickAddTodo()" style="font-size: 14px; font-weight: bold;">+</button>
+            <button class="btn-icon" onclick="quickAddTodo()" style="font-size: var(--fs); font-weight: bold;">+</button>
         </div>
 
         <div class="matrix-grid">
@@ -133,7 +133,7 @@
         <div class="modal-input-row" style="flex-direction: column; align-items: flex-start; gap: 6px; border-bottom: 1px solid var(--divider-bg); padding-bottom: 10px;">
             <div id="dm-subtasks-list" style="width: 100%; display: flex; flex-direction: column; gap: 4px;"></div>
             <div style="display: flex; width: 100%; gap: 6px; align-items: center;">
-                <i class="xi-plus-square-o" style="color: var(--sub-color); font-size: 10px;"></i>
+                <i class="xi-plus-square-o" style="color: var(--sub-color); font-size: var(--fs-xxs);"></i>
                 <input type="text" id="dm-new-subtask" class="modal-input" placeholder="하위 할 일" autocomplete="off">
                 <button class="btn-icon" onclick="addSubtaskFromUI()"><i class="xi-arrow-right"></i></button>
             </div>
@@ -181,7 +181,7 @@
 
 <div id="stats-detail-overlay" class="todo-modal-overlay stats-detail-overlay">
     <div class="stats-detail-header">
-        <i class="xi-angle-left btn-icon" style="font-size: 16px;" onclick="closeStatsDetail()"></i>
+        <i class="xi-angle-left btn-icon" style="font-size: var(--fs-l);" onclick="closeStatsDetail()"></i>
         <div style="flex:1; text-align:center;" id="sd-header-title"><i class="xi-heart"></i></div>
         <div class="search-inner">
             <input type="text" id="sd-search" class="todo-search-input" autocomplete="off" placeholder="검색">
@@ -192,7 +192,7 @@
         <div class="stats-header" style="justify-content: center; gap: 20px;">
             <i class="xi-angle-left btn-icon" onclick="changeStatsMonth(-1)"></i>
             <div class="ym-selector-container">
-                <span id="sd-month-display" class="todo-ym-display" onclick="showTodoYMPicker('sd')" style="font-size: 10px;"></span>
+                <span id="sd-month-display" class="todo-ym-display" onclick="showTodoYMPicker('sd')" style="font-size: var(--fs-xxs);"></span>
                 <input type="month" id="sd-ym-picker" class="todo-ym-picker" style="display: none;" onchange="handleTodoYMChange('sd')" onblur="handleTodoYMChange('sd')">
             </div>
             <i class="xi-angle-right btn-icon" onclick="changeStatsMonth(1)"></i>

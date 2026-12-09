@@ -1,0 +1,124 @@
+/* ==========================================================================
+   theme.css — 토끼굴 디자인 값 (여기 숫자·색만 바꾸면 사이트 전체가 같이 바뀜)
+   --------------------------------------------------------------------------
+   · 제일 쉬운 방법: 사이트 메뉴(☰) → 디자인  (고르면 바로 보이고, 저장하면 모든 기기에)
+     거기서 고른 값이 이 파일의 기본값을 덮어써요. '기본값으로'를 누르면 이 파일 값으로 돌아와요.
+   · 직접 바꾸고 싶으면 아래 :root 의 값을 고치면 돼요.
+   · 김민정 · Status · 마이홈 · 다이어리 · 메시지 · 대화 · 인스타 · Javier 화면은
+     자기 디자인을 그대로 써요 (여기 값이 바뀌어도 그 화면들은 안 바뀜).
+   ========================================================================== */
+:root {
+    /* ---------- 글꼴 ---------- */
+    --font-ko: 'Pretendard Variable';         /* 한글 글꼴 */
+    --font-en: 'Inter';                       /* 영문 · 숫자 글꼴 (한글 글꼴로 통일하려면 디자인에서 '한글 글꼴 그대로') */
+    --font: var(--font-en), var(--font-ko), Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+    --font-num: var(--font);                  /* 달력 숫자 등 */
+
+    /* ---------- 글자 크기 (기본 하나만 바꾸면 나머지는 따라감) ---------- */
+    --font-size: 14px;                        /* 본문 기본 */
+    --fs-xxs: calc(var(--font-size) - 4px);   /* 아주 작은 글 (요일 머리 등) */
+    --fs-xs:  calc(var(--font-size) - 2.5px); /* 작은 글 (날짜 · 보조 설명) */
+    --fs-s:   calc(var(--font-size) - 1.5px); /* 조금 작은 글 */
+    --fs:     var(--font-size);
+    --fs-l:   calc(var(--font-size) + 2px);   /* 조금 큰 글 (소제목) */
+    --fs-xl:  calc(var(--font-size) + 5px);   /* 제목 */
+    --fs-xxl: calc(var(--font-size) + 12px);  /* 큰 제목 */
+
+    /* ---------- 줄 간격 · 자간 ---------- */
+    --line-h: 1.75;
+    --line-h-s: calc(var(--line-h) - .25);
+    --line-h-l: calc(var(--line-h) + .3);
+    --letter: -0.01em;
+
+    /* ---------- 굵기 ---------- */
+    --w-regular: 400;
+    --w-medium: 500;
+    --w-bold: 600;
+    --w-heavy: 700;
+
+    /* ---------- 모서리 둥글기 ---------- */
+    --round: 6px;
+    --round-xs: max(0px, calc(var(--round) - 4px));
+    --round-s: max(0px, calc(var(--round) - 2px));
+    --round-l: calc(var(--round) + 4px);
+    --round-xl: calc(var(--round) * 2 + 6px);
+    --round-pill: 999px;
+
+    /* ---------- 너비 · 간격 ---------- */
+    --content-width: 680px;                   /* 본문 너비 */
+    --sb-width: 220px;                        /* PC 왼쪽 사이드바 너비 */
+    --gap: 48px;                              /* 사이드바와 본문 사이 */
+    --sb-gap: 24px;                           /* 사이드바 묶음 사이 */
+
+    /* ---------- 움직임 ---------- */
+    --duration: .3s;
+    --ease-out: cubic-bezier(.23, 1, .32, 1);       /* 나타날 때 · 누를 때 */
+    --ease-in-out: cubic-bezier(.77, 0, .175, 1);   /* 화면 안에서 옮겨갈 때 */
+    --ease-drawer: cubic-bezier(.32, .72, 0, 1);    /* 서랍 · 시트 */
+    --transition: var(--duration) ease;
+
+    /* ---------- 선 ---------- */
+    --border: 1px solid var(--color-border);
+}
+
+/* ---------- 색: 라이트 ---------- */
+:root, .theme-light {
+    --color-bg: #ffffff;          /* 배경 */
+    --color-content-sub: #f8f8f8; /* 칸 · 카드 바탕 */
+    --color-font: #534f5e;        /* 글자 */
+    --color-font-sub: #8b939b;    /* 보조 글자 (날짜 · 설명) */
+    --color-primary: #7bad38;     /* 포인트 */
+    --color-icon: #ffffff;        /* 포인트 위 아이콘 · 글자 */
+    --color-border: #edeff3;      /* 구분선 · 테두리 */
+    --color-link: #3190ff;        /* 링크 */
+    --color-like: #f35369;        /* 하트 · 지우기 */
+    --color-select-font: #7bad38; /* 글자 드래그 */
+    --color-select-bg: #f3f8ec;
+    --color-hl: #fdedf4;          /* 형광펜 (달력 기록 날 등) */
+    --color-hl-ink: #d04978;      /* 형광펜 글자 (오늘) */
+    --shadow: 0 10px 30px rgba(30, 28, 36, .08);
+    color-scheme: light;
+}
+
+/* ---------- 색: 다크 ---------- */
+.theme-dark {
+    --color-bg: #272727;
+    --color-content-sub: #2f2f2f;
+    --color-font: #ececec;
+    --color-font-sub: #9a9a9a;
+    --color-primary: #8fbf4d;
+    --color-icon: #1d1d1d;
+    --color-border: #3c3c3c;
+    --color-link: #5aa2f5;
+    --color-like: #f35369;
+    --color-select-font: #8fbf4d;
+    --color-select-bg: #3a3a3a;
+    --color-hl: rgba(208, 73, 120, .28);
+    --color-hl-ink: #f08bb0;
+    --shadow: 0 10px 30px rgba(0, 0, 0, .35);
+    color-scheme: dark;
+}
+
+/* ==========================================================================
+   예전 이름 (예전 화면들이 쓰는 색 이름 → 위의 새 색으로 이어 줌)
+   ========================================================================== */
+:root, .theme-light, .theme-dark {
+    --back-color: var(--color-bg);
+    --main-color: var(--color-font);
+    --title-color: var(--color-font);
+    --sub-color: var(--color-font-sub);
+    --point-color: var(--color-primary);
+    --divider-bg: var(--color-border);
+    --dropdown-bg: var(--color-bg);
+    --modal-card-bg: color-mix(in srgb, var(--color-bg) 85%, transparent);
+    --input-bg: var(--color-content-sub);
+}
+/* 클로드랑 만든 화면들(김민정 · 마이홈 · 다이어리 …)은 예전 색 그대로 — 손대지 않음 */
+.theme-light body.game-page {
+    --back-color: #fafafa; --main-color: #2c2c2e; --title-color: #1c1c1e; --sub-color: #8e8e93; --point-color: #7a9c8d;
+    --divider-bg: rgba(0, 0, 0, .05); --dropdown-bg: #ffffff; --modal-card-bg: rgba(255, 255, 255, .8); --input-bg: rgba(0, 0, 0, .03);
+}
+.theme-dark body.game-page {
+    --back-color: #1c1c1e; --main-color: #e5e5ea; --title-color: #f2f2f7; --sub-color: #8e8e93; --point-color: #9cbdae;
+    --divider-bg: rgba(255, 255, 255, .08); --dropdown-bg: #2c2c2e; --modal-card-bg: rgba(44, 44, 46, .8); --input-bg: rgba(255, 255, 255, .05);
+}

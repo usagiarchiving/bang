@@ -7,39 +7,137 @@
 
 $(document).ready(function () {
     renderMenu();
+    renderSideTools();
 
-    $(".dropdown-bars").click(function (e) {
-        e.stopPropagation();
-        $(".dropdown-inner").slideToggle(250); 
-        let icon = $("#menu-icon");
-        icon.toggleClass("xi-bars xi-close");
-    });
-    
-    $(".dropdown-inner a, body").click(function() {
-        $(".dropdown-inner").slideUp(200);
-        $("#menu-icon").removeClass("xi-close").addClass("xi-bars");
-    });
-    $('.dropdown-inner').click(function(e) { e.stopPropagation(); });
+    // 사이드바 서랍: 홈은 왼쪽 위 아이콘 · 다른 카테고리는 왼쪽 가장자리 손잡이 (또는 왼쪽 끝에서 밀기)
+    $('#btn-menu').on('click', function (e) { e.stopPropagation(); toggleSide(); });
+    $('#side-bg').on('click', function () { closeSide(); });
+    $(document).on('keydown', function (e) { if (e.key === 'Escape') closeSide(); });
+    edgeSwipe();
 
     // 첫 페이지 로드 시, 주소창에 적힌 꼬리표(#)를 먼저 감지하여 문을 엽니다. (잠금을 푼 뒤에 — vault.js)
     (window.vault ? window.vault.ready : Promise.resolve()).then(initPageLoad);
 });
 
-// index.html의 마스터 주머니(설정에서 바꾼 순서·이름 반영됨)를 읽어서 메뉴판 인쇄
+/* ---------------- 서랍 ---------------- */
+function sideIsDrawer() {
+    return !document.body.classList.contains('is-home') || !document.documentElement.classList.contains('sb-pc') || window.innerWidth < 1080;
+}
+function openSide() {
+    if (!sideIsDrawer()) return;
+    document.documentElement.classList.add('side-open');
+    $('#btn-menu').attr('aria-expanded', 'true');
+    var cur = document.querySelector('#side .cate-item.on');
+    setTimeout(function () { (cur || document.querySelector('#side .cate-item')) && (cur || document.querySelector('#side .cate-item')).focus({ preventScroll: true }); }, 60);
+}
+function closeSide() {
+    if (!document.documentElement.classList.contains('side-open')) return;
+    document.documentElement.classList.remove('side-open');
+    $('#btn-menu').attr('aria-expanded', 'false');
+}
+function toggleSide() { document.documentElement.classList.contains('side-open') ? closeSide() : openSide(); }
+window.openSide = openSide; window.closeSide = closeSide;
+// 왼쪽 끝에서 오른쪽으로 밀면 열림 · 열린 서랍을 왼쪽으로 밀면 닫힘 (손가락을 따라 움직임)
+function edgeSwipe() {
+    const side = document.getElementById('side'), EDGE = 22;
+    let sx = 0, sy = 0, mode = null, w = 0, dx = 0, t0 = 0;
+    document.addEventListener('touchstart', function (e) {
+        if (e.touches.length !== 1 || !sideIsDrawer()) return;
+        const t = e.touches[0], open = document.documentElement.classList.contains('side-open');
+        if (!open && t.clientX > EDGE) return;
+        if (open && !side.contains(e.target) && !e.target.closest('#side-bg')) return;
+        sx = t.clientX; sy = t.clientY; mode = open ? 'close' : 'open'; w = side.offsetWidth; dx = 0; t0 = Date.now();
+    }, { passive: true });
+    document.addEventListener('touchmove', function (e) {
+        if (!mode) return;
+        const t = e.touches[0], mx = t.clientX - sx, my = t.clientY - sy;
+        if (side.style.transition !== 'none') {
+            if (Math.abs(my) > Math.abs(mx) && Math.abs(my) > 8) { mode = null; return; }   // 세로 스크롤이면 그만
+            if (Math.abs(mx) < 6) return;
+            side.style.transition = 'none'; side.style.visibility = 'visible';
+        }
+        dx = mode === 'open' ? Math.max(0, Math.min(w, mx)) : Math.max(-w, Math.min(0, mx));
+        side.style.transform = 'translateX(' + (mode === 'open' ? dx - w : dx) + 'px)';
+    }, { passive: true });
+    document.addEventListener('touchend', function () {
+        if (!mode) return;
+        const m = mode; mode = null;
+        if (side.style.transition !== 'none') return;
+        const v = Math.abs(dx) / Math.max(1, Date.now() - t0);   // 빠르게 튕기면 짧아도 됨
+        side.style.transition = ''; side.style.transform = ''; side.style.visibility = '';
+        if (m === 'open' && (dx > w * .35 || v > .4)) openSide();
+        else if (m === 'close' && (-dx > w * .3 || v > .4)) closeSide();
+    });
+}
+
+/* ---------------- 카테고리 아이콘 (선 1.7) ---------------- */
+const CAT_ICON = (function () {
+    const sv = b => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + b + '</svg>';
+    return {
+        home: sv('<path d="M4.5 10.5 12 4.5l7.5 6V19a1 1 0 0 1-1 1h-4v-5h-5v5h-4a1 1 0 0 1-1-1z"/>'),
+        message: sv('<path d="M5 6h14a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 19 16h-8l-4 3v-3H5a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 5 6z"/>'),
+        talk: sv('<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h7A2.5 2.5 0 0 1 16 7.5v4a2.5 2.5 0 0 1-2.5 2.5H10l-3 2.5V14h-.5A2.5 2.5 0 0 1 4 11.5z"/><path d="M16 9.5h1.5A2.5 2.5 0 0 1 20 12v3.5a2.5 2.5 0 0 1-2.5 2.5H17v2l-2.5-2h-2"/>'),
+        insta: sv('<rect x="4" y="4" width="16" height="16" rx="4.5"/><circle cx="12" cy="12" r="3.6"/><circle cx="16.8" cy="7.2" r=".6" fill="currentColor"/>'),
+        simple: sv('<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'),
+        archive: sv('<path d="M12 4 4 19h16z"/><path d="M3 9.5 9.5 12M14.5 12l6.5-3"/>'),
+        capture: sv('<rect x="4" y="5.5" width="16" height="13" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m4 16 4.5-4 4 3.5 2.5-2 5 4"/>'),
+        minjung: sv('<path d="M12 20s-7-4.4-7-9.6A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.4C19 15.6 12 20 12 20z"/>'),
+        status: sv('<path d="M3.5 12h4l2-5 4 10 2-5h5"/>'),
+        myhome: sv('<path d="M5 11V8.5A2.5 2.5 0 0 1 7.5 6h9A2.5 2.5 0 0 1 19 8.5V11"/><path d="M4 11.5a1.5 1.5 0 0 1 3 0V14h10v-2.5a1.5 1.5 0 0 1 3 0V17H4z"/><path d="M6 17v2M18 17v2"/>'),
+        diary: sv('<path d="M6 4.5h10.5a1.5 1.5 0 0 1 1.5 1.5v13.5H7.5A1.5 1.5 0 0 1 6 18z"/><path d="M6 17.5a1.5 1.5 0 0 1 1.5-1.5H18M9.5 8.5h5"/>'),
+        javier: sv('<path d="M19 5c-6 0-11 4-12 12l-2 2"/><path d="M7 17c5 0 9-3 10-8"/>'),
+        todo: sv('<circle cx="12" cy="12" r="8"/><path d="m8.5 12.3 2.4 2.4 4.6-5"/>'),
+        memo: sv('<path d="M6 4h9l3 3v13H6z"/><path d="M15 4v3h3M9 11h6M9 15h4"/>'),
+        hasion: sv('<path d="M6 4h9l3 3v13H6z"/><path d="M15 4v3h3M9 11h6M9 15h4"/>'),
+        dot: sv('<circle cx="12" cy="12" r="3"/>'),
+        edit: sv('<path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="m14.5 7.5 3 3"/>'),
+        design: sv('<circle cx="12" cy="12" r="8"/><circle cx="9" cy="9.5" r="1" fill="currentColor"/><circle cx="14.5" cy="8.5" r="1" fill="currentColor"/><circle cx="16" cy="13" r="1" fill="currentColor"/><path d="M12 20a2 2 0 0 1-1-3.7c.8-.5.5-2.3-1-2.3H8"/>'),
+        gear: sv('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>')
+    };
+})();
+window.CAT_ICON = CAT_ICON;
+
+// index.html의 마스터 주머니(설정에서 바꾼 순서·이름 반영됨)를 읽어서 사이드바 카테고리 목록 인쇄
 function renderMenu() {
     if (typeof CATEGORIES === 'undefined') return;
     const menuContainer = $('#dropdown-menu');
     menuContainer.empty();
+    const cur = (location.hash.replace('#', '') || window.SITE_START || 'home');
     CATEGORIES.forEach(cat => {
-        if (cat.active) {
-            // 메뉴 클릭 시 페이지 로드와 동시에 주소창의 hash(#)도 함께 변경
-            const a = $('<a>').attr('href', '#' + cat.hash).text(cat.name);
-            a.on('click', () => { loadPageByHash(cat.hash); return false; });
-            menuContainer.append(a);
-        }
+        if (!cat.active) return;
+        const a = $('<a class="cate-item">').attr('href', '#' + cat.hash).attr('data-hash', cat.hash)
+            .html('<span class="ci">' + (CAT_ICON[cat.hash] || CAT_ICON.dot) + '</span><span class="cl"></span><span class="cn"></span>');
+        a.find('.cl').text(cat.name);
+        if (cat.hash === cur) a.addClass('on').attr('aria-current', 'page');
+        // 메뉴 클릭 시 페이지 로드와 동시에 주소창의 hash(#)도 함께 변경
+        a.on('click', () => { closeSide(); loadPageByHash(cat.hash); return false; });
+        menuContainer.append($('<li>').append(a));
     });
 }
 window.renderMenu = renderMenu;
+function markMenu(url) {
+    const cat = typeof CATEGORIES !== 'undefined' && CATEGORIES.find(c => c.path === url);
+    $('#dropdown-menu .cate-item').each(function () {
+        const on = !!cat && this.dataset.hash === cat.hash;
+        this.classList.toggle('on', on);
+        if (on) this.setAttribute('aria-current', 'page'); else this.removeAttribute('aria-current');
+    });
+}
+// 사이드바 MENU: 편집 모드 · 디자인 · 설정
+function renderSideTools() {
+    const box = document.getElementById('side-tools'); if (!box) return;
+    const editing = window.siteEdit && window.siteEdit.isOn();
+    const row = (act, ic, label, sub, on) => '<li><button type="button" class="menu-item' + (on ? ' on' : '') + '" data-tool="' + act + '"><span class="mi">' + CAT_ICON[ic] + '</span><span class="ml">' + label + '</span>' + (sub ? '<span class="ms">' + sub + '</span>' : '') + '</button></li>';
+    box.innerHTML = row('edit', 'edit', '편집 모드', editing ? '켜짐' : '', editing) + row('design', 'design', '디자인') + row('settings', 'gear', '설정');
+}
+window.renderSideTools = renderSideTools;
+$(document).on('click', '#side-tools [data-tool]', function () {
+    const t = this.dataset.tool;
+    closeSide();
+    if (t === 'edit' && window.siteEdit) window.siteEdit.toggle();
+    if (t === 'design' && window.siteSettings) window.siteSettings.open('design');
+    if (t === 'settings' && window.siteSettings) window.siteSettings.open('cate');
+});
 
 // 주소창의 해시(#)를 분석해서 맞는 페이지를 찾아 대령하는 함수
 // 주소는 #카테고리 그대로 (예쁘게). ?c=카테고리 로 들어와도 그 카테고리로 열고, 주소는 #카테고리로 정리
@@ -117,6 +215,10 @@ let curPage = null;   // 지금 열린 화면 (뒤로가기 때 같은 화면이
 function loadPage(url) {
     curPage = url;
     const contentArea = $('#content-area');
+    markMenu(url);
+    closeSide();
+    document.body.classList.toggle('is-home', url === 'category/home.html');
+    if (window.siteEdit && window.siteEdit.isOn()) window.siteEdit.stop(false);
     // 홈 화면(웹앱) 사진·이름은 지금 카테고리 것으로, 설정 톱니바퀴는 토끼굴 메인에서만
     if (window.siteSettings) {
         const cat = typeof CATEGORIES !== 'undefined' && CATEGORIES.find(c => c.path === url);
@@ -130,7 +232,8 @@ function loadPage(url) {
         setHeaderHeight();
         $.ajax({ url: url, dataType: 'html', cache: false,
             success: function (data) {
-                contentArea.stop(true, true).html(data).show();
+                contentArea.stop(true, true).html(data).css('opacity', '').show();
+                if (window.siteEdit) window.siteEdit.apply(contentArea[0]);
                 // 메시지 · 대화는 바로 (흐려졌다 나타나면 바탕이 반짝여 보여서) · 나머지 게임 화면만 살짝
                 if (/category\/(message|talk)\//.test(url)) return;
                 contentArea.addClass('fade-in-element');
@@ -142,39 +245,48 @@ function loadPage(url) {
     }
     document.body.classList.remove('game-page');
     setHeaderHeight();
-    // 처음 들어올 때(빈 화면)는 사라지는 효과 없이 바로 불러옴
-    contentArea.fadeOut(contentArea.children().length ? 200 : 0, function() {
+    const first = !contentArea.children().length;
+    if (first) { const sd = document.getElementById('side'); if (sd) { sd.classList.add('intro'); setTimeout(() => sd.classList.remove('intro'), 900); } }
+    // 나갈 때는 짧게(흐려지기만), 들어올 때는 살짝 올라오며 (처음 들어올 때는 바로)
+    contentArea.stop(true, true).animate({ opacity: 0 }, first ? 0 : 140, function () {
         $.ajax({
             url: url,
             dataType: 'html',
             cache: false, 
             success: function(data) {
-                contentArea.html(data).addClass('fade-in-element').show();
-                setTimeout(() => { contentArea.removeClass('fade-in-element'); }, 500);
+                if (curPage !== url) return;
+                contentArea.html(data).css('opacity', '').show().removeClass('fade-in-element');
+                if (window.siteEdit) window.siteEdit.apply(contentArea[0]);
+                void contentArea[0].offsetWidth;
+                contentArea.addClass('fade-in-element');
+                if (!first) window.scrollTo(0, 0);
+                setTimeout(() => { contentArea.removeClass('fade-in-element'); }, 480);
             },
             error: function() {
-                contentArea.html('<p style="text-align:center; padding-top:50px; color:var(--sub-color);">내용을 불러오지 못했습니다.</p>').show();
+                contentArea.css('opacity', '').html('<p style="text-align:center; padding-top:50px; color:var(--sub-color);">내용을 불러오지 못했습니다.</p>').show();
             }
         });
     });
 }
 
 function setTheme(themeName) {
-    localStorage.setItem('theme', themeName);
-    document.documentElement.className = themeName;
-    if(themeName === 'theme-dark') {
-        $('#theme-icon').removeClass('xi-toggle-off').addClass('xi-toggle-on');
-    } else {
-        $('#theme-icon').removeClass('xi-toggle-on').addClass('xi-toggle-off');
-    }
+    try { localStorage.setItem('theme', themeName); } catch (e) {}
+    const r = document.documentElement;
+    r.classList.toggle('theme-dark', themeName === 'theme-dark');
+    r.classList.toggle('theme-light', themeName !== 'theme-dark');
+    const b = document.getElementById('btn-theme');
+    if (b) b.setAttribute('aria-checked', themeName === 'theme-dark' ? 'true' : 'false');
 }
+window.setTheme = setTheme;
 
 function toggleTheme() {
-    setTheme(localStorage.getItem('theme') === 'theme-dark' ? 'theme-light' : 'theme-dark');
+    setTheme(document.documentElement.classList.contains('theme-dark') ? 'theme-light' : 'theme-dark');
 }
+window.toggleTheme = toggleTheme;
 
 (function () {
-    setTheme(localStorage.getItem('theme') === 'theme-dark' ? 'theme-dark' : 'theme-light');
+    let t = 'theme-light'; try { t = localStorage.getItem('theme') === 'theme-dark' ? 'theme-dark' : 'theme-light'; } catch (e) {}
+    setTheme(t);
 })();
 /* 🚨 맨 마지막에 있던 불필요한 닫는 괄호 } 제거됨 (스크립트 오류 원인) */
 
