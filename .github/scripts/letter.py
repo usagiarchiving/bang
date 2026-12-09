@@ -1812,7 +1812,7 @@ def make_status(store, cfg):
         return None
     if said and not asked and said.get('src') in ('myhome', 'record') and EAT_RE.search(str(said.get('text') or '')) and meal_answered(talk, said):
         print('같은 식사에 이미 대답했어요 (식사 기록 · 하는 일 · 같이 하기가 겹침).')
-        return None
+        return {'status_seen': stamp(t)}   # 대답은 안 해도 봤음 → 대화창 '1' 사라짐
     if said and said.get('src') in ('myhome', 'record'):   # 마이홈 · 김민정 기록을 몰아서 남겼으면 (시온이 아직 대답 안 한 것 전부) 한 번에
         run = []
         for r in reversed(says):
@@ -2026,6 +2026,8 @@ def apply(store, patch):
         st = store.setdefault('status', {})
         st['sion'] = patch['status']
         st['log'] = ((st.get('log') or []) + [patch['status']])[-30:]
+    if patch.get('status_seen'):   # 시온이 봤지만 대답은 안 함 → 대화창 안 읽음 '1' 만 지움
+        store.setdefault('status', {}).setdefault('sion', {})['seen'] = patch['status_seen']
     if patch.get('status_talk'):
         st = store.setdefault('status', {})
         ids = {r.get('id') for r in st.get('talk') or []}

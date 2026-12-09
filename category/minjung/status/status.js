@@ -1882,8 +1882,8 @@
   function kbBack(t) { if (!t) return; t.focus(); const n = t.value.length; try { t.setSelectionRange(n, n); } catch (e) {} }   // 그냥 focus: 폰이 입력칸을 키보드 위로 다시 올려 줌
   function drawTalk(jump) {
     const box = SHEETS.talk;
-    const kb = kbHold(box);
     if (!box) return;
+    const kb = !box.querySelector('.st-talk-list') && kbHold(box);   // 입력칸을 새로 만들 때만 (평소엔 목록만 다시 그려서 입력칸 · 키보드는 그대로)
     const q = (talkQ || '').trim().toLowerCase(), who = talkQ != null && talkWho, filtering = !!q || talkFav || !!who;
     const n = names(), dayKey = r => { const d = new Date(r.at); return isNaN(d) ? '' : d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
     // 대화방은 들어온 순서 그대로 · 날짜는 거슬러 가지 않음: 이미 지나간 날짜로 나중에 추가된 기록은 대화방엔 안 보임 (기록·시온 기억엔 그대로)
@@ -1898,7 +1898,8 @@
     const whoOf = r => r.kind === 'act' || (r.kind !== 'line' && !noOoc(r.text)) ? null : (r.from === 'me' ? 'mj' : 'si');
     const nextOf = []; { let nx = null; for (let i = rows.length - 1; i >= 0; i--) { nextOf[i] = nx; if (r0(rows[i])) nx = rows[i]; } }
     function r0(r) { return r.kind === 'act' || r.kind === 'line' || !!noOoc(r.text); }
-    const lastSi = (ai().talk || []).reduce((m, r) => r.from !== 'me' ? Math.max(m, Date.parse(r.at) || 0) : m, 0);
+    // 읽음: 시온이 대화로 답했거나, 답하지 않았어도 시온이 그 뒤에 한 번 봤으면 (떨어져 있어서 메시지로 답했을 때 · 대답할 게 없을 때도 Status 는 새로 적힘)
+    const lastSi = Math.max((ai().talk || []).reduce((m, r) => r.from !== 'me' ? Math.max(m, Date.parse(r.at) || 0) : m, 0), Date.parse((ai().sion || {}).seen || (ai().sion || {}).at || '') || 0);
     const unread = r => !filtering && !thinking && r.from === 'me' && r.kind !== 'act' && Date.parse(r.at) > lastSi;
     const tmOf = (r, i, d) => {
       const nx = nextOf[i], showT = filtering || !nx || whoOf(nx) !== whoOf(r) || String(nx.at).slice(0, 16) !== String(r.at).slice(0, 16) || String(nx.at).slice(0, 10) !== String(r.at).slice(0, 10);
@@ -1952,6 +1953,12 @@
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendTalk(); } });   // 엔터 = 바로 보내기 (폰도, 줄바꿈은 Shift+Enter)
     box.querySelector('form').addEventListener('submit', e => { e.preventDefault(); sendTalk(); });
     box.querySelector('[data-actsend]').addEventListener('click', () => sendTalk(true));
+    // 보내기 · 행동 버튼을 눌러도 입력칸에서 커서가 안 빠지게 (폰 키보드가 안 내려가서 이어서 보내기)
+    [[box.querySelector('.st-send'), () => sendTalk()], [box.querySelector('[data-actsend]'), () => sendTalk(true)]].forEach(([b, fn]) => {
+      if (!b) return;
+      b.addEventListener('mousedown', e => e.preventDefault());
+      b.addEventListener('touchend', e => { if (b.disabled) return; e.preventDefault(); fn(); if (document.activeElement !== ta) kbBack(ta); });
+    });
     // 김민정 메시지처럼: 두 번 누르기 → 수정 · 하트 · 삭제 (OOC 는 수정에서만 보임)
     let lastTap = null;
     nl.addEventListener('pointerup', e => {
