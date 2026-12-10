@@ -83,7 +83,7 @@
         if (l) { l.ids = (l.ids || []).concat(row.id); }
         var v = JSON.parse(JSON.stringify(lists));
         return commitMj('브금: YouTube 추가', function (d) { d.library = d.library || []; d.library.push(row); if (l) d.bgm = Object.assign({}, d.bgm, { lists: v }); })
-            .then(function () { lib.unshift(row); S.id = row.id; rebuild(); playIdx(cur, true); if (ed) edDraw(); });
+            .then(function () { lib.unshift(row); S.id = row.id; rebuild(); force = true; playIdx(cur, true); if (pick && !pick.hidden) drawPick(); if (ed) edDraw(); });
     }
 
     /* ---- 유튜브: 화면 밖 작은 칸 하나 (자리 옮겨도 그대로라 안 끊김) ---- */
@@ -302,10 +302,12 @@
     function ctl(big) {
         return '<div class="ctl"><button type="button" class="sk" data-b="prev" aria-label="이전">' + I.prev + '</button><button type="button" class="pp" data-b="pp" aria-label="' + (playing ? '멈춤' : '재생') + '">' + (playing ? I.pause : I.play) + '</button><button type="button" class="sk" data-b="next" aria-label="다음">' + I.next + '</button></div>';
     }
+    var force = false;   // 설정 열려 있어도 창을 새로 그림 (노래를 넣었을 때)
     function draw() {
         if (!S.on) { if (card) card.hidden = true; var s0 = document.getElementById('sb-bgm'); if (s0) s0.hidden = true; markBtn(); return; }
         if (!card) build();
-        if (edit && !card.hidden) { card.classList.toggle('playing', playing); markBtn(); media(); return; }   // 설정 열려 있는 동안엔 창 모양 그대로 (설정창이 안 흔들리게) · 닫을 때 다시 그림
+        if (edit && !card.hidden && !force) { card.classList.toggle('playing', playing); markBtn(); media(); return; }
+        force = false;   // 설정 열려 있는 동안엔 창 모양 그대로 (설정창이 안 흔들리게) · 닫을 때 다시 그림
         card.hidden = false;
         var x = list[cur], f = S.form, isPl = x && ytPl(x.url), vid = isPl && player && ready ? (function () { try { return (player.getVideoData() || {}).video_id; } catch (e) { return ''; } })() : '';
         var tt = esc(x ? (isPl && vTitle) || x.title || 'YouTube' : '목록이 비었어요'), ar = esc(x ? (isPl && vTitle ? x.title : x.creator) || 'YouTube' : '다이어리 → YouTube 에서 추가');
@@ -384,6 +386,10 @@
         ed.addEventListener('contextmenu', function (e) { if (e.target.closest('.es[data-drag]')) e.preventDefault(); });
         ed.addEventListener('touchmove', function (e) { if (dragNow) e.preventDefault(); }, { passive: false });   // 끄는 동안 화면이 같이 안 밀리게
         ed.addEventListener('submit', edSubmit);
+        ed.addEventListener('paste', function (e) {   // 링크를 붙여넣으면 바로 넣기
+            var inp = e.target.closest && e.target.closest('.enew input'); if (!inp) return;
+            setTimeout(function () { if (okUrl(inp.value.trim())) { var f = inp.form; if (f.requestSubmit) f.requestSubmit(); else edSubmit({ preventDefault: function () {}, target: f }); } }, 0);
+        });
         ed.addEventListener('change', function (e) {
             if (e.target.matches('.ename')) { var l = plOf(edAt); if (l) { l.name = e.target.value.trim() || l.name; saveLists(); drawPick(); } }
         });
@@ -405,12 +411,13 @@
                 [{ id: 'all', name: '전체' }].concat(lists).map(function (l) {
                     return '<div class="er"><button type="button" class="go" data-e="open" data-id="' + esc(l.id) + '"><span>' + esc(l.name || '이름 없음') + '</span><small>' + songsOf(l.id).length + '곡' + (l.id === 'all' ? ' · 다이어리 연동' : '') + '</small>' + I.right + '</button>' +
                         (l.id === 'all' ? '' : '<button type="button" class="ib rm" data-e="del" data-id="' + esc(l.id) + '" aria-label="플레이리스트 지우기">' + I.minus + '</button>') + '</div>';
-                }).join('') + '</div><form class="enew" data-f="new"><input name="n" placeholder="새 플레이리스트" aria-label="새 플레이리스트 이름" maxlength="30" autocomplete="off"><button type="submit" class="ib" aria-label="새 플레이리스트">' + I.plus + '</button></form>';
+                }).join('') + '</div><form class="enew" data-f="new"><input name="n" placeholder="새 플레이리스트 · 유튜브 링크" aria-label="새 플레이리스트 이름 또는 유튜브 링크" autocomplete="off"><button type="submit" class="ib" aria-label="새 플레이리스트">' + I.plus + '</button></form>';
         } else {
             var mine = edAt !== 'all', l = plOf(edAt), songs = songsOf(edAt);
             h = '<div class="eh"><button type="button" class="ib" data-e="back" aria-label="뒤로">' + I.back + '</button>' +
                 (mine ? '<input class="ename" value="' + esc(l.name || '') + '" maxlength="30" aria-label="플레이리스트 이름">' : '<b>전체</b>') +
                 '<button type="button" class="ib" data-e="x" aria-label="닫기">' + I.x + '</button></div>' +
+                '<form class="enew" data-f="new"><input name="n" placeholder="유튜브 링크 붙여넣기" aria-label="유튜브 링크" inputmode="url" autocomplete="off"><button type="submit" class="ib" aria-label="넣기">' + I.plus + '</button></form>' +
                 '<div class="el">' + (songs.length ? songs.map(function (x, i) { return row(x, i, songs.length, mine); }).join('') : '<p class="emp">아직 노래가 없어요</p>') + '</div>';
             if (mine) {
                 var rest = lib.filter(function (x) { return (l.ids || []).indexOf(x.id) < 0; });
@@ -450,7 +457,9 @@
         e.preventDefault();
         if (e.target.dataset.f !== 'new') return;
         var n = (e.target.n.value || '').trim(); if (!n) return;
-        var l = { id: 'pl' + Date.now().toString(36), name: n, ids: [] };
+        if (okUrl(n)) { var f = e.target; f.n.value = ''; ytInfo(n).then(function (inf) { return addLink(n, inf, edAt !== 'lists' ? edAt : S.pl); }).catch(function (er) { alert('저장하지 못했어요.\n' + ((er && er.message) || er)); }); return; }
+        if (edAt !== 'lists') return;   // 목록 안 칸은 링크만
+        var l = { id: 'pl' + Date.now().toString(36), name: n.slice(0, 30), ids: [] };
         lists.push(l); saveLists(); drawPick(); edAt = l.id; edDraw();
     }
 

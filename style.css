@@ -716,7 +716,8 @@ html.theme-dark #page-veil:not(.pink) .bun-row svg .e { fill: #e8e8e8; }
 .bgm-ed .emp { margin: 14px 0; text-align: center; font-size: 11.5px; color: var(--gp-sub); }
 .bgm-ed .enew { display: flex; align-items: center; gap: 4px; margin: 0; padding: 0 3px 0 10px; border-radius: 16px; background: var(--gp-fill); box-shadow: inset 0 0 0 1px var(--gp-line); }
 .bgm-ed .enew:focus-within { box-shadow: inset 0 0 0 1.5px var(--gp-ink); }
-.bgm-ed .enew input { flex: 1; min-width: 0; height: 38px; border: 0; outline: 0; background: none; color: inherit; font-size: 16px; transform: scale(.8); transform-origin: left center; width: 125%; margin-right: -25%; }
+.bgm-ed .enew input { flex: 1; min-width: 0; height: 38px; border: 0; outline: 0; background: none; color: inherit; font-size: 13px; -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+.bgm-ed .eh + .enew { margin: 0 0 8px; }
 @media (prefers-reduced-motion: reduce) { .bgm-ed .ec { transition-duration: .01s; } }
 .tool-btn.bgm-btn.playing { color: var(--color-primary); }
 .noti-pop, .noti-pop * { font-family: var(--font) !important; }
