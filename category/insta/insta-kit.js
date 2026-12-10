@@ -53,6 +53,39 @@
         while ((m = re.exec(s))) { out += mention(esc(s.slice(last, m.index))) + '<a href="' + esc(m[0]) + '" target="_blank" rel="noopener">' + esc(m[0]) + '</a>'; last = re.lastIndex; }
         return out + mention(esc(s.slice(last)));
     }
+    // 외국어 글 밑에 한국어 번역 (무료: 구글 번역 공개 주소 → 안 되면 MyMemory) · 결과는 기기에 저장
+    var TR = (function () { try { return JSON.parse(localStorage.getItem('ik_tr') || '{}'); } catch (e) { return {}; } })(), trQ = {}, trCb = [], trT = 0;
+    function trKey(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return 't' + (h >>> 0).toString(36) + s.length; }
+    function trNeed(s) {
+        s = String(s || '').replace(/https?:\/\/\S+/g, '').replace(/@[\w.]+/g, '');
+        var ko = (s.match(/[가-힣ㄱ-ㆎ]/g) || []).length, fo = (s.match(/[^\s\d가-힣ㄱ-ㆎ\p{P}\p{S}]/gu) || []).length;
+        return fo >= 4 && fo > ko * 2;
+    }
+    function trGet(s) {
+        var src = String(s).replace(/https?:\/\/\S+/g, ' ').trim(), q = encodeURIComponent(src);
+        return fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=ko&dt=t&q=' + q).then(function (r) { if (!r.ok) throw 0; return r.json(); })
+            .then(function (j) { if (j[2] === 'ko') return ''; return (j[0] || []).map(function (x) { return x[0] || ''; }).join('').trim(); })
+            .catch(function () {
+                return fetch('https://api.mymemory.translated.net/get?langpair=en|ko&q=' + q).then(function (r) { return r.json(); })
+                    .then(function (j) { var t = j && j.responseData && j.responseData.translatedText; return t && !/MYMEMORY WARNING/i.test(t) ? t : null; });
+            });
+    }
+    function trHtml(s) {
+        if (!trNeed(s)) return '';
+        var k = trKey(String(s)), v = TR[k];
+        if (v === '') return '';
+        if (v) return '<p class="ik-tr">' + mention(esc(v)) + '</p>';
+        if (!trQ[k]) {
+            trQ[k] = 1;
+            trGet(s).then(function (t) {
+                if (t == null) return;
+                TR[k] = t; var ks = Object.keys(TR); if (ks.length > 600) ks.slice(0, 200).forEach(function (x) { delete TR[x]; });
+                try { localStorage.setItem('ik_tr', JSON.stringify(TR)); } catch (e) {}
+                clearTimeout(trT); trT = setTimeout(function () { trCb.forEach(function (f) { try { f(); } catch (e) {} }); }, 120);
+            }).catch(function () {});
+        }
+        return '<p class="ik-tr wait">번역 중…</p>';
+    }
     function clip(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n) + '…' : s; }
     function uid(p) { return (p || 'x') + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
     function stamp() { return new Date().toISOString(); }
@@ -599,7 +632,7 @@
             var cap = '';
             if (p.text) {
                 var long = p.text.length > 90 || (p.text.match(/\n/g) || []).length > 1, open = more[p.id];
-                cap = '<p class="ik-cap' + (long && !open ? ' cut' : '') + '"><b data-prof="' + esc(p.by) + '">' + esc(handle(p.by)) + '</b> ' + linkify(p.text) + '</p>' + (long && !open ? '<button type="button" class="ik-moretx" data-moretx="' + esc(p.id) + '">더 보기</button>' : '');
+                cap = '<p class="ik-cap' + (long && !open ? ' cut' : '') + '"><b data-prof="' + esc(p.by) + '">' + esc(handle(p.by)) + '</b> ' + linkify(p.text) + '</p>' + (long && !open ? '<button type="button" class="ik-moretx" data-moretx="' + esc(p.id) + '">더 보기</button>' : '') + (!long || open ? trHtml(p.text) : '');
             }
             return '<article class="ik-post" data-pid="' + esc(p.id) + '">' +
                 '<header>' + ring(p.by, 'sm', true) + '<b data-prof="' + esc(p.by) + '">' + esc(handle(p.by)) + '</b><button type="button" class="ik-more" data-more="' + esc(p.id) + '" aria-label="더 보기">' + fi('more') + '</button></header>' + pic +
@@ -614,6 +647,7 @@
 
         // ---------- 댓글 창
         function refreshComments() { if (cmPid && layer.querySelector('.ik-sheet:not(.out)')) comments(cmPid, true); }
+        trCb.push(function () { if (!root.isConnected) return; render(); refreshComments(); });
         function comments(pid, keep) {
             var p = post(pid); if (!p) return;
             var ta0 = layer.querySelector('#ikCmIn'); if (keep && ta0) draft = ta0.value;
@@ -622,12 +656,12 @@
             var rootOf = function (c) { var n = 0; while (c.to && byId[c.to] && n++ < 50) c = byId[c.to]; return c; };     // 답글의 답글도 맨 위 댓글 밑에
             var one = function (c, sub) {
                 return '<div class="ik-c' + (sub ? ' sub' : '') + (cOpen[c.id] ? ' x' : '') + '" data-cid="' + esc(c.id) + '">' + av(c.by, 'sm') + '<div class="ik-c-b"><p class="ik-c-h"><b data-prof="' + esc(c.by) + '">' + esc(handle(c.by)) + '</b><span>' + when(c.at) + '</span></p>' +
-                    '<p class="ik-c-t">' + (sub && c.to && byId[c.to] && byId[c.to].by !== c.by && ats(c.text)[0] !== String(handle(byId[c.to].by)).toLowerCase() ? '<a class="ik-at" data-at="' + esc(String(handle(byId[c.to].by)).toLowerCase()) + '">@' + esc(handle(byId[c.to].by)) + '</a> ' : '') + linkify(c.text) + '</p>' +
+                    '<p class="ik-c-t">' + (sub && c.to && byId[c.to] && byId[c.to].by !== c.by && ats(c.text)[0] !== String(handle(byId[c.to].by)).toLowerCase() ? '<a class="ik-at" data-at="' + esc(String(handle(byId[c.to].by)).toLowerCase()) + '">@' + esc(handle(byId[c.to].by)) + '</a> ' : '') + linkify(c.text) + '</p>' + trHtml(c.text) +
                     '<button type="button" data-rep="' + esc(c.id) + '">답글 달기</button>' +
                     (own(c.by) && (!p.fr || c.by === ME) ? '<span class="ik-c-x"><button type="button" data-cedit="' + esc(c.id) + '">수정</button><button type="button" data-cdel="' + esc(c.id) + '">삭제</button></span>' : '') + '</div></div>';
             };
             var rows = [];
-            if (p.text && (p.img || p.fimg)) rows.push('<div class="ik-c cap">' + av(p.by, 'sm') + '<div class="ik-c-b"><p class="ik-c-h"><b>' + esc(handle(p.by)) + '</b><span>' + when(p.at) + '</span></p><p class="ik-c-t">' + linkify(p.text) + '</p></div></div>');
+            if (p.text && (p.img || p.fimg)) rows.push('<div class="ik-c cap">' + av(p.by, 'sm') + '<div class="ik-c-b"><p class="ik-c-h"><b>' + esc(handle(p.by)) + '</b><span>' + when(p.at) + '</span></p><p class="ik-c-t">' + linkify(p.text) + '</p>' + trHtml(p.text) + '</div></div>');
             // 답글은 그 댓글 밑에 그대로 · 그 안에서는 늦게 단 게 아래로 (시각은 글자 말고 진짜 시각으로: 사이트 …Z · 시온 …+09:00)
             var tm = function (c) { var t = Date.parse(c.at); return isNaN(t) ? 0 : t; };
             var late = cm.map(function (c, i) { return [c, i]; }).sort(function (a, b) { return tm(a[0]) - tm(b[0]) || a[1] - b[1]; }).map(function (x) { return x[0]; });

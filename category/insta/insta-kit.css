@@ -411,3 +411,9 @@ button.ik-logo.ik-logo-c { flex: none; }
 @media (prefers-reduced-motion: reduce) { .ik-dm, .ik-dm.on { transform: none; transition: opacity 120ms ease; } }
 .ik-list.in-fwd, .ik-list.in-back, .ik-list.in-fade, .ik-list.in-zoom, .ik-list.in-unzoom { will-change: transform, opacity; }
 .ik-top.in-fade > * { animation-duration: 200ms; }
+/* 외국어 글 밑 번역 */
+.ik-tr { margin: 3px 0 2px !important; font-size: 12.5px; line-height: 1.4; color: #737373; white-space: pre-wrap; word-break: break-word; }
+.ik-tr::before { content: '번역 · '; font-size: 11px; color: #a0a0a0; }
+.ik-tr.wait { color: #b0b0b0; font-size: 11px; }
+.ik-tr.wait::before { content: none; }
+.ik-post .ik-tr { margin: 3px 14px 2px !important; }
