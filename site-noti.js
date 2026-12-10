@@ -3,7 +3,7 @@
    안 읽음: 메시지는 김민정 창과 같은 기준(mj_sion_seen), 오늘의 알림은 mj_brief_seen, 나머지는 이 카드를 마지막으로 연 때(site_noti_seen) 이후 */
 (function () {
     'use strict';
-    var SEEN = 'site_noti_seen', DAYS = 4, MAX = 40;
+    var SEEN = 'site_noti_seen', DAYS = 4, MAX = 40, lastChat = '', briefKeys = [];
     var items = null, at = 0, loading = null, pop = null, anchor = null;
     var ls = function (k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
     var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -13,10 +13,12 @@
 
     function build(L, I) {
         var out = [], cut = Date.now() - DAYS * 864e5, me = ls(SEEN, ''), chatSeen = ls('mj_sion_seen', '');
+        lastChat = ''; briefKeys = [];
         var bseen = {}; try { JSON.parse(ls('mj_brief_seen', '[]')).forEach(function (k) { bseen[k] = 1; }); } catch (e) {}
         var add = function (k, text, when, unread, extra) { var t = ts(when); if (!t || t < cut || !String(text || '').trim()) return; out.push({ k: k, text: clip(text, 70), t: t, unread: unread, extra: extra || '' }); };
         (L.chat || []).forEach(function (r) {
             if (r.from !== 'ai' || r.kind === 'act') return;
+            if ((r.at || '') > lastChat) lastChat = r.at;
             add('msg', r.kind === 'call' ? '📞 ' + (r.status === 'missed' ? '부재중 전화' : '전화') : r.stk ? '(이모티콘)' : r.img ? '(사진)' : r.text, r.at, (r.at || '') > chatSeen);
         });
         ((L.status || {}).talk || []).forEach(function (r) {
@@ -39,6 +41,7 @@
         Object.keys(br).forEach(function (d) {
             var b = br[d] || {}, lines = (b.sion || []).map(function (x) { return typeof x === 'string' ? x : (x && x.text) || ''; }).filter(Boolean);
             var text = lines.join(' ') || (b.weather ? (b.weather.desc || '') + ' ' + (b.weather.max != null ? b.weather.max + '°' : '') : '') || '오늘의 알림';
+            briefKeys.push(d + ':' + ((b.alerts || []).length));
             add('brief', text, b.at || d + 'T08:00:00+09:00', !bseen[d + ':' + ((b.alerts || []).length)], d.slice(5).replace('-', '.'));
         });
         return out.sort(function (a, b) { return b.t - a.t; }).slice(0, MAX);
@@ -85,13 +88,14 @@
             pop = document.createElement('div'); pop.className = 'noti-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', '알림');
             document.body.appendChild(pop);
             pop.addEventListener('click', function (e) {
+                if (e.target.closest('.np-all')) return readAll();
                 var b = e.target.closest('.np-it'); if (!b) return;
                 var x = items && items[+b.dataset.i]; if (!x) return;
                 close(); if (window.closeSide) window.closeSide();
                 if (window.loadPageByHash) window.loadPageByHash(KIND[x.k][1]);
             });
         }
-        pop.innerHTML = '<div class="np-hd">알림</div><div class="np-list">' + html() + '</div>';
+        pop.innerHTML = '<div class="np-hd"><span>알림</span><button type="button" class="np-all">모두 읽기</button></div><div class="np-list">' + html() + '</div>';
         place(); requestAnimationFrame(function () { pop.classList.add('on'); });
         btn.classList.add('on');
         load(true).then(function () {
@@ -99,6 +103,17 @@
             pop.querySelector('.np-list').innerHTML = html(); place();
             try { localStorage.setItem(SEEN, new Date().toISOString()); } catch (e) {}   // 이번에 본 것: 다음에 열면 읽음으로
         });
+    }
+    function readAll() {   // 메시지 · 오늘의 알림까지 전부 읽음으로 (김민정 화면과 같은 기억)
+        try {
+            localStorage.setItem(SEEN, new Date().toISOString());
+            if (lastChat && lastChat > (localStorage.getItem('mj_sion_seen') || '')) localStorage.setItem('mj_sion_seen', lastChat);
+            var bs = []; try { bs = JSON.parse(localStorage.getItem('mj_brief_seen') || '[]'); } catch (e) {}
+            localStorage.setItem('mj_brief_seen', JSON.stringify(Array.from(new Set(bs.concat(briefKeys))).sort().slice(-80)));
+        } catch (e) {}
+        (items || []).forEach(function (x) { x.unread = false; });
+        if (pop) pop.querySelector('.np-list').innerHTML = html();
+        dot();
     }
     function close() {
         if (!pop || !pop.classList.contains('on')) return;

@@ -499,7 +499,9 @@ html.theme-dark #page-veil:not(.pink) .bun-row svg .e { fill: #e8e8e8; }
 }
 .noti-pop.on { opacity: 1; visibility: visible; transform: none; transition: opacity .18s ease, transform .22s cubic-bezier(.23, 1, .32, 1), visibility 0s; }
 .noti-pop.side-r { transform-origin: left top; }
-.np-hd { padding: 12px 14px 8px; font-size: 12px; font-weight: 800; letter-spacing: .02em; }
+.np-hd { display: flex; align-items: baseline; justify-content: space-between; padding: 12px 14px 8px; font-size: 12px; font-weight: 800; letter-spacing: .02em; }
+.np-all { appearance: none; border: 0; margin: 0; padding: 0; background: none; color: var(--color-font-sub); font: inherit; font-size: 10.5px; font-weight: 400; letter-spacing: 0; cursor: pointer; }
+.np-all:hover { color: var(--color-font); }
 .np-list { overflow-y: auto; padding: 0 6px 8px; scrollbar-width: none; }
 .np-list::-webkit-scrollbar { display: none; }
 .np-it { width: 100%; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; padding: 8px 8px; border: 0; border-radius: 10px; background: none; color: var(--color-font-sub); text-align: left; font: inherit; cursor: pointer; }
