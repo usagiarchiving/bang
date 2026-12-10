@@ -913,6 +913,9 @@ body.st-desk-on #gl, body.st-desk-on .stage { touch-action: none; }
 .hm-talk.kt .st-talk-day + .st-talk-row.si.first, .hm-talk.kt .st-talk-list > .st-talk-row.si.first:first-child { margin-top: max(0px, calc(var(--gap-ba) - var(--kt-recv1-lift))); }
 .hm-talk.kt .st-talk-day + .st-talk-row.mj.first, .hm-talk.kt .st-talk-list > .st-talk-row.mj.first:first-child { margin-top: max(0px, calc(var(--gap-ba) - var(--kt-send1-lift))); }
 .hm-talk.kt.show-name .st-talk-row.si.first { margin-top: calc(var(--gap-ba) - var(--kt-recv1-lift) + 18px); }
+/* 바로 위가 말풍선(또는 그 밑 공감 알약)이면 끌어올리지 않음: 첫 말풍선 위 그림이 위 말풍선 옆 시간 · 글을 덮지 않게 */
+.hm-talk.kt :is(.st-talk-row, .st-rerow) + .st-talk-row.first { margin-top: 8px; }
+.hm-talk.kt.show-name :is(.st-talk-row, .st-rerow) + .st-talk-row.si.first { margin-top: 26px; }
 /* 시온 생각 중 ••• 줄: 위로 끌어올리지 않음 (테마 말풍선 장식이 내 직전 말을 덮어 사라져 보이지 않게) */
 .hm-talk.kt .st-talk-list > .st-talk-row.st-wait.first { margin-top: var(--gap-ba); }
 .hm-talk.kt.show-name .st-talk-list > .st-talk-row.st-wait.first { margin-top: calc(var(--gap-ba) + 18px); }
