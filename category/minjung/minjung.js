@@ -314,7 +314,11 @@ export function init() {
     let todos = null;
 
     /* ---------------- 이미지 주소 ---------------- */
-    const imgSrc = p => localImg[p] || (/^https?:/.test(p) ? p : repo.url(p));
+    const preImg = {};           // 로딩 화면 동안 미리 풀어 둔 그림 (이모티콘 · 최근 사진): 경로 → 주소 (? 그림 안 뜨게)
+    const imgSrc = p => localImg[p] || preImg[p] || (/^https?:/.test(p) ? p : repo.url(p));
+    // 그림 미리 받기: 풀어서 주소를 만들고 실제로 디코딩까지 (화면에 넣자마자 바로 보이게)
+    const preload = (paths, ms) => Promise.race([Promise.all([...new Set(paths.filter(p => p && !/^https?:/.test(p) && !preImg[p] && !localImg[p]))].map(p =>
+        pageOpenImg(p).then(u => new Promise(r => { const i = new Image(); i.onload = i.onerror = () => r(); i.src = u; if (i.decode) i.decode().then(r, r); }).then(() => { preImg[p] = u; })).catch(() => {}))), new Promise(r => setTimeout(r, ms || 7000))]);
     // 잠긴 사진을 이 화면에서 직접 풀기 (사진 푸는 일꾼(sw.js)이 안 붙어 있을 때 — 아이패드·강력 새로고침 등)
     const swOn = () => !!(navigator.serviceWorker && navigator.serviceWorker.controller);
     const pageImg = {};
@@ -4656,6 +4660,9 @@ export function init() {
         const nap = ms => new Promise(r => setTimeout(r, ms));
         await Promise.race([Promise.all([sionFirstP, ktReady.catch(() => {})]), nap(6000)]);
         for (let i = 0; i < 60 && !wins.sion; i++) await nap(50);
+        // 이모티콘 전부 · 최근 메시지 사진 · 시온 프사를 로딩 화면 동안 미리 (들어가서 ? 그림 · 늦게 뜨는 그림 없게)
+        await preload(emoList().map(e => e.img).concat(((sion.data && sion.data.chat) || []).slice(-60).map(r => r.img), [sion.cfg && sion.cfg.call_photo]));
+        if (wins.sion && !wins.sion.el.contains(document.activeElement)) renderWin('sion');
         await settle(wins.sion && wins.sion.el);
         pageReady();
     })();
