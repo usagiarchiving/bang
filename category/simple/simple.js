@@ -537,7 +537,7 @@ function openEmbed(mode) {
     el.hidden = false;
     el.innerHTML = '<div class="ld">불러오는 중…</div>';
     window.__mjOnly = mode === 'talk' ? 'talk' : 'sion';
-    fetch('category/minjung/index.html?v=161', { cache: 'no-cache' }).then(r => r.text()).then(html => {
+    fetch('category/minjung/index.html?v=162', { cache: 'no-cache' }).then(r => r.text()).then(html => {
         if (!root.isConnected) return;
         if (window.jQuery) return window.jQuery(el).html(html);
         el.innerHTML = html;   // jQuery 가 없으면 스크립트를 직접 다시 넣어서 실행

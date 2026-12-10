@@ -1391,10 +1391,11 @@ export function init() {
                 case 'sn-photo': sionPlus(st); break;
                 case 'sn-prof': sionProfile(); break;
                 case 'sn-cat': if (window.openSide) window.openSide(); break;   // 메시지 화면: 위 머리줄 = 카테고리 메뉴 (프로필은 프사)
-                case 'sn-emo': st.emo = !st.emo; st.emoEdit = false; st.stick = true; fresh(); break;
+                case 'sn-emo': st.emo = !st.emo; st.stick = true; fresh(); break;
                 case 'emo-add': emoAdd(); break;
-                case 'emo-edit': st.emoEdit = !st.emoEdit; fresh(); break;
-                case 'emo-send': if (st.emoEdit) emoMenu(b, v); else emoSend(st, v); break;
+                case 'emo-tab': st.emoG = v; fresh(); break;
+                case 'emo-set': emoStudio(); break;
+                case 'emo-send': emoSend(st, v); break;
                 case 'sn-send': if ((st.draft || '').trim()) sionSendChat(st); else { st.searching = true; st.q = ''; fresh(); const q = el.querySelector('[data-sn=q]'); if (q) q.focus(); } break;
                 case 'sn-letter': sionRun('letter', st.ldate); break;
                 case 'sn-lsend': sionSendLetterReply(st); break;
@@ -2454,6 +2455,7 @@ export function init() {
         sionReplyResume();
         drawSionBtn();
         const typingIn = w => w && w.el.contains(document.activeElement) && document.activeElement.matches('[data-sn=q], [data-sn=lreply], [data-sn=lwbody], [data-sn=lwdate], [data-sn=msg], [data-call=in]');
+        if (emoSt && !emoSt.el.contains(document.activeElement)) emoSt.draw();   // 이모티콘 편집 화면도 새 키워드 · 묶음으로
         if (wins.sion && !typingIn(wins.sion)) renderWin('sion');
         if (wins.diary && (wins.diary.st.tab === 'Daily' || wins.diary.st.tab === 'Letter') && !typingIn(wins.diary)) renderWin('diary');
         callAfterLoad();
@@ -2817,12 +2819,104 @@ export function init() {
     }
     // 이모티콘 (나 · 시온 둘 다): minjung/sion.json emoticons [{ name, img }] · 그림은 minjung/images/emoticons/
     const emoList = () => ((sion.cfg && sion.cfg.emoticons) || []).filter(e => e && e.img);
+    // 묶음(캐릭터별 · AI가 grp 로 정함 → letter.py emotag) · 탭 = 그 묶음 첫 그림
+    const EMO_ETC = '기타';
+    function emoGroups() {
+        const m = new Map();
+        emoList().forEach((e, i) => { const g = String(e.grp || '').trim() || EMO_ETC; if (!m.has(g)) m.set(g, []); m.get(g).push(i); });
+        if (m.has(EMO_ETC)) { const v = m.get(EMO_ETC); m.delete(EMO_ETC); m.set(EMO_ETC, v); }
+        return [...m];
+    }
+    const EI = {
+        plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+        gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+        x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg>',
+        check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 12.5 4 4 8-9"/></svg>',
+        pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3z"/></svg>',
+        spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>'
+    };
     function emoPanel(st) {
-        const l = emoList();
-        return `<div class="sn-emo${st.emoEdit ? ' edit' : ''}"><div class="sn-emo-top"><span>${st.emoEdit ? '눌러서 키워드 보기 · 지우기' : '이모티콘'}</span><button data-act="emo-edit">${st.emoEdit ? '완료' : '편집'}</button></div>
-            <div class="sn-emo-grid">${l.map((e, i) => `<button data-act="emo-send" data-v="${i}" title="${esc(e.name + (e.kw ? ' · ' + e.kw.join(', ') : '') + (e.look ? ' / ' + e.look : ''))}">${imgTag(e.img, '')}<small>${esc(e.name)}</small></button>`).join('')}
-            <button class="add" data-act="emo-add" aria-label="이모티콘 추가">+</button></div>
-            ${l.length ? '' : '<p class="sn-emo-none">+ 로 그림을 넣으면 나도 시온도 쓸 수 있어요</p>'}</div>`;
+        const l = emoList(), gs = emoGroups();
+        if (!gs.some(([g]) => g === st.emoG)) st.emoG = gs.length ? gs[0][0] : '';
+        const cur = (gs.find(([g]) => g === st.emoG) || [, []])[1];
+        return `<div class="sn-emo"><div class="emo-bar"><div class="emo-tabs">${gs.map(([g, ids]) => `<button data-act="emo-tab" data-v="${esc(g)}" class="${g === st.emoG ? 'on' : ''}" title="${esc(g)}" aria-label="${esc(g)}">${imgTag(l[ids[0]].img, '')}</button>`).join('')}</div>
+            <button class="emo-ic" data-act="emo-add" aria-label="이모티콘 추가">${EI.plus}</button><button class="emo-ic" data-act="emo-set" aria-label="이모티콘 편집">${EI.gear}</button></div>
+            <div class="emo-grid">${cur.map(i => `<button data-act="emo-send" data-v="${i}" title="${esc(l[i].name)}">${imgTag(l[i].img, '')}</button>`).join('')}</div>
+            ${l.length ? '' : `<button class="emo-first" data-act="emo-add">${EI.plus}</button>`}</div>`;
+    }
+    /* 이모티콘 편집 화면: 위 묶음 칩 → 그림 눌러 고르기 (하나면 아래에서 이름 · 키워드 · 묶음, 여러 개면 한 번에 옮기기 · 지우기) */
+    var emoSt = null;   // var: loadSion 이 먼저 불려도 괜찮게
+    function emoStudio() {
+        if (document.getElementById('emo-st')) return;
+        const S = { g: (wins.sion && wins.sion.st.emoG) || '', sel: new Set() };
+        const el = document.createElement('div'); el.id = 'emo-st'; el.className = 'emo-st';
+        document.body.appendChild(el); emoSt = { el, S, draw };
+        const L = () => emoList(), byImg = img => L().find(e => e.img === img);
+        const save = (imgs, fn, msg) => bangPromptSave({}, {}, c => { (c.emoticons || []).forEach(x => { if (x && imgs.has(x.img)) fn(x); }); }).then(() => { draw(); if (wins.sion) renderWin('sion'); });
+        function draw() {
+            const l = L(), gs = emoGroups(); if (!gs.some(([g]) => g === S.g)) S.g = gs.length ? gs[0][0] : '';
+            [...S.sel].forEach(i => { if (!byImg(i)) S.sel.delete(i); });
+            const ids = (gs.find(([g]) => g === S.g) || [, []])[1], one = S.sel.size === 1 ? byImg([...S.sel][0]) : null;
+            const og = el.querySelector('.es-grid'), oc = el.querySelector('.es-chips'), keep = [og ? og.scrollTop : 0, oc ? oc.scrollLeft : 0], hadSheet = !!el.querySelector('.es-sheet.on');   // 다시 그려도 스크롤 그대로
+            const groupChips = (on, act) => gs.map(([g]) => `<button type="button" data-e="${act}" data-v="${esc(g)}" class="${g === on ? 'on' : ''}">${esc(g)}</button>`).join('');
+            el.innerHTML = `<div class="es-card">
+                <header><button type="button" class="es-ic" data-e="x" aria-label="닫기">${EI.x}</button><b>이모티콘</b><button type="button" class="es-ai" data-e="ai" title="AI로 캐릭터별 묶기">${EI.spark}<span>AI 묶기</span></button></header>
+                <nav class="es-chips">${gs.map(([g, v]) => `<button type="button" data-e="g" data-v="${esc(g)}" class="${g === S.g ? 'on' : ''}">${esc(g)}<small>${v.length}</small>${g === S.g && g !== EMO_ETC ? `<i data-e="gname" aria-label="묶음 이름 바꾸기">${EI.pen}</i>` : ''}</button>`).join('')}</nav>
+                <div class="es-grid">${ids.map(i => { const e = l[i], on = S.sel.has(e.img); return `<button type="button" data-e="pick" data-v="${esc(e.img)}" class="${on ? 'on' : ''}" aria-pressed="${on}">${imgTag(e.img, '')}<i>${EI.check}</i></button>`; }).join('')}
+                    <button type="button" class="add" data-e="add" aria-label="이모티콘 추가">${EI.plus}</button></div>
+                <div class="es-sheet${S.sel.size ? ' on' : ''}">${one ? `
+                    <div class="es-one"><span class="pv">${imgTag(one.img, '')}</span><div class="f">
+                        <input class="es-name" value="${esc(one.name)}" maxlength="20" aria-label="이름">
+                        <div class="es-kw">${(one.kw || []).map((k, j) => `<button type="button" data-e="kwdel" data-v="${j}">${esc(k)}${EI.x}</button>`).join('')}<input class="es-kwin" maxlength="12" placeholder="+ 키워드" aria-label="키워드 추가"></div>
+                    </div></div>
+                    <div class="es-row"><span>묶음</span><div class="es-gs">${groupChips(String(one.grp || '').trim() || EMO_ETC, 'mv')}<input class="es-gin" maxlength="16" placeholder="+ 새 묶음" aria-label="새 묶음"></div></div>
+                    <div class="es-acts"><button type="button" data-e="retag">${EI.spark}AI 다시</button><button type="button" data-e="del" class="bad">삭제</button></div>`
+                    : S.sel.size ? `
+                    <div class="es-row"><span>${S.sel.size}개 → 묶음</span><div class="es-gs">${groupChips('', 'mv')}<input class="es-gin" maxlength="16" placeholder="+ 새 묶음" aria-label="새 묶음"></div></div>
+                    <div class="es-acts"><button type="button" data-e="none">선택 풀기</button><button type="button" data-e="del" class="bad">${S.sel.size}개 삭제</button></div>` : ''}</div>
+            </div>`;
+            const ng = el.querySelector('.es-grid'), nc = el.querySelector('.es-chips'), sh = el.querySelector('.es-sheet');
+            ng.scrollTop = keep[0]; nc.scrollLeft = keep[1];
+            if (sh.classList.contains('on') && !hadSheet) { sh.classList.remove('on'); void sh.offsetHeight; sh.classList.add('on'); }   // 처음 고를 때만 아래에서 올라옴
+        }
+        const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 220); emoSt = null; };
+        el.addEventListener('click', async ev => {
+            if (ev.target === el) return close();
+            const b = ev.target.closest('[data-e]'); if (!b) return;
+            const k = b.dataset.e, v = b.dataset.v;
+            if (k === 'x') return close();
+            if (k === 'g') { if (ev.target.closest('[data-e="gname"]')) return; S.g = v; S.sel.clear(); return draw(); }
+            if (k === 'gname') {   // 묶음 이름 바꾸기 (그 묶음 전부)
+                const n = ((await mjPrompt('묶음 이름', S.g)) ?? '').trim().slice(0, 16); if (!n || n === S.g) return;
+                const old = S.g, imgs = new Set(L().filter(e => (String(e.grp || '').trim() || EMO_ETC) === old).map(e => e.img)); S.g = n;
+                return save(imgs, x => { x.grp = n; x.grp_me = 1; });
+            }
+            if (k === 'pick') { S.sel.has(v) ? S.sel.delete(v) : S.sel.add(v); return draw(); }
+            if (k === 'none') { S.sel.clear(); return draw(); }
+            if (k === 'add') return emoAdd();
+            if (k === 'ai') { if (sionNeedToken()) return; toast('AI가 캐릭터별로 묶는 중… (몇 분)'); return sionRun('emotag', '', '', '*grp'); }
+            if (k === 'mv') { const imgs = new Set(S.sel); S.g = v; S.sel.clear(); return save(imgs, x => { if (v === EMO_ETC) delete x.grp; else x.grp = v; x.grp_me = 1; }); }
+            if (k === 'kwdel') { const e = byImg([...S.sel][0]); if (!e) return; const kw = (e.kw || []).filter((_, j) => j !== +v); return save(new Set([e.img]), x => { if (kw.length) x.kw = kw; else delete x.kw; }); }
+            if (k === 'retag') { if (!sionNeedToken()) emoTag([...S.sel][0]); return; }
+            if (k === 'del') {
+                const imgs = [...S.sel]; if (!imgs.length || !await mjConfirm(imgs.length > 1 ? imgs.length + '개를 지울까요?' : '이 이모티콘을 지울까요?', '삭제')) return;
+                const set = new Set(imgs), files = {};
+                imgs.forEach(img => { if (!(sion.data.chat || []).some(r => r.img === img)) files[img] = null; });   // 보낸 메시지에 쓰였으면 그림은 남김
+                S.sel.clear();
+                return bangPromptSave({}, files, c => { c.emoticons = (c.emoticons || []).filter(x => !set.has(x.img)); }).then(() => { draw(); if (wins.sion) renderWin('sion'); });
+            }
+        });
+        el.addEventListener('change', ev => {
+            const e = byImg([...S.sel][0]), t = ev.target;
+            if (t.matches('.es-name') && e) { const n = t.value.trim().slice(0, 20); if (n && n !== e.name) save(new Set([e.img]), x => { x.name = n; delete x.auto; }); }
+        });
+        el.addEventListener('keydown', ev => {
+            if (ev.key !== 'Enter' || ev.isComposing) return;
+            const t = ev.target, v = t.value.trim(); if (!v) return;
+            if (t.matches('.es-kwin')) { ev.preventDefault(); const e = byImg([...S.sel][0]); if (!e) return; const kw = [...new Set((e.kw || []).concat(v.slice(0, 12)))].slice(0, 8); save(new Set([e.img]), x => { x.kw = kw; }); }
+            if (t.matches('.es-gin')) { ev.preventDefault(); const imgs = new Set(S.sel), n = v.slice(0, 16); S.g = n; S.sel.clear(); save(imgs, x => { x.grp = n; x.grp_me = 1; }); }
+        });
+        draw(); requestAnimationFrame(() => el.classList.add('on'));
     }
     function emoAdd() {   // 여러 장 한 번에 · 이름은 안 물어봄 (AI가 이름 · 키워드 · 모양까지 정함 → 편집에서 고치기)
         if (sionNeedToken() || !sion.cfg) return;
@@ -2842,28 +2936,15 @@ export function init() {
             try {
                 await bangPromptSave({}, files, c => { c.emoticons = (c.emoticons || []).concat(add); });
                 if (wins.sion) renderWin('sion');
+                if (emoSt) emoSt.draw();
                 emoTag('');   // 키워드 없는 것 전부 한 번에
             } catch (e) { mjAlert('저장하지 못했어요.\n' + (e.message || e)); }
         }, '', true);
-    }
-    // 이름 · 키워드 직접 고치기
-    async function emoEdit(i) {
-        const e = emoList()[+i]; if (!e || sionNeedToken()) return;
-        const name = ((await mjPrompt('이름 (시온이 고를 때 보는 이름)', e.name)) ?? '').trim().slice(0, 20); if (!name) return;
-        const kwIn = await mjPrompt('키워드 (쉼표로 나눠서)', (e.kw || []).join(', ')); if (kwIn == null) return;
-        const kw = kwIn.split(/[,，\n]/).map(x => x.trim().slice(0, 12)).filter(Boolean).slice(0, 8);
-        bangPromptSave({}, {}, c => { (c.emoticons || []).forEach(x => { if (x && x.img === e.img) { x.name = name; delete x.auto; if (kw.length) x.kw = kw; else delete x.kw; } }); })
-            .then(() => { if (wins.sion) renderWin('sion'); });
     }
     // AI가 이모티콘 키워드·모양을 정함 (올릴 때 한 번 · 편집 → 다시 정하기) → letter.py emotag · BANG → AI → 이모티콘 (기본: 무료 키)
     function emoTag(img) {
         toast(img ? 'AI가 키워드 정하는 중… (1분쯤)' : 'AI가 이름 · 키워드 정하는 중… (1~2분)');
         sionRun('emotag', '', '', img);
-    }
-    function emoMenu(b, i) {
-        const e = emoList()[+i]; if (!e) return;
-        const info = e.kw ? e.kw.join(', ') + (e.look ? ' / ' + e.look : '') : '키워드 아직 없음';
-        showPick(b, [{ label: '이름 · 키워드 고치기', run: () => emoEdit(i) }, { label: 'AI로 키워드 다시 정하기', run: () => { if (!sionNeedToken()) emoTag(e.img); } }, { label: '삭제', run: () => emoDel(i) }], esc(e.name) + ' · ' + esc(info));
     }
     async function emoDel(i) {
         const e = emoList()[+i]; if (!e || sionNeedToken()) return;
