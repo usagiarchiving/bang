@@ -239,25 +239,31 @@ function loadPage(url) {
     if (first && !game) { const sd = document.getElementById('side'); if (sd) { sd.classList.add('intro'); setTimeout(() => sd.classList.remove('intro'), 900); } }
     // 화면 전환 (Gravity 스킨의 '부드러운 화면 전환'처럼): 하얀 막이 살짝 덮였다가 → 새 화면을 그린 뒤 천천히 걷힘
     // 불러오기는 막이 덮이는 동안 같이 시작 (기다림이 안 늘게)
-    const veil = pageVeil();
-    const covered = veil.cover(first);   // 처음 열 때는 하얗게 시작해서 천천히 드러남
+    const veil = pageVeil(PINK_PAGES.test(url));
+    const covered = veil.cover(first);
+    const shown = Date.now();   // 처음 열 때는 하얗게 시작해서 천천히 드러남
     const got = $.ajax({ url: url, dataType: 'html', cache: false });
     Promise.all([covered, got]).then(([, data]) => {
         if (curPage !== url) return;
         contentArea.stop(true, true).html(data).css('opacity', '').show();
         if (window.siteEdit) window.siteEdit.apply(contentArea[0]);
         if (!first) window.scrollTo(0, 0);
-        veil.reveal(game ? 160 : 40);   // 게임 화면은 그림 · 글꼴이 자리 잡을 틈을 조금 더
+        veil.reveal(Math.max(game ? 160 : 60, VEIL_MIN - (Date.now() - shown)));   // 토끼가 한 바퀴 보일 만큼은 · 게임 화면은 그림 · 글꼴 자리 잡을 틈도
     }, () => {
         if (curPage !== url) return;
         contentArea.css('opacity', '').html('<p style="text-align:center; padding-top:50px; color:var(--sub-color);">내용을 불러오지 못했습니다.</p>').show();
         veil.reveal(0);
     });
 }
-// 하얀 막 (사이트 바탕색): cover() 덮기 → 끝나면 resolve · reveal(ms) 그만큼 기다렸다가 걷기
-function pageVeil() {
+// 하얀 막 (사이트 바탕색) + 가운데 토끼 줄 (Status 로딩과 같은 그림): 대화 · 김민정 · 마이홈 · Status · 다이어리는 핑크, 나머지는 검정
+//   cover() 덮기 → 끝나면 resolve · reveal(ms) 그만큼 기다렸다가 걷기
+const PINK_PAGES = /category\/(talk|minjung|myhome|status|diary)\//;
+const VEIL_MIN = 620;
+const BUN_ROW = '<div class="bun-row"><b style="--i:0"></b><svg style="--i:1" viewBox="0 0 38 36" aria-hidden="true"><path d="M17 20C15 14 16 10 18 10S21 15 20.5 20"/><path d="M21.5 20C22 14 24 11 26 12S25.5 17 24 21"/><path d="M6 33.5C3 33.5 3 27 8 25C11 21 16 20 22 20C29 20 33 24 33 28.5C33 32 31 33.5 28 33.5Z"/><circle class="e" cx="26" cy="26.5" r=".9"/></svg><svg style="--i:2" viewBox="0 0 38 36" aria-hidden="true"><path d="M21 15C19 8 20 3 22.5 3S26 9 25 15"/><path d="M25.5 15.5C26 8 28.5 4.5 30.5 5.5S30.5 12 28.5 16.5"/><path d="M9 33C3.5 33 3.5 24 10 21.5C13 17 18 15 24.5 15C31 15 34 19.5 33.5 24.5C33.5 28.5 31 30.5 28 31C29.5 32 29 33.5 27 33.5Z"/><circle class="e" cx="28.5" cy="22" r=".9"/></svg><b style="--i:3"></b><b style="--i:4"></b><svg style="--i:5" viewBox="0 0 38 36" class="f" aria-hidden="true"><path d="M21 15C19 8 20 3 22.5 3S26 9 25 15"/><path d="M25.5 15.5C26 8 28.5 4.5 30.5 5.5S30.5 12 28.5 16.5"/><path d="M9 33C3.5 33 3.5 24 10 21.5C13 17 18 15 24.5 15C31 15 34 19.5 33.5 24.5C33.5 28.5 31 30.5 28 31C29.5 32 29 33.5 27 33.5Z"/><circle class="e" cx="28.5" cy="22" r=".9"/></svg><b style="--i:6"></b><b style="--i:7"></b><svg style="--i:8" viewBox="0 0 38 36" aria-hidden="true"><path d="M19 12C17 5 18 1.5 20 1.5S23 6 22.5 12"/><path d="M23 12C23.5 5 26 2 28 3S27.5 9 25.5 13"/><path d="M14 34C12 34 12 31 14 30C13 25 14 18 17 14.5C19 12 24 11.5 26.5 14C29 16.5 28.5 20 27 22C30 25 30.5 30 28.5 32C30 32.5 30 34 28 34Z"/><circle class="e" cx="24.5" cy="17" r=".9"/></svg><b style="--i:9"></b><svg style="--i:10" viewBox="0 0 38 36" aria-hidden="true"><path d="M21 15C19 8 20 3 22.5 3S26 9 25 15"/><path d="M25.5 15.5C26 8 28.5 4.5 30.5 5.5S30.5 12 28.5 16.5"/><path d="M9 33C3.5 33 3.5 24 10 21.5C13 17 18 15 24.5 15C31 15 34 19.5 33.5 24.5C33.5 28.5 31 30.5 28 31C29.5 32 29 33.5 27 33.5Z"/><circle class="e" cx="28.5" cy="22" r=".9"/></svg><b style="--i:11"></b></div>';
+function pageVeil(pink) {
     let v = document.getElementById('page-veil');
-    if (!v) { v = document.createElement('div'); v.id = 'page-veil'; v.setAttribute('aria-hidden', 'true'); document.body.appendChild(v); }
+    if (!v) { v = document.createElement('div'); v.id = 'page-veil'; v.setAttribute('aria-hidden', 'true'); v.innerHTML = BUN_ROW; document.body.appendChild(v); }
+    v.classList.toggle('pink', !!pink);
     const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     return {
         cover(now) {

@@ -464,3 +464,21 @@ html.editing .ed-hide-edit { display: none !important; }
 .tool-btn:active { transform: scale(.94); }
 @media (hover: hover) and (pointer: fine) { .tool-btn:hover { color: var(--color-primary); border-color: var(--color-primary); } }
 .tool-btn.on { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-icon); }
+/* 화면 전환 막 가운데 토끼 줄 (Status 로딩과 같은 크기 · 같은 움직임) */
+#page-veil { display: flex; align-items: center; justify-content: center; transition: opacity .26s cubic-bezier(.4, 0, .2, 1), visibility 0s linear .26s; }
+#page-veil.on { transition: opacity .26s cubic-bezier(.4, 0, .2, 1), visibility 0s; }
+#page-veil.out { transition: opacity .6s cubic-bezier(.4, 0, .2, 1), visibility 0s linear .6s; }
+#page-veil .bun-row { display: flex; align-items: flex-end; gap: 7px; }
+#page-veil .bun-row svg { width: 34px; height: 32px; fill: var(--color-bg, #fff); stroke: #2b2b2b; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+#page-veil .bun-row svg .e { fill: #2b2b2b; stroke: none; }
+#page-veil .bun-row svg.f { transform: scaleX(-1); }
+#page-veil .bun-row b { width: 4px; height: 4px; margin-bottom: 4px; border-radius: 50%; background: #9a9a9a; }
+#page-veil.pink .bun-row svg { fill: #fff; stroke: #f0a9bf; }
+#page-veil.pink .bun-row svg .e { fill: #e88aa8; }
+#page-veil.pink .bun-row b { background: #f5c3d2; }
+html.theme-dark #page-veil:not(.pink) .bun-row svg { stroke: #e8e8e8; }
+html.theme-dark #page-veil:not(.pink) .bun-row svg .e { fill: #e8e8e8; }
+#page-veil .bun-row > * { opacity: 0; }
+#page-veil.on .bun-row > * { animation: pvBun 2.4s cubic-bezier(.34, 1.4, .64, 1) infinite; animation-delay: calc(.12s + var(--i) * .07s); }
+@keyframes pvBun { 0% { opacity: 0; translate: 0 6px; scale: .7; } 10%, 78% { opacity: 1; translate: 0 0; scale: 1; } 90%, 100% { opacity: 0; translate: 0 0; scale: 1; } }
+@media (prefers-reduced-motion: reduce) { #page-veil.on .bun-row > * { animation: none; opacity: 1; } }
