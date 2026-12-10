@@ -408,3 +408,4 @@ Prompt 탭에는 `prompt.msgex` '시간대·상황별 대사 예시 (메시지·
 - 날짜별로 시온이랑 주고받은 것 다시 보기 · 찾기 (읽기만). 목록 미리보기 = `diary/receipt.json notes[날짜]`
 - `minjung/archive/chat-YYYY-MM.json` — 지난달까지의 `chat` · `talk`(status.talk) · `calls` · `days`(하루 결산, `date` 포함). letter.py `archive_chat` 이 실행 때마다 채움 (대화창에서 지워져도 남음)
 - `minjung/archive/index.json` — `{ months: ['YYYY-MM', …] }`
+- Log 반응: 말풍선 꾹 → `fav`(❤️) · `rm` (메시지·대화와 같은 값, 그 말이 있는 파일에 저장) · 고를 반응 목록 = `sion.json log_tags` (꾸미기 모드에서 태그 아이콘으로 고침)

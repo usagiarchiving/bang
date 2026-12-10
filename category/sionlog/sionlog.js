@@ -3,13 +3,16 @@
    - minjung/letters.json (요즘) + minjung/archive/chat-YYYY-MM.json (지난달까지 · letter.py archive_chat)
    - 목록 미리보기: diary/receipt.json notes[날짜] (다이어리 영수증의 시온 한마디)
    - 본문 위: 김민정 → 다이어리 → Daily 카드 (letters.json briefs) · 아래: 그날 시온이랑 한 것 시간순
+   - 말풍선 꾹 → 반응(태그) 달기: ❤️ = fav · 그 밖 = rm (메시지 · 대화와 같은 값) · 태그 목록은 sion.json log_tags (꾸미기 모드에서 고침)
    ========================================================================== */
 import { esc, noOoc, KDOW } from '../common.js?v=1';
 
 const WX = { '맑음': '☀︎', '구름 조금': '⛅︎', '흐림': '☁︎', '안개': '≋', '이슬비': '☂︎', '비': '☂︎', '눈': '❄︎', '소나기': '☔︎', '뇌우': 'ϟ' };
 const KIND = { chat: '메시지', talk: '옆에서', call: '통화', letter: '편지', insta: '인스타' };
-const D = { days: {}, keys: [], notes: {}, ready: false };
-let st = { day: null, q: '', fold: new Set(), y: 0 };
+const D = { days: {}, keys: [], notes: {}, tags: [], ready: false };
+const TAGS_DEF = ['❤️', '👍', '😆', '😮', '😢', '🥺'];
+let st = { day: null, q: '', tag: '', fold: new Set(), y: 0 };
+try { st.day = sessionStorage.getItem('sl_day') || null; } catch (e) {}   // 새로고침해도 보던 날 그대로
 try { st.fold = new Set(JSON.parse(localStorage.getItem('sl_fold') || '[]')); } catch (e) {}
 let root, main;
 
@@ -26,28 +29,32 @@ const sItem = x => typeof x === 'string' ? { text: x } : (x || { text: '' });
 /* ---------------- 불러오기 ---------------- */
 async function load() {
     const repo = window.ghdb.repo();
-    const [L, R, I, idx] = await Promise.all([
+    const [L, R, I, idx, S] = await Promise.all([
         repo.readJSON('minjung/letters.json', {}),
         repo.readJSON('diary/receipt.json', {}).catch(() => ({})),
         repo.readJSON('minjung/insta.json', {}).catch(() => ({})),
-        repo.readJSON('minjung/archive/index.json', { months: [] }).catch(() => ({ months: [] }))
+        repo.readJSON('minjung/archive/index.json', { months: [] }).catch(() => ({ months: [] })),
+        repo.readJSON('minjung/sion.json', {}).catch(() => ({}))
     ]);
+    D.tags = Array.isArray(S && S.log_tags) && S.log_tags.length ? S.log_tags : TAGS_DEF.slice();
     let months = (idx && idx.months) || [];
     if (!months.length) months = ['2026-11'];   // index.json 생기기 전 (예전 기록)
     const arcs = await Promise.all(months.map(m => repo.readJSON(`minjung/archive/chat-${m}.json`, null).catch(() => null)));
     const seen = new Set(), days = {};
     const day = k => days[k] || (days[k] = { k, rows: [], brief: null, letter: null, digest: null });
+    let file = 'L';   // 어디 저장된 말인지 (반응 달 때 그 파일에)
     const add = (kind, r, extra) => {
         const id = kind + ':' + (r.id || r.at + (r.text || '').slice(0, 20));
         if (seen.has(id) || !r.at) return; seen.add(id);
-        day(dayOf(r.at)).rows.push(Object.assign({ kind, at: r.at, from: r.from }, extra));
+        const ref = (kind === 'chat' || kind === 'talk') && r.id && !extra.act ? { file, list: kind, id: r.id, raw: r } : null;
+        day(dayOf(r.at)).rows.push(Object.assign({ kind, at: r.at, from: r.from, ref }, extra));
     };
     // 말 속 *행동* 은 말풍선에서 빼서 가운데 행동 줄로 (대화창처럼)
     const say = (kind, r, text, extra) => {
         const acts = [];
         const t = String(text || '').replace(/\*([^*\n]+)\*/g, (m, a) => { acts.push(a.trim()); return ' '; }).replace(/[ \t]{2,}/g, ' ').replace(/ *\n */g, '\n').trim();
         if (acts.filter(Boolean).length) add(kind, Object.assign({}, r, { id: (r.id || r.at) + '.act' }), { text: acts.filter(Boolean).join(' '), act: true });
-        if (t || extra.img) add(kind, r, Object.assign({ text: t }, extra));
+        if (t || extra.img) add(kind, r, Object.assign({ text: extra.stk ? '' : t }, extra));
     };
     const chatRow = r => {
         if (r.kind === 'call') return add('call', r, { text: r.status === 'missed' ? '부재중 전화' : (r.text || '전화'), note: true });
@@ -61,13 +68,15 @@ async function load() {
     ((L.status || {}).talk || []).forEach(talkRow);
     (L.calls || []).forEach(callRows);
     Object.entries(L.days || {}).forEach(([k, v]) => digest(k, v));
-    arcs.forEach(a => {
+    arcs.forEach((a, i) => {
         if (!a) return;
+        file = months[i];
         (a.chat || []).forEach(chatRow);
         (a.talk || []).forEach(talkRow);
         (a.calls || []).forEach(callRows);
         (a.days || []).forEach(v => digest(v.date, v));
     });
+    file = 'L';
     Object.entries(L.briefs || {}).forEach(([k, b]) => { day(k).brief = b; });
     Object.entries(L.letters || {}).forEach(([k, lt]) => { if (lt && lt.body) day(k).letter = lt; });
     (I.posts || []).forEach(p => {
@@ -114,19 +123,101 @@ function dailyHtml(b, k) {
             (b.ddays || []).map(d => `<p class="sl-row"><span>D-${d.left || 'DAY'}</span>${esc(d.title)}</p>`).join('') + todos(true) || '<p class="sl-none">일정이 없었어요</p>')}${nh}</section>`;
 }
 
-// 대화처럼: 시온 왼쪽 · 민정 오른쪽 말풍선 · 종류(메시지/옆에서/통화/인스타)가 바뀌면 가운데 작은 머리 · 행동·전화 기록은 가운데 회색 줄
-function rowsHtml(rows) {
-    let out = '', kind = '';
+// 대화처럼: 시온 왼쪽 · 민정 오른쪽 말풍선 · 종류(메시지/옆에서/통화/인스타)가 바뀌면 가운데 머리 (누르면 그 묶음 접기)
+// 행동·전화 기록은 가운데 회색 줄 · 반응(하트 · 이모티콘)은 말풍선 오른쪽 위
+const reOf = r => { const x = r.ref ? r.ref.raw : r; return [x.rm || (x.fav ? '❤️' : ''), x.rs].filter(Boolean); };
+function bubble(r, me, last, ri) {
+    const text = r.text, re = reOf(r);
+    const pic = r.img ? `<img class="sl-pic${r.stk ? ' stk' : ''}" src="${esc(r.img)}" alt="" loading="lazy">` : '';
+    const body = text || r.post ? `<p>${r.post ? '<i>게시물</i>' : ''}${hl(text)}</p>` : '';
+    return `<div class="sl-b ${me ? 'me' : 'ai'}${last ? ' last' : ''}${re.length ? ' has-re' : ''}"><div class="sl-bw"${ri != null && r.ref ? ` data-ri="${ri}"` : ''}>${pic}${body}${re.length ? `<span class="sl-re">${re.map(esc).join('')}</span>` : ''}</div>${last ? `<span class="tm">${hm(r.at)}</span>` : ''}</div>`;
+}
+function rowsHtml(rows, all) {
+    let out = '', kind = '', open = false;
     rows.forEach((r, i) => {
-        const nx = rows[i + 1], me = r.from !== 'ai' || r.line;
-        if (r.kind !== kind) { kind = r.kind; out += `<div class="sl-k"><span>${KIND[r.kind]} · ${hm(r.at)}</span></div>`; }
-        const text = r.text;
-        if (r.act || r.note) { out += `<p class="sl-act">${r.act && !/^[🐰🐱]/u.test(text || '') ? `<b>${me ? '🐰' : '🐱'}</b>` : ''}${hl(text)}</p>`; return; }
+        const ri = all ? all.indexOf(r) : i, nx = rows[i + 1], me = r.from !== 'ai' || r.line;
+        if (r.kind !== kind) {
+            if (open) out += '</div></div>';
+            kind = r.kind; open = true;
+            out += `<div class="sl-fold sl-seg"><button class="sl-k" data-tg aria-expanded="true"><span>${KIND[r.kind]} · ${hm(r.at)}</span></button><div class="sl-fb">`;
+        }
+        if (r.act || r.note) { out += `<p class="sl-act">${r.act && !/^[🐰🐱]/u.test(r.text || '') ? `<b>${me ? '🐰' : '🐱'}</b>` : ''}${hl(r.text)}</p>`; return; }
         const last = !nx || nx.kind !== r.kind || (nx.from !== 'ai' || nx.line) !== me || nx.act || nx.note || hm(nx.at) !== hm(r.at);
-        const pic = r.img ? `<img class="sl-pic${r.stk ? ' stk' : ''}" src="${esc(r.img)}" alt="" loading="lazy">` : '';
-        out += `<div class="sl-b ${me ? 'me' : 'ai'}${last ? ' last' : ''}${pic ? ' has-pic' : ''}"><div class="sl-bw">${pic}${text || r.post ? `<p>${r.post ? '<i>게시물</i>' : ''}${hl(text)}</p>` : ''}</div>${last ? `<span class="tm">${hm(r.at)}</span>` : ''}</div>`;
+        out += bubble(r, me, last, ri);
     });
-    return out;
+    return out + (open ? '</div></div>' : '');
+}
+
+/* ---------------- 반응 (태그) ---------------- */
+function tagView() {
+    const e = st.tag, out = [];
+    D.keys.forEach(k => {
+        const rows = D.days[k].rows.filter(r => reOf(r).includes(e));
+        if (rows.length) out.push(`<button class="sl-tday" data-k="${k}">${short(k)}<small>${dow(k)}</small></button><div class="sl-rows">${rows.map(r => bubble(r, r.from !== 'ai' || r.line, true, D.days[k].rows.indexOf(r))).join('')}</div>`);
+    });
+    return `<div class="sl-head"><button class="sl-back" data-act="untag" aria-label="목록">‹</button><b>${esc(e)}</b></div>` + (out.join('') || '<p class="sl-empty">아직 없어요</p>');
+}
+function setRe(x, e) {   // 메시지 · 대화와 같은 규칙: 같은 걸 다시 누르면 빼기 · ❤️ 는 fav
+    const cur = x.rm || (x.fav ? '❤️' : '');
+    delete x.rm; delete x.fav;
+    if (!e || e === cur) return;
+    if (e === '❤️') x.fav = true; else x.rm = e;
+}
+async function react(row, e) {
+    if (!window.ghdb.hasToken()) { alert('반응을 달려면 GitHub 토큰이 있어야 해요.'); return; }
+    const ref = row.ref;
+    setRe(ref.raw, e); render();
+    const path = ref.file === 'L' ? 'minjung/letters.json' : `minjung/archive/chat-${ref.file}.json`;
+    const pick = cur => ref.list === 'talk' ? (ref.file === 'L' ? ((cur.status || {}).talk || []) : (cur.talk || [])) : (cur.chat || []);
+    try {
+        await window.ghdb.repo().commit('Log: 반응', {}, { [path]: { fallback: {}, mutate: cur => { const x = pick(cur).find(y => y.id === ref.id); if (x) setRe(x, e); return cur; } } });
+    } catch (er) { alert('저장하지 못했어요.\n' + (er.message || er)); }
+}
+let pickEl = null;
+function closePick() { if (pickEl) { pickEl.remove(); pickEl = null; } }
+function showReact(el, row) {
+    closePick();
+    const cur = reOf({ ref: row.ref })[0] && (row.ref.raw.rm || (row.ref.raw.fav ? '❤️' : ''));
+    pickEl = document.createElement('div'); pickEl.className = 'sl-pick';
+    pickEl.innerHTML = D.tags.map(e => `<button type="button" data-e="${esc(e)}" aria-pressed="${e === cur}">${esc(e)}</button>`).join('');
+    root.appendChild(pickEl);
+    const b = el.getBoundingClientRect(), w = pickEl.offsetWidth, h = pickEl.offsetHeight;
+    pickEl.style.left = Math.max(8, Math.min(innerWidth - w - 8, b.left + b.width / 2 - w / 2)) + 'px';
+    pickEl.style.top = (b.top - h - 8 < 8 ? b.bottom + 8 : b.top - h - 8) + 'px';
+    pickEl.addEventListener('click', ev => { const x = ev.target.closest('[data-e]'); if (x) { closePick(); react(row, x.dataset.e); } });
+}
+// 검색 옆 태그 아이콘: 반응 모음 → 하나 누르면 그 반응 단 말 모아 보기 · 꾸미기 모드면 고치기(빼기 · 더하기 · 앞으로)
+function tagPanel(btn) {
+    if (pickEl) { closePick(); return; }
+    const edit = !!(window.siteEdit && window.siteEdit.isOn());
+    pickEl = document.createElement('div'); pickEl.className = 'sl-pick sl-tags' + (edit ? ' edit' : '');
+    const draw = () => {
+        pickEl.innerHTML = D.tags.map((e, i) => `<span class="tg"><button type="button" data-e="${esc(e)}" data-i="${i}" aria-pressed="${e === st.tag}">${esc(e)}</button>${edit ? `<button type="button" class="x" data-x="${i}" aria-label="빼기">×</button>` : ''}</span>`).join('')
+            + (edit ? '<button type="button" class="add" data-add aria-label="더하기">+</button>' : '');
+    };
+    draw(); root.appendChild(pickEl);
+    const b = btn.getBoundingClientRect();
+    pickEl.style.top = (b.bottom + 6) + 'px'; pickEl.style.right = Math.max(8, innerWidth - b.right) + 'px';
+    const save = () => {
+        if (!window.ghdb.hasToken()) return;
+        const tags = D.tags.slice();
+        window.ghdb.repo().commit('Log: 태그', {}, { 'minjung/sion.json': { fallback: {}, mutate: cur => { cur.log_tags = tags; return cur; } } }).catch(er => alert('저장하지 못했어요.\n' + (er.message || er)));
+    };
+    pickEl.addEventListener('click', ev => {
+        const x = ev.target.closest('[data-x]'), a = ev.target.closest('[data-add]'), t = ev.target.closest('[data-e]');
+        if (x) { D.tags.splice(+x.dataset.x, 1); draw(); save(); return; }
+        if (a) {
+            const v = (prompt('이모티콘 하나') || '').trim(); if (!v) return;
+            let g = v; try { g = [...new Intl.Segmenter('ko', { granularity: 'grapheme' }).segment(v)][0].segment; } catch (er) {}
+            if (!D.tags.includes(g)) { D.tags.push(g); draw(); save(); }
+            return;
+        }
+        if (t && edit) {   // 꾸미기 모드: 누르면 맨 앞으로
+            const i = +t.dataset.i; if (i > 0) { D.tags.unshift(D.tags.splice(i, 1)[0]); draw(); save(); }
+            return;
+        }
+        if (t) { closePick(); st.tag = t.dataset.e; st.day = null; remember(); render(); scroller().scrollTop = 0; }
+    });
 }
 
 function dayView(k) {
@@ -134,10 +225,10 @@ function dayView(k) {
     const lt = d.letter;
     return `<div class="sl-head"><button class="sl-back" data-act="back" aria-label="목록">‹</button><b>${kDate(k)}</b></div>
         ${dailyHtml(d.brief, k)}
-        ${d.rows.length ? `<div class="sl-sec">시온이랑</div><div class="sl-rows">${rowsHtml(d.rows)}</div>` : ''}
+        ${d.rows.length ? `<div class="sl-rows sl-talk">${rowsHtml(d.rows)}</div>` : ''}
         ${lt ? `<div class="sl-sec">편지</div><section class="sl-card sl-letter"><p class="body">${hl(lt.body)}</p>
             </section>${(lt.replies || []).length ? `<div class="sl-rows">${(lt.replies || []).map(r => `<div class="sl-b ${r.from === 'ai' ? 'ai' : 'me'} last"><p>${hl(noOoc(r.text))}</p><span class="tm">${hm(r.at)}</span></div>`).join('')}</div>` : ''}` : ''}
-        ${d.digest ? `<div class="sl-sec">하루 결산</div><section class="sl-card sl-dg">${hl(d.digest)}</section>` : ''}`;
+        ${d.digest ? `<div class="sl-fold"><button class="sl-sec" data-tg aria-expanded="true">하루 결산</button><section class="sl-card sl-dg sl-fb">${hl(d.digest)}</section></div>` : ''}`;
 }
 
 /* ---------------- 찾기 ---------------- */
@@ -167,8 +258,10 @@ function searchView() {
 
 function render() {
     if (!main || !main.isConnected) return;
-    main.innerHTML = st.day ? dayView(st.day) : st.q ? searchView() : listView();
+    if (st.day && D.ready && !D.days[st.day]) st.day = null;
+    main.innerHTML = st.day ? dayView(st.day) : st.tag ? tagView() : st.q ? searchView() : listView();
 }
+function remember() { try { st.day ? sessionStorage.setItem('sl_day', st.day) : sessionStorage.removeItem('sl_day'); } catch (e) {} }
 
 // 이 화면을 굴리는 상자 (사이트 모양에 따라 창 또는 바깥 상자)
 function scroller() {
@@ -180,10 +273,10 @@ function scroller() {
 }
 function openDay(k) {
     st.y = scroller().scrollTop;   // 목록에서 있던 자리 (‹ 누르면 그대로)
-    st.day = k; render(); scroller().scrollTop = 0;
+    st.day = k; remember(); render(); scroller().scrollTop = 0;
 }
 function back() {
-    st.day = null; render();
+    st.day = null; remember(); render();
     const y = st.y; requestAnimationFrame(() => { scroller().scrollTop = y; });
 }
 
@@ -200,8 +293,29 @@ export async function init() {
         }
         const a = e.target.closest('[data-k]');
         if (a) { openDay(a.dataset.k); return; }
-        if (e.target.closest('[data-act="back"]')) back();
+        if (e.target.closest('[data-act="back"]')) { back(); return; }
+        if (e.target.closest('[data-act="untag"]')) { st.tag = ''; render(); return; }
+        const tg = e.target.closest('[data-tg]');   // 묶음 머리 · 하루 결산: 그 자리에서 접었다 펴기
+        if (tg) { const f = tg.closest('.sl-fold'); const shut = f.classList.toggle('shut'); tg.setAttribute('aria-expanded', !shut); }
     });
+    // 말풍선 꾹 → 반응
+    let lp = null;
+    main.addEventListener('pointerdown', e => {
+        const b = e.target.closest('[data-ri]'); if (!b) return;
+        const x0 = e.clientX, y0 = e.clientY;
+        lp = { t: setTimeout(() => {
+            lp = null;
+            const d = D.days[st.day] || (st.tag && D.days[(b.closest('.sl-rows').previousElementSibling || {}).dataset?.k]);
+            const row = d && d.rows[+b.dataset.ri];
+            if (row && row.ref) { if (navigator.vibrate) try { navigator.vibrate(10); } catch (er) {} showReact(b, row); }
+        }, 450), x0, y0 };
+    });
+    const cancel = e => { if (lp && (!e || e.type !== 'pointermove' || Math.hypot(e.clientX - lp.x0, e.clientY - lp.y0) > 8)) { clearTimeout(lp.t); lp = null; } };
+    ['pointerup', 'pointercancel', 'pointermove'].forEach(t => main.addEventListener(t, cancel));
+    main.addEventListener('contextmenu', e => { if (e.target.closest('[data-ri]')) e.preventDefault(); });
+    document.addEventListener('pointerdown', e => { if (pickEl && !pickEl.contains(e.target) && !e.target.closest('#sl-tagbtn')) closePick(); }, true);
+    window.addEventListener('scroll', closePick, { passive: true });
+    document.getElementById('sl-tagbtn').addEventListener('click', e => tagPanel(e.currentTarget));
     // 찾기: 작은 돋보기 → 칸이 열림 · 다시 누르면 닫히고 지워짐
     const q = document.getElementById('sl-q'), qbox = document.getElementById('sl-qbox'), qbtn = document.getElementById('sl-qbtn');
     let t;

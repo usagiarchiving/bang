@@ -53,7 +53,7 @@
 
 /* 본문 머리 */
 .sl-head { display: flex; align-items: center; gap: 8px; padding: 14px 0 12px; }
-.sl-head b { font-size: var(--font-size); font-weight: var(--w-bold); }
+.sl-head b { margin-left: auto; font-size: var(--font-size); font-weight: var(--w-bold); }
 .sl-back { width: 28px; height: 28px; display: inline-flex !important; align-items: center; justify-content: center; border: var(--border) !important; border-radius: var(--round-s); color: var(--ink-2) !important; font-size: 18px; line-height: 1; padding-bottom: 2px !important; }
 .sl-daily .sl-note { margin: 0; padding: 12px 0 14px; font-size: var(--fs-xs); line-height: 1.55; color: var(--ink-2); }
 .sl-daily .sl-part .sl-note { padding: 0; }
@@ -88,9 +88,10 @@
 
 /* 시온이랑: 대화처럼 — 시온 왼쪽(회색) · 민정 오른쪽(포인트 색 옅게) · 시각은 묶음 끝에만 */
 .sl-rows { display: flex; flex-direction: column; gap: 4px; }
-.sl-k { display: flex; justify-content: center; margin: 22px 0 10px; }
-.sl-k:first-child { margin-top: 4px; }
-.sl-k span { padding: 3px 10px; border-radius: 99px; background: var(--fill); color: var(--ink-2); font-size: var(--fs-xxs); font-variant-numeric: tabular-nums; }
+.sl .sl-k { display: flex; justify-content: center; width: 100%; margin: 22px 0 12px; }
+.sl-seg:first-child .sl-k { margin-top: 4px; }
+.sl-k span { padding: 3px 10px; border-radius: 99px; background: var(--fill); color: var(--ink-2); font-size: var(--fs-xxs); font-variant-numeric: tabular-nums; transition: opacity var(--transition); }
+.sl-fold.shut .sl-k span { opacity: .55; }
 .sl-b { display: flex; align-items: flex-end; gap: 6px; max-width: 100%; }
 .sl-b.ai { align-self: flex-start; }
 .sl-b.me { align-self: flex-end; flex-direction: row-reverse; }
@@ -103,9 +104,40 @@
 .sl-pic { display: block; max-width: min(62vw, 260px); max-height: 320px; border-radius: 14px; object-fit: cover; background: var(--fill); }
 .sl-pic.stk { max-width: 110px; max-height: 110px; background: none; border-radius: 0; object-fit: contain; }
 .sl-b p i { display: block; font-style: normal; font-size: var(--fs-xxs); color: var(--ink-3); margin-bottom: 2px; }
-.sl-act { align-self: stretch; margin: 10px 0 18px; text-align: center; font-size: var(--fs-xs); line-height: 1.55; color: var(--ink-2); white-space: pre-line; }
+.sl-act { align-self: stretch; margin: 5px 0; text-align: center; font-size: var(--fs-xs); line-height: 1.55; color: var(--ink-2); white-space: pre-line; }
 .sl-act b { margin-right: 5px; font-weight: var(--w-regular); }
 .sl-letter { padding: 22px 20px; }
 .sl-letter .body, .sl-dg { font-size: var(--fs-s); line-height: 1.85; white-space: pre-line; }
 .sl-letter + .sl-rows { margin-top: 12px; }
 .sl-dg { padding: 18px 20px; color: var(--ink-2); }
+
+/* 말풍선 ↔ 행동 줄 사이는 넉넉히 · 행동끼리는 조금 */
+.sl-b + .sl-act { margin-top: 14px; }
+.sl-act + .sl-b { margin-top: 17px; }
+.sl-fb { display: flex; flex-direction: column; gap: 4px; }
+.sl-fold.shut > .sl-fb { display: none; }
+.sl .sl-sec { display: block; width: 100%; text-align: left; }
+.sl-fold.shut > .sl-sec { color: var(--ink-2); }
+.sl-talk { margin-top: 26px; }
+
+/* 반응: 말풍선 오른쪽 위 작은 하트 · 이모티콘 */
+.sl-bw { position: relative; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.sl-re { position: absolute; top: -7px; right: -6px; display: flex; gap: 1px; padding: 1px 4px; border-radius: 99px; background: var(--color-bg); box-shadow: 0 1px 4px color-mix(in srgb, var(--ink) 14%, transparent); font-size: 11px; line-height: 1.35; }
+.sl-b.has-re { margin-top: 6px; }
+
+/* 꾹 누르면 뜨는 반응 고르기 · 태그 모음 (유리 알약) */
+.sl-pick { position: fixed; z-index: 1200; display: flex; flex-wrap: wrap; gap: 2px; max-width: calc(100vw - 16px); padding: 5px; border-radius: 99px;
+    background: color-mix(in srgb, var(--color-bg) 80%, transparent); border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--ink) 12%, transparent); animation: sl-pop 200ms cubic-bezier(.32, .72, 0, 1); }
+@keyframes sl-pop { from { opacity: 0; transform: scale(.9); } }
+.sl-pick button { width: 34px; height: 34px; border-radius: 99px; font-size: 19px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; transition: transform 120ms, background-color 120ms; }
+.sl-pick button:active { transform: scale(.9); }
+.sl-pick button[aria-pressed="true"] { background: var(--fill); }
+.sl-tags { border-radius: 18px; max-width: 232px; }
+.sl-tags .tg { position: relative; display: inline-flex; }
+.sl-tags.edit .tg > button:first-child { outline: 1px dashed var(--line); outline-offset: -3px; }
+.sl-tags .x { position: absolute; top: -3px; right: -3px; width: 15px !important; height: 15px !important; font-size: 10px !important; background: var(--ink) !important; color: var(--color-bg); }
+.sl-tags .add { font-size: 18px; color: var(--ink-2); border: 1px dashed var(--line) !important; }
+.sl .sl-tday { display: block; margin: 22px 0 8px; font-size: var(--fs-s); font-weight: var(--w-bold); }
+.sl .sl-tday small { margin-left: 5px; font-size: var(--fs-xxs); font-weight: var(--w-regular); color: var(--ink-3); }
