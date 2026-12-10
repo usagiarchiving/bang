@@ -84,7 +84,6 @@ html:has(.dy-wrap), body:has(.dy-wrap) { overflow-x: hidden; }
 /* ---------------- 작업표시줄 ---------------- */
 .dy-bar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--dy-bar-h); z-index: 900;
     background: var(--dy-paper); border-top: 2px solid var(--dy-line); display: flex; align-items: center; gap: 6px; padding: 0 10px; }
-.dy-bar .dy-cat { width: 38px; height: 38px; border-radius: 12px; background: var(--color-primary); color: var(--color-icon); }
 .dy-start { height: 38px; padding: 0 14px; border: 1.8px solid var(--dy-line); border-radius: 999px; background: var(--dy-head);
     font-family: var(--dy-title); font-size: 16px; color: var(--dy-text); }
 .dy-start i { font-style: normal; color: #e98aa5; }
@@ -1125,3 +1124,6 @@ textarea.dy-in { font-size: 11px; }
 .rc-paper .rp-ln { align-items: baseline; }
 .rc-paper .rp-ln .p { font-family: 'Gowun Batang', serif; font-size: 10px; }
 .rc-paper .rp-h .x, .rc-paper .rp-h .p { font-family: 'Special Elite', serif; font-size: 10.5px; letter-spacing: 0; }
+
+.dy-menu .head[data-open-side] { cursor: pointer; border-radius: 12px; }
+.dy-menu .head[data-open-side]:hover { background: var(--dy-head); }

@@ -2574,11 +2574,12 @@ export function init() {
             '<button class="dy-icon" data-open="' + id + '" title="' + esc(appName(id)) + '"><img' + ph(id) + ' src="' + esc(appIconSrc(id)) + '" alt=""><span>' + esc(appName(id)) + '</span></button>').join('');
         document.getElementById('dy-apps').innerHTML = order.filter(id => id !== 'deco').map(id =>
             '<button class="dy-app" data-open="' + id + '" title="' + esc(appName(id)) + '"><img' + ph(id) + ' src="' + esc(appIconSrc(id)) + '" alt=""></button>').join('');
-        menu.innerHTML = '<div class="head"><img src="' + CHAR['c-blue'] + '" alt="">diary ♡</div>' +
+        menu.innerHTML = '<div class="head" data-open-side role="button" title="카테고리 메뉴"><img src="' + CHAR['c-blue'] + '" alt="">diary ♡</div>' +   // 누르면 토끼굴 카테고리 메뉴
             order.filter(id => id !== 'deco').map(id => '<button data-open="' + id + '"><img' + ph(id) + ' src="' + esc(appIconSrc(id)) + '" alt="">' + esc(appName(id)) + '</button>').join('') +
             (isMobile() ? '' : '<button data-m="sticker"><span class="ic">' + ic('heart') + '</span>스티커 붙이기</button>' +      // 휴대폰은 스티커가 안 보이니 뺌
             '<button data-m="reload"><span class="ic">' + ic('reload') + '</span>새로 불러오기</button>') +
             '<button class="deco-txt" data-open="deco">' + esc(appName('deco')) + '</button>';     // 꾸미기는 맨 밑에 글자로
+        menu.querySelector('.head').onclick = closeMenu;   // 카테고리 메뉴 열면서 시작 메뉴는 닫기
         syncBar();
         // 창 제목줄도 같이
         Object.keys(wins).forEach(id => { const el = wins[id]; const im = el.querySelector('.dy-tb > img'), t = el.querySelector('.dy-tb .t'); if (im) im.src = appIconSrc(id); if (t) t.textContent = appName(id); });
