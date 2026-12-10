@@ -1367,6 +1367,11 @@ export function init() {
             }
             if (t.matches('[data-rxtest]')) { w.st.rxtest = t.value; const out = el.querySelector('.bg-rxout .tx'); if (out) out.innerHTML = nl(rxRun(rxList(w.st), t.value)); return; }
             if (t.matches('[data-qm]')) { t.dataset.bf = '#' + t.dataset.qm; t.dataset.mv = modelPicked(t); }   // 모델 고르기 → '#이름' 한 줄 (Save 눌러야 저장)
+            if (t.matches('[data-an]')) {   // 기념일 카드
+                const L = annList(w.st), i = +t.dataset.i; if (L[i]) L[i][t.dataset.an] = t.value;
+                if (t.dataset.an === 'date') { const lb = t.closest('.d'); if (lb) { lb.querySelectorAll('b, small').forEach(x => x.remove()); lb.insertAdjacentHTML('afterbegin', annDay(t.value)); } }
+                t.dataset.bf = '^annivs'; t.dataset.mv = JSON.stringify(L);
+            }
             if (t.matches('[data-bf]')) {
                 const first = !(w.st.pd && Object.keys(w.st.pd).length);
                 (w.st.pd = w.st.pd || {})[t.dataset.bf] = t.dataset.mv != null ? t.dataset.mv : t.value;
@@ -1398,6 +1403,8 @@ export function init() {
                 case 'bg-pcancel': st.pd = null; st.lore = st.rx = null; fresh(); break;
                 case 'card-in': cardImport(w); break;
                 case 'bg-world': (st.pd = st.pd || {})['@world'] = v || ''; fresh(); break;   // Save 눌러야 저장
+                case 'an-add': { const L = annList(st); L.push({ date: '', title: '', desc: '' }); (st.pd = st.pd || {})['^annivs'] = JSON.stringify(L); fresh(); break; }
+                case 'an-del': { const L = annList(st); L.splice(+v, 1); (st.pd = st.pd || {})['^annivs'] = JSON.stringify(L); fresh(); break; }
                 case 'card-out': cardExport(v).catch(e => mjAlert('내보내지 못했어요.\n' + (e.message || e))); break;
                 case 'lr-add': loreList(st).push({ name: '', keys: '', text: '', on: true, _new: 1 }); bangLoreDirty(w); fresh(); break;
                 case 'rx-add': rxList(st).push({ name: '', find: '', replace: '', flags: '', on: true, _new: 1 }); bangLoreDirty(w); fresh(); break;
@@ -3211,7 +3218,6 @@ export function init() {
             <div class="mj-form sn-lform">
                 <input type="date" data-sn="lwdate" value="${esc(w.date)}">
                 <textarea data-sn="lwbody" rows="16" placeholder="${esc(sionName())}이 쓴 편지">${esc(w.body || '')}</textarea>
-                <p class="bg-info">${has ? '이 날 편지를 이 내용으로 바꿔요. 답글은 그대로 남아요.' : '이 날짜에 편지로 넣어요. 그날은 AI가 편지를 따로 쓰지 않아요.'}</p>
                 <div class="mj-btns">${has ? '<button class="mj-btn ghost" data-act="sn-lwdel">Delete</button>' : ''}<span class="sp"></span>
                     <button class="mj-btn ghost" data-act="sn-lwx">Cancel</button><button class="mj-btn" data-act="sn-lwsave">Save</button></div>
             </div>`;
@@ -3403,14 +3409,37 @@ export function init() {
 
     /* ---------------- BANG: 시온의 기억 ---------------- */
     const PROMPT_GROUPS = [
-        ['캐릭터', [['personality', '성격'], ['relationship', '관계'], ['anniv', '기념일 · 추억 (첫 만남 · 결혼기념일 등)'], ['life', '시온의 생활 (하루 일과·요즘 일·관심사)'], ['speech', '말투'], ['examples', '말투 예시'], ['msgex', '시간대·상황별 대사 예시 (메시지·알림)'], ['rules', '절대 규칙']]],
+        ['캐릭터', [['personality', '성격'], ['relationship', '관계'], ['speech', '말투'], ['examples', '말투 예시'], ['msgex', '시간대·상황별 대사 예시 (메시지·알림)'], ['rules', '절대 규칙']]],
         ['쓰는 법', [['writing', '메시지·편지 공통 규칙'], ['photo', '사진 보내기'], ['status_bubble', 'Status 말풍선 나누기 (시온 한마디)'], ['react', '공감 이모티콘 (말풍선에 반응 달기)']]],
-        ['상황별', [['morning', '아침 (오늘의 알림)'], ['proactive', '선톡 공통'], ['lunch', '점심 선톡'], ['evening', '저녁 선톡'], ['night', '밤 선톡'], ['dawn', '새벽 선톡 (가끔)'], ['miss', '보고 싶을 때 선톡'], ['trip', '여행·캠핑 중 (같이 안 있음)'], ['tripam', '여행·캠핑 날 아침 선톡'], ['chat', '내 메시지에 답장'], ['callmsg', '시온이 전화 걸기 (언제)'], ['call', '전화 통화 말투'], ['letter', '밤 편지'], ['reply', '편지 답글']]],
-        ['현대물 AU (세계관을 AU로 바꾸면 위 Profile · 기념일 대신 이 칸)', [['au_profile', '현대물 AU 설정 (세계관 · 하시온 · 민정 · 서사)'], ['au_anniv', 'AU 기념일 · 추억 (첫 만남 · 결혼기념일 등)']]]
+        ['상황별', [['morning', '아침 (오늘의 알림)'], ['proactive', '선톡 공통'], ['lunch', '점심 선톡'], ['evening', '저녁 선톡'], ['night', '밤 선톡'], ['dawn', '새벽 선톡 (가끔)'], ['miss', '보고 싶을 때 선톡'], ['trip', '여행·캠핑 중 (같이 안 있음)'], ['tripam', '여행·캠핑 날 아침 선톡'], ['chat', '내 메시지에 답장'], ['callmsg', '시온이 전화 걸기 (언제)'], ['call', '전화 통화 말투'], ['letter', '밤 편지'], ['reply', '편지 답글']]]
     ];
     // 비어 있으면 쓰는 기본값 (letter.py PROMPT_DEFAULTS 와 같게)
     const PROMPT_DEF = { au_profile: "[세계관]\n센티넬·가이드가 없는 세계. 발광패드도 없다. 그냥 평범한 리얼타임 현대 대한민국.\n\n[하시온]\n- 고아 출신. 20살이 되자마자 입대.\n- 직업: 대한민국 육군 특수전사령부 소속 최정예 요원 (대위). 비공식 작전 수행 특수임무대 팀장 (코드네임: 뱅).\n- 원래 하시온과 같은 사람이지만, 이 세계의 시온은 좀 더 의젓하고 책임감 있다.\n\n[김민정]\n- 2002년생. 서울에서 나고 자랐고 대학 때 부산으로 왔다. 졸업 후 지금은 취업 준비 중.\n\n[둘]\n- 장거리 부부. 시온은 부대 숙소에서 지내고, 둘은 평일이나 주말에 가끔 만난다 (2주에 한 번일 때도 있다).\n- 언제 만날지는 그때그때 민정 상황에 따라 민정이 정하거나, 시온이 자기 일정을 보고 정하기도 한다.\n\n[주요 서사]\n- 시온은 민정을 만나 첫눈에 반해 맹목적으로 구애한 끝에 결혼했다.\n- 민정은 시온의 위험한 직업을 알면서도 사랑하며 무사 귀환을 기다린다.\n- 시온은 잔혹성 등 어두운 면을 숨기려 노력하지만, 민정은 이미 깊은 상처까지 알고 품어 준다. 냉혹한 시온이 감정을 드러내고 약해지는 유일한 대상은 민정뿐이고, 민정 또한 시온을 위해 모든 것을 감내한다.\n- 시온은 민정의 존재만으로 구원받았다고 느끼지만, 잃을까 봐 끊임없이 확인하고 싶어 한다. 민정의 행복이 삶의 목표.\n- 민정은 시온의 사랑을 의심하지 않지만, 낮은 자존감 때문에 그에게 걸맞은 사람이 되고 싶어 한다. 시온의 집착을 사랑의 증거로 여기며 깊이 기댄다.", au_anniv: "[첫 만남]\n비 오는 날, 시온이 민정에게 우산을 씌워 줬다.", insta_look: 'handsome mature male, dominant, tall man, fit body, v-taper ,pale skin, calm smile, cool expression, smirk, -1.5::blush::, 1.5::straight eyebrows, colored eyebrows::, -1::thick eyebrows::, 1.5::sharp gray eyes::, no highlights, 1.7:: half-closed eyes::, messy hair, short hair, 1.4:: mint grey hair, grey hair:: ,2:8 ::asymmetrical parted bangs::, pixie cut , natural flow hair, 0.4::straight hair::, textured hair, -1.0::spiked hair, under cut, wolf cut, wave hair,center part bangs,hair behind ear ::,', insta_outfit: '', insta_photo: '휴대폰으로 찍은 듯한 자연스러운 실사 사진. 인스타 피드용 세로 4:5. 글자 · 워터마크 · 테두리 · 콜라주 없이 한 장.', insta: '- 민정과 시온의 비공개 인스타 계정이야. 서로 맞팔한 건 민정의 친구들뿐 (누군지는 로어북 참고).\n- 댓글 · 답글은 메신저 말풍선이 아니라 인스타 댓글이야: 한 줄, 1~2문장, 짧게. 줄바꿈 없이.\n- 행동 묘사(*…*), 괄호 설명, (사진: …) 은 쓰지 마. 해시태그는 거의 쓰지 말고, 이모지는 가끔 하나 정도.\n- 시온 말투 그대로 (민정한테는 여보 · 반말/존댓말은 평소대로).', react: '- 민정의 방금 말이 정말 마음에 닿을 때만, 아주 가끔(답장 네다섯 번에 한 번 이하) 카톡 공감처럼 그 말풍선에 이모티콘 하나를 달 수 있어. 고를 수 있는 것: ❤️ 👍 😆 😮 😢 🥺 (❤️ 사랑스러움·고마움 · 👍 잘했어·좋아 · 😆 웃김 · 😮 놀람 · 😢 슬픔·안쓰러움 · 🥺 귀여움·애틋함). 안 달아도 돼. 달아도 답장은 평소처럼 해.', msgex: '[기상 시간 / 08:00] 일어났어요, 여보? ……나는 더 잘 건데. 이리 와서 같이 자요.\n[식사 시간 / 12:00] 배고프다……. 뭐 맛있는 거 없어요? 당신이 직접 먹여주는 걸로.\n[임무 복귀 시간 / 18:00] 이제 왔네요. 늦었잖아. ……오늘 하루 종일, 당신 생각만 했는데.\n[취침 시간 / 23:00] 졸리다. ……이리 와요.\n[연락을 안 볼 때] 보고 싶은데. / 그만하고 나랑 놀아줘요.', status_bubble: '메신저처럼 말풍선을 나눠서 말해. 말풍선 하나에 한 문장씩 줄을 바꿔.\n한문장.\n한문장.\n한 말풍선에 두 문장을 넣어도 되지만 최대 두 문장까지:\n한문장. 한문장.\n말풍선은 1~3개.' };
     const pval = (st, k) => st.pd && st.pd[k] != null ? st.pd[k] : ((sion.cfg && sion.cfg.prompt) || {})[k] || PROMPT_DEF[k] || '';
+    // Profile 가름선 아래 칸 (letter.py WORLD_SECS 와 같게): 기본 = w_* (생활만 life) · 현대물 = au_*
+    const WORLD_SECS = [['minjung', '김민정'], ['sion', '하시온'], ['ability', '능력'], ['couple', '둘'], ['place', '장소'], ['life', '생활'], ['story', '서사']];
+    const worldKey = (k, au) => au ? 'au_' + k : k === 'life' ? 'life' : 'w_' + k;
+    const isAu = st => (st.pd && st.pd['@world'] != null ? st.pd['@world'] : (sion.cfg || {}).world) === 'au';
+    // 기념일 카드 (sion.json annivs [{date: 'YYYY-MM-DD', title, desc}]) · 고치면 '^annivs' 로 (Save 눌러야 저장) · 처음엔 예전 글 칸에서 읽어 옴
+    function annList(st) {
+        if (st.pd && st.pd['^annivs'] != null) { try { return JSON.parse(st.pd['^annivs']); } catch (e) {} }
+        const c = sion.cfg || {};
+        if (Array.isArray(c.annivs)) return JSON.parse(JSON.stringify(c.annivs));
+        return String((c.prompt || {}).anniv || '').split('\n').map(l => {
+            const m = l.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})\s*[:：\-]?\s*(.*)/); if (!m) return null;
+            return { date: m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0'), title: m[4].trim(), desc: '' };
+        }).filter(Boolean);
+    }
+    const annDay = d => { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `<b>${m[2]}.${m[3]}</b><small>${m[1]}</small>` : '<b>날짜</b><small>선택</small>'; };
+    function annView(st) {
+        const L = annList(st);
+        return `<div class="bg-ann">${L.map((a, i) => `<div class="bg-ann-c">
+                <label class="d">${annDay(a.date)}<input type="date" data-an="date" data-i="${i}" value="${esc(a.date || '')}" aria-label="날짜"></label>
+                <div class="b"><input class="t" data-an="title" data-i="${i}" value="${esc(a.title || '')}" placeholder="제목">
+                <textarea class="x" data-an="desc" data-i="${i}" rows="1" placeholder="설명">${esc(a.desc || '')}</textarea></div>
+                <button class="del" data-act="an-del" data-v="${i}" aria-label="지우기">×</button></div>`).join('')}
+            <button class="bg-ann-add" data-act="an-add">+ 기념일</button></div>`;
+    }
     /* Status(시온이랑 같이 있는 방) — 게임처럼 정해 둔 기분(상태이상)마다 눈·몸짓·만졌을 때 대사. AI는 기분 이름만 고름 (minjung/sion.json 의 status) */
     const STATUS_MOODS = [['calm', '평온'], ['happy', '기분 좋음'], ['love', '애정'], ['surprised', '놀람'], ['sleepy', '졸림'], ['bored', '지루함'], ['sulky', '삐짐'], ['tired', '피곤']];
     const STATUS_DEF = {
@@ -3438,8 +3467,7 @@ export function init() {
     };
     function bangStatusView(st) {
         const sel = (k, opts) => `<select data-bf="%${k}">${opts.map(([v, l]) => `<option value="${v}"${aval(st, k) === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
-        return `<p class="bg-info">김민정 → 새집 스티커 → Status. 시온이 지금 뭘 하는지·한마디·기분은 AI가 정하고, 기분마다 눈·몸짓·만졌을 때 대사는 여기 적은 대로 바로 나와요(AI를 부르지 않아 빨라요).</p>
-            <div class="bg-group">AI</div>
+        return `            <div class="bg-group">AI</div>
             <div class="bg-pf bg-ai">
                 <label><span>생각 단계</span>${sel('think_status', THINK_OPTS)}</label>
                 <label><span>메인 키</span>${sel('key_status', KEY_OPTS)}</label>
@@ -3455,15 +3483,13 @@ export function init() {
     function bangInstaView(st) {
         const sel = (k, opts) => `<select data-bf="%${k}">${opts.map(([v, l]) => `<option value="${v}"${aval(st, k) === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
         const row = (l, c, sub) => `<label><span>${l}</span>${c}${sub ? `<em>${sub}</em>` : ''}</label>`;
-        return `<p class="bg-info">인스타 → 시온(@bang)이 내 게시물에 좋아요 · 댓글, 시온한테 단 댓글에 답글, ☆ 부탁하면 게시물. 하루 다섯 번 놓친 것도 챙겨요.<br>시온의 사진 게시물은 메시지의 사진처럼 '무엇을 찍었는지' 사진 카드로 보여요.</p>
-            <div class="bg-group">AI</div>
+        return `            <div class="bg-group">AI</div>
             <div class="bg-pf bg-ai">
                 ${row('모델', modelSel('by_insta', effModel(st, 'insta')))}
                 ${row('생각 단계', sel('think_insta', THINK_OPTS))}
                 ${row('메인 키', sel('key_insta', KEY_OPTS))}
             </div>
             <div class="bg-group">참고하는 것</div>
-            <p class="bg-info">민정의 오늘 일정 · 할 일 · 디데이 · 날씨는 늘 같이 보내요. 장기기억은 통째로 보내지 않는 게 기본이에요 (오늘에 집중 · 빠르고 크레딧도 덜 써요).</p>
             <div class="bg-pf bg-ai">
                 ${row('장기기억', sel('insta_memory', [['off', '안 보냄 · 오늘에 집중'], ['on', '같이 보냄']]))}
                 ${row('오늘 메시지', sel('insta_chat', [['on', '최근 하루 것 참고'], ['off', '안 보냄']]))}
@@ -3479,27 +3505,22 @@ export function init() {
                 ${row('친구 댓글 답글', `<input type="number" inputmode="numeric" min="0" max="100" data-bf="%insta_friend_reply" value="${esc(aval(st, 'insta_friend_reply'))}">`, '% · 민정 게시물에 친구가 단 댓글 (시온 게시물 · 시온을 부른 댓글은 늘 답함)')}
             </div>
             <div class="bg-group">사진 (나노바나나)</div>
-            <p class="bg-info">시온의 사진 게시물을 Gemini 이미지 모델로 진짜 사진으로 만들어요 (잠가서 저장). 만들지 못하면 '무엇을 찍었는지' 사진 카드로 올라가요. 이미지 모델은 글 모델보다 크레딧을 더 써요.</p>
             <div class="bg-pf bg-ai">
                 ${row('사진 만들기', sel('insta_img', [['on', '진짜 사진'], ['off', '사진 카드만 (설명)']]))}
                 ${row('사진 모델', `<select data-qm="by_insta_img">${optHtml(IMG_MODELS.concat(first(mval(st, 'by_insta_img')) && !IMG_MODELS.some(m => m[0] === first(mval(st, 'by_insta_img'))) ? [[first(mval(st, 'by_insta_img')), first(mval(st, 'by_insta_img')) + ' (직접)']] : []).concat([['__custom', '직접 입력…']]), first(mval(st, 'by_insta_img')) || IMG_MODELS[0][0])}</select>`, '막히면 다른 나노바나나로')}
                 ${row('셀카 때 시온 사진 참고', sel('insta_photo_ref', [['on', '아래 참고 사진 (없으면 프로필)'], ['off', '안 씀']]))}
             </div>
             <div class="mj-sec">시온 참고 사진 (셀카 · 최대 ${IREF_MAX}장)</div>
-            <p class="bg-info">셀카를 만들 때 같은 사람으로 보이게 같이 보내는 사진이에요. 얼굴이 잘 보이는 사진 · 전신 · 옆모습처럼 여러 각도면 더 잘 닮아요. 프로필 사진과 따로예요 (비워 두면 프로필 사진을 써요).</p>
             <div class="bg-irefs">${irefs().map((p, i) => `<figure class="bg-iref">${imgTag(p, '')}<button class="bg-iref-x" data-act="bg-iref-del" data-v="${i}" aria-label="${i + 1}번 사진 빼기">${X_SVG}</button></figure>`).join('')}${irefs().length < IREF_MAX ? `<button class="bg-iref bg-iref-add" data-act="bg-iref" aria-label="참고 사진 넣기">${PLUS_SVG}<span>사진 넣기</span></button>` : ''}</div>
             <div class="bg-group">메시지 사진 · 프사</div>
-            <p class="bg-info">메시지에서 시온이 (사진: …) 을 보내면 위 사진 설정 그대로 진짜 사진을 만들어 붙여요. 시온 사진을 꾹 누르면 다시 만들기 · 빼기.</p>
             <div class="bg-pf bg-ai">
                 ${row('메시지 사진', sel('msg_img', [['on', '진짜 사진'], ['off', '사진 카드만 (설명)']]))}
                 ${row('선톡에 사진', `<input type="number" inputmode="numeric" min="0" max="100" data-bf="%msg_photo_chance" value="${esc(aval(st, 'msg_photo_chance'))}">`, '% · 먼저 보낼 때 사진을 같이 보낼 확률')}
                 ${row('한줄소개 바꿀 기회', `<input type="number" inputmode="numeric" min="0" max="100" data-bf="%bio_chance" value="${esc(aval(st, 'bio_chance'))}">`, '% · 메시지마다 · 바꿀지는 시온 마음')}
             </div>
             <div class="mj-sec">시온 외형 (셀카)</div>
-            <p class="bg-info">셀카 사진을 만들 때 꼭 지키는 외형이에요. 1.5::태그:: 는 강조, -1::태그:: 는 빼기.</p>
             <div class="mj-form"><textarea data-bf="insta_look" rows="6">${esc(pval(st, 'insta_look'))}</textarea></div>
             <div class="mj-sec">의상</div>
-            <p class="bg-info">[상황] 아래에 옷을 써 두면 AI가 지금 상황에 맞는 칸을 골라 입혀요. 맞는 칸이 없거나 비워 두면 그때그때 어울리는 옷을 찾아요.</p>
             <div class="mj-form"><textarea data-bf="insta_outfit" rows="6" placeholder="[출근할 때]\n검은 정장, 회색 넥타이, 긴 코트\n[일상]\n오버핏 니트, 슬랙스\n[잘 때]\n…">${esc(pval(st, 'insta_outfit'))}</textarea></div>
             <div class="mj-sec">사진 스타일</div>
             <div class="mj-form"><textarea data-bf="insta_photo" rows="3">${esc(pval(st, 'insta_photo'))}</textarea></div>
@@ -3525,16 +3546,18 @@ export function init() {
                     </div>
                 </div>
                 <div class="bg-phbtns"><button class="mj-link" data-act="bg-photo">${ph ? '사진 바꾸기' : '사진 넣기'}</button>${ph ? ' · <button class="mj-link" data-act="bg-photo-del">사진 지우기</button>' : ''}</div>
-                <div class="mj-sec">Profile prompt</div>
-                <div class="mj-form"><textarea data-bf="profile" rows="14" placeholder="기본 정보 · 외형">${esc(pval(st, 'profile'))}</textarea></div>
+                <div class="mj-sec">공통</div>
+                <div class="mj-form"><textarea data-bf="profile" rows="12">${esc(pval(st, 'profile'))}</textarea></div>
+                <div class="mj-sec">기념일</div>
+                ${annView(st)}
+                <div class="bg-wsw"><span class="ln"></span><div class="bg-seg"><button data-act="bg-world" data-v="" class="${isAu(st) ? '' : 'on'}">기본</button><button data-act="bg-world" data-v="au" class="${isAu(st) ? 'on' : ''}">현대물</button></div></div>
+                ${WORLD_SECS.map(([k, l]) => `<div class="mj-sec">${l}</div>
+                <div class="mj-form"><textarea data-bf="${worldKey(k, isAu(st))}" rows="${k === 'life' ? 14 : 6}">${esc(pval(st, worldKey(k, isAu(st))))}</textarea></div>`).join('')}
                 ${saveBar}`;
         }
         if (st.tab === 'Prompt') {
-            const au = (st.pd && st.pd['@world'] != null ? st.pd['@world'] : sion.cfg.world) === 'au';
-            return `<div class="bg-world"><span>세계관</span><div class="bg-seg"><button data-act="bg-world" data-v="" class="${au ? '' : 'on'}">기본</button><button data-act="bg-world" data-v="au" class="${au ? 'on' : ''}">현대물 AU</button></div></div>
-                <p class="bg-info">같은 하시온 · 같은 기억 · 같은 채팅방이에요. AU 로 바꾸면 Profile · 기념일 대신 아래 '현대물 AU' 칸을 쓰고, 시온은 바뀐 티 내지 않고 자연스럽게 이어가요.</p>
-                <div class="bg-card"><span>캐릭터 카드</span><button class="mj-btn ghost" data-act="card-in">불러오기</button><button class="mj-btn ghost" data-act="card-out" data-v="png">내보내기 PNG</button><button class="mj-btn ghost" data-act="card-out" data-v="json">JSON</button></div>
-                <p class="bg-info">불러오면 칸에 먼저 채워져요 (Save 눌러야 저장 · Cancel 로 되돌리기). 로어북도 같이 들어와요. 내보내면 다른 AI 채팅 앱(카드 v2)에서도 열 수 있어요.</p>` + PROMPT_GROUPS.map(([g, items]) => `<div class="bg-group">${g}</div>` + items.map(([k, l]) => `<div class="mj-sec">${l}</div>
+            return `                <div class="bg-card"><span>캐릭터 카드</span><button class="mj-btn ghost" data-act="card-in">불러오기</button><button class="mj-btn ghost" data-act="card-out" data-v="png">내보내기 PNG</button><button class="mj-btn ghost" data-act="card-out" data-v="json">JSON</button></div>
+` + PROMPT_GROUPS.map(([g, items]) => `<div class="bg-group">${g}</div>` + items.map(([k, l]) => `<div class="mj-sec">${l}</div>
                     <div class="mj-form"><textarea data-bf="${k}" rows="${k === 'examples' ? 18 : ['profile', 'personality', 'relationship', 'writing', 'rules'].includes(k) ? 12 : 6}">${esc(pval(st, k))}</textarea></div>`).join('')).join('') + saveBar;
         }
         if (st.tab === 'AI') return bangAiView(st) + saveBar;
@@ -3544,7 +3567,7 @@ export function init() {
         const m = sion.data.memory || {}, every = sion.cfg.memory_every || 3;
         if (st.tab === 'Log') {
             const log = (sion.data.memory_log || []).map((x, i) => Object.assign({ _i: i }, x)).reverse();
-            return (log.length ? '<p class="bg-info">꾹 누르면 고치기 · 지우기</p>' : '') + (log.length ? log.map(x => `<div class="bg-log" data-lg="${x._i}"><div class="d">${x.from ? esc(x.from.slice(5).replace('-', '.')) + ' ~ ' : ''}${esc((x.upto || '').slice(5).replace('-', '.'))}${x.edited ? ' · 고침' : ''}</div><div class="tx">${nl(x.summary)}</div></div>`).join('')
+            return (log.length ? log.map(x => `<div class="bg-log" data-lg="${x._i}"><div class="d">${x.from ? esc(x.from.slice(5).replace('-', '.')) + ' ~ ' : ''}${esc((x.upto || '').slice(5).replace('-', '.'))}${x.edited ? ' · 고침' : ''}</div><div class="tx">${nl(x.summary)}</div></div>`).join('')
                 : empty('아직 지난 기억이 없어요.<br>새로 정리될 때마다 예전 기억이 여기 쌓여요.'));
         }
         const left = every - Object.keys(sion.data.letters || {}).filter(k => k > (m.upto || '')).length;
@@ -3553,13 +3576,11 @@ export function init() {
         const days = sion.data.days || {}, dk = Object.keys(days).sort().reverse(), yday = (() => { const d = new Date(Date.now() - 86400000); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); })();
         const dgBusy = !!sion.wait.digest;
         const digestHtml = `<div class="bg-group">하루 결산 (장기기억)</div>
-            <p class="bg-info">매일 새벽 4시가 넘으면 어제 메시지·대화를 시간순으로 정리해서 기억에 더해요 (편지 대신). 복사해서 AI 채팅 장기기억에 넣으면 돼요. 정리에 쓰는 모델은 BANG → AI의 '기타'예요.</p>
             <div class="mj-btns"><button class="mj-btn ghost" data-act="bg-dg" data-v="${yday}"${dgBusy ? ' disabled' : ''}>${dgBusy ? '정리하는 중…' : '어제 결산 ' + (days[yday] ? '다시 만들기' : '지금 만들기')}</button>
                 ${dk.length ? '<button class="mj-btn ghost" data-act="bg-dgall">최근 7일 복사</button>' : ''}<span class="sp"></span></div>
-            ${dk.length ? '<p class="bg-info">꾹 누르면 고치기 · 지우기</p>' : ''}${dk.length ? dk.slice(0, 30).map(k => `<div class="bg-log" data-dk="${k}"><div class="d">${esc(k.replace(/-/g, '.'))} <button class="mj-link" data-act="bg-dgcp" data-v="${k}">복사</button> <button class="mj-link" data-act="bg-dg" data-v="${k}"${dgBusy ? ' disabled' : ''}>다시</button></div><div class="tx">${nl(days[k].text || '')}</div></div>`).join('')
+            ${dk.length ? dk.slice(0, 30).map(k => `<div class="bg-log" data-dk="${k}"><div class="d">${esc(k.replace(/-/g, '.'))} <button class="mj-link" data-act="bg-dgcp" data-v="${k}">복사</button> <button class="mj-link" data-act="bg-dg" data-v="${k}"${dgBusy ? ' disabled' : ''}>다시</button></div><div class="tx">${nl(days[k].text || '')}</div></div>`).join('')
                 : empty('아직 하루 결산이 없어요.<br>내일 새벽부터 매일 쌓여요. 지금 어제 것을 만들어 봐도 돼요.')}`;
-        return `<p class="bg-info">매일 하루 결산을 넣어 새로 정리 (편지를 쓰면 편지로도 ${every}통마다)${m.at ? ' · 마지막 ' + esc(m.at.slice(5, 16).replace('T', ' ')) : ''}${m.edited ? ' · 고친 기억' : ''}</p>
-            <div class="mj-form"><textarea data-bg="mem" rows="12" placeholder="아직 정리된 기억이 없어요. 직접 적어 둬도 돼요.">${esc(val)}</textarea></div>
+        return `            <div class="mj-form"><textarea data-bg="mem" rows="12" placeholder="아직 정리된 기억이 없어요. 직접 적어 둬도 돼요.">${esc(val)}</textarea></div>
             <div class="mj-btns"><span class="bg-count">${val.length}자</span><span class="sp"></span>
                 ${st.mdraft != null ? '<button class="mj-btn ghost" data-act="bg-reset">Cancel</button>' : ''}<button class="mj-btn" data-act="bg-save">Save</button></div>
             ${digestHtml}`;
@@ -3624,23 +3645,19 @@ export function init() {
         const row = (l, c, sub) => `<label><span>${l}</span>${c}${sub ? `<em>${sub}</em>` : ''}</label>`;
         const numDec = (k, min, max, step) => `<input type="number" inputmode="decimal" min="${min}" max="${max}" step="${step}" data-bf="%${k}" placeholder="기본" value="${esc(aval(st, k))}">`;
         return `<div class="bg-group">모델</div>
-            <p class="bg-info">기능마다 쓸 모델을 골라요. 메시지 모델은 메시지 창 위에서도 바로 바꿀 수 있어요.<br>고른 모델이 막히면 예비 모델로 넘어가요. '· Vertex' 모델은 Vertex AI(무료 체험 크레딧)로 먼저 불러요.</p>
             <div class="bg-pf bg-ai">
                 ${AI_CATS.map(([k, l]) => row(l, modelSel('by_' + k, effModel(st, k)))).join('')}
                 ${row('예비 모델', modelSel('backup', first(mval(st, 'backup')), [['', '없음']]))}
             </div>
             <details class="bg-note"><summary>생각 단계 · 키 (고급)</summary>
-                <p class="bg-info">생각 단계: 높을수록 말이 깊어지지만 답이 늦고 크레딧을 더 써요.<br>키: 언제나 Vertex AI(크레딧)를 먼저 쓰고, 막히면 여기서 고른 키 → 나머지 키 순서로 넘어가요. '자동'은 Vertex → 유료 → 1~4번이에요.</p>
                 <div class="bg-pf bg-ai">${AI_CATS.map(([k, l]) => row(l + ' 생각', think('think_' + k))).join('')}</div>
                 <div class="bg-pf bg-ai">${AI_CATS.map(([k, l]) => row(l + ' 키', sel('key_' + k, KEY_OPTS))).join('')}</div>
             </details>
             <div class="bg-group">유저 노트 (지시사항)</div>
-            <p class="bg-info">시온 프롬프트 뒤에 붙는 지시사항. 공통은 모든 모델에, 모델별은 그 모델이 답할 때만 붙어요 (모델마다 문체 다듬기).</p>
             <div class="mj-sec">공통</div><div class="mj-form"><textarea data-bf="!common" rows="4" placeholder="예: 이모티콘은 쓰지 말 것">${esc(nval(st, 'common'))}</textarea></div>
             ${noteModels().map(([id, l]) => { const v = nval(st, id);
                 return `<details class="bg-note"${v ? ' open' : ''}><summary>${esc(l)}${v ? ' ·' : ''}</summary><div class="mj-form"><textarea data-bf="!${esc(id)}" rows="4" placeholder="${esc(l)}이 답할 때만 붙는 지시사항">${esc(v)}</textarea></div></details>`; }).join('')}
             <div class="bg-group">생성 옵션</div>
-            <p class="bg-info">메시지 · 선톡 · 편지 · 전화 · Status · 인스타에 붙어요. 비우면 기본값.<br>온도 높을수록 말이 다채롭고 엉뚱해져요 · Top P / Top K 낮을수록 무난한 말만 골라요.</p>
             <div class="bg-pf bg-ai">
                 ${row('온도', numDec('gen_temp', 0, 2, 0.05), '0 ~ 2')}${row('Top P', numDec('gen_top_p', 0, 1, 0.05), '0 ~ 1')}
                 ${row('Top K', numDec('gen_top_k', 1, 500, 1), '1 이상')}${row('최대 토큰', numDec('gen_max', 256, 65536, 256), '답 길이 한도')}
@@ -3700,12 +3717,12 @@ export function init() {
         const ai = c.ai || {}, lore = (c.lore || []).filter(x => x && (x.text || '').trim());
         const keys = v => String(v || '').split(/[,\n]/).map(x => x.trim()).filter(Boolean);
         return { spec: 'chara_card_v2', spec_version: '2.0', data: {
-            name: c.name || '하시온', description: join(g('profile'), g('life') && '[생활]\n' + g('life')), personality: g('personality'), scenario: g('relationship'),
+            name: c.name || '하시온', description: join(g('profile'), ...WORLD_SECS.map(([k, l]) => g(worldKey(k, false)) && '[' + l + ']\n' + g(worldKey(k, false)))), personality: g('personality'), scenario: g('relationship'),
             first_mes: '', mes_example: join(g('examples'), g('msgex')), creator_notes: '토끼굴(BANG)에서 내보냄', system_prompt: join(g('speech') && '[말투]\n' + g('speech'), g('rules')),
             post_history_instructions: g('writing'), alternate_greetings: [], tags: [], creator: '', character_version: '',
             character_book: lore.length ? { name: (c.name || '하시온') + ' 로어북', scan_depth: Number(ai.lore_depth) || 10, token_budget: Number(ai.lore_budget) || 4000, recursive_scanning: false, extensions: {},
                 entries: lore.map((x, i) => ({ id: i, name: x.name || '', keys: keys(x.keys), secondary_keys: keys(x.keys2), selective: !!keys(x.keys2).length, content: x.text, enabled: x.on !== false, constant: !!x.always, insertion_order: x.order != null ? Number(x.order) : 100, extensions: {} })) } : undefined,
-            extensions: { white: { v: 1, name: c.name, contact: c.contact, prompt: pr, lore: c.lore || [], regex: c.regex || [], notes: c.notes || {} } } } };
+            extensions: { white: { v: 1, name: c.name, contact: c.contact, world: c.world || '', annivs: c.annivs || [], prompt: pr, lore: c.lore || [], regex: c.regex || [], notes: c.notes || {} } } } };
     }
     function download(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
     async function cardExport(kind) {
@@ -3760,6 +3777,8 @@ export function init() {
             if (wh && wh.prompt) {   // 토끼굴에서 내보낸 카드: 그대로
                 Object.keys(wh.prompt).forEach(k => { pd[k] = String(wh.prompt[k] || ''); });
                 if (wh.name) pd['@name'] = wh.name;
+                if (Array.isArray(wh.annivs)) pd['^annivs'] = JSON.stringify(wh.annivs);
+                if (wh.world != null) pd['@world'] = String(wh.world || '');
                 st.lore = JSON.parse(JSON.stringify(wh.lore || [])); st.rx = JSON.parse(JSON.stringify(wh.regex || []));
             } else {
                 if (nm && await mjConfirm(`이름도 '${nm}'(으)로 바꿀까요?`, '바꾸기')) pd['@name'] = nm;
@@ -3815,7 +3834,6 @@ export function init() {
                 <div class="mj-btns">${chk('rx', i, 'on', x.on !== false, '켜기')}<span class="sp"></span><button class="mj-link" data-act="rx-del" data-v="${i}">지우기</button></div>
             </details>`).join('');
         return `<div class="bg-group">로어북</div>
-            <p class="bg-info">최근 대화에 키워드가 나오면 그 설정을 시온 프롬프트에 넣어요 (메시지 · 선톡 · 편지 · 전화 · Status · 인스타). '항상 넣기'는 키워드 상관없이.</p>
             <div class="bg-pf bg-ai">
                 ${row('최근 몇 개', `<input type="number" inputmode="numeric" min="1" max="60" data-bf="%lore_depth" value="${esc(aval(st, 'lore_depth'))}">`, '메시지에서 찾기')}
                 ${row('최대 글자', `<input type="number" inputmode="numeric" min="200" max="20000" data-bf="%lore_budget" value="${esc(aval(st, 'lore_budget'))}">`, '넘으면 순서 뒤부터 빼요')}
@@ -3823,7 +3841,6 @@ export function init() {
             ${lore || empty('아직 로어북이 없어요.')}
             <div class="mj-btns"><span class="sp"></span><button class="mj-btn ghost" data-act="lr-add">+ 로어북</button></div>
             <div class="bg-group">정규식 (답 고치기)</div>
-            <p class="bg-info">AI 답이 나오면 위에서부터 차례로 찾아 바꿔요. 바꾸기를 비우면 지워요.</p>
             ${rx || empty('아직 규칙이 없어요.')}
             <div class="mj-btns"><span class="sp"></span><button class="mj-btn ghost" data-act="rx-add">+ 규칙</button></div>
             <div class="mj-sec">시험해 보기</div>

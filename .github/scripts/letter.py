@@ -485,17 +485,66 @@ def MODELS(cfg, cat, default):
     return list(dict.fromkeys(as_list(m.get('by_' + cat)) + as_list(m.get('backup')) + list(default or [])))
 
 
-PROMPT_TITLES = [('profile', ''), ('personality', '성격'), ('relationship', '관계'),
-                 ('anniv', '기념일 · 추억 (첫 만남 · 결혼기념일 등 — 그날이 오거나 얘기가 나오면 자연스럽게 떠올릴 것)'),
-                 ('life', '시온의 생활 (하루 일과·요즘 일·관심사 — 시온도 자기 하루가 있는 사람. 대화거리로 자연스럽게 쓰되 매번 다 꺼내진 말 것)'), ('speech', '말투'),
+PROMPT_TITLES = [('profile', ''), ('personality', '성격'), ('relationship', '관계'), ('speech', '말투'),
                  ('examples', '말투 예시'), ('msgex', '시간대·상황별 대사 예시 (메시지·알림)'), ('rules', '절대 규칙'), ('writing', '지금 하는 일 (메시지·편지 쓰는 규칙)')]
-# 세계관: 기본(원래 설정) ↔ 현대물 AU (sion.json world = '' | 'au' · BANG → Prompt 맨 위에서 바꿈)
-#   AU 면 profile → au_profile, anniv → au_anniv 로 바뀌고 AU_RULE 이 붙음 (나머지 칸 · 기억 · 대화는 같은 시온 그대로)
-AU_KEYS = {'profile': 'au_profile', 'anniv': 'au_anniv'}
-AU_RULE = ('세계관 (지금은 현대물 AU — 위 설정이 다른 칸보다 우선)\n'
-           '- 다른 칸(성격·관계·말투·예시·로어북)에 센티넬·가이드·발광패드 같은 원래 세계관 이야기가 나와도 이 AU에는 없어. 쓰지 말고 평범한 현대 대한민국의 현실로 자연스럽게 바꿔 생각해.\n'
+# BANG → Profile: 공통(profile) · 기념일(annivs 목록) · 가름선 아래 세계관별 칸 (기본 = w_* · 현대물 = au_*, 기본 생활만 예전 이름 life)
+#   세계관: sion.json world = '' | 'au' (Profile 가름선 오른쪽 버튼 · Save 눌러야 바뀜)
+WORLD_SECS = [('minjung', '김민정 (시온이 아는 민정)'), ('sion', '하시온'), ('ability', '능력'), ('couple', '둘'), ('place', '장소'),
+              ('life', '생활 (하루 일과·요즘·버릇 — 시온도 자기 하루가 있는 사람. 대화거리로 자연스럽게 쓰되 매번 다 꺼내진 말 것)'), ('story', '서사')]
+
+
+def world_key(k, au):
+    return ('au_' + k) if au else ('life' if k == 'life' else 'w_' + k)
+
+
+AU_RULE = ('세계관 규칙 (현대물 AU)\n'
+           '- 다른 칸(성격·관계·말투·예시·로어북)에 센티넬·가이드·발광패드·능력 같은 원래 세계관 이야기가 나와도 이 세계에는 없어. 쓰지 말고 평범한 현대 대한민국의 현실로 자연스럽게 바꿔 생각해.\n'
+           '- 둘은 장거리 부부라 지금 떨어져 있어. 다른 칸 예시에 같이 산다는 전제의 말(이리 와서 같이 자요 · 언제 들어와요 · 집에 가서 등)이 있어도 떨어져 있는 상태로 바꿔 말해. '
+           '만나기로 한 날 · 신혼집에서 같이 있는 날만 예외.\n'
            '- 성격·말투·민정을 향한 마음은 같은 하시온 그대로. 다만 이 세계의 시온은 좀 더 의젓하고 책임감 있어.\n'
            '- 세계관이 바뀌었다는 걸 말로 꺼내지 마. 이전 대화도 같은 둘의 기억처럼 자연스럽게 이어가.')
+
+
+def mj_profile():
+    """김민정 프로필 (사이트 김민정 → Profile) — 시온이 아는 민정"""
+    try:
+        mj = load('minjung/minjung.json', {}) or {}
+    except Exception:
+        return ''
+    rows = [f"- {x.get('label')}: {x.get('value')}" for x in mj.get('profile') or [] if isinstance(x, dict) and str(x.get('value') or '').strip() and x.get('label')]
+    return '\n'.join(rows)
+
+
+def world_text(cfg):
+    """가름선 아래 칸들 (지금 세계관만) · 현대물 칸이 다 비어 있으면 예전 au_profile"""
+    au = is_au(cfg)
+    out = []
+    for k, title in WORLD_SECS:
+        v = P(cfg, world_key(k, au))
+        if k == 'minjung':
+            pf = mj_profile()
+            v = '\n'.join(x for x in (pf and '[민정 프로필]\n' + pf, v) if x)
+        if v:
+            out.append(f'[{title}]\n{v}')
+    if au and not any(P(cfg, world_key(k, True)) for k, _ in WORLD_SECS):
+        out.insert(0, P(cfg, 'au_profile', PROMPT_DEFAULTS.get('au_profile', '')))
+    head = '세계관: 현대물 AU (센티넬 없는 현대 대한민국)' if au else '세계관: 기본'
+    return head + '\n\n' + '\n\n'.join(x for x in out if x) if out else ''
+
+
+def anniv_text(cfg):
+    """기념일 (BANG → Profile 카드 · sion.json annivs [{date, title, desc}]) · 비어 있으면 예전 글 칸"""
+    rows = []
+    for a in cfg.get('annivs') or []:
+        if not isinstance(a, dict) or not (a.get('title') or a.get('date')):
+            continue
+        m = re.match(r'(\d{4})-(\d{2})-(\d{2})', str(a.get('date') or ''))
+        d = f"{m.group(1)}.{int(m.group(2))}.{int(m.group(3))}" if m else str(a.get('date') or '')
+        rows.append(f"- {d} {a.get('title') or ''}" + (f" — {a['desc']}" if str(a.get('desc') or '').strip() else ''))
+    if not rows:
+        v = P(cfg, 'au_anniv', PROMPT_DEFAULTS.get('au_anniv', '')) if is_au(cfg) else P(cfg, 'anniv')
+        return v
+    return '\n'.join(rows)
 
 
 def is_au(cfg):
@@ -505,7 +554,7 @@ def is_au(cfg):
 # BANG 칸이 비어 있을 때 쓰는 기본값 (사이트 BANG 에도 같은 기본값이 보임)
 PROMPT_DEFAULTS = {'au_profile': '[세계관]\n센티넬·가이드가 없는 세계. 발광패드도 없다. 그냥 평범한 리얼타임 현대 대한민국.\n\n'
                                '[하시온]\n- 고아 출신. 20살이 되자마자 입대.\n'
-                               '- 직업: 대한민국 육군 특수전사령부 소속 최정예 요원 (대위). 비공식 작전 수행 특수임무대 팀장 (코드네임: 뱅).\n'
+                               '- 직업: 대한민국 육군 특수전사령부 소속 대위 · 팀장 (코드네임: 뱅). 경기도 이천 근무.\n'
                                '- 원래 하시온과 같은 사람이지만, 이 세계의 시온은 좀 더 의젓하고 책임감 있다.\n\n'
                                '[김민정]\n- 2002년생. 서울에서 나고 자랐고 대학 때 부산으로 왔다. 졸업 후 지금은 취업 준비 중.\n\n'
                                '[둘]\n- 장거리 부부. 시온은 부대 숙소에서 지내고, 둘은 평일이나 주말에 가끔 만난다 (2주에 한 번일 때도 있다).\n'
@@ -543,12 +592,19 @@ def system_prompt(cfg):
     parts = []
     au = is_au(cfg)
     for k, title in PROMPT_TITLES:
-        kk = AU_KEYS.get(k, k) if au else k
-        v = P(cfg, kk, PROMPT_DEFAULTS.get(kk, ''))
+        v = P(cfg, k, PROMPT_DEFAULTS.get(k, ''))
         if v:
             parts.append((title + '\n' if title else '') + v)
-    if au:
-        parts.insert(1, AU_RULE)
+        if k == 'profile':
+            wt = world_text(cfg)
+            if wt:
+                parts.append(wt)
+            if au:
+                parts.append(AU_RULE)
+        if k == 'relationship':
+            an = anniv_text(cfg)
+            if an:
+                parts.append('기념일 · 추억 (그날이 오거나 얘기가 나오면 자연스럽게 떠올릴 것)\n' + an)
     lt = lore_text(cfg)
     if lt:
         parts.append('로어북 (지금 대화와 관련된 설정 · 필요할 때 자연스럽게 참고)\n' + lt)

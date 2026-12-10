@@ -1320,3 +1320,23 @@ button.kk-smile.on { background: rgba(127, 127, 127, .32); color: inherit; }
 .bg-seg button { padding: 6px 14px; border: 0; border-radius: 999px; background: none; color: inherit; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; transition: background .2s ease, transform .16s cubic-bezier(.23, 1, .32, 1); }
 .bg-seg button.on { background: #fff; font-weight: 700; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
 .bg-seg button:active { transform: scale(.97); }
+
+/* BANG → Profile: 기념일 카드 · 세계관 가름선 */
+.bg-ann { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 6px; }
+.bg-ann-c { position: relative; display: flex; align-items: stretch; gap: 10px; padding: 10px 34px 10px 10px; border: 1px solid var(--mj-line); border-radius: 14px; background: var(--mj-card, var(--mj-paper)); }
+.bg-ann-c .d { position: relative; flex: none; width: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border-radius: 10px; background: var(--mj-soft, rgba(0,0,0,.04)); color: var(--mj-deep); cursor: pointer; overflow: hidden; }
+.bg-ann-c .d b { font-size: 15px; font-weight: 700; letter-spacing: .5px; line-height: 1.2; }
+.bg-ann-c .d small { font-size: 10px; color: var(--mj-sub); }
+.bg-ann-c .d input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+.bg-ann-c .d input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.bg-ann-c .b { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bg-ann-c .t, .bg-ann-c .x { width: 100%; box-sizing: border-box; border: 0; background: none; color: var(--mj-ink); font: inherit; outline: none; padding: 2px 0; resize: none; }
+.bg-ann-c .t { font-size: 13px; font-weight: 700; }
+.bg-ann-c .x { font-size: 12px; line-height: 1.5; color: var(--mj-sub); field-sizing: content; min-height: 1.5em; }
+.bg-ann-c .t::placeholder, .bg-ann-c .x::placeholder { color: var(--mj-sub); opacity: .6; }
+.bg-ann-c .del { position: absolute; top: 6px; right: 8px; width: 22px; height: 22px; border: 0; border-radius: 50%; background: none; color: var(--mj-sub); font-size: 16px; line-height: 1; cursor: pointer; }
+.bg-ann-c .del:hover { background: var(--mj-soft, rgba(0,0,0,.05)); color: var(--mj-ink); }
+.bg-ann-add { align-self: flex-start; padding: 6px 12px; border: 1px dashed var(--mj-line); border-radius: 999px; background: none; color: var(--mj-sub); font: inherit; font-size: 12px; cursor: pointer; }
+.bg-ann-add:hover { color: var(--mj-deep); border-color: var(--mj-deep); }
+.bg-wsw { display: flex; align-items: center; gap: 10px; margin: 18px 0 4px; }
+.bg-wsw .ln { flex: 1; height: 1px; background: var(--mj-line); }
