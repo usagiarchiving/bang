@@ -665,7 +665,7 @@ def make_emotag(cfg, img=''):
     import base64
     allE = emoticons(cfg)
     if img == '*grp':   # 편집 → AI 묶기: 아직 묶음 없는 것 (내가 직접 옮긴 건 그대로)
-        todo = [e for e in allE if not e.get('grp') and not e.get('grp_me')][:16]
+        todo = [e for e in allE if not e.get('grp') and not e.get('grp_me')][:30]
     else:
         todo = [e for e in allE if (e['img'] == img if img else not e.get('kw'))][:12]
     groups = list(dict.fromkeys(str(e.get('grp')).strip() for e in allE if str(e.get('grp') or '').strip()))
