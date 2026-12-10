@@ -1,3 +1,4 @@
+import { pad, keyOf, hmOf, todayKey, addDays, esc, uid, clone, DOW, KDOW, stamp, noOoc, withSessBar } from '../common.js?v=1';
 /* ==========================================================================
    김민정 — 나를 게임 캐릭터처럼 키우기
    - 화면: 방 배경(옆으로 밀어서 바꾸기) + 캐릭터 + 미연시 대사창 + 하트(HP)
@@ -9,8 +10,6 @@
 
 /* ---------------- 설정 ---------------- */
 const DATA = 'minjung/minjung.json';
-// 같이 하기 타이머 (sess-bar.js · Status 와 같은 것) — 없으면 불러서
-function withSessBar(fn) { if (window.SessBar) return fn(); const sc = document.createElement('script'); sc.src = 'category/minjung/status/sess-bar.js?v=7'; sc.onload = fn; document.head.appendChild(sc); }
 const TT_URL = {}, TT_P = {};   // Status 대화 테마 그림: 경로 → 풀어 둔 주소 (iframe 을 다시 열어도 바로)
 const IMG_DIR = 'minjung/images/';
 /* 하시온(Sion) 메시지·편지: GitHub Actions(.github/workflows/letter.yml)가 Gemini로 쓰고 minjung/letters.json 에 저장 */
@@ -59,7 +58,6 @@ const KAKAO_KEY = '261889b87c5bf523ddd8846c0c45ec2e';
 const LIB_SEARCH = { movie: 'movie', drama: 'tv', anime: 'tv', book: 'book' };
 const LIB_STATUS = [['want', 'Want'], ['now', 'Now'], ['done', 'Done']];
 const BEAUTY_SLOTS = [['morning', 'Morning'], ['night', 'Night'], ['etc', 'etc.'], ['shower', 'Shower']];
-const BEAUTY_SUBS = [['all', 'All'], ['morning', 'Morning'], ['night', 'Night'], ['etc', 'etc.']];   // Shower는 탭 없이 + 버튼으로만 (All에서 보임)
 const COND_TYPES = [['meal', 'Meal'], ['medicine', 'Medicine'], ['symptom', 'Symptom'], ['mood', 'Mood']];
 
 /* ---------------- 아이콘 (기본 그림, 창 위 아이콘을 누르면 내 이미지로 바꿀 수 있음) ---------------- */
@@ -122,15 +120,7 @@ const SOON = [['schedule', 'Schedule'], ['inventory', 'Inventory'], ['bag', 'Bag
 const TODO_URL = 'https://ofhadtlrsccipnvdohqh.supabase.co';
 
 /* ---------------- 작은 도우미 ---------------- */
-const pad = n => String(n).padStart(2, '0');
-const keyOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-const hmOf = d => pad(d.getHours()) + ':' + pad(d.getMinutes());
-const todayKey = () => keyOf(new Date());
-const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const nl = s => esc(s).replace(/\n/g, '<br>');
-const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const clone = o => JSON.parse(JSON.stringify(o));
-const DOW = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 const label = (list, k) => (list.find(x => x[0] === k) || [k, k])[1];
 // 해 뜨는 시각 (위도·경도로 계산, 인터넷 없이). HP는 마지막 기록 뒤로 해가 한 번 뜨면 5칸 다 참 (자고 일어났으니까)
 function sunriseOn(d, lat, lon) {
@@ -151,8 +141,6 @@ function lastSunrise(lat, lon) {
 }
 const byNewest = (a, b) => ((b.date || '') + (b.time || '')).localeCompare((a.date || '') + (a.time || ''));
 const byOldest = (a, b) => -byNewest(a, b);
-function stamp() { const d = new Date(), o = -d.getTimezoneOffset(); return new Date(d.getTime() + o * 60000).toISOString().slice(0, 19) + (o >= 0 ? '+' : '-') + pad(Math.floor(Math.abs(o) / 60)) + ':' + pad(Math.abs(o) % 60); }
-function shiftDay(k, n) { const [y, m, d] = k.split('-').map(Number); return keyOf(new Date(y, m - 1, d + n)); }
 function dayTitle(k) { const [y, m, d] = k.split('-').map(Number); return y + '.' + pad(m) + '.' + pad(d) + ' ' + DOW[new Date(y, m - 1, d).getDay()]; }
 function ytId(url) { const m = /(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/.exec(url || ''); return m ? m[1] : ''; }
 
@@ -303,7 +291,7 @@ export function init() {
     const wins = {};            // 열린 창: id → { el, st }
     let zTop = 1100, opened = 0, pending = 0;
     const localImg = {};         // 방금 올린 사진: 경로 → 미리보기 주소 (사이트 반영 전까지)
-    let todos = null, todoErr = '';
+    let todos = null;
 
     /* ---------------- 이미지 주소 ---------------- */
     const imgSrc = p => localImg[p] || (/^https?:/.test(p) ? p : repo.url(p));
@@ -718,7 +706,7 @@ export function init() {
         // 불러오는 동안 까맣게 안 보이게: Status 로딩 화면 색 · 대화로 바로면 대화 테마 색
         let th = null; if (talk === true) try { th = JSON.parse(localStorage.getItem('st-talk-theme') || 'null'); } catch (e) {}
         box.style.background = talk === true ? ((th && th.colors && th.colors.bg) || '#fff') : '';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re41' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re42' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)
@@ -1494,7 +1482,7 @@ export function init() {
                 case 'tab': if (id === 'sion' && v === 'Daily') st.dday = null; st.tab = v; st.form = (id === 'hp' || id === 'lines') ? {} : null; st.pedit = false; st.qedit = false; fresh(); if (v === 'To Do') loadTodos(); break;
                 case 'sub': st.sub = v; st.form = null; fresh(); break;
                 case 'icon': pickFile(f => setIcon(id, f, WIN[id].title)); break;
-                case 'day': st.date = v === '0' ? todayKey() : shiftDay(st.date, Number(v)); fresh(); break;
+                case 'day': st.date = v === '0' ? todayKey() : addDays(st.date, Number(v)); fresh(); break;
                 case 'new': st.form = id === 'daily' ? { slot: v || null } : { type: v || null }; fresh(); break;
                 case 'edit': {
                     const item = findItem(id, st, b.dataset.id);
@@ -1567,10 +1555,6 @@ export function init() {
                 }
                 // 옷 사진
                 case 'pick': pickFile(f => { st.form = Object.assign(st.form || {}, { file: f, preview: URL.createObjectURL(f) }); fresh(); }); break;
-                // 투두
-                case 'todo-toggle': toggleTodo(Number(b.dataset.id)); break;
-                case 'todo-open': if (window.loadPageByHash) window.loadPageByHash('todo'); break;
-                case 'todo-reload': todos = null; loadTodos(); break;
                 case 'soon': toast(v + ' · Coming soon ♡'); break;
                 // 배경 목록
                 case 'bg-img': pickFile(f => setBgImage(Number(b.dataset.i), b.dataset.w, f)); break;
@@ -1602,7 +1586,6 @@ export function init() {
        저장: 글은 글대로, 사진 한 줄은 `![](경로)` — 한 줄에 여러 개(최대 3)면 나란히 놓인 사진 */
     const MK = /!\[\]\(([^)\s]+)\)/g;
     const ROW_LINE = /^(\s*!\[\]\([^)\s]+\)\s*)+$/;
-    const IMG_LINE = ROW_LINE;
     const marksOf = t => [...String(t || '').matchAll(MK)].map(m => m[1]);
     function diaryHtml(it) {
         const body = it.body || '', lines = body.split('\n');
@@ -2310,50 +2293,15 @@ export function init() {
             </div>`;
     }
 
-    /* ---------------- 투두 (기존 Todo 카테고리와 같은 파일) ---------------- */
-    function todayTodos() {
-        const t = todayKey();
-        return (todos || []).filter(x => !x.parent_id && (
-            (!x.is_completed && (!x.target_date || x.target_date <= t)) ||
-            (x.is_completed && (x.completed_date || x.target_date) === t)
-        )).sort((a, b) => (a.is_completed - b.is_completed) || ((a.sort_order || 0) - (b.sort_order || 0)));
-    }
-    function todoView() {
-        if (todos === null) return `<p class="mj-empty">${todoErr ? esc(todoErr) + ' <button class="mj-link" data-act="todo-reload">retry</button>' : 'loading…'}</p>`;
-        const rows = todayTodos(), left = rows.filter(x => !x.is_completed).length;
-        return `
-            <div class="mj-sec">Today · ${left} left <button class="mj-link" data-act="todo-reload">↻</button></div>
-            <div class="mj-log">
-                ${rows.length ? rows.map(x => `
-                    <button class="mj-todo ${x.is_completed ? 'done' : ''}" data-act="todo-toggle" data-id="${x.id}">
-                        <span class="box">${x.is_completed ? '✓' : ''}</span>
-                        <span class="tx">${esc(x.content)}</span>
-                        ${x.target_date && x.target_date < todayKey() && !x.is_completed ? `<span class="late">${x.target_date.slice(5).replace('-', '.')}</span>` : ''}
-                    </button>`).join('') : empty('오늘 할 일이 없어요 ♡')}
-            </div>
-            <div class="mj-btns"><span class="sp"></span><button class="mj-btn ghost" data-act="todo-open">Open To Do ›</button></div>`;
-    }
+    /* 투두 (Todo 카테고리와 같은 파일) — 오늘의 알림 · Daily 에서 씀 */
     async function loadTodos() {
         if (todos !== null) return;
-        todoErr = '';
         const { data, error } = await todoDb.from('todos').select('*').order('created_at', { ascending: true });
-        if (error) { todoErr = '투두를 불러오지 못했어요'; todos = null; }
+        if (error) todos = null;
         else todos = data || [];
         if (wins.diary) renderWin('diary');
         // 오늘의 알림 카드 · Daily 의 할 일도 지금 상태로 다시
         const np = root.querySelector('.mj-noti-panel'); if (np) notiRender(np);
-        if (wins.diary && wins.diary.st.tab === 'Daily') renderWin('diary');
-    }
-    async function toggleTodo(tid) {
-        const x = (todos || []).find(t => t.id === tid);
-        if (!x) return;
-        if (!window.ghdb.hasToken()) { mjAlert('저장하려면 오른쪽 위 자물쇠에 GitHub 토큰을 넣어 주세요.'); return; }
-        x.is_completed = !x.is_completed;
-        x.completed_date = x.is_completed ? todayKey() : null;
-        if (Array.isArray(x.subtasks)) x.subtasks.forEach(s => { s.is_completed = x.is_completed; });
-        renderWin('diary');
-        const { error } = await todoDb.from('todos').update({ is_completed: x.is_completed, completed_date: x.completed_date, subtasks: x.subtasks }).eq('id', tid);
-        if (error) { mjAlert('투두를 저장하지 못했어요.\n' + (error.message || error)); todos = null; loadTodos(); }
     }
 
     /* ---------------- 하시온(내 여보♡): 메시지 · 편지 ----------------
@@ -2977,7 +2925,6 @@ export function init() {
     }
 
     // 메시지: 시간 차가 1시간 넘으면 날짜·시각 줄, 같은 사람이 이어 보낸 말풍선은 마지막에만 꼬리
-    const KDOW = '일월화수목금토';
     function sionStamp(at) {   // 기록된 한국 시간 그대로 (기기 시간대와 상관없이)
         const [y, mo, d, h, mi] = (at.match(/\d+/g) || []).map(Number);
         return `<b>${mo}월 ${d}일 (${KDOW[new Date(y, mo - 1, d).getDay()]})</b> ${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${pad(mi)}`;
@@ -4650,8 +4597,6 @@ export function init() {
         return true;
     }
     // *OOC: 지시사항*: 메시지 안에 그대로 저장하되 대화창엔 안 보임 (수정을 열면 보임). 시온은 그 뒤 답부터 따름 · 메시지와 같이 90일 지나면 사라짐
-    const OOC_RE = /\*\s*OOC\s*[:：][\s\S]*?\*/gi;
-    const noOoc = t => String(t || '').replace(OOC_RE, ' ').replace(/[ \t]{2,}/g, ' ').trim();
     // 답장 받기: 마지막으로 보낸 뒤 1분 동안 더 안 보내면 그때 한 번에 (글·사진 전부 읽고 생각 시작)
     const REPLY_WAIT = 60000, PENDING = 'sion_reply_pending';
     function sionReplyLater() {

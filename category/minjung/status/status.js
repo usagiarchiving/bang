@@ -33,7 +33,6 @@
   const BACK_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
   const SEARCH_ICON = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6"/><path d="m15.2 15.2 4.8 4.8"/></svg>';
   const BARS_ICON = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
-  const MENU_ICON = '<svg viewBox="0 0 24 24" width="14" height="14"><g fill="currentColor"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></g></svg>';
   // 확인 팝업 (브라우저 confirm 대신 Status 카드 모양) → Promise<boolean>
   function stConfirm(msg, ok, danger) {
     return new Promise(res => {
@@ -347,7 +346,6 @@
     s = s || situation();
     const d = new Date(), n = names(), sio = ai().sion || {};
     $('#hmChipT').textContent = `${d.getMonth() + 1}.${pad(d.getDate())} ${DOW[d.getDay()]} ${pad(d.getHours())}:${pad(d.getMinutes())}` + (wx ? ` · ${wx.d} ${wx.t}°` : '');
-    const where = (inn, own) => s.mode === 'together' ? '외출' : inn ? '집' : own === 'out' ? '외출' : '집';
     const siAct = thinking ? '생각 중…' : (sio.act && fresh(sio.at, 6) ? sio.act : (s.inSi ? '꾹 눌러서 물어보기' : ''));
     const myActs = s.my.acts.concat(s.my.etc ? [s.my.etc] : []).join(', ');
     const mjAct = myActs;
@@ -435,7 +433,7 @@
     if (s.ms.place === '일' && s.view === 'mj') return ['', short(n.mj) + '은 일하는 중이에요.', -1];
     return ['', '지금은 둘 다 밖이에요. 불 꺼진 빈 집.', -1];
   }
-  let typer = 0, sayWho = -1, sayLine = null;
+  let sayWho = -1, sayLine = null;
   let siMain = null;   // 시온 메인 대사 (들어왔을 때·AI가 정한 것) — 시온을 누르면 대사창이 이걸로 돌아옴
   // PC·아이패드(넓은 화면): 대사창 두 개 — 왼쪽 시온(민트) · 오른쪽 민정(분홍). 안내 글은 위에 잠깐
   const wide = () => innerWidth >= 760;
@@ -1185,7 +1183,6 @@
     else setCfg(on ? { mode: undefined } : { mode: 'together', si: undefined }, on ? 'Status: 함께 끝' : 'Status: 시온이랑 함께');
     apply();
   }
-  function savePlaces(list) { setCfg({ places: list }, 'Status: 위치 목록'); }
   $('#stPop').addEventListener('click', async e => {
     if (e.target.id === 'stPop' || e.target.closest('[data-x]')) return closeCard();
     if (!card) return;

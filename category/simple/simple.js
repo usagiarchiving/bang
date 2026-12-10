@@ -1,3 +1,4 @@
+import { pad, keyOf, todayKey, hmOf, parseKey, addDays, esc, uid, clone, noOoc, stamp, KDOW, TODO_COLORS, TODO_CAT, QUAD_OPT } from '../common.js?v=1';
 /* ==========================================================================
    simple — 김민정 · Status · 마이홈 · 다이어리 · 하시온을 한 화면에
    - 저장소는 하나: ghdb.js (GitHub 저장소 + vault.js 암호화). 다른 화면들이 쓰는 파일을 그대로 읽고 씀
@@ -22,8 +23,6 @@ const SION_WF = '/actions/workflows/letter.yml';
 const SION_SEEN = 'mj_sion_seen';                  // 김민정 화면과 같은 '읽음' 기억
 
 /* 다이어리 · Todo 와 같은 분류 색 · 이름 */
-const TODO_COLORS = { gray: '#bdb7b9', red: '#f08a8a', orange: '#f5b17a', yellow: '#f0cf62', green: '#b7dc8a', mint: '#6fbf8e', blue: '#8cc8ec', navy: '#6b7fb8', purple: '#b79be0', pink: '#f4a3b8' };
-const TODO_CAT = { gray: '기본', red: '공부', orange: '', yellow: '일상', green: '기록', mint: '자기돌봄', blue: '운동', navy: '작업', purple: '학업', pink: '취미' };
 /* Status 와 같은 하는 일 · 기분 */
 const ACTS = ['숙면', '공부', '독서', '마음', '운동', '작업', '취미', '집안일', '요리', '식사', '장보기'];
 const SION_MOODS = { calm: '평온', happy: '행복', love: '애정', surprised: '놀람', sleepy: '졸림', bored: '지루함', sulky: '삐짐', tired: '피곤' };
@@ -31,25 +30,12 @@ const MOODS_DEF = [['love', '🥰', 'love'], ['good', '😊', 'good'], ['okay', 
 const MEAL_SLOTS = [['breakfast', '아침'], ['lunch', '점심'], ['dinner', '저녁'], ['snack', '간식'], ['night', '야식']];
 const DEFAULT_CAL_COLORS = { friends: '#C77DDB', health: '#7ED957', home: '#F09A37', live: '#E4405F', study: '#A48B78', travel: '#F7CE46', work: '#5AB0F0' };
 const PHOTO_RE = /^\(사진\s*[:：]\s*([\s\S]*)\)$/;
-const OOC_RE = /\*\s*OOC\s*[:：][\s\S]*?\*/gi;
 const LIVE_RE = /live|라이브|ライブ|공연|콘서트/i;
 const BACK = 60, AHEAD = 120;   // calendar_sync.py 와 같은 범위로 펼침
 
 /* ---------------- 작은 도우미 ---------------- */
-const pad = n => String(n).padStart(2, '0');
-const keyOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-const todayKey = () => keyOf(new Date());
-const hmOf = d => pad(d.getHours()) + ':' + pad(d.getMinutes());
-const parseKey = k => { const [y, m, d] = String(k).split('-').map(Number); return new Date(y, m - 1, d); };
-const addDays = (k, n) => { const d = parseKey(k); d.setDate(d.getDate() + n); return keyOf(d); };
 const daysBetween = (a, b) => Math.round((parseKey(b) - parseKey(a)) / 86400000);
-const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const clone = o => o == null ? o : JSON.parse(JSON.stringify(o));
-const noOoc = t => String(t || '').replace(OOC_RE, ' ').replace(/[ \t]{2,}/g, ' ').trim();
 const stripHtml = h => { const d = document.createElement('div'); d.innerHTML = String(h || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li)>/gi, '\n'); return (d.textContent || '').replace(/\n{3,}/g, '\n\n').trim(); };
-function stamp() { const d = new Date(), o = -d.getTimezoneOffset(); return new Date(d.getTime() + o * 60000).toISOString().slice(0, 19) + (o >= 0 ? '+' : '-') + pad(Math.floor(Math.abs(o) / 60)) + ':' + pad(Math.abs(o) % 60); }
-const KDOW = '일월화수목금토';
 const MON_EN = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 const MON_SHORT = ['jan.', 'feb.', 'mar.', 'apr.', 'may.', 'jun.', 'jul.', 'aug.', 'sep.', 'oct.', 'nov.', 'dec.'];
 const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
@@ -105,8 +91,6 @@ const VIEWS = [
     { id: 'live', name: '라이브', title: 'live.' },
     { id: 'instagram', name: '인스타그램', title: 'instagram.' }
 ];
-// 원래 화면들 (토끼굴 메뉴와 같은 주소)
-const ORIGINALS = [['minjung', '김민정'], ['status', 'Status'], ['myhome', '마이홈'], ['diary', '다이어리'], ['home', '토끼굴']];
 
 /* ==========================================================================
    저장소 허브 — 모든 기능이 이것 하나로 읽고 씀
@@ -553,7 +537,7 @@ function openEmbed(mode) {
     el.hidden = false;
     el.innerHTML = '<div class="ld">불러오는 중…</div>';
     window.__mjOnly = mode === 'talk' ? 'talk' : 'sion';
-    fetch('category/minjung/index.html?v=141', { cache: 'no-cache' }).then(r => r.text()).then(html => {
+    fetch('category/minjung/index.html?v=142', { cache: 'no-cache' }).then(r => r.text()).then(html => {
         if (!root.isConnected) return;
         if (window.jQuery) return window.jQuery(el).html(html);
         el.innerHTML = html;   // jQuery 가 없으면 스크립트를 직접 다시 넣어서 실행
@@ -621,7 +605,6 @@ function viewDiary() {
 }
 
 /* ---------------- 할 일: 다이어리 할 일 창과 같은 구성 (날짜 · 주 · 진행 · 추가 · 분류별 묶음) ---------------- */
-const QUAD_OPT = [[0, '미지정'], [1, '실행'], [2, '계획'], [3, '위임'], [4, '제거']];
 const HRT = c => `<svg class="hrt" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13.6S2.4 10.4 2.4 6.3A2.8 2.8 0 0 1 8 4.6a2.8 2.8 0 0 1 5.6 1.7c0 4.1-5.6 7.3-5.6 7.3z" fill="${c}"></path></svg>`;
 const hexA = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
 const inkOf = h => { const n = parseInt(h.slice(1), 16), f = v => Math.round(v * .55); return `rgb(${f(n >> 16 & 255)},${f(n >> 8 & 255)},${f(n & 255)})`; };
