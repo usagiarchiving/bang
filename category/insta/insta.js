@@ -185,6 +185,7 @@
         plugins: window.InstaFriends ? [window.InstaFriends({
             repo: window.ghdb.owner + '/' + window.ghdb.repoName, branch: 'main', hash: 'insta',
             token: function () { try { return localStorage.getItem('gh_token') || ''; } catch (e) { return ''; } },
+            onFriends: function (list) { loreFriends(list); },   // 친구 → 시온 로어북 (minjung/sion.json lore)
             bytes: function (p) {        // 잠긴 내 사진은 풀어서 (친구에게는 공유 열쇠로 다시 잠가 보냄)
                 if (/^(https?:|data:|blob:)/.test(p)) return null;
                 var u = local[p] || opened[p];
@@ -205,6 +206,36 @@
             }
         }
     });
+
+    // 인스타 친구 → 시온 로어북 (BANG → Lore): 친구 계정마다 한 칸 (id 'ig-친구-계정' · auto 'insta')
+    //   키워드 = 아이디 · 이름 · '인스타' (인스타 얘기 · 그 친구 얘기가 나오면 시온이 읽음)
+    //   내가 고친 칸(글이 자동 글과 다르면)은 안 덮음 · 친구를 끊어도 칸은 남김 (지우는 건 직접)
+    function loreFriends(list) {
+        if (!window.ghdb.hasToken() || !list || !list.length) return;
+        var want = [];
+        list.forEach(function (fr) {
+            Object.keys(fr.accounts || {}).forEach(function (k) {
+                var a = fr.accounts[k] || {}, h = String(a.handle || '').replace(/^@/, '').trim(), nm = String(a.name || '').trim();
+                if (!h && !nm) return;
+                var text = (h ? '@' + h : nm) + (h && nm ? ' (' + nm + ')' : '') + ' — 민정의 인스타 친구' + (fr.fol ? ' (서로 맞팔)' : '') + '. 시온도 인스타에서 알아.'
+                    + (a.bio ? '\n소개: ' + String(a.bio).trim() : '') + (a.category ? '\n분류: ' + a.category : '');
+                want.push({ id: 'ig-' + fr.id + '-' + k, auto: 'insta', name: '인스타 친구 · ' + (h ? '@' + h : nm), keys: [h, nm, '인스타'].filter(Boolean).join(', '), text: text, src: text, on: true, order: 120 });
+            });
+        });
+        var merge = function (c) {
+            var lore = Array.isArray(c.lore) ? c.lore : (c.lore = []), changed = false;
+            want.forEach(function (w) {
+                var cur = lore.find(function (x) { return x && x.id === w.id; });
+                if (!cur) { lore.push(w); changed = true; return; }
+                if (cur.text === cur.src && cur.src !== w.src) { cur.text = w.text; cur.src = w.src; cur.keys = w.keys; cur.name = w.name; changed = true; }   // 안 고친 칸만 새 소개로
+            });
+            return changed;
+        };
+        repo.readJSON('minjung/sion.json', null).then(function (c) {
+            if (!c || !merge(JSON.parse(JSON.stringify(c)))) return;   // 바뀐 게 없으면 저장 안 함
+            return repo.commit('인스타: 로어북 친구', {}, { 'minjung/sion.json': { fallback: {}, mutate: function (cur) { merge(cur); return cur; } } });
+        }).catch(function (e) { console.warn('lore friends', e); });
+    }
 
     // 시온 사진 · 이름은 메시지에서 쓰는 그대로 (minjung/sion.json)
     repo.readJSON('minjung/sion.json', null).then(function (c) {

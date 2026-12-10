@@ -125,6 +125,7 @@
                     } catch (e) { fr.err = 'key'; }
                 }));
                 friendData = nd; loading = false;
+                if (o.onFriends) try { o.onFriends(Object.keys(nd).map(function (id) { return { id: id, accounts: nd[id].accounts, fol: followsMe(id) }; })); } catch (e) {}   // 토끼굴: 친구를 시온 로어북에
                 notice(); shareArm(); H.render();
                 var s = document.querySelector('.ikf'); if (s) sheetFriends(true);
             }
