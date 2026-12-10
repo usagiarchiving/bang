@@ -198,6 +198,10 @@
 .ai-pimg.on { opacity: 1; }
 .ai-pop-pic { margin: 10px 0 0 !important; font-size: var(--fs-xs); color: var(--color-font-sub); line-height: var(--line-h); }
 .ai-pop-err { color: var(--color-like); font-size: var(--fs-s); margin-bottom: 6px !important; }
+.ai-pop-why { font-size: var(--fs-xs); color: var(--color-font-sub); line-height: 1.5; margin-bottom: 10px !important; word-break: break-word; }
+.ai-pop-ask { padding: 10px 12px; border-radius: 12px; background: var(--color-content-sub, rgba(0, 0, 0, .04)); }
+.ai-pop-ask .sub { display: block; font-size: var(--fs-xxs); margin-bottom: 2px; }
+.ai-pop-ask p { font-size: var(--fs-s); line-height: 1.5; word-break: break-word; }
 
 /* ---------------- 크레딧 ---------------- */
 .ai-credit { padding: 18px; border-radius: var(--round-l); border: var(--border); margin-bottom: 12px; }

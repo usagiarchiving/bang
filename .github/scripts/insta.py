@@ -372,19 +372,19 @@ def make_photo(cfg, desc, selfie, outfit=''):
                             usage.log(model, name, 'insta_img', data, img=1, t0=t0, text=desc)
                             return base64.b64decode(d['data']), d.get('mimeType') or d.get('mime_type') or 'image/png'
                     print(f'[사진 없음] {model} · {name}: {str(data)[:200]}')
-                    usage.log(model, name, 'insta_img', data, err='사진 없이 답함', t0=t0)
+                    usage.log(model, name, 'insta_img', data, err='사진 없이 답함', t0=t0, ask='인스타 사진: ' + str(desc or '')[:140])
                     break
                 except urllib.error.HTTPError as e:
                     msg = e.read().decode(errors='replace')[:300]
                     print(f'[사진 실패] {model} · {name}: HTTP {e.code} {msg}')
-                    usage.log(model, name, 'insta_img', err=f'HTTP {e.code} {L.usage_reason(e.code, msg)}', t0=t0)
+                    usage.log(model, name, 'insta_img', err=f'HTTP {e.code} {L.usage_reason(e.code, msg)}', t0=t0, ask='인스타 사진: ' + str(desc or '')[:140], why=L.why_of(msg))
                     if e.code == 400 and 'imageConfig' in body['generationConfig'] and re.search(r'image_?config|aspect', msg, re.I):
                         del body['generationConfig']['imageConfig']   # 비율 설정을 모르는 모델 → 빼고 한 번 더
                         continue
                     break
                 except Exception as e:   # noqa: BLE001  시간 초과 등 → 다음 키
                     print(f'[사진 실패] {model} · {name}: {e}')
-                    usage.log(model, name, 'insta_img', err=str(e)[:120], t0=t0)
+                    usage.log(model, name, 'insta_img', err=str(e)[:120], t0=t0, ask='인스타 사진: ' + str(desc or '')[:140])
                     break
     return None
 

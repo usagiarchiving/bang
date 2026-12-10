@@ -42,8 +42,9 @@ def start(wf, mode):
     CTX['wf'], CTX['mode'] = wf, mode or ''
 
 
-def log(model, key, cat='', data=None, err='', img=0, t0=None, text=''):
-    """AI 를 한 번 부른 결과. data: 응답 JSON (usageMetadata 로 토큰 수) · err: 실패 이유 (있으면 실패) · text: 쓴 글 앞부분 (사용량 → 꾹 누르면 보임)"""
+def log(model, key, cat='', data=None, err='', img=0, t0=None, text='', ask='', why=''):
+    """AI 를 한 번 부른 결과. data: 응답 JSON (usageMetadata 로 토큰 수) · err: 실패 이유 (있으면 실패) · text: 쓴 글 앞부분 (사용량 → 꾹 누르면 보임)
+    ask: 실패했을 때 무엇을 하려던 건지 · why: 구글이 준 실패 메시지"""
     u = (data or {}).get('usageMetadata') or {}
     _n[0] += 1
     row = {'id': f"{int(time.time() * 1000):x}{os.getpid() % 997:03d}{_n[0]}", 'at': stamp(), 'wf': CTX['wf'], 'mode': CTX['mode'],
@@ -56,6 +57,10 @@ def log(model, key, cat='', data=None, err='', img=0, t0=None, text=''):
         row['img'] = img
     if err:
         row['err'] = str(err)[:300]
+        if ask:   # 뭘 하려다 실패했는지 (부탁 첫머리)
+            row['ask'] = str(ask)[:200]
+        if why:   # 구글이 돌려준 이유 원문
+            row['why'] = str(why)[:240]
     if t0:
         row['ms'] = int((time.time() - t0) * 1000)
     if text and not err:

@@ -297,6 +297,7 @@ def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=
         body['generationConfig']['responseMimeType'] = 'application/json'
     # 생각(thinking)은 높게. 모델이 thinkingLevel 을 모르면 빼고 다시
     errors = []
+    ask = ask_of(prompt)
     for model in (models + models if fast else models):
         if fast and model == models[0] and errors:
             time.sleep(5)       # 통화: 한 바퀴 다 막히면 잠깐 쉬고 한 번 더
@@ -335,7 +336,7 @@ def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=
                         print(f'[모델] {model} · {name}')
                         usage.log(model, name, cat, data, t0=t0, text=text)
                         return text, model
-                    usage.log(model, name, cat, data, err=f'빈 응답 ({cand.get("finishReason") or "막힘"})', t0=t0)
+                    usage.log(model, name, cat, data, err=f'빈 응답 ({cand.get("finishReason") or "막힘"})', t0=t0, ask=ask, why=json.dumps(data.get('promptFeedback') or '', ensure_ascii=False)[:240] if data.get('promptFeedback') else '')
                     errors.append(f'{model} · {name}: 빈 응답 ({cand.get("finishReason") or data.get("promptFeedback")})')
                     skip_model = True       # 막힘·길이 초과는 키를 바꿔도 같음 → 다음 모델로
                     break
@@ -344,7 +345,7 @@ def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=
                     errors.append(f'{model} · {name}: HTTP {e.code} {msg}')
                     retry = e.code == 429 and name == VERTEX_KEY and attempt < 2 and 'PerDay' not in msg and 'per day' not in msg.lower()
                     if not retry:   # 다시 해 볼 429 는 사용량에 실패로 안 남김 (돈도 안 나가고, 다시 해서 대개 됨)
-                        usage.log(model, name, cat, err=f'HTTP {e.code} {usage_reason(e.code, msg)}', t0=t0)
+                        usage.log(model, name, cat, err=f'HTTP {e.code} {usage_reason(e.code, msg)}', t0=t0, ask=ask, why=why_of(msg))
                     if e.code == 400 and 'thinkingConfig' in body['generationConfig'] and 'think' in msg.lower():
                         del body['generationConfig']['thinkingConfig']   # 이 모델은 thinkingLevel 을 모름
                         NO_THINK.add(model)
@@ -389,9 +390,29 @@ def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=
                     break
                 except Exception as e:
                     errors.append(f'{model} · {name}: {e}')
-                    usage.log(model, name, cat, err=str(e)[:120], t0=t0)
+                    usage.log(model, name, cat, err=str(e)[:120], t0=t0, ask=ask)
                     break
     sys.exit('AI 호출 실패\n' + '\n'.join(errors))
+
+
+def ask_of(prompt):
+    """사용량 기록용: 부탁의 첫머리 (무엇을 하려던 호출인지) — '#' 제목줄 · 빈 줄은 건너뜀"""
+    for l in str(prompt or '').splitlines():
+        l = l.strip()
+        if l and not l.startswith('#'):
+            return re.sub(r'\s+', ' ', l)[:160]
+    return ''
+
+
+def why_of(msg):
+    """구글 오류 JSON → message 만 (없으면 앞부분)"""
+    try:
+        j = json.loads(msg)
+        e = j[0] if isinstance(j, list) else j
+        return str(((e or {}).get('error') or {}).get('message') or msg)[:240]
+    except Exception:
+        m = re.search(r'"message"\s*:\s*"([^"]+)', msg or '')
+        return (m.group(1) if m else (msg or ''))[:240]
 
 
 def usage_reason(code, msg):

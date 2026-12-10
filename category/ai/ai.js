@@ -41,7 +41,7 @@
     const big = n => { n = n || 0; if (n >= 1e8) return (n / 1e8).toFixed(n >= 1e9 ? 0 : 1).replace(/\.0$/, '') + '억'; if (n >= 1e4) return (n / 1e4).toFixed(n >= 1e5 ? 0 : 1).replace(/\.0$/, '') + '만'; return num(n); };
     const usd = v => v == null ? '' : '$' + (v < 0.01 && v > 0 ? v.toFixed(4) : v < 10 ? v.toFixed(2) : v.toFixed(1));
     const krw = v => v == null ? '' : '₩' + num(v);
-    const CAT = { chat: '대화', status: 'Status', proactive: '먼저 연락', letter: '편지', reply: '편지 답장', call: '전화', insta: '인스타 글', insta_img: '인스타 사진', etc: '정리 · 기타', '': '기타' };
+    const CAT = { chat: '대화', status: 'Status', proactive: '먼저 연락', letter: '편지', reply: '편지 답장', call: '전화', insta: '인스타 글', insta_img: '인스타 사진', etc: '정리 · 기타', emo: '이모티콘', tr: '번역', '': '기타' };
     const catName = c => CAT[c || ''] || c;
     const shortModel = m => String(m || '?').replace(/^models\//, '');
     const when = at => { const d = new Date(at); if (isNaN(d)) return at || ''; const p = x => String(x).padStart(2, '0'); return `${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
@@ -189,7 +189,7 @@
         let items = (usage.items || []).slice().reverse();
         if (ui.month !== 'all') items = items.filter(r => (r.at || '').startsWith(ui.month));
         const q = (ui.q || '').trim().toLowerCase();
-        if (q) items = items.filter(r => [when(r.at), shortModel(r.model), catName(r.cat), r.cat, r.key, r.ok ? '성공' : '실패', r.err, r.text].join(' ').toLowerCase().includes(q));
+        if (q) items = items.filter(r => [when(r.at), shortModel(r.model), catName(r.cat), r.cat, r.key, r.ok ? '성공' : '실패', r.err, r.ask, r.why, r.text].join(' ').toLowerCase().includes(q));
         const failN = items.filter(r => !r.ok).length;
         if (ui.only === 'fail') items = items.filter(r => !r.ok);
         const rows = items.slice(0, ui.shown).map(r => {
@@ -430,7 +430,7 @@
                 ${r.img ? `<div><dt>사진</dt><dd>${num(r.img)}장</dd></div>` : ''}
                 ${r.ok ? `<div><dt>비용</dt><dd>${c == null ? '<span class="sub">' + (priceOf(r.model) && hasPrice(priceOf(r.model)) ? (prices.free_keys || []).includes(r.key) ? '무료 키' : '토큰 모름' : '단가 모름') + '</span>' : usd(c) + (rate ? ` <span class="sub">${krw(c * rate)}</span>` : '')}</dd></div>` : ''}
                 ${r.ms ? `<div><dt>걸린 시간</dt><dd>${(r.ms / 1000).toFixed(1)}초</dd></div>` : ''}`)}
-            <div class="ai-pop-out">${r.ok ? '<div class="ai-empty sm">찾는 중…</div>' : `<p class="ai-pop-err">실패 · ${esc(r.err || '이유 모름')}</p><p class="ai-mini">실패한 호출이라 쓴 글은 없어요.</p>`}</div>
+            <div class="ai-pop-out">${r.ok ? '<div class="ai-empty sm">찾는 중…</div>' : `<p class="ai-pop-err">실패 · ${esc(r.err || '이유 모름')}</p>${r.why ? `<p class="ai-pop-why">${esc(r.why)}</p>` : ''}<div class="ai-pop-ask"><span class="sub">하려던 일</span><p>${esc(r.ask || [r.wf, r.mode].filter(Boolean).join(' · ') || '기록 없음 (예전 기록)')}</p></div>`}</div>
         </div>`;
         page.appendChild(el);
         pop = el;
