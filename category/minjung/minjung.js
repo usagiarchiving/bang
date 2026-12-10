@@ -1404,7 +1404,22 @@ export function init() {
                 case 'bg-psave': bangPromptSave(st); break;
                 case 'bg-pcancel': st.pd = null; st.lore = st.rx = null; fresh(); break;
                 case 'card-in': cardImport(w); break;
-                case 'bg-world': (st.pd = st.pd || {})['@world'] = v || ''; fresh(); break;   // Save 눌러야 저장
+                case 'bg-world': {   // 한 번 = 그 세계 내용 보기·고치기 (Save) · 보고 있는 걸 한 번 더 = 그 세계로 바꾸기 (바로 저장)
+                    const wv = v || '';
+                    const from = isAu(st) ? 'au' : '';
+                    if (from !== wv) {
+                        st.wview = wv; fresh();
+                        const th = w.el.querySelector('.bg-seg'); if (th) { th.classList.toggle('to-au', from === 'au'); void th.offsetWidth; requestAnimationFrame(() => th.classList.toggle('to-au', wv === 'au')); }
+                        break;
+                    }
+                    if (((sion.cfg || {}).world || '') === wv || sionNeedToken()) break;
+                    sion.cfg.world = wv; if (st.pd) delete st.pd['@world'];
+                    fresh();
+                    const sg = w.el.querySelector('.bg-seg'); if (sg) { sg.classList.add('flash'); setTimeout(() => sg.classList.remove('flash'), 1800); }
+                    repo.commit('김민정: 시온 세계관', {}, { [SION_CFG]: { fallback: {}, mutate: c => { c.world = wv; return c; } } })
+                        .then(() => toast((wv === 'au' ? '현대물' : '기본') + '로 바꿨어요'), e => { mjAlert('저장하지 못했어요.\n' + (e.message || e)); loadSion(true); });
+                    break;
+                }
                 case 'an-add': { const L = annList(st); L.push({ date: '', title: '', desc: '' }); (st.pd = st.pd || {})['^annivs'] = JSON.stringify(L); fresh(); break; }
                 case 'an-del': { const L = annList(st); L.splice(+v, 1); (st.pd = st.pd || {})['^annivs'] = JSON.stringify(L); fresh(); break; }
                 case 'card-out': cardExport(v).catch(e => mjAlert('내보내지 못했어요.\n' + (e.message || e))); break;
@@ -3552,7 +3567,8 @@ export function init() {
     // Profile 가름선 아래 칸 (letter.py WORLD_SECS 와 같게): 기본 = w_* (생활만 life) · 현대물 = au_*
     const WORLD_SECS = [['minjung', '김민정'], ['sion', '하시온'], ['ability', '능력'], ['couple', '둘'], ['place', '장소'], ['life', '생활'], ['story', '서사']];
     const worldKey = (k, au) => au ? 'au_' + k : k === 'life' ? 'life' : 'w_' + k;
-    const isAu = st => (st.pd && st.pd['@world'] != null ? st.pd['@world'] : (sion.cfg || {}).world) === 'au';
+    const isAu = st => (st.wview != null ? st.wview : st.pd && st.pd['@world'] != null ? st.pd['@world'] : (sion.cfg || {}).world) === 'au';   // 지금 보고 있는 세계
+    const liveAu = st => (st.pd && st.pd['@world'] != null ? st.pd['@world'] : (sion.cfg || {}).world) === 'au';   // 시온이 쓰는 세계
     // 기념일 카드 (sion.json annivs [{date: 'YYYY-MM-DD', title, desc}]) · 고치면 '^annivs' 로 (Save 눌러야 저장) · 처음엔 예전 글 칸에서 읽어 옴
     function annList(st) {
         if (st.pd && st.pd['^annivs'] != null) { try { return JSON.parse(st.pd['^annivs']); } catch (e) {} }
@@ -3683,7 +3699,7 @@ export function init() {
                 <div class="mj-form"><textarea data-bf="profile" rows="12">${esc(pval(st, 'profile'))}</textarea></div>
                 <div class="mj-sec">기념일</div>
                 ${annView(st)}
-                <div class="bg-wsw"><span class="ln"></span><div class="bg-seg"><button data-act="bg-world" data-v="" class="${isAu(st) ? '' : 'on'}">기본</button><button data-act="bg-world" data-v="au" class="${isAu(st) ? 'on' : ''}">현대물</button></div></div>
+                <div class="bg-wsw"><span class="ln"></span><div class="bg-seg${isAu(st) ? ' to-au' : ''}"><i class="th"></i><button data-act="bg-world" data-v="" class="${isAu(st) ? '' : 'on'}${liveAu(st) ? '' : ' live'}">기본</button><button data-act="bg-world" data-v="au" class="${isAu(st) ? 'on' : ''}${liveAu(st) ? ' live' : ''}">현대물</button></div></div>
                 ${WORLD_SECS.map(([k, l]) => `<div class="mj-sec">${l}</div>
                 <div class="mj-form"><textarea data-bf="${worldKey(k, isAu(st))}" rows="${k === 'life' ? 14 : 6}">${esc(pval(st, worldKey(k, isAu(st))))}</textarea></div>`).join('')}
                 ${saveBar}`;
