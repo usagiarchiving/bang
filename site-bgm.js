@@ -217,6 +217,7 @@
             addB.disabled = true; lk.querySelector('.mt small').textContent = '저장 중…';
             addLink(url, info, S.pl).then(function () {
                 lk.classList.add('done'); lk.querySelector('.mt small').textContent = '추가했어요 · 지금 재생';
+                if (!edit) editOn(); inp.blur();   // 추가해도 설정창은 그대로 열려 있게
                 setTimeout(function () { inp.value = ''; lk.classList.remove('has', 'done'); }, 1400);
             }, function (er) { addB.disabled = false; lk.querySelector('.mt small').textContent = '저장 못 했어요 · ' + ((er && er.message) || er); });
         });
@@ -292,6 +293,7 @@
     function draw() {
         if (!S.on) { if (card) card.hidden = true; var s0 = document.getElementById('sb-bgm'); if (s0) s0.hidden = true; markBtn(); return; }
         if (!card) build();
+        if (edit && !card.hidden) { card.classList.toggle('playing', playing); markBtn(); media(); return; }   // 설정 열려 있는 동안엔 창 모양 그대로 (설정창이 안 흔들리게) · 닫을 때 다시 그림
         card.hidden = false;
         var x = list[cur], v = x ? ytId(x.url) : '', f = S.form;
         var tt = esc(x ? x.title || 'YouTube' : '목록이 비었어요'), ar = esc(x ? x.creator || 'YouTube' : '다이어리 → YouTube 에서 추가');
