@@ -1,0 +1,21 @@
+# white — 작업 규칙 (토큰 절약)
+
+GitHub Pages 정적 사이트. 빌드·테스트 없음. 데이터는 화면에서 GitHub API로 직접 커밋됨 (`ghdb.js`).
+
+## 지도
+- `index.html` + 루트 `script.js` `style.css` `theme.css` `ghdb.js` `vault*.js` `site-*.js` — 메인 화면
+- `category/<메뉴>/` — 메뉴별 페이지 (`index.html` + 같은 이름 `.js` `.css`)
+  - `category/minjung/minjung.js` (380KB) · `category/minjung/status/` (index.html 320KB) · `category/diary/diary.js` (210KB) — **매우 큼**
+- `editor/` 에디터·스킨 · `apt-sim/` 별도 앱 · `.github/workflows/` 봇(insta·letter·ohaasa·calendar·vault)
+- 데이터(코드 아님): `data/` `minjung/*.json` `myhome/*.json` `diary/*.json` `capture/` — 형식은 각 폴더 README.md
+
+## 토큰 규칙
+1. **큰 파일 통째로 Read 금지.** 먼저 `Grep`(-n)으로 위치 찾고 `Read`에 offset/limit(≈80줄)으로 그 부분만.
+2. 데이터 JSON·이미지·`vendor/`·`.claude/skills/`는 읽지 말 것 (`.ignore`로 검색에서 제외됨). 형식이 필요하면 README.md만.
+3. 수정은 `Edit`으로 작은 단위. 파일 전체 다시 쓰기(Write) 금지.
+4. 스크린샷·Playwright 확인은 사용자가 요청할 때만.
+5. 디자인 스킬(taste-skill 등)은 사용자가 `/이름`으로 부를 때만.
+6. 탐색용 서브에이전트(Explore 등) 쓰지 말고 직접 Grep.
+7. `.js`/`.css` 고치면 불러오는 HTML의 `?v=` 숫자 +1 (캐시).
+8. 답변은 짧게: 바꾼 것만 한두 줄. 코드 전문 붙여넣지 말 것.
+9. git: main merge는 push가 거절될 때만. `git log`/`git diff`는 `--stat`이나 `-n 5`로 짧게.
