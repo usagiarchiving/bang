@@ -216,6 +216,7 @@ To Do 탭은 이 파일이 아니라 기존 투두(`data/todos.json`)를 그대�
   - 날씨 위치 `place: { name, lat, lon, at }` — `at`은 그 위치로 정한 때(ms). 알림 카드 날씨를 **꾹** → '현재 위치로 다시 설정', 마이홈 날씨 → '현재 위치로'. 둘 다 이 기기 `mh-place`와 함께 바뀌고, 더 최근에 정한 위치를 마이홈·김민정이 같이 따라감
 - `minjung/letters.json` — 주고받은 메시지(`chat`)와 밤 편지(`letters`), 7통마다 정리되는 기억(`memory`).
   - 답장(말풍선 두 번 누르기 → 답장): 말에 `q: { id, from: me|ai, t: 앞부분 }` · 메시지 `chat` · 대화 `status.talk` 둘 다. 시온도 가끔 `[답장: …]`
+- + 시트 카드 (선물·송금·위치·노래·일정): 말에 `card: { k: gift|money|map|music|cal, t }` · 글자는 `(송금: 5만원)` 꼴 (시온이 읽음) — `category/minjung/plus-sheet.js` 메시지·대화 공통
 - 이모티콘 `sion.json emoticons [{ name, img, kw: [키워드], look: 모양 }]` — 올릴 때 AI(letter.py emotag · 기본 무료 키)가 `kw`·`look`을 한 번 정함
 - 만드는 곳: `.github/workflows/letter.yml` + `.github/scripts/letter.py` (저장소 Secret `GEMINI_API_KEY` 필요, 서브 키 `GEMINI_API_KEY_2`~`_4`는 한도가 차면 차례로 씀)
   - 아침 8:02 · 점심 12:32 · 저녁 7:02(한국 시간)에 시온이 먼저 메시지를 보냄 (GitHub 예약 실행이라 조금 늦을 수 있음)

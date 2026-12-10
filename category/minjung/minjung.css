@@ -1311,3 +1311,6 @@ button.kk-smile.on { background: rgba(127, 127, 127, .32); color: inherit; }
 .kk-rebar button { flex: none; width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .06); color: inherit; font-size: 12px; cursor: pointer; }
 .sn-flash > * { animation: snFlash 1.2s ease; }
 @keyframes snFlash { 0%, 60% { filter: brightness(.85) drop-shadow(0 0 6px rgba(233, 167, 186, .9)); } 100% { filter: none; } }
+/* + 시트 카드 말풍선 (plus-sheet.js .ps-card) */
+.sn-cardb { max-width: 72%; line-height: normal; }
+.sn-cardb .sn-q { border: 0; padding: 4px 8px; margin-bottom: 4px; border-radius: 10px; background: rgba(0, 0, 0, .06); color: #555; }

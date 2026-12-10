@@ -1934,6 +1934,8 @@
       if (r.kind === 'line') return `${sep}<div class="st-talk-row mj${first ? ' first' : ''}${re}" data-tid="${esc(r.id)}"><p class="st-talk-b line">${mark(r.text || '')}</p>${tmOf(r, i, d)}</div>${reRow('mj')}`;
       const prof = who === 'si' && first ? `<span class="st-av">${av}</span><span class="st-nm">${esc(sname)}</span>` : '';
       const qh = r.q ? quoteHtml(r.q, sname) : '';
+      const ps = PS(), cd = ps && (r.card || ps.of(noOoc(r.text)));
+      if (cd) return `${sep}<div class="st-talk-row ${who}${first ? ' first' : ''}${re} pic" data-tid="${esc(r.id)}">${prof}<div class="st-talk-card">${qh}${ps.card(cd, me)}</div>${tmOf(r, i, d)}</div>${reRow(who)}`;   // 선물 · 송금 · 위치 · 노래 · 일정 카드
       if (r.img) return `${sep}<div class="st-talk-row ${who}${first ? ' first' : ''}${re} pic" data-tid="${esc(r.id)}">${prof}<div class="st-talk-pic${r.stk ? ' stk' : ''}">${qh}<img data-tpic="${esc(r.img)}"${TPIC[r.img] ? ` src="${TPIC[r.img]}"` : ''} alt="${r.stk ? esc(r.stk) : '사진'}"></div>${tmOf(r, i, d)}</div>${reRow(who)}`;   // 사진 · 이모티콘 (말풍선 없이)
       const shown = noOoc(r.text);
       if (!shown) { prev = prev === who ? who : ''; return sep; }   // OOC 만 있는 말은 안 보임
@@ -1986,7 +1988,7 @@
     sbtn.addEventListener('mouseleave', () => { if (holdT) holdEnd(false); });
     sbtn.addEventListener('contextmenu', e => e.preventDefault());
     // + 사진 · 이모티콘 (메시지 입력칸과 같게)
-    box.querySelector('[data-tplus]').addEventListener('click', talkPhoto);
+    box.querySelector('[data-tplus]').addEventListener('click', talkPlus);
     box.querySelector('[data-temo]').addEventListener('mousedown', e => e.preventDefault());
     box.querySelector('[data-temo]').addEventListener('click', () => talkEmoToggle());
     box.querySelector('.st-emo').addEventListener('click', e => { const b = e.target.closest('[data-ei]'); if (b) talkEmoSend(+b.dataset.ei); });
@@ -2017,6 +2019,7 @@
     }
     box.classList.add('full'); document.body.classList.add('talk-full');   // 대화는 늘 화면 가득 (대화 전용 화면에서만 열림)
     const nl = box.querySelector('.st-talk-list'), sb = box.querySelector('.st-talk-selbar');
+    { const ps = PS(); if (ps) ps.css(document); }   // 카드 모양
     nl.innerHTML = items;
     nl.querySelectorAll('img[data-tpic]:not([src])').forEach(im => talkPic(im.dataset.tpic).then(u => { if (u) im.src = u; }));
     placeRe(nl);
@@ -2210,9 +2213,20 @@
     if (openSheet === 'talk') drawTalk(true);
     talkReplyLater();
   }
-  function talkPhoto() {
+  // + → 시트 (메시지와 같은 plus-sheet.js · 대화는 옆에 있으니 통화 빼고)
+  const PS = () => { try { return parent.PlusSheet || null; } catch (e) { return null; } };
+  function talkPlus() {
+    const ps = PS(); if (!ps) return talkPhoto();
+    ps.open({ doc: document, hide: ['call'], onPick: (k, c) => k === 'camera' ? talkPhoto(true) : k === 'photo' ? talkPhoto() : talkCard(c) });
+  }
+  function talkCard(c) {
+    const ps = PS(); if (!c || !ps) return;
+    const t0 = Date.now();
+    talkAdd({ id: 'm' + t0.toString(36), from: 'me', text: ps.text(c), card: c, at: new Date(t0).toISOString() }, null, 'Status: 대화 ' + ps.text(c));
+  }
+  function talkPhoto(cam) {
     if (!P || !P.upPhoto) return;
-    const fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/*';
+    const fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/*'; if (cam) fi.setAttribute('capture', 'environment');
     fi.onchange = async () => {
       const f = fi.files && fi.files[0]; if (!f) return;
       let up; try { talkNote('사진 올리는 중…'); up = await P.upPhoto(f); } catch (er) { say('', '사진을 올리지 못했어요.', -1); return; }
