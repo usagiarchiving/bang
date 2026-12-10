@@ -804,6 +804,11 @@ def regex_apply(text):
 
 
 SCAN = []   # 로어북이 키워드를 찾아볼 최근 대화 (load_store 가 채움)
+def lore_see(texts):
+    """메시지 밖 대화(통화 · 대화 · 편지 답장)도 로어북 키워드 찾기에 넣음 — 가장 최근 것으로 뒤에 붙임"""
+    SCAN.extend(str(x) for x in texts if x)
+
+
 
 
 def lore_text(cfg):
@@ -1991,6 +1996,7 @@ def make_call(store, cfg, call_id):
     day = t.strftime('%Y-%m-%d')
     who = lambda r: '시온' if r['from'] == 'ai' else '민정'
     talk = '\n'.join(f"{who(r)}: {r['text']}" for r in lines[-20:])
+    lore_see(r.get('text') for r in lines[-20:])   # 통화에서 나온 말도 로어북 키워드로
     if not lines:
         start = '시온이 전화를 걸었고 민정이 방금 받았어. 먼저 말해.' if c.get('dir') == 'in' else '민정이 전화를 걸었고 시온이 방금 받았어. 받으면서 먼저 말해.'
     else:
@@ -2059,6 +2065,7 @@ def make_status(store, cfg):
     ex = P(cfg, 'status')
     talk = st.get('talk') or []
     says = [r for r in talk if r.get('kind') in (None, 'line') or r.get('src') in ('myhome', 'record')]   # kind 'act' = 하는 일 기록 (말 아님, 마이홈에서 온 건 반응), 'line' = 민정 한 줄 바뀜
+    lore_see(r.get('text') for r in says[-20:])   # 대화에서 나온 말도 로어북 키워드로
     said = says[-1] if says and says[-1].get('from') == 'me' else None
     short_ooc = [m.strip() for m in OOC_RE.findall(str((said or {}).get('text') or '')) if m.strip()]   # 대화창 *OOC: …* = 이번 답에만
     if said and said.get('kind') is None and not said.get('src'):   # 1분 동안 이어 보낸 말은 한 번에 (마지막 시온 말 뒤로 민정이 한 말 전부)
@@ -2198,6 +2205,7 @@ def make_aftercall(store, cfg, call_id):
     day = t.strftime('%Y-%m-%d')
     who = lambda r: '시온' if r['from'] == 'ai' else '민정'
     talk = '\n'.join(f"{who(r)}: {r['text']}" for r in (c.get('lines') or [])[-30:])
+    lore_see(r.get('text') for r in (c.get('lines') or [])[-30:])
     caller = '시온이 건' if c.get('dir') == 'in' else '민정이 건'
     prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. 방금 민정과의 통화({caller} 전화, {c.get('dur', 0) // 60}분 {c.get('dur', 0) % 60}초)를 끊었어. "
               "끊고 나서 바로 보내는 메시지를 써.\n"
@@ -2225,6 +2233,7 @@ def make_reply(store, cfg, day):
         print('이 편지에는 답글을 더 달지 않아요.')
         return None
     thread = '\n'.join(f"{'민정' if r['from'] == 'me' else '시온'}: {r['text']}" for r in replies)
+    lore_see([lt.get('body')] + [r.get('text') for r in replies])
     prompt = (f"{date_label(day)} 밤에 네가 쓴 편지와, 민정이 거기에 단 답장이야. 마지막 답장에 짧게 답글을 써.\n\n"
               f"# 네 편지\n{lt['body']}\n\n# 답장\n{thread}\n\n"
               f"# 쓰는 법\n{P(cfg, 'reply', '짧은 추신. 2~5문장.')}\n- 본문만.")
