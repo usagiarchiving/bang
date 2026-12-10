@@ -267,16 +267,36 @@
             var text = lab(m) + ' — 민정의 인스타 친구' + (fr.fol ? ' (서로 맞팔)' : '') + '. 시온도 인스타에서 알아.' + info(m)
                 + (others.length ? '\n이 친구의 다른 계정 (친구가 함께 키우는 캐릭터 · 짝 등, 이 친구 쪽 사람):\n' + others.map(function (k) { return '- ' + lab(fr.accounts[k]) + info(fr.accounts[k]); }).join('\n') : '');
             var keys = []; ks.forEach(function (k) { var a = fr.accounts[k]; [String(a.handle || '').replace(/^@/, ''), a.name].forEach(function (x) { x = String(x || '').trim(); if (x && keys.indexOf(x) < 0) keys.push(x); }); });
-            want.push({ id: 'igf-' + fr.id, auto: 'insta', name: '인스타 친구 · ' + lab(m), keys: keys.concat('인스타').join(', '), text: text, src: text, on: true, order: 120 });
+            want.push({ h: String(m.handle || m.name || '').replace(/^@/, '').trim().toLowerCase(), id: 'igf-' + fr.id, auto: 'insta', name: '인스타 친구 · ' + lab(m), keys: keys.concat('인스타').join(', '), text: text, src: text, on: true, order: 120 });
             gone.push('ig-' + fr.id + '-');   // 예전 계정마다 한 칸 (안 고친 것만 정리)
         });
+        // 같은 친구 칸이 계속 늘지 않게: 아이디(@handle)로 찾음 · 내가 직접 쓴 칸(그 아이디가 들어 있음)이 있으면 자동 칸은 안 만듦
+        //   한 번 만든 친구는 기억 (lore_ig) → 내가 지운 자동 칸은 다시 안 생김
+        var has = function (x, h) { if (!x || !h) return false; var t = (String(x.name || '') + ' ' + String(x.keys || '') + ' ' + String(x.text || '')).toLowerCase(); return t.indexOf('@' + h) >= 0 || String(x.keys || '').toLowerCase().split(/\s*,\s*/).indexOf(h) >= 0; };
+        var auto = function (x, w, h) { return x && x.auto === 'insta' && (x.id === w.id || (!!h && String(x.name || '').toLowerCase().indexOf('@' + h) >= 0)); };   // 같은 친구 자동 칸 (이름으로)
+        var mine = function (x) { return x && !(x.auto === 'insta' && x.text === x.src); };   // 내가 쓰거나 고친 칸
         var merge = function (c) {
             var lore = Array.isArray(c.lore) ? c.lore : (c.lore = []), changed = false;
-            var n0 = lore.length; c.lore = lore = lore.filter(function (x) { return !(x && x.auto === 'insta' && x.text === x.src && gone.some(function (g) { return String(x.id || '').indexOf(g) === 0; })); }); if (lore.length !== n0) changed = true;
+            var seen = Array.isArray(c.lore_ig) ? c.lore_ig : [];
+            var n0 = lore.length;
+            lore = lore.filter(function (x) { return !(x && x.auto === 'insta' && x.text === x.src && gone.some(function (g) { return String(x.id || '').indexOf(g) === 0; })); });
+            // 이미 늘어난 것 정리: 안 고친 자동 칸은 같은 친구 칸이 (내 칸이든 먼저 생긴 자동 칸이든) 있으면 뺌
             want.forEach(function (w) {
-                var cur = lore.find(function (x) { return x && x.id === w.id; });
-                if (!cur) { lore.push(w); changed = true; return; }
-                if (cur.text === cur.src && cur.src !== w.src) { cur.text = w.text; cur.src = w.src; cur.keys = w.keys; cur.name = w.name; changed = true; }   // 안 고친 칸만 새 소개로
+                var same = lore.filter(function (x) { return auto(x, w, w.h); });
+                var keep = lore.find(function (x) { return mine(x) && has(x, w.h); }) || same[0];
+                lore = lore.filter(function (x) { return x === keep || !(auto(x, w, w.h) && x.text === x.src); });
+            });
+            if (lore.length !== n0) changed = true;
+            c.lore = lore;
+            want.forEach(function (w) {
+                var h = w.h, was = !!h && seen.indexOf(h) >= 0;
+                if (h && !was) { seen.push(h); c.lore_ig = seen; changed = true; }
+                var cur = lore.find(function (x) { return auto(x, w, h) && x.text === x.src; });
+                if (!cur) {
+                    if (was || lore.some(function (x) { return has(x, h); })) return;   // 이미 칸이 있거나, 예전에 만들었는데 내가 지움
+                    var add = Object.assign({}, w); delete add.h; lore.push(add); changed = true; return;
+                }
+                if (cur.src !== w.src) { cur.text = w.text; cur.src = w.src; cur.keys = w.keys; cur.name = w.name; changed = true; }   // 안 고친 칸만 새 소개로
             });
             return changed;
         };
