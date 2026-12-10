@@ -2926,6 +2926,7 @@ export function init() {
         check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 12.5 4 4 8-9"/></svg>',
         pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3z"/></svg>',
         back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6-6 6 6 6"/></svg>',
+        undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7 5 11l4 4"/><path d="M5 11h9.5a4.5 4.5 0 0 1 0 9H12"/></svg>',
         spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>'
     };
     function emoPanel(st) {
@@ -2946,7 +2947,10 @@ export function init() {
         document.body.appendChild(el); emoSt = { el, S, draw };
         const L = () => emoList(), byImg = img => L().find(e => e.img === img);
         // 고치기: 화면엔 바로 · 저장은 뒤에서 모아서 한 번에 (태그 · 이름 고칠 때 버벅이지 않게)
-        const save = (imgs, fn) => { emoQuick(c => { (c.emoticons || []).forEach(x => { if (x && imgs.has(x.img)) fn(x); }); }); draw(); if (wins.sion) renderWin('sion'); return Promise.resolve(); };
+        // 되돌리기: 고치기 전 모습(이모티콘 목록 · 묶음 순서)을 30개까지 · 지운 그림 파일은 화면을 닫을 때 진짜로 지움
+        const hist = [], gone = new Set();
+        const mark = () => { const c = sion.cfg || {}; hist.push(JSON.stringify({ e: c.emoticons || [], o: c.emo_gorder || null })); if (hist.length > 30) hist.shift(); };
+        const save = (imgs, fn) => { mark(); emoQuick(c => { (c.emoticons || []).forEach(x => { if (x && imgs.has(x.img)) fn(x); }); }); draw(); if (wins.sion) renderWin('sion'); return Promise.resolve(); };
         const AIc = () => Object.assign({ groups: [], free: true }, (sion.cfg && sion.cfg.emo_ai) || {});
         const saveAI = fn => bangPromptSave({}, {}, c => { const a = Object.assign({ groups: [], free: true }, c.emo_ai || {}); fn(a); c.emo_ai = a; }).then(draw);
         function drawAI() {   // AI 묶기 설정: 캐릭터 모음 (AI가 이 중에서 고름) · 없으면 새로 만들지 · 범위
@@ -2972,7 +2976,7 @@ export function init() {
             const groupChips = (on, act) => gs.map(([g]) => `<button type="button" data-e="${act}" data-v="${esc(g)}" class="${g === on ? 'on' : ''}">${esc(g)}</button>`).join('');
             el.innerHTML = `<div class="es-card">
                 <div class="es-top"><nav class="es-chips">${gs.map(([g, v]) => `<button type="button" data-e="g" data-v="${esc(g)}" class="${g === S.g ? 'on' : ''}"><span class="t">${imgTag(l[v[0]].img, '')}</span><span class="n">${esc(g)}</span></button>`).join('')}</nav>
-                    <button type="button" class="es-ic es-star${emoPending().length ? ' has' : ''}" data-e="ai" aria-label="AI로 안 된 것 한 번에 분류 (꾹: 묶기 설정)" title="AI 분류 (꾹: 설정)">${EI.spark}</button><button type="button" class="es-ic" data-e="x" aria-label="닫기">${EI.x}</button></div>
+                    <button type="button" class="es-ic es-star${emoPending().length ? ' has' : ''}" data-e="ai" aria-label="AI로 안 된 것 한 번에 분류 (꾹: 묶기 설정)" title="AI 분류 (꾹: 설정)">${EI.spark}</button><button type="button" class="es-ic es-undo" data-e="undo" aria-label="하나 전으로"${hist.length ? '' : ' disabled'}>${EI.undo}</button><button type="button" class="es-ic" data-e="x" aria-label="닫기">${EI.x}</button></div>
                 ${S.g ? `<div class="es-gh"><b>${esc(S.g)}</b><small>${ids.length}</small>${S.g !== EMO_ETC ? `<button type="button" class="pen" data-e="gname" aria-label="묶음 이름 바꾸기">${EI.pen}</button>` : ''}</div>` : ''}
                 <div class="es-grid${S.multi ? ' multi' : ''}">${ids.map(i => { const e = l[i], on = S.sel.has(e.img); return `<button type="button" data-e="pick" data-v="${esc(e.img)}" class="${on ? 'on' : ''}" aria-pressed="${on}">${imgTag(e.img, '')}<i>${EI.check}</i></button>`; }).join('')}
                     <button type="button" class="add" data-e="add" aria-label="이모티콘 추가">${EI.plus}</button></div>
@@ -2994,12 +2998,22 @@ export function init() {
             if (sh.classList.contains('on') && !hadSheet) { sh.classList.remove('on'); void sh.offsetHeight; sh.classList.add('on'); }   // 처음 고를 때만 아래에서 올라옴
             if (af) { const n = el.querySelector(af); if (n) n.focus({ preventScroll: true }); }
         }
-        const close = () => { emoFlush(); el.classList.add('out'); setTimeout(() => el.remove(), 220); emoSt = null; };
+        const close = () => {
+            const left = new Set(emoList().map(e => e.img)), files = {};
+            gone.forEach(img => { if (!left.has(img) && !((sion.data && sion.data.chat) || []).some(r => r.img === img)) files[img] = null; });   // 보낸 메시지에 쓰였으면 그림은 남김
+            emoFlush().then(() => { if (Object.keys(files).length) repo.commit('김민정: 이모티콘 그림 지우기', files, {}).catch(e => console.warn('emo del', e)); });
+            el.classList.add('out'); setTimeout(() => el.remove(), 220); emoSt = null; };
         el.addEventListener('click', async ev => {
             if (ev.target === el) return close();
             const b = ev.target.closest('[data-e]'); if (!b) return;
             const k = b.dataset.e, v = b.dataset.v;
             if (k === 'x') return close();
+            if (k === 'undo') {
+                const h = hist.pop(); if (!h) return;
+                const { e, o } = JSON.parse(h);
+                emoQuick(c => { c.emoticons = JSON.parse(JSON.stringify(e)); if (o) c.emo_gorder = o.slice(); else delete c.emo_gorder; });
+                S.sel.clear(); S.multi = false; draw(); if (wins.sion) renderWin('sion'); return;
+            }
             if (k === 'g') { if (S.lp) { S.lp = false; return; } if (ev.target.closest('[data-e="gname"]')) return; S.g = v; S.sel.clear(); S.multi = false; return draw(); }
             if (k === 'gname') {   // 묶음 이름 바꾸기 (그 묶음 전부)
                 const n = ((await mjPrompt('묶음 이름', S.g)) ?? '').trim().slice(0, 16); if (!n || n === S.g) return;
@@ -3014,6 +3028,7 @@ export function init() {
                 });
                 if (sim.size && await mjConfirm(`'${core}' 비슷한 것도 '${n}'(으)로 같이 묶을까요?\n` + [...sim].map(([g, v]) => `· ${g === EMO_ETC ? '묶음 없는 것 중' : g} ${v.length}개`).join('\n'), '같이 묶기')) sim.forEach(v => v.forEach(i => imgs.add(i)));
                 if (sim.has(n) || L().some(e => gOf(e) === n)) L().forEach(e => { if (gOf(e) === n) imgs.add(e.img); });
+                mark();
                 return bangPromptSave({}, {}, c => {
                     (c.emoticons || []).forEach(x => { if (x && imgs.has(x.img)) { x.grp = n; x.grp_me = 1; delete x.grp_x; } });
                     if (Array.isArray(c.emo_gorder)) c.emo_gorder = c.emo_gorder.map(g => g === old ? n : g).filter((g, j, l) => l.indexOf(g) === j);
@@ -3045,10 +3060,10 @@ export function init() {
             if (k === 'retag') { if (!sionNeedToken()) emoTag([...S.sel][0]); return; }
             if (k === 'del') {
                 const imgs = [...S.sel]; if (!imgs.length || !await mjConfirm(imgs.length > 1 ? imgs.length + '개를 지울까요?' : '이 이모티콘을 지울까요?', '삭제')) return;
-                const set = new Set(imgs), files = {};
-                imgs.forEach(img => { if (!(sion.data.chat || []).some(r => r.img === img)) files[img] = null; });   // 보낸 메시지에 쓰였으면 그림은 남김
-                S.sel.clear(); S.multi = false;
-                return bangPromptSave({}, files, c => { c.emoticons = (c.emoticons || []).filter(x => !set.has(x.img)); }).then(() => { draw(); if (wins.sion) renderWin('sion'); });
+                const set = new Set(imgs); imgs.forEach(i => gone.add(i));   // 그림 파일은 닫을 때 (그 전엔 되돌리기 가능)
+                S.sel.clear(); S.multi = false; mark();
+                emoQuick(c => { c.emoticons = (c.emoticons || []).filter(x => !set.has(x.img)); });
+                draw(); if (wins.sion) renderWin('sion'); return;
             }
         });
         // 꾹 누르기: 하나 = 끌어서 순서 바꾸기 (그림 · 위 묶음 탭) · 이미 하나 고른 뒤 다른 걸 꾹 = 여러 개 고르기
@@ -3078,13 +3093,14 @@ export function init() {
             S.lp = true; setTimeout(() => { S.lp = false; }, 120);
             const order = [...d.box.querySelectorAll(':scope > ' + SEL[d.kind])].map(x => x.dataset.v);
             const done = () => { draw(); if (wins.sion) renderWin('sion'); };
-            if (d.kind === 'g') return bangPromptSave({}, {}, c => { c.emo_gorder = order; }).then(done);
-            bangPromptSave({}, {}, c => {   // 이 묶음 그림들이 있던 자리 안에서만 순서를 바꿈 (다른 묶음 자리는 그대로)
+            mark();
+            if (d.kind === 'g') { emoQuick(c => { c.emo_gorder = order; }); return done(); }
+            emoQuick(c => {   // 이 묶음 그림들이 있던 자리 안에서만 순서를 바꿈 (다른 묶음 자리는 그대로)
                 const all = c.emoticons || [], set = new Set(order), pos = [];
                 all.forEach((x, i) => { if (x && set.has(x.img)) pos.push(i); });
                 const items = order.map(img => all.find(x => x && x.img === img)).filter(Boolean);
                 if (items.length === pos.length) pos.forEach((p2, j) => { all[p2] = items[j]; });
-            }).then(done);
+            }); done();
         }
         el.addEventListener('touchmove', e => { if (drag) e.preventDefault(); }, { passive: false });   // 끄는 동안 화면이 안 밀리게
         el.addEventListener('pointerdown', ev => {
