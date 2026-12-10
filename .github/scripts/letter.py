@@ -2326,8 +2326,11 @@ def make_status(store, cfg):
               '마지막으로 지금 민정(토끼)의 상태·기분에 어울리는 카오모지를 하나 골라 (민정이 하는 일·메모·한 줄·최근 말을 보고, 예: (｡•ᴗ•｡) ( ˘ω˘ ) (ง •̀_•́)ง (｡>﹏<｡)). 15자 이내, 글자 없이 기호만.\n'
               '둘이 집에 같이 있으면 지금 있을 방도 하나 골라 (민정·시온이 하는 일, 메모, 방금 한 말을 보고 판단): living=거실(기본·쉬기·놀기), kitchen=부엌(요리·밥·저녁 준비·간식), study=서재(공부·작업·독서·과제), bedroom=침실(잘 자·자러 감·누워 쉬기·숙면). 애매하면 living.\n'
               + (f"{react_rule(cfg)} 달 거면 \"react\"에 이모티콘 하나, 아니면 빈 글자.\n" if can_react else '')
+              + (('카톡 이모티콘(그림)을 보내고 싶을 때만 (가끔, 기분·상황이 키워드와 딱 맞을 때) "emo"에 이름 하나를 써 (말 뒤에 그림 하나가 같이 감). 평소엔 빈 글자. 고를 수 있는 것 (이름: 키워드 / 모양):\n'
+                  + '\n'.join(emo_line(e) for e in emoticons(cfg)[:40]) + '\n') if emoticons(cfg) else '')
               + '아래 JSON만 출력: {"act": "시온이 지금 하는 일 (20자 안팎, 예: 소파에서 책 읽는 중)", "line": "민정에게 하는 말 (괄호·행동 묘사 없이, 위 말풍선 나누기대로 줄바꿈으로 나눠서)", "mood": "기분 이름 하나", "mj_kao": "민정 카오모지", "room": "living|kitchen|study|bedroom 중 하나"'
-              + (', "react": "민정의 방금 말에 달 공감 이모티콘 (안 달면 빈 글자)"' if can_react else '') + '}')
+              + (', "react": "민정의 방금 말에 달 공감 이모티콘 (안 달면 빈 글자)"' if can_react else '')
+              + (', "emo": "보낼 이모티콘 이름 (안 보내면 빈 글자)"' if emoticons(cfg) else '') + '}')
     # Status: 3번 키부터 (BANG → AI 의 status_key 로 바꿀 수 있음), 막히면 기다리지 않고 바로 다른 모델로
     kn = str(AI(cfg, 'status_key', '3'))
     models = list(dict.fromkeys(cfg['models']['light'] + cfg['models']['letter']))
@@ -2370,6 +2373,15 @@ def make_status(store, cfg):
     elif parts:   # 시온이 한 말은 늘 대화 기록에, 말풍선마다 한 줄 (알림도 하나씩 · 대화창에서 말 걸었으면 그 답으로)
         rows += [dict({'id': new_id('t'), 'from': 'ai', 'text': b, 'at': out['at'], 'model': model}, **({'re': said.get('id')} if said else {})) for b in parts]
         out['line'] = ' '.join(parts)   # 대사창에는 전체를 한 번에
+    en = str(j.get('emo') or '').strip()
+    eimg = {e['name'].strip(): e['img'] for e in emoticons(cfg)}.get(en) if en else None
+    if eimg and (parts or chat):   # 시온이 쓰고 싶을 때 보낸 이모티콘 (말 뒤에 그림 하나)
+        er = {'from': 'ai', 'text': f'(이모티콘: {en})', 'img': eimg, 'stk': en, 'at': out['at'], 'model': model}
+        if chat:
+            chat.append(dict(er, id=new_id('s'), slot='status'))
+        else:
+            rows.append(dict(er, id=new_id('t'), **({'re': said.get('id')} if said else {})))
+        print(f'[이모티콘] {en}')
     res = {'status': out, 'status_talk': rows} if rows else {'status': out}
     if chat:
         res['chat'] = chat
