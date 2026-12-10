@@ -76,7 +76,6 @@ async function load() {
 
 /* ---------------- 그리기 ---------------- */
 const note = k => { const n = D.notes[k]; return n ? (typeof n === 'string' ? n : n.text || '') : ''; };
-const who = r => r.from === 'ai' ? '시온' : '민정';
 
 function listView() {
     if (!D.ready) return '<p class="sl-empty">불러오는 중…</p>';
@@ -85,7 +84,7 @@ function listView() {
     D.keys.forEach(k => {
         if (k.slice(0, 7) !== mon) { mon = k.slice(0, 7); html += `<div class="sl-mon">${mon.replace('-', '.')}</div>`; }
         const d = D.days[k], pv = note(k) || (d.digest || '').split('\n').find(l => l.trim() && !/^\[/.test(l)) || '';
-        html += `<button class="sl-day" data-k="${k}"><span class="d">${short(k)}<small>${dow(k)}</small></span><span class="pv">${esc(pv)}</span></button>`;
+        html += `<button class="sl-day" data-k="${k}"><span class="d">${short(k)}<small>${dow(k)}</small></span>${pv ? `<span class="pv">${esc(pv)}</span>` : ''}</button>`;
     });
     return `<div class="sl-list">${html}</div>`;
 }
@@ -93,23 +92,30 @@ function listView() {
 function dailyHtml(b, k) {
     if (!b) return '';
     const w = b.weather, f = b.fortune, items = (b.sion || []).map(sItem).filter(x => x.text);
-    const card = (t, h) => `<section class="sl-card"><div class="sl-t">${t}</div>${h}</section>`;
+    const card = (t, h) => `<div class="sl-part"><div class="sl-t">${t}</div><div class="sl-pc">${h}</div></div>`;
     const todos = done => (b.todos || []).map(t => typeof t === 'string' ? { text: t } : t).filter(t => !!t.done === done)
         .map(t => `<p class="sl-row${t.done ? ' done' : ''}"><span>To do</span><s>${esc(t.text)}</s></p>`).join('');
-    return `${items.length ? `<div class="sl-sion">${items.map(x => `<p>${esc(x.text)}</p>`).join('')}</div>` : ''}
+    return `${items.length ? `<div class="sl-rows sl-sion">${items.map((x, i) => `<div class="sl-b ai${i === items.length - 1 ? ' last' : ''}"><p>${esc(x.text)}</p>${i === items.length - 1 && b.at ? `<span class="tm">${hm(b.at)}</span>` : ''}</div>`).join('')}</div>` : ''}
         ${(b.alerts || []).map(a => `<div class="sl-alert"><span class="k">${esc(a.kind)}</span><span>${esc(a.text)}</span><span class="tm">${hm(a.at)}</span></div>`).join('')}
-        ${w ? card('Weather', `<div class="sl-wx"><span class="ic">${WX[w.desc] || '·'}</span><div><b>${esc(w.desc)} ${w.now}°</b><span>${w.min}° / ${w.max}° · 비 ${w.rain}% · ${esc(w.place)}</span></div></div>`) : ''}
+        <section class="sl-card sl-daily">${w ? card('Weather', `<div class="sl-wx"><span class="ic">${WX[w.desc] || '·'}</span><div><b>${esc(w.desc)} ${w.now}°</b><span>${w.min}° / ${w.max}° · 비 ${w.rain}% · ${esc(w.place)}</span></div></div>`) : ''}
         ${f ? card('Fortune', `<div class="sl-fo"><span class="rk"><b>${f.rank}</b>위</span><div><span class="sg">${esc(f.sign)} · おは朝</span>
             ${(f.ko && f.ko.length ? f.ko : f.jp || []).map((t, i, a) => `<p${i === a.length - 1 && a.length > 1 ? ' class="lucky"' : ''}>${i === a.length - 1 && a.length > 1 ? '♡ ' : ''}${esc(t)}</p>`).join('')}</div></div>`) : ''}
         ${card('Today', (b.schedule || []).map(e => `<p class="sl-row"><span>${esc(e.time)}</span>${esc(e.title)}</p>`).join('') + todos(false) +
-            (b.ddays || []).map(d => `<p class="sl-row"><span>D-${d.left || 'DAY'}</span>${esc(d.title)}</p>`).join('') + todos(true) || '<p class="sl-none">일정이 없었어요</p>')}`;
+            (b.ddays || []).map(d => `<p class="sl-row"><span>D-${d.left || 'DAY'}</span>${esc(d.title)}</p>`).join('') + todos(true) || '<p class="sl-none">일정이 없었어요</p>')}</section>`;
 }
 
-function rowHtml(r) {
-    const cls = ['sl-r', r.from === 'ai' ? 'ai' : 'me', r.kind, r.act ? 'act' : '', r.note ? 'note' : ''].filter(Boolean).join(' ');
-    const text = r.img ? '(사진) ' + (r.text || '') : r.text;
-    return `<div class="${cls}"><span class="tm">${hm(r.at)}</span><span class="k">${KIND[r.kind]}${r.post ? ' 게시물' : ''}</span>
-        <p><b>${r.line ? '민정' : who(r)}</b>${hl(text)}</p></div>`;
+// 대화처럼: 시온 왼쪽 · 민정 오른쪽 말풍선 · 종류(메시지/옆에서/통화/인스타)가 바뀌면 가운데 작은 머리 · 행동·전화 기록은 가운데 회색 줄
+function rowsHtml(rows) {
+    let out = '', kind = '';
+    rows.forEach((r, i) => {
+        const nx = rows[i + 1], me = r.from !== 'ai' || r.line;
+        if (r.kind !== kind) { kind = r.kind; out += `<div class="sl-k"><span>${KIND[r.kind]} · ${hm(r.at)}</span></div>`; }
+        const text = r.img ? '(사진) ' + (r.text || '') : r.text;
+        if (r.act || r.note) { out += `<p class="sl-act">${hl(text)}<span class="tm">${hm(r.at)}</span></p>`; return; }
+        const last = !nx || nx.kind !== r.kind || (nx.from !== 'ai' || nx.line) !== me || nx.act || nx.note || hm(nx.at) !== hm(r.at);
+        out += `<div class="sl-b ${me ? 'me' : 'ai'}${last ? ' last' : ''}"><p>${r.post ? '<i>게시물</i>' : ''}${hl(text)}</p>${last ? `<span class="tm">${hm(r.at)}</span>` : ''}</div>`;
+    });
+    return out;
 }
 
 function dayView(k) {
@@ -118,9 +124,9 @@ function dayView(k) {
     return `<div class="sl-head"><button class="sl-back" data-act="back" aria-label="목록">‹</button><b>${kDate(k)}</b></div>
         ${n ? `<p class="sl-note">${esc(n)}</p>` : ''}
         ${dailyHtml(d.brief, k)}
-        ${d.rows.length ? `<div class="sl-sec">시온이랑</div><div class="sl-rows">${d.rows.map(rowHtml).join('')}</div>` : ''}
+        ${d.rows.length ? `<div class="sl-sec">시온이랑</div><div class="sl-rows">${rowsHtml(d.rows)}</div>` : ''}
         ${lt ? `<div class="sl-sec">편지</div><section class="sl-card sl-letter"><p class="body">${hl(lt.body)}</p>
-            ${(lt.replies || []).map(r => `<p class="rep ${r.from === 'ai' ? 'ai' : 'me'}"><b>${r.from === 'ai' ? '시온' : '민정'}</b>${hl(noOoc(r.text))}<span class="tm">${hm(r.at)}</span></p>`).join('')}</section>` : ''}
+            </section>${(lt.replies || []).length ? `<div class="sl-rows">${(lt.replies || []).map(r => `<div class="sl-b ${r.from === 'ai' ? 'ai' : 'me'} last"><p>${hl(noOoc(r.text))}</p><span class="tm">${hm(r.at)}</span></div>`).join('')}</div>` : ''}` : ''}
         ${d.digest ? `<div class="sl-sec">하루 결산</div><section class="sl-card sl-dg">${hl(d.digest)}</section>` : ''}`;
 }
 
