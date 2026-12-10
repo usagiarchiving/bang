@@ -1001,7 +1001,15 @@
     drawCard();
     $('#stPop').hidden = false;
   }
+  // 채팅방 설정 → 이모티콘 크기: 밀면 미리보기만 · 저장을 눌러야 저장
+  document.addEventListener('input', e => {
+    if (!e.target.matches || !e.target.matches('[data-stkw]') || !card || card.kind !== 'tset' || !card.draft) return;
+    const d = card.draft; d.stk = +e.target.value; d.dirty = true;
+    document.documentElement.style.setProperty('--stk-w', d.stk + 'px'); const b = e.target.parentNode.querySelector('b'); if (b) b.textContent = d.stk;
+    const sv = document.querySelector('#stPop [data-tsave]'); if (sv) sv.disabled = false;
+  });
   function closeCard(saved) {
+    if (card && card.kind === 'tset' && card.draft && card.draft.stk && !card.draft.stkDone) { let v = 150; try { v = (P && P.stkW && P.stkW()) || 150; } catch (e) {} document.documentElement.style.setProperty('--stk-w', v + 'px'); }   // 저장 안 하고 닫으면 되돌림
     if (card && card.kind === 'now' && card.prev && !saved) {   // 저장 안 하고 닫으면 되돌림
       const pv = card.prev; if (pv.nowBg === undefined) delete cfg.nowBg; else cfg.nowBg = pv.nowBg; if (pv.light === undefined) delete cfg.light; else cfg.light = pv.light;
       window.HOME_LIGHT = lightOf(); if (H) H.rebuild(); apply();
@@ -1052,16 +1060,16 @@
         <div class="st-f col"><span>글꼴 (대화창 전체)</span>${segB('font', [['pretendard', 'Pretendard'], ['system', '시스템'], ['galmuri', '갈무리'], ['mine', '내 글꼴']])}
           ${o.font === 'mine' ? `<div class="st-seg"><button type="button" data-tfont>${d.theme && d.theme.font ? '글꼴 파일 바꾸기 · ' + esc(d.theme.font.name || '') : '글꼴 파일 넣기 (.ttf · .otf · .woff)'}</button></div>` : ''}</div>
         <div class="st-f col"><span>글씨 크기</span>${segB('size', [['s', '작게'], ['m', '보통'], ['l', '크게']])}</div>
-        <div class="st-f col"><span>이모티콘 크기 (메시지와 같이 · 모든 기기 · 바로 저장)</span><label class="st-stkw"><i>작게</i><input type="range" data-stkw min="90" max="220" step="5" value="${(P && P.stkW && P.stkW()) || 150}"><i>크게</i><b>${(P && P.stkW && P.stkW()) || 150}</b></label></div>
+        <div class="st-f col"><span>이모티콘 크기 (메시지와 같이 · 모든 기기)</span><label class="st-stkw"><i>작게</i><input type="range" data-stkw min="90" max="220" step="5" value="${d.stk || (P && P.stkW && P.stkW()) || 150}"><i>크게</i><b>${d.stk || (P && P.stkW && P.stkW()) || 150}</b></label></div>
         <div class="st-f col"><span>대화 상대 · ${esc(P && P.sionProfile ? P.sionProfile.get().name : '시온')}</span>
           <div class="st-tprof"><span class="st-av">${avatarHtml(d.photoUrl !== undefined ? d.photoUrl : undefined)}</span>
             <div class="st-seg"><button type="button" data-tphoto="pick">프사 바꾸기</button>${(d.photoUrl !== undefined ? d.photoUrl : (P && P.sionProfile && P.sionProfile.get().photo)) ? '<button type="button" data-tphoto="del">프사 빼기</button>' : ''}</div></div>
           ${segB('name', [['true', '이름 보이기'], ['false', '이름 숨기기']])}${segB('pic', [['true', '프사 보이기'], ['false', '프사 숨기기']])}
           <p class="st-hint">프사는 메시지·전화와 같은 사진이에요</p></div>
-        <div class="st-f col"><span>🐱🐰 행동 줄</span>${segB('act', [['true', '보이기'], ['false', '숨기기']])}</div>
         <div class="st-f col"><span>테마</span>${segB('theme', [['msg', '메시지와 같게'], ['mint', '민트초코'], ['own', '따로 넣기']].map(x => x))}
           ${P && P.talkTheme && P.talkTheme.presets ? `<div class="st-seg st-presets">${P.talkTheme.presets().map(([id, l]) => `<button type="button" data-tpre="${id}" aria-pressed="${themeMode(o, d.theme) === 'own' && !!(d.theme && d.theme.name && d.theme.name.startsWith(l))}">${esc(l)}</button>`).join('')}</div>` : ''}
           ${themeMode(o, d.theme) === 'own' ? `<div class="st-seg"><button type="button" data-tth="file">${card.busy ? '읽는 중…' : d.theme && d.theme.bubbles ? '바꾸기 · ' + esc(d.theme.name || '카톡 테마') : '테마 파일 넣기'}</button>${d.theme && d.theme.bubbles ? '<button type="button" data-tth="reset">빼기</button>' : ''}</div>` : ''}</div>
+        <div class="st-f col"><span>🐱🐰 행동 줄</span>${segB('act', [['true', '보이기'], ['false', '숨기기']])}</div>
         <div class="st-f col"><span>날짜 글자색 (자동 = 테마 색)</span>
           <div class="st-actc"><label class="st-acol"><i>날짜</i><input type="color" data-dc value="${o.dayColor || '#897164'}"><button type="button" data-dcauto aria-pressed="${!o.dayColor}">자동</button></label></div></div>
         <div class="st-f col"><span>🐱🐰 행동 줄 모양</span>${segB('actStyle', [['pill', '알약'], ['text', '텍스트 (작고 옅게)']])}</div>
@@ -1279,6 +1287,7 @@
       }
       if (e.target.closest('[data-tsave]')) {
         if (!d.dirty) return;
+        if (d.stk && P && P.stkSet) { P.stkSet(d.stk); d.stkDone = true; }   // 이모티콘 크기 (메시지와 같은 값)
         setCfg({ talk: Object.assign({}, d.opt) }, 'Status: 대화 채팅방 설정');
         if (d.themeDirty && P && P.talkTheme) {
           const th = d.theme, files = d.files;
@@ -2495,5 +2504,4 @@ document.addEventListener('pointerdown', e => {
 (() => { const ap = () => { let v = 150; try { const B = parent !== window && parent.__mjStatus; v = (B && B.stkW && B.stkW()) || +localStorage.getItem('stk_w') || 150; } catch (e) {} document.documentElement.style.setProperty('--stk-w', Math.max(90, Math.min(220, v)) + 'px'); }; ap(); setTimeout(ap, 2500); setTimeout(ap, 8000); addEventListener('storage', e => { if (e.key === 'stk_w') ap(); }); document.addEventListener('visibilitychange', ap); })();
 
 /* 대화 → 채팅방 설정 → 이모티콘 크기: 밀면 바로 보이고, 손 떼면 저장 (메시지와 같은 값) */
-document.addEventListener('input', e => { if (!e.target.matches || !e.target.matches('[data-stkw]')) return; document.documentElement.style.setProperty('--stk-w', e.target.value + 'px'); const b = e.target.parentNode.querySelector('b'); if (b) b.textContent = e.target.value; });
-document.addEventListener('change', e => { if (!e.target.matches || !e.target.matches('[data-stkw]')) return; try { const B = parent !== window && parent.__mjStatus; if (B && B.stkSet) B.stkSet(+e.target.value); } catch (er) {} });
+

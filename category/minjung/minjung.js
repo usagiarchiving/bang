@@ -1489,6 +1489,8 @@ export function init() {
                     if (sionNeedToken()) break;
                     if (v === 'mine') { pickAny('.ttf,.otf,.woff,.woff2,font/*', async f => { toast('글꼴 올리는 중…'); try { await ktFont(f); toast('미리보기 · Save 를 눌러야 저장돼요'); } catch (err) { mjAlert('글꼴을 넣지 못했어요.\n' + (err.message || err)); } }); break; }
                     ktBegin(); KT.opt.font = v; ktSaveOpt(); break;
+                case 'kk-size': ktBegin(); KT.opt.size = v; ktSaveOpt(); fresh(); break;
+                case 'kk-dcancel': ktCancelDraft(); fresh(); break;
                 case 'kk-theme': if (sionNeedToken()) break; pickAny('.ktheme,.apk,.zip,application/zip,application/vnd.android.package-archive', async f => {
                         toast('테마 읽는 중…');
                         try { const th = await ktImport(f); toast(th.name + ' 미리보기 · Save 를 눌러야 저장돼요'); } catch (err) { console.error(err); mjAlert('테마를 넣지 못했어요.\n' + (err.message || err)); }
@@ -4243,14 +4245,18 @@ export function init() {
     }
     async function ktSaveDraft() {
         const sv = KT.saved; if (!sv || sionNeedToken()) return;
-        KT.saved = null;
-        try { await ktCommit(sv.msgs.join(' · ') || '채팅방 설정', sv.files, KT.data); toast('저장했어요'); }
+        KT.saved = null; if (wins.sion) renderWin('sion');
+        try {
+            if (sv.stk) { if (sion.cfg) sion.cfg.stk_w = sv.stk; try { localStorage.setItem('stk_w', sv.stk); } catch (e) {} await bangPromptSave({}, {}, c => { c.stk_w = sv.stk; }); stkApply(); }
+            if (sv.msgs.length) await ktCommit(sv.msgs.join(' · '), sv.files, KT.data);
+            toast('저장했어요');
+        }
         catch (e) { KT.saved = sv; mjAlert('저장하지 못했어요.\n' + (e.message || e)); if (wins.sion) renderWin('sion'); }
     }
     function ktCancelDraft() {
         const sv = KT.saved; if (!sv) return;
         KT.saved = null; KT.data = sv.data; Object.keys(KT.opt).forEach(k => delete KT.opt[k]); Object.assign(KT.opt, sv.opt);
-        ktApply();
+        ktApply(); stkApply();
     }
     function ktSaveOpt() { ktStage('채팅방 설정', {}, Object.assign({}, KT.data || {}, { opt: Object.assign({}, KT.opt) })); }
     async function ktLoad() {
@@ -4477,7 +4483,8 @@ export function init() {
         let css = '';
         if (font && font.path && KT.opt.font === 'mine') css += `@font-face { font-family: 'KKMine'; src: url(${url(font.path)}); font-display: swap; }\n`;
         const fam = { pretendard: "'Pretendard Variable', Pretendard", system: '-apple-system, BlinkMacSystemFont, system-ui', galmuri: "'Galmuri11'", mine: "'KKMine'" }[KT.opt.font] || "'Pretendard Variable', Pretendard";
-        css += `:root { --chat-font: ${fam}, -apple-system, sans-serif; } .mj-win-sion { --kk-font: var(--chat-font); }\n`;   // 메시지 화면 전체(메뉴 · 설정 · 팝업)도 이 글꼴 (chat-ui.css)
+        css += `:root { --chat-font: ${fam}, -apple-system, sans-serif; } .mj-win-sion { --kk-font: var(--chat-font); }\n`;
+        if (KT.opt.size === 's' || KT.opt.size === 'l') css += `.mj-win-sion .sn-b, .kk-preview .sn-b { font-size: ${KT.opt.size === 's' ? 12 : 15.5}px !important; }\n`;   // 글씨 크기 (대화와 같게)   // 메시지 화면 전체(메뉴 · 설정 · 팝업)도 이 글꼴 (chat-ui.css)
         if (th) {
             const c = th.colors || {}, S = '.mj-win-sion.kk-themed';
             const ic = ktInputColors(c);
@@ -4516,20 +4523,16 @@ export function init() {
         i.click();
     }
     // 채팅 이모티콘 크기 (설정 → 이모티콘 크기 · 메시지와 Status 대화 같이 · sion.json stk_w 로 모든 기기)
-    function stkW() { let v = +((sion && sion.cfg && sion.cfg.stk_w) || 0); if (!v) try { v = +localStorage.getItem('stk_w') || 150; } catch (e) { v = 150; } return Math.max(90, Math.min(220, v)); }
+    function stkW() { if (typeof KT !== 'undefined' && KT.saved && KT.saved.stk) return KT.saved.stk; let v = +((sion && sion.cfg && sion.cfg.stk_w) || 0); if (!v) try { v = +localStorage.getItem('stk_w') || 150; } catch (e) { v = 150; } return Math.max(90, Math.min(220, v)); }
     function stkApply() { document.documentElement.style.setProperty('--stk-w', stkW() + 'px'); }
     stkApply();
-    document.addEventListener('change', e => {   // 손 떼면 저장 (모든 기기)
-        if (!e.target.matches || !e.target.matches('.kk-stk')) return;
-        const v = +e.target.value; if (sion.cfg) sion.cfg.stk_w = v;
-        bangPromptSave({}, {}, c => { c.stk_w = v; }).catch(() => {});
-    });
+    // 설정의 이모티콘 크기: 밀면 미리보기만 → 저장을 눌러야 저장 (모든 기기)
     document.addEventListener('input', e => {
         if (!e.target.matches || !e.target.matches('.kk-stk')) return;
-        try { localStorage.setItem('stk_w', e.target.value); } catch (er) {}
-        stkApply(); const b = e.target.parentNode.querySelector('b'); if (b) b.textContent = e.target.value;
-        document.querySelectorAll('iframe').forEach(f => { try { f.contentDocument && f.contentDocument.documentElement.style.setProperty('--stk-w', e.target.value + 'px'); } catch (er) {} });
+        ktBegin(); KT.saved.stk = +e.target.value;
+        document.documentElement.style.setProperty('--stk-w', e.target.value + 'px'); const b = e.target.parentNode.querySelector('b'); if (b) b.textContent = e.target.value;
     });
+    document.addEventListener('change', e => { if (e.target.matches && e.target.matches('.kk-stk') && wins.sion) renderWin('sion'); });
     function ktSettingsView() {
         const th = KT.theme, o = KT.opt;
         const sw = (k, on, label) => `<label class="kk-opt"><span>${label}</span><button class="kk-sw${on ? ' on' : ''}" data-act="kk-opt" data-v="${k}"><i></i></button></label>`;
@@ -4544,16 +4547,13 @@ export function init() {
             <div class="kk-preview"${bg}><div class="sn-when"><b>오늘</b> 오후 8:41</div>
                 ${row(false, true, false, '여보, 뭐 해요?')}${row(false, false, true, '…보고 싶어서.')}
                 ${row(true, true, false, '나도 보고 싶었어')}${row(true, false, true, '금방 갈게 ♡')}</div>
-            ${KT.saved ? `<div class="kk-savebar"><span>바꾼 게 있어요</span><button class="mj-btn ghost" data-act="kk-cancel">Cancel</button><button class="mj-btn" data-act="kk-save">Save</button></div>` : ''}
-            <div class="kk-sec">테마</div>
-            <div class="kk-card"><b>${th ? esc(th.name) : '기본 (블랙·핑크)'}</b><small>${th ? (th.kind === 'apk' ? '안드로이드 테마' : '카톡 테마') + ' · 모든 기기에 같이 적용' : '카톡 테마 파일을 넣으면 통째로 바뀌어요'}</small>
-                <div class="kk-btns"><button class="mj-btn" data-act="kk-theme">테마 파일 넣기</button>${th ? '<button class="mj-btn ghost" data-act="kk-theme-del">기본으로</button>' : ''}</div>
-                <small>기본 테마</small><div class="kk-btns">${KT_PRESETS.map(([id, l]) => `<button class="mj-btn ghost${th && th.name && th.name.startsWith(l) ? ' on' : ''}" data-act="kk-preset" data-v="${id}">${esc(l)}</button>`).join('')}</div></div>
             <div class="kk-sec">글꼴</div>
             <div class="kk-card kk-fonts">${fonts.map(([k, l]) => `<button class="${o.font === k ? 'on' : ''}" data-act="kk-font" data-v="${k}">${l}</button>`).join('')}
                 <small>${o.font === 'mine' ? '' : '‘내 글꼴’을 누르면 글꼴 파일(.ttf · .otf · .woff)을 넣을 수 있어요'}</small></div>
+            <div class="kk-sec">글씨 크기</div>
+            <div class="kk-card kk-fonts">${[['s', '작게'], ['m', '보통'], ['l', '크게']].map(([k, l]) => `<button class="${(o.size || 'm') === k ? 'on' : ''}" data-act="kk-size" data-v="${k}">${l}</button>`).join('')}</div>
             <div class="kk-sec">이모티콘 크기</div>
-            <div class="kk-card"><label class="kk-opt kk-stkw"><span>작게</span><input type="range" class="kk-stk" min="90" max="220" step="5" value="${stkW()}" aria-label="이모티콘 크기"><span>크게</span><b>${stkW()}</b></label><small>메시지 · 대화 둘 다 · 모든 기기</small></div>
+            <div class="kk-card"><label class="kk-opt kk-stkw"><span>작게</span><input type="range" class="kk-stk" min="90" max="220" step="5" value="${stkW()}" aria-label="이모티콘 크기"><span>크게</span><b>${stkW()}</b></label><small>메시지 · 대화 같이 · 모든 기기</small></div>
             <div class="kk-sec">대화 상대</div>
             <div class="kk-card">
                 <label class="kk-opt"><span>이름</span><button class="mj-link" data-act="kk-name">${esc(contact())}</button></label>
@@ -4561,6 +4561,12 @@ export function init() {
                 ${sw('showPic', o.showPic, '프사 보이기')}
                 <label class="kk-opt"><span>프사 · 전화 화면</span><button class="mj-link" data-act="call-edit">편집</button></label>
             </div>
+            <div class="kk-sec">테마</div>
+            <div class="kk-card"><b>${th ? esc(th.name) : '기본 (블랙·핑크)'}</b><small>${th ? (th.kind === 'apk' ? '안드로이드 테마' : '카톡 테마') + ' · 모든 기기에 같이 적용' : '카톡 테마 파일을 넣으면 통째로 바뀌어요'}</small>
+                <div class="kk-btns"><button class="mj-btn" data-act="kk-theme">테마 파일 넣기</button>${th ? '<button class="mj-btn ghost" data-act="kk-theme-del">기본으로</button>' : ''}</div>
+                <small>기본 테마</small><div class="kk-btns">${KT_PRESETS.map(([id, l]) => `<button class="mj-btn ghost${th && th.name && th.name.startsWith(l) ? ' on' : ''}" data-act="kk-preset" data-v="${id}">${esc(l)}</button>`).join('')}</div></div>
+            <p class="kk-hint">${KT.saved ? '미리보기예요 · 저장을 눌러야 바뀌어요' : '카톡 테마 파일(.ktheme · .apk)도 넣을 수 있어요'}</p>
+            <div class="kk-foot"><button class="mj-btn ghost" data-act="kk-dcancel"${KT.saved ? '' : ' disabled'}>취소</button><button class="mj-btn" data-act="kk-save"${KT.saved ? '' : ' disabled'}>저장</button></div>
         </div>`;
     }
     // 전화 프로필 편집: 이모티콘 / 사진, 걸려 올 때 배경
