@@ -1200,6 +1200,12 @@ img.emo { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: 
 .mj-pick-bg.re .mj-react button[aria-pressed="true"] { background: rgba(0, 0, 0, .07); box-shadow: none; }
 .mj-pick-bg.re .mj-pick > button { display: inline-flex; padding: 5px 9px; font-size: 12px; border-radius: 8px; }
 .mj-pick-bg.re .mj-pick:has(> button) { flex-direction: row; flex-wrap: wrap; }
+/* 반응 메뉴: 카드 폭 = 이모티콘 줄 폭 (아래 답장·복사… 는 그 안에서 줄바꿈) — 화면 끝까지 늘어나지 않게 */
+.mj-pick-bg.re .mj-pick { width: min-content; max-width: calc(100vw - 12px); }
+.mj-pick-bg.re .mj-react button { width: 30px; height: 30px; }
+.mj-pick-bg.re .mj-react button img.emo { width: 19px; height: 19px; }
+.mj-pick-bg.re .mj-react .mj-re-plus { font: 300 17px/1 -apple-system, sans-serif !important; color: #9a8f93; }
+.mj-pick-bg.re .mj-pick > button { padding: 5px 8px; font-size: 12px; }
 .mj-pick-bg.re .mj-react, .mj-pick-bg.re .mj-re-own { flex-basis: 100%; }
 .mj-pick-bg.re .mj-re-own input { min-width: 170px; height: 32px; }
 .mj-pick-bg.re .mj-re-own button { height: 32px; padding: 0 10px; font-size: 12px; }

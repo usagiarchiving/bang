@@ -1103,3 +1103,9 @@ img.emo { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: 
 .st-stkw input { flex: 1; min-width: 0; accent-color: #ec9cb4; }
 .st-stkw i { flex: none; font-style: normal; font-size: 11px; opacity: .6; }
 .st-stkw b { flex: none; width: 30px; text-align: right; font-size: 11px; }
+/* 두 번 누르기 메뉴: 메시지와 같은 크기 (작게 · + 는 이모티콘 한 칸 크기) */
+.st-pick .st-re-bar button { flex: none; width: 30px; height: 30px; border-radius: 15px; }
+.st-pick .st-re-bar button img.emo { width: 19px; height: 19px; }
+.st-pick .st-re-bar .st-re-plus { font: 300 17px/1 -apple-system, sans-serif; }
+.st-pick.re { width: min-content; max-width: calc(100vw - 12px); }
+.st-pick.re .st-re-acts { flex-wrap: wrap; }
