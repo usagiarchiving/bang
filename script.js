@@ -99,6 +99,7 @@ const CAT_ICON = (function () {
         memo: sv('<path d="M6 4h9l3 3v13H6z"/><path d="M15 4v3h3M9 11h6M9 15h4"/>'),
         hasion: sv('<path d="M6 4h9l3 3v13H6z"/><path d="M15 4v3h3M9 11h6M9 15h4"/>'),
         dot: sv('<circle cx="12" cy="12" r="3"/>'),
+        music: sv('<path d="M9 17.5V6.5l10-2v11"/><circle cx="6.8" cy="17.5" r="2.2"/><circle cx="16.8" cy="15.5" r="2.2"/>'),
         bell: sv('<path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.5h-14z"/><path d="M10.2 20a2 2 0 0 0 3.6 0"/>'),
         edit: sv('<path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="m14.5 7.5 3 3"/>'),
         design: sv('<circle cx="12" cy="12" r="8"/><circle cx="9" cy="9.5" r="1" fill="currentColor"/><circle cx="14.5" cy="8.5" r="1" fill="currentColor"/><circle cx="16" cy="13" r="1" fill="currentColor"/><path d="M12 20a2 2 0 0 1-1-3.7c.8-.5.5-2.3-1-2.3H8"/>'),
@@ -138,13 +139,15 @@ function renderSideTools() {
     const box = document.getElementById('side-tools'); if (!box) return;
     const editing = window.siteEdit && window.siteEdit.isOn();
     const btn = (act, ic, label, on) => '<li><button type="button" class="tool-btn' + (on ? ' on' : '') + '" data-tool="' + act + '" title="' + label + '" aria-label="' + label + '"' + (act === 'edit' ? ' aria-pressed="' + (on ? 'true' : 'false') + '"' : '') + '>' + CAT_ICON[ic] + '</button></li>';
-    box.innerHTML = '<li><button type="button" class="tool-btn noti-btn" data-tool="noti" title="알림" aria-label="알림">' + CAT_ICON.bell + '<i class="nb-dot" hidden></i></button></li>' + btn('edit', 'edit', editing ? '편집 끝내기' : '글 · 사진 편집', editing) + btn('design', 'design', '디자인 · 포인트 색') + btn('settings', 'gear', '카테고리 관리');
+    box.innerHTML = '<li><button type="button" class="tool-btn noti-btn" data-tool="noti" title="알림" aria-label="알림">' + CAT_ICON.bell + '<i class="nb-dot" hidden></i></button></li>' + '<li><button type="button" class="tool-btn bgm-btn" data-tool="bgm" title="브금" aria-label="브금">' + CAT_ICON.music + '</button></li>' + btn('edit', 'edit', editing ? '편집 끝내기' : '글 · 사진 편집', editing) + btn('design', 'design', '디자인 · 포인트 색') + btn('settings', 'gear', '카테고리 관리');
     if (window.siteNoti) window.siteNoti.refresh();
+    if (window.siteBgm) window.siteBgm.redraw();
 }
 window.renderSideTools = renderSideTools;
 $(document).on('click', '#side-tools [data-tool]', function () {
     const t = this.dataset.tool;
     if (t === 'noti') { if (window.siteNoti) window.siteNoti.toggle(this); return; }   // 옆에 팝업 카드 (서랍은 그대로)
+    if (t === 'bgm') { if (window.siteBgm) window.siteBgm.button(); return; }   // 브금: 켜기 · 최소화 ↔ 펼치기 (꾹: 모양 · 자리 · 닫기)
     closeSide();
     if (t === 'edit' && window.siteEdit) window.siteEdit.toggle();
     if (t === 'design' && window.siteSettings) window.siteSettings.open('design');

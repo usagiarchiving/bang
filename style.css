@@ -531,3 +531,61 @@ html.theme-dark #page-veil:not(.pink) .bun-row svg .e { fill: #e8e8e8; }
 .np-empty { padding: 14px; font-size: 12px; color: var(--color-font-sub); text-align: center; }
 .theme-dark .np-it .np-k { background: rgba(255, 255, 255, .08); }
 .theme-dark .np-it.new .np-k { background: rgba(242, 138, 168, .2); }
+
+/* ---- 브금 (site-bgm.js) ---- */
+#bgm-yt-host { position: fixed; left: -9999px; top: 0; width: 200px; height: 200px; opacity: 0; pointer-events: none; overflow: hidden; }
+.bgm { --bgm-bg: #b9b9bb; --bgm-fg: #1d1d1f; --bgm-sub: rgba(29, 29, 31, .62); position: fixed; right: 18px; bottom: 18px; z-index: 900; width: 290px; padding: 14px; border-radius: 26px; background: var(--bgm-bg); color: var(--bgm-fg); box-shadow: 0 10px 30px rgba(0, 0, 0, .18); font-size: 13px; user-select: none; -webkit-user-select: none; touch-action: manipulation; transition: box-shadow .2s, transform .2s; }
+.bgm[hidden] { display: none; }
+.bgm.moved { right: auto; bottom: auto; }
+.bgm[data-look="glass"] { --bgm-bg: rgba(255, 255, 255, .55); background: var(--bgm-bg); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); border: 1px solid rgba(255, 255, 255, .6); }
+.bgm[data-look="clear"] { --bgm-bg: transparent; background: rgba(255, 255, 255, .08); box-shadow: none; border: 1px solid rgba(127, 127, 127, .28); color: var(--color-font, #222); --bgm-fg: var(--color-font, #222); --bgm-sub: var(--color-font-sub, #888); }
+.theme-dark .bgm[data-look="glass"] { --bgm-bg: rgba(40, 40, 44, .6); --bgm-fg: #f2f2f2; --bgm-sub: rgba(242, 242, 242, .6); border-color: rgba(255, 255, 255, .12); }
+.bgm.edit { transform: scale(.98); box-shadow: 0 0 0 2px var(--color-point, #f28aa8), 0 10px 30px rgba(0, 0, 0, .2); cursor: move; }
+.bgm.edit * { pointer-events: none; }
+.bgm button { appearance: none; border: 0; background: none; color: inherit; padding: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.bgm svg { width: 100%; height: 100%; }
+.bgm .top { display: flex; gap: 12px; align-items: stretch; position: relative; }
+.bgm .art { flex: 0 0 auto; width: 92px; height: 92px; border-radius: 16px; overflow: hidden; background: rgba(0, 0, 0, .12); }
+.bgm .art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bgm .info { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 4px 0 0; }
+.bgm .tt { font-size: 15px; font-weight: 700; line-height: 1.25; padding-right: 30px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.bgm .ar { margin-top: 2px; color: var(--bgm-sub); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bgm .ctl { margin-top: auto; display: flex; align-items: center; gap: 14px; }
+.bgm .ctl button { width: 22px; height: 22px; }
+.bgm .ctl .pp { width: 28px; height: 28px; }
+.bgm .corner { position: absolute; top: 0; right: 0; display: flex; flex-direction: column; gap: 6px; }
+.bgm .corner .yt { width: 26px; height: 26px; border-radius: 50%; background: var(--bgm-fg); color: var(--bgm-fg); padding: 5px; }
+.bgm .corner .yt svg rect { fill: var(--bgm-bg); }
+.bgm[data-look="clear"] .corner .yt svg rect, .bgm[data-look="glass"] .corner .yt svg rect { fill: #fff; }
+.bgm .corner .yt svg path { fill: var(--bgm-fg); }
+.bgm .corner .mn { width: 26px; height: 18px; color: var(--bgm-sub); }
+.bgm .strip { display: flex; gap: 8px; margin-top: 12px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+.bgm .strip::-webkit-scrollbar { display: none; }
+.bgm .strip button { flex: 0 0 auto; width: 52px; height: 52px; border-radius: 12px; overflow: hidden; background: rgba(0, 0, 0, .1); scroll-snap-align: center; opacity: .78; transition: opacity .15s, transform .15s; }
+.bgm .strip button.on { opacity: 1; box-shadow: 0 0 0 2px var(--bgm-fg); }
+.bgm .strip img { width: 100%; height: 100%; object-fit: cover; }
+.bgm.playing .art { animation: bgmPulse 2.6s ease-in-out infinite; }
+@keyframes bgmPulse { 50% { transform: scale(.97); } }
+/* 최소화: 작은 알약 */
+.bgm.min { width: auto; max-width: 230px; display: flex; align-items: center; gap: 9px; padding: 6px 8px 6px 6px; border-radius: 999px; cursor: pointer; }
+.bgm.min .art.sm { width: 34px; height: 34px; border-radius: 50%; }
+.bgm.min .mt { flex: 1; min-width: 0; font-weight: 600; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bgm.min .pp.sm { width: 30px; height: 30px; flex: 0 0 auto; padding: 5px; border-radius: 50%; background: rgba(0, 0, 0, .08); }
+.bgm.min.playing .art.sm { animation: bgmSpin 6s linear infinite; }
+@keyframes bgmSpin { to { transform: rotate(360deg); } }
+/* 메뉴 안 */
+.sb-bgm { padding: 10px 16px 4px; }
+.sb-bgm[hidden] { display: none; }
+.bgm.dock { position: static; width: auto; box-shadow: 0 4px 14px rgba(0, 0, 0, .08); }
+.bgm.dock .art { width: 72px; height: 72px; border-radius: 14px; }
+.bgm.dock .tt { font-size: 14px; }
+.bgm.dock .strip button { width: 42px; height: 42px; border-radius: 10px; }
+.bgm.dock.min { display: flex; max-width: none; }
+/* 꾹 눌렀을 때 고르는 칸 */
+.bgm-pick { position: fixed; z-index: 1001; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 16px; background: var(--color-bg, #fff); box-shadow: 0 8px 26px rgba(0, 0, 0, .18); font-size: 12px; }
+.bgm-pick[hidden] { display: none; }
+.bgm-pick .r { display: flex; gap: 4px; }
+.bgm-pick button { flex: 1; appearance: none; border: 1px solid rgba(127, 127, 127, .22); background: none; color: var(--color-font, #222); border-radius: 999px; padding: 5px 10px; cursor: pointer; white-space: nowrap; font: inherit; }
+.bgm-pick button.on { border-color: var(--color-point, #f28aa8); color: var(--color-point, #f28aa8); font-weight: 600; }
+.bgm-pick button.ok { background: var(--color-point, #f28aa8); border-color: transparent; color: #fff; }
+.tool-btn.bgm-btn.playing { color: var(--color-point, #f28aa8); }
