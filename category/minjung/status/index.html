@@ -2777,7 +2777,7 @@ Object.assign(BGS, {
 // 시간대: 저녁은 따뜻하게, 밤은 어둡고 푸르게 (방 불빛은 아래 램프가 켬)
 function homeTint(){
   if (!HROOM[GS.bg]) return;
-  if (GS.bg === 'study' || GS.bg === 'office'){ if (HPH() !== 'day'){ G.uAmb.value.multiply(new THREE.Color(1.0,0.95,0.88)); G.uKey.value.multiply(new THREE.Color(0.85,0.8,0.7)); } return; }   // 서재는 불 켜 둬서 늘 밝음
+  if (GS.bg === 'study' || GS.bg === 'office' || GS.bg === 'barracks'){ if (HPH() !== 'day'){ G.uAmb.value.multiply(new THREE.Color(1.0,0.95,0.88)); G.uKey.value.multiply(new THREE.Color(0.85,0.8,0.7)); } return; }   // 서재는 불 켜 둬서 늘 밝음
   const ph = HPH(), lit = GS.bg !== 'bedroom' && (ph === 'dusk' || ph === 'night');   // 침실 빼고 저녁·밤엔 천장 불 켬
   if (lit){ G.uAmb.value.multiply(new THREE.Color(1.0,0.95,0.9)); G.uKey.value.multiply(new THREE.Color(0.95,0.88,0.8)); return; }   // 거실: 위에 큰 불 켬
   if (GS.bg === 'bedroom' && ph === 'night' && window.HOME_LAMP_OFF && window.HOME_LAMP_OFF()){ G.uAmb.value.multiply(new THREE.Color(0.46,0.46,0.6)); G.uKey.value.multiply(new THREE.Color(0.22,0.22,0.34)); G.uRimC.value.multiplyScalar(0.5); return; }   // 무드등 끔
@@ -3134,6 +3134,43 @@ const HOUT = {
   }
 };
 
+/* ================= Status: 훈련장 (현대물 AU 시온 · 부대) — 흙 연병장 · 허들 · 넘기 담장 · 줄 · 통나무 · 타이어 · 게양대 · 막사 · 철조망 · 산 ================= */
+Object.defineProperty(BGS, 'field', { enumerable: true, configurable: true, get(){ const s = STREET_SKY(), n = HPH() === 'night';
+  return { top:s[0], bot:s[1], floor:'#b49d76', fog:s[2], amb: n ? [0.34,0.36,0.48] : [0.52,0.5,0.5], key: n ? [0.28,0.28,0.4] : [0.7,0.62,0.5], rim:[0.12,0.12,0.14], wrap:0.18, near:18, far:52, sh:0.28 }; } });
+HOUT.field = function(W){
+  const night = HPH() === 'night', eve = HPH() === 'dusk';
+  for (let i = 0; i < 26; i++) put(W, new THREE.CylinderGeometry(1, 1, 0.02, 10), shade('#b49d76', 0.9 + (i % 4) * 0.05), [((i*37) % 40) - 20, 0.01, -((i*23) % 26) + 6], [0.8 + (i % 3) * 0.5, 1, 0.5 + (i % 2) * 0.4]);   // 흙 얼룩
+  [-1.6, 4.2].forEach(z => put(W, new THREE.BoxGeometry(44, 0.02, 0.12), '#f1ece0', [0, 0.02, z]));   // 트랙 흰 줄
+  [[-8.5, 1.5], [-6.2, 1.5], [-3.9, 1.5]].forEach(([x, z]) => { const g = grp(W, [x, 0, z], 1, 0.15);   // 허들
+    [-0.6, 0.6].forEach(q => put(g, new THREE.CylinderGeometry(0.05, 0.05, 0.9, 6), '#e9e6de', [q, 0.45, 0]));
+    put(g, rbox(1.4, 0.14, 0.06, 0.02), '#d9534f', [0, 0.82, 0]); put(g, rbox(0.4, 0.14, 0.065, 0.02), '#f6f3ec', [0, 0.82, 0]); });
+  { const g = grp(W, [-7.5, 0, -4.5], 1, 0.2); put(g, rbox(3.2, 2.0, 0.3, 0.04), '#9a7550', [0, 1.0, 0]);   // 넘기 담장
+    for (let i = 0; i < 6; i++) put(g, rbox(0.04, 1.95, 0.32, 0.01), '#7e5e40', [-1.35 + i*0.54, 1.0, 0]);
+    [-1.7, 1.7].forEach(q => put(g, rbox(0.22, 2.3, 0.4, 0.04), '#6f5338', [q, 1.15, 0])); }
+  { const g = grp(W, [6.5, 0, -4.2]); [-1.6, 1.6].forEach(q => put(g, new THREE.CylinderGeometry(0.1, 0.12, 4.2, 8), '#6b7a5e', [q, 2.1, 0]));   // 줄 타기
+    put(g, new THREE.CylinderGeometry(0.09, 0.09, 3.4, 8), '#6b7a5e', [0, 4.15, 0], null, [0, 0, Math.PI/2]);
+    [-0.7, 0.7].forEach(q => put(g, new THREE.CylinderGeometry(0.03, 0.03, 3.6, 5), '#c9b48a', [q, 2.3, 0])); }
+  { const g = grp(W, [8.2, 0, 1.6], 1, -0.2); put(g, new THREE.CylinderGeometry(0.18, 0.18, 4.0, 10), '#8a6a48', [0, 0.7, 0], null, [0, 0, Math.PI/2]);   // 통나무 평균대
+    [-1.6, 1.6].forEach(q => put(g, rbox(0.18, 0.7, 0.5, 0.03), '#6f5338', [q, 0.35, 0])); }
+  [[2.6, 2.4], [3.6, 2.9], [4.6, 2.4], [5.6, 2.9]].forEach(([x, z]) => put(W, new THREE.TorusGeometry(0.42, 0.14, 8, 14), '#2e2e30', [x, 0.14, z], null, [Math.PI/2, 0, 0]));   // 타이어
+  { const g = grp(W, [1.5, 0, -9.5]); put(g, rbox(4.6, 0.8, 2.0, 0.05), '#cfc8ba', [0, 0.4, 0]); put(g, rbox(4.8, 0.08, 2.2, 0.02), '#b9b2a4', [0, 0.82, 0]);   // 구령대 + 게양대
+    put(g, new THREE.CylinderGeometry(0.06, 0.08, 7.2, 8), '#d8d8d4', [-1.6, 3.6, -0.4]); put(g, new THREE.SphereGeometry(0.12, 8, 6), '#d9b34a', [-1.6, 7.25, -0.4]);
+    const f = grp(g, [-1.6, 6.5, -0.4]); put(f, new THREE.PlaneGeometry(1.4, 0.95), '#f8f8f6', [0.72, 0, 0]);
+    put(f, new THREE.CircleGeometry(0.2, 18, 0, Math.PI), '#cd2e3a', [0.72, 0, 0.005]); put(f, new THREE.CircleGeometry(0.2, 18, Math.PI, Math.PI), '#0047a0', [0.72, 0, 0.006]); }
+  [[-12, 9.5], [12.5, 8.5]].forEach(([x, w], i) => { const g = grp(W, [x, 0, -15]);   // 막사 (2층) · 밤엔 창 불빛
+    put(g, new THREE.BoxGeometry(w, 5.2, 4), i ? '#d6d2c6' : '#cfcabb', [0, 2.6, 0]); put(g, new THREE.BoxGeometry(w + 0.3, 0.3, 4.3), '#8c8a80', [0, 5.3, 0]);
+    put(g, new THREE.BoxGeometry(w, 0.3, 0.05), '#7d8a6a', [0, 2.6, 2.03]);
+    for (let f = 0; f < 2; f++) for (let c = 0; c < Math.floor(w / 1.5); c++) { const wx = -w/2 + 0.9 + c*1.5, lit = night ? (i + f + c) % 4 !== 0 : eve && (c + f) % 3 === 0;
+      put(g, new THREE.PlaneGeometry(0.85, 0.85), lit ? '#ffe2a0' : '#93a9b6', [wx, 1.4 + f*2.4, 2.02], null, null, lit ? {unlit:true} : undefined); } });
+  for (let x = -22; x <= 22; x += 3) put(W, new THREE.CylinderGeometry(0.06, 0.07, 2.2, 6), '#7c7a72', [x, 1.1, -12]);   // 철조망 울타리
+  [0.6, 1.3, 2.0].forEach(y => put(W, new THREE.CylinderGeometry(0.015, 0.015, 44, 4), '#5f5d58', [0, y, -12], null, [0, 0, Math.PI/2]));
+  [[-16, -9], [16, -9], [-19, -4], [19, -5]].forEach(([x, z], i) => K.tree(grp(W, [x, 0, z], 1.4, i), i % 2 ? '#5f8f52' : '#557f4a', '#6e5240'));
+  [[-20, -36, 14, '#7f9a86'], [0, -42, 20, '#8ea596'], [22, -36, 13, '#7f9a86']].forEach(([x, z, s, c]) => piece(W, new THREE.SphereGeometry(1, 10, 5, 0, Math.PI*2, 0, Math.PI/2), night ? shade(c, 0.45) : c, [x, 0, z], [s, s*0.5, s*0.5]));
+  [[-10, -7], [11, -7]].forEach(([x, z]) => { const g = grp(W, [x, 0, z]); put(g, new THREE.CylinderGeometry(0.1, 0.13, 6, 8), '#6c6c68', [0, 3, 0]);   // 투광등 (저녁·밤)
+    const on = night || eve; put(g, rbox(1.0, 0.5, 0.3, 0.03), on ? '#fff2c8' : '#d8d8d2', [0, 6.1, 0.2], null, null, on ? {unlit:true} : undefined);
+    if (on) { const L = new THREE.PointLight(0xfff0c8, night ? 2.6 : 1.2, 16, 1.4); L.position.set(x, 5.6, z + 1.5); W.add(L); } });
+};
+
 /* ================= Status: 공부 자리 (진갈색 원목 책상 · 검정 다리 · 흰 벽 · 흰 커튼 · 소파) ================= */
 DUR.study = 3.6; DUR.life = 1e9; DUR.mini = 1e9;
 BGS.desk = Object.assign({}, BGS.study, { top:'#ece8e2', bot:'#ece8e2', wall:'#ece8e2', low:'#d9d3ca', fog:'#efebe5' });
@@ -3265,6 +3302,48 @@ HROOM.office = function(W){
     [[0,2.1,0,0.55],[0.25,1.75,0.1,0.42],[-0.25,1.8,-0.05,0.44],[0.05,2.45,0,0.4]].forEach(([x,y,z,r]) => put(g, new THREE.SphereGeometry(r, 10, 8), '#5d9656', [x, y, z], [1, 0.85, 1])); }
   // 천장 등 (사무실은 늘 밝게)
   [[-3,4.8,-3],[2,4.8,-3],[0,4.8,1]].forEach(p => { put(W, rbox(1.6, 0.06, 0.5, 0.02), '#fbfbf8', [p[0], 5.6, p[2]], null, null, {unlit:true}); homeLamp(W, p, 0.6); });
+};
+
+/* ================= Status: 군 숙소 (현대물 AU 시온 · 생활관) — 침대 줄 · 각 잡은 모포 · 관물대 · 창 · 게시판 · 시계 · 형광등 ================= */
+BGS.barracks = Object.assign({ top:'#e4e6e0', bot:'#e4e6e0', floor:'#9a8f7c', wall:'#e6e8e2', low:'#a9b29a', fog:'#e9ebe5' }, HROOM_LIGHT, { amb:[0.56,0.56,0.56], key:[0.6,0.58,0.54] });
+HROOM.barracks = function(W){
+  const ph = HPH(), night = ph === 'night';
+  // 뒷벽 창 둘 (시간대 하늘)
+  [-1.4, 3.2].forEach(x => { const g = grp(W, [x, 3.3, -7.05]), sky = { dawn:'#f3d2da', day:'#bcd8ea', dusk:'#e7b3a8', night:'#26304f' }[ph] || '#bcd8ea';
+    put(g, rbox(1.9, 1.5, 0.12, 0.03), '#d9dcd4', [0,0,0]); put(g, new THREE.PlaneGeometry(1.7, 1.3), sky, [0,0,0.07], null, null, {unlit:true});
+    put(g, rbox(0.06, 1.3, 0.06, 0.01), '#d9dcd4', [0,0,0.1]); put(g, rbox(1.7, 0.06, 0.06, 0.01), '#d9dcd4', [0,0,0.1]);
+    if (!night) put(g, new THREE.PlaneGeometry(1.7, 0.45), '#8faa7a', [0,-0.42,0.075], null, null, {unlit:true}); });   // 창밖 산
+  // 게시판 (태극기 · 공지)
+  { const g = grp(W, [-4.6, 3.5, -7.08]); put(g, rbox(1.8, 1.2, 0.06, 0.02), '#8a6a48', [0,0,0]); put(g, new THREE.PlaneGeometry(1.66, 1.06), '#c9a77a', [0,0,0.04]);
+    put(g, new THREE.PlaneGeometry(0.6, 0.4), '#fafafa', [-0.45, 0.2, 0.05]); put(g, new THREE.CircleGeometry(0.1, 14, 0, Math.PI), '#cd2e3a', [-0.45, 0.2, 0.06]); put(g, new THREE.CircleGeometry(0.1, 14, Math.PI, Math.PI), '#0047a0', [-0.45, 0.2, 0.061]);
+    [[0.35, 0.25, '#ffffff'], [0.4, -0.25, '#f6e27c'], [-0.4, -0.3, '#ffffff']].forEach(([x, y, c]) => put(g, new THREE.PlaneGeometry(0.5, 0.38), c, [x, y, 0.05], null, [0, 0, (x*5)%0.2 - 0.1])); }
+  // 벽시계
+  { const g = grp(W, [0.9, 4.75, -7.06]); put(g, new THREE.CylinderGeometry(0.3, 0.3, 0.06, 24), '#4d535a', [0,0,0], null, [Math.PI/2,0,0]); put(g, new THREE.CircleGeometry(0.25, 24), '#fbfbfa', [0,0,0.04], null, null, {unlit:true});
+    const d = new Date(), hh = (d.getHours() % 12 + d.getMinutes()/60) / 12 * Math.PI * 2, mm = d.getMinutes() / 60 * Math.PI * 2;
+    put(g, new THREE.BoxGeometry(0.025, 0.14, 0.01), '#33373c', [Math.sin(hh)*0.065, Math.cos(hh)*0.065, 0.05], null, [0, 0, -hh]);
+    put(g, new THREE.BoxGeometry(0.018, 0.2, 0.01), '#33373c', [Math.sin(mm)*0.09, Math.cos(mm)*0.09, 0.051], null, [0, 0, -mm]); }
+  // 침대 (좌우로 줄지어) — 철제 프레임 · 흰 시트 · 각 잡은 국방색 모포 · 베개
+  const bed = (p, ry) => { const g = grp(W, p, 1, ry), fr = '#5e6a52';
+    put(g, rbox(1.1, 0.12, 2.2, 0.03), fr, [0, 0.55, 0]); [[-0.5,-1.05],[0.5,-1.05],[-0.5,1.05],[0.5,1.05]].forEach(([x,z]) => put(g, new THREE.CylinderGeometry(0.04, 0.04, 0.6, 6), fr, [x, 0.3, z]));
+    put(g, rbox(0.08, 0.9, 0.08, 0.02), fr, [-0.5, 0.75, -1.08]); put(g, rbox(0.08, 0.9, 0.08, 0.02), fr, [0.5, 0.75, -1.08]); put(g, rbox(1.0, 0.08, 0.06, 0.02), fr, [0, 1.15, -1.08]);
+    put(g, rbox(1.0, 0.16, 2.1, 0.06), '#f2f1ec', [0, 0.69, 0]);
+    put(g, rbox(0.62, 0.16, 0.36, 0.05), '#fbfbf7', [0, 0.84, -0.78]);
+    put(g, rbox(0.7, 0.22, 0.48, 0.02), '#5b6b45', [0, 0.88, 0.62]);   // 개어 둔 모포 (각)
+    put(g, rbox(0.72, 0.03, 0.5, 0.01), '#4c5a3a', [0, 0.78, 0.62]);
+    return g; };
+  [-7.6, -5.6].forEach((x, i) => bed([x, 0, -3.8 + i*0.2], 0.08));
+  [5.4, 7.4].forEach((x, i) => bed([x, 0, -3.8 + i*0.2], -0.08));
+  // 관물대 (뒷벽, 칸마다 정리된 짐)
+  [[-6.6, -6.4], [6.4, -6.4]].forEach(([x, z]) => { const g = grp(W, [x, 0, z], 1.2);
+    put(g, rbox(2.2, 2.6, 0.7, 0.03), '#c9c2ae', [0, 1.3, 0]);
+    [0.5, 1.3, 2.05].forEach(y => put(g, rbox(2.1, 0.05, 0.66, 0.01), '#b5ae9a', [0, y, 0.03]));
+    [[-0.6, 0.72, '#5b6b45'], [0.1, 0.7, '#3d4630'], [0.65, 0.75, '#7a8a5e'], [-0.55, 1.55, '#e8e4d8'], [0.4, 1.52, '#5b6b45'], [-0.2, 2.3, '#3d4630'], [0.55, 2.28, '#d8d0b8']].forEach(([x2, y, c]) => put(g, rbox(0.42, 0.36, 0.5, 0.03), c, [x2, y, 0.05]));
+    put(g, rbox(0.06, 2.5, 0.05, 0.01), '#a59e8a', [-1.05, 1.3, 0.36]); });
+  // 전투화 (침대 앞) · 철모
+  [[-7.3, -2.4], [-7.0, -2.4], [5.7, -2.4], [6.0, -2.4]].forEach(([x, z]) => put(W, rbox(0.22, 0.32, 0.5, 0.06), '#24221f', [x, 0.16, z]));
+  put(W, new THREE.SphereGeometry(0.32, 14, 8, 0, Math.PI*2, 0, Math.PI/2), '#56623f', [6.9, 2.58*1.2, -6.4]);
+  // 형광등 (저녁·밤 밝게, 밤 늦게는 취침등)
+  [[-3, 4.8, -3], [3, 4.8, -3], [0, 4.8, 1]].forEach(p => { put(W, rbox(1.6, 0.06, 0.35, 0.02), '#fbfbf8', [p[0], 5.6, p[2]], null, null, {unlit:true}); homeLamp(W, p, night ? 0.35 : 0.55); });
 };
 
 // 공부 모드: status.js 가 HOME_DESK.on 을 켬 · view 'third'(3인칭, 끌어서 180도 · 두 손가락/휠로 줌) | 'desk'(책상 뷰 · 미니 시온)
@@ -3463,5 +3542,5 @@ window.HOME_BOOT_DONE = () => { $('#boot').classList.add('gone'); document.body.
 </script>
 <script src="../find-fx.js?v=3"></script>
 <script src="sess-bar.js?v=7"></script>
-<script src="status.js?v=ai86"></script>
+<script src="status.js?v=ai87"></script>
 </body></html>

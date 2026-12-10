@@ -611,6 +611,8 @@ export function init() {
         goTalk: () => goTalk(),         // Status 메뉴 '대화' → 대화 화면
         goMessage: () => goMessage(),   // 대화 메뉴 '메시지로 가기' → 메시지 화면
         cfg: () => clone(S().status || {}),
+        // 세계관 ('' 기본 · 'au' 현대물) — sion.json 을 아직 못 읽었으면 지난번 값
+        world: () => { try { if (sion.cfg) localStorage.setItem('sion_world', sion.cfg.world || ''); return sion.cfg ? sion.cfg.world || '' : localStorage.getItem('sion_world') || ''; } catch (e) { return (sion.cfg && sion.cfg.world) || ''; } },
         // 다른 기기에서 바뀐 같이 하기 (session · sessUi · eatStop) 를 파일에서 다시 읽어 이 화면 사본에도 맞춤
         statusPull: () => repo.readJSON(DATA, {}).then(d => { const s = ((d || {}).settings || {}).status || {}, o = S().status = Object.assign({}, S().status || {});
             ['session', 'sessUi', 'eatStop'].forEach(k => { if (s[k] === undefined) delete o[k]; else o[k] = s[k]; }); return clone(o); }),
@@ -3305,12 +3307,13 @@ export function init() {
     /* 같이 있을 때(Status 설정: 민정 집 + 시온 집, 또는 시온이랑 함께): 마지막 메시지 밑 가운데에 시온 카오모지 + 하는 일
        누르면 '지금 어디?' → 위치 바꾸기·함께 끄기 (채팅 기록은 안 남김, 다시 켜는 건 Status에서) */
     const ST_KAO = { calm: '( ˘_˘ )', happy: '(｡•ᴗ•｡)', love: '(˘ᵕ˘)♡', surprised: '( ꒪o꒪ )', sleepy: '( ˘ω˘ )zZ', bored: '( ¬_¬ )', sulky: '( ˘^˘ )', tired: '( ´ー｀)' };
-    const ST_PLACES = ['집', '외출', '학교', '일', '산책'];
+    const ST_PLACES = ['집', '외출', '출근', '학교', '산책'];
     const stPlace = st => ({ home: '집', out: '외출' })[st.me] || st.me || '집';
     function withNow() {
         const st = S().status || {};
         if (st.mode === 'together') return 'out';
-        return stPlace(st) === '집' && st.si !== 'out' && st.si !== 'work' ? 'home' : '';   // 시온 외출·출근이면 떨어져 있음
+        const au = ((sion.cfg || {}).world || '') === 'au';   // 현대물: 시온은 기본 떨어져 있음 (같이 = si 'home')
+        return stPlace(st) === '집' && (au ? st.si === 'home' : st.si !== 'out' && st.si !== 'work') ? 'home' : '';   // 시온 외출·출근이면 떨어져 있음
     }
     function withChip() {
         if (!withNow()) return '';

@@ -69,12 +69,12 @@
   /* ---------------- 설정 ---------------- */
   let playDraft = null, drawPlay = null, askLater = '';   // askLater: 시온이 생각 중일 때 들어온 기록 → 끝나면 한 번 더 물어봄   // eatBar: 식사 중 · 그만 (apply 가 먼저 불릴 수 있어 맨 위에)
   const BG = [
-    ['living', '거실'], ['bedroom', '침실'], ['kitchen', '부엌'], ['study', '서재'], ['street', '동네 길'], ['town', '외출 거리'], ['desk', '공부 자리'], ['cookroom', '요리'], ['office', '회사'],
+    ['living', '거실'], ['bedroom', '침실'], ['kitchen', '부엌'], ['study', '서재'], ['street', '동네 길'], ['town', '외출 거리'], ['desk', '공부 자리'], ['cookroom', '요리'], ['office', '회사'], ['barracks', '군 숙소'], ['field', '훈련장'],
     ['berry', '분홍 방'], ['cozy', '벽난로 거실'], ['room', '밤 거실'],
     ['grass', '숲 잔디밭'], ['meadow', '초원'], ['night', '밤 캠핑'],
     ['snowday', '맑은 눈밭'], ['snow', '눈 오는 숲'], ['xmas', '크리스마스 마을'], ['pond', '얼음 호수'], ['cabin', '모닥불 오두막']
   ];
-  const OUR_ROOMS = new Set(['living', 'bedroom', 'kitchen', 'study', 'room', 'street', 'town', 'desk', 'cookroom', 'office']);
+  const OUR_ROOMS = new Set(['living', 'bedroom', 'kitchen', 'study', 'room', 'street', 'town', 'desk', 'cookroom', 'office', 'barracks', 'field']);
   const frameRoom = () => H.GS.bg === 'room' ? 'living' : H.GS.bg;   // 밤 거실 액자 = 거실 액자
   const SITS = [
     ['home_day', '집 · 낮'], ['home_eve', '집 · 저녁'], ['home_night', '집 · 밤'], ['sleep', '잠'],
@@ -151,7 +151,10 @@
   try { cfg = (P && P.cfg()) || {}; } catch (e) {}
   if (!P) { try { cfg = JSON.parse(localStorage.getItem('mj-status-cfg') || '{}') || {}; } catch (e) {} }
   // 민정 위치 (왼쪽 아래에서 바로 바꿈 · 추가·수정·삭제). '집'은 지울 수 없음, 집이 아니면 외출로 봄
-  const PLACES_DEF = ['집', '외출', '학교', '일', '산책'];
+  const PLACES_DEF = ['집', '외출', '출근', '학교', '산책'];
+  // 현대물 AU: 시온은 장거리 · 자기 직업대로 혼자 생활 → 기본이 '같이 있지 않음'(부대 근무), 같이 있으려면 si 'home'
+  const AU = () => { try { return !!(P && P.world && P.world() === 'au'); } catch (e) { return false; } };
+  const isWork = p => p === '출근' || p === '일';   // 출근 (예전 이름 '일')
   const places = () => { const l = Array.isArray(cfg.places) && cfg.places.length ? cfg.places.filter(Boolean) : PLACES_DEF.slice(); return l.includes('집') ? l : ['집'].concat(l); };
   const placeOf = v => v === 'home' ? '집' : v === 'out' ? '외출' : v;
   const moveWords = () => (cfg.rules && Array.isArray(cfg.rules.move) && cfg.rules.move.length ? cfg.rules.move : ['이동']);
@@ -216,7 +219,7 @@
   const PH = { dawn: '새벽', day: '낮', dusk: '저녁', night: '밤' };
 
   /* ---------------- 캘린더 (아이폰 + ATracker): 이동 → 집/외출, 지금 진행 중인 일 → 하는 일 자동 ---------------- */
-  let moves = [], calNow = [];
+  let moves = [], calNow = [], works = [];   // works: 알바·출근 일정 (앞뒤 10분은 오가는 길)
   const isAT = e => /^AT/i.test(e.cal || '') || /\(Hash ID:\s*\d+\)/i.test(e.note || '');
   const isSleep = e => /sleep/i.test(e.cal || '') || /sleep|수면|숙면/i.test(e.title || '');
   const at = (d, t) => new Date(d + 'T' + t + ':00+09:00').getTime();
@@ -238,12 +241,24 @@
       actList().forEach(a => { if (a !== 'etc.' && a !== '숙면' && (e.cal === a || String(e.title || '').includes(a))) acts.add(a); });
     });
     calNow = [...acts];
+    works = ev.filter(e => !isAT(e) && /알바|아르바이트|출근|근무/.test((e.title || '') + ' ' + (e.cal || '')))
+      .map(e => ({ s: at(e.date, e.start), en: at(e.endDate || e.date, e.end || e.start) })).filter(w => w.en > now - 86400000);
+  }
+  // 캘린더 알바: 하는 중 = 출근 (사무실) · 시작 10분 전 / 끝나고 10분 = 오가는 길 (거리) · 그 뒤엔 집
+  function workNow() {
+    const now = Date.now(), pad = 10 * 60000;
+    const w = works.find(w => now >= w.s && now <= w.en);
+    if (w) return { k: 'work', s: w.s };
+    const g = works.find(w => (now >= w.s - pad && now < w.s) || (now > w.en && now <= w.en + pad));
+    return g ? { k: 'road', s: g.s } : null;
   }
   function dayStart() { const d = new Date(); if (d.getHours() < 5) d.setDate(d.getDate() - 1); d.setHours(5, 0, 0, 0); return d.getTime(); }
   function meState() {
     const manual = !!cfg.me;
     const t0 = manual ? (Date.parse(cfg.meAt || '') || 0) : dayStart();
     const after = [];   // ATracker '이동'은 이동이 끝난 뒤에 들어와서 위치에 안 씀
+    const wk = workNow();
+    if (wk && (!manual || t0 < wk.s - 10 * 60000)) return { st: 'out', place: wk.k === 'work' ? '출근' : '외출', road: wk.k === 'road', cal: true, manual: false, n: 0, last: null, t0 };   // 직접 고른 게 알바보다 먼저면 캘린더가 이김
     let place = manual ? placeOf(cfg.me) : '집';
     after.forEach(() => { place = place === '집' ? '외출' : '집'; });   // 이동이 뜰 때마다 집 ↔ 외출
     return { st: place === '집' ? 'home' : 'out', place, manual, n: after.length, last: after[after.length - 1] || null, t0 };
@@ -262,10 +277,18 @@
     if (/요리|밥|식사|설거지|커피|차/.test((me.etc || '') + ' ' + (me.memo || ''))) return 'kitchen';
     return '';
   }
+  // AU 시온이 지금 있는 곳: 시온 AI가 고른 곳(3시간) → 없으면 부대 일과 (평일 08–12 훈련장 · 13–16 사무실 · 16–18 훈련장, 나머지·주말 숙소)
+  function auSpot() {
+    const sio = ai().sion || {};
+    if (['barracks', 'field', 'office'].includes(sio.spot) && fresh(sio.at, 3)) return sio.spot;
+    const d = new Date(), h = d.getHours(), wd = d.getDay();
+    if (wd === 0 || wd === 6 || h < 8 || h >= 18 || h === 12) return 'barracks';
+    return h >= 13 && h < 16 ? 'office' : 'field';
+  }
   let dressing = false, lastKey = '', lastPh = '';
   function situation() {
     const ms = meState(), my = myNow();
-    const me = ms.st, si = cfg.si === 'out' || cfg.si === 'work' ? cfg.si : 'home', ph = phase();   // 시온: 집 · 외출 · 출근
+    const me = ms.st, si = cfg.si === 'out' || cfg.si === 'work' ? cfg.si : AU() && cfg.si !== 'home' ? 'work' : 'home', ph = phase();   // 시온: 집 · 외출 · 출근
     let mode = cfg.mode === 'together' || cfg.mode === 'sleep' ? cfg.mode : 'home';
     if (mode === 'home' && me === 'home' && my.acts.includes('숙면')) mode = 'sleep';     // 숙면이면 잠
     const key = mode === 'together' ? 'out_' + phKey(ph) : mode === 'sleep' ? 'sleep' : 'home_' + phKey(ph);
@@ -281,7 +304,7 @@
     const apart = mode === 'home' && !(inSi && inMj);   // 시온이랑 떨어져 있음
     if (apart) {
       const v = view || (inMj ? 'mj' : 'si');
-      const bgMj = shop || (inMj ? (room || map['home_' + phKey(ph)]) : ms.place === '일' ? 'office' : 'town'), bgSi = inSi ? map['home_' + phKey(ph)] : si === 'work' ? 'office' : 'town';   // 출근(일) → 회사
+      const bgMj = shop || (inMj ? (room || map['home_' + phKey(ph)]) : ms.road ? 'street' : isWork(ms.place) ? 'office' : 'town'), bgSi = inSi ? map['home_' + phKey(ph)] : si === 'work' ? (AU() ? auSpot() : 'office') : 'town';   // 출근(일) → 회사
       const b = v === 'mj' ? bgMj : bgSi;
       return { me, si, ph, mode, key, inSi, inMj, apart, view: v, showSi: v === 'si', showMj: v === 'mj', bg: now || b, auto: b, my, ms };
     }
@@ -339,8 +362,8 @@
     if (s.mode === 'together') return '같이 ' + (s.ms.place === '외출' ? '외출' : s.ms.place);
     if (s.mode === 'sleep') return '자는 중';
     if (s.inSi && s.inMj) return '둘 다 집';
-    if (!s.inSi && !s.inMj) return s.si === 'work' && s.ms.place === '일' ? '둘 다 출근' : '둘 다 외출';
-    return s.inMj ? short(n.si) + (s.si === 'work' ? ' 출근 중' : ' 외출 중') : short(n.mj) + ' ' + s.ms.place;
+    if (!s.inSi && !s.inMj) return s.si === 'work' && isWork(s.ms.place) ? '둘 다 출근' : '둘 다 외출';
+    return s.inMj ? short(n.si) + (s.si === 'work' ? (AU() ? ' 근무 중' : ' 출근 중') : ' 외출 중') : short(n.mj) + ' ' + s.ms.place;
   }
   function drawTop(s) {
     s = s || situation();
@@ -399,7 +422,7 @@
     });
   })();
   $('#stStatus').addEventListener('click', e => {
-    if (e.target.closest('[data-sireturn]')) { setCfg({ si: undefined }, cfg.si === 'work' ? 'Status: 시온 퇴근' : 'Status: 시온 돌아옴'); apply(); setTimeout(() => react(SI, '안녕!'), 600); return; }
+    if (e.target.closest('[data-sireturn]')) { setCfg({ si: AU() ? 'home' : undefined }, cfg.si === 'work' ? 'Status: 시온 퇴근' : 'Status: 시온 돌아옴'); apply(); setTimeout(() => react(SI, '안녕!'), 600); return; }
     const r = e.target.closest('[data-card]'); if (r) openCard(+r.dataset.card);
   });
 
@@ -429,8 +452,8 @@
     if (s.inSi && s.inMj) return [n.si, pick(LINES[phKey(s.ph)]), SI];
     if (s.inSi) return [n.si, '보고 싶은데. 언제 와요?', SI];
     if (s.inMj) return [n.mj, short(n.si) + (s.si === 'work' ? '이 아직 회사야… 퇴근하면 오겠지.' : '이 아직 밖이야… 조금만 기다리자.'), MJ];
-    if (s.si === 'work' && s.view === 'si') return ['', short(n.si) + '은 회사에서 일하는 중이에요.', -1];
-    if (s.ms.place === '일' && s.view === 'mj') return ['', short(n.mj) + '은 일하는 중이에요.', -1];
+    if (s.si === 'work' && s.view === 'si') return ['', short(n.si) + (AU() ? '은 부대에서 지내는 중이에요.' : '은 회사에서 일하는 중이에요.'), -1];
+    if (isWork(s.ms.place) && s.view === 'mj') return ['', short(n.mj) + '은 일하는 중이에요.', -1];
     return ['', '지금은 둘 다 밖이에요. 불 꺼진 빈 집.', -1];
   }
   let sayWho = -1, sayLine = null;
@@ -1177,7 +1200,7 @@
     } else {
       const sio = st.sion || {}, m = mood();
       el.innerHTML = head(short(n.si), sio.at ? hm(sio.at) + ' 기준' : 'AI가 정해요') + `
-        <div class="st-f"><span>어디</span>${seg('si', [['home', '집'], ['out', '외출'], ['work', '출근']], s.si)}</div>
+        <div class="st-f"><span>어디</span>${seg('si', [['home', AU() ? '같이' : '집'], ['out', '외출'], ['work', AU() ? '근무' : '출근']], s.si)}</div>
         <div class="st-now">${thinking ? '<p class="st-wait">시온이 생각 중이에요…</p>' : sio.act ? `<p class="st-act-now">${esc(sio.act)} <i class="st-mood m-${m}">${MOODS[m].ko}</i></p>${sio.line ? `<p class="st-line">“${esc(sio.line)}”</p>` : ''}` : '<p class="st-wait">아직 정해진 게 없어요. 아래 버튼으로 물어보세요.</p>'}</div>
         <label class="st-f col"><span>지시사항 (시온이 참고해요 · 비우면 알아서)</span><textarea class="st-in" id="stNote" rows="3" maxlength="300" placeholder="예: 오늘은 같이 요리하자고 해 줘 / 피곤해서 조용히 옆에 있고 싶어 해">${esc(card.note)}</textarea></label>
         <div class="st-btns"><button class="st-btn main" type="button" data-ask${thinking ? ' disabled' : ''}>${sio.act ? '다시 정하기' : '시온한테 물어보기'}</button></div>`;
@@ -1185,10 +1208,10 @@
   }
   locBtn.addEventListener('click', () => openExtra('loc'));
   // 시온이랑 함께: 집이면 시온이 집에 있는지(보통 켜짐), 밖이면 같이 외출(cfg.mode 'together')
-  const withOn = () => { const pl = placeOf(cfg.me || '집'); return pl === '집' ? !cfg.si && cfg.mode !== 'sleep' : cfg.mode === 'together'; };
+  const withOn = () => { const pl = placeOf(cfg.me || '집'); return pl === '집' ? (AU() ? cfg.si === 'home' : !cfg.si) && cfg.mode !== 'sleep' : cfg.mode === 'together'; };
   function toggleWith() {
     const pl = placeOf(cfg.me || '집'), on = withOn();
-    if (pl === '집') setCfg(on ? { si: 'out', mode: undefined } : { si: undefined, mode: undefined }, on ? 'Status: 시온 외출' : 'Status: 시온이랑 함께');
+    if (pl === '집') setCfg(on ? { si: AU() ? undefined : 'out', mode: undefined } : { si: AU() ? 'home' : undefined, mode: undefined }, on ? 'Status: 시온 외출' : 'Status: 시온이랑 함께');
     else setCfg(on ? { mode: undefined } : { mode: 'together', si: undefined }, on ? 'Status: 함께 끝' : 'Status: 시온이랑 함께');
     apply();
   }
@@ -1420,7 +1443,7 @@
     if (sb) {
       const k = sb.closest('[data-k]').dataset.k, v = sb.dataset.v;
       if (k === 'me') setCfg(v === 'auto' ? { me: undefined, meAt: undefined } : { me: v, meAt: new Date().toISOString() }, 'Status: 민정 ' + sb.textContent);
-      if (k === 'si') setCfg({ si: v === 'out' || v === 'work' ? v : undefined }, 'Status: 시온 ' + sb.textContent);
+      if (k === 'si') setCfg({ si: v === 'out' || v === 'work' ? v : AU() ? 'home' : undefined }, 'Status: 시온 ' + sb.textContent);
       if (k === 'face') setCfg(v === 'auto' ? { mjFace: undefined, mjFaceAt: undefined } : { mjFace: v, mjFaceAt: new Date().toISOString() }, 'Status: 민정 표정 ' + sb.textContent);
       apply(); drawCard();
       return;
@@ -2385,7 +2408,7 @@
     const b = e.target.closest('.hm-chips button'); if (!b) return;
     const k = b.closest('[data-k]').dataset.k, v = b.dataset.v;
     if (k === 'me') setCfg(v === 'auto' ? { me: undefined, meAt: undefined } : { me: v, meAt: new Date().toISOString() }, 'Status: 민정 ' + b.textContent);
-    else if (k === 'si') setCfg({ si: v === 'out' || v === 'work' ? v : undefined }, 'Status: 시온 ' + b.textContent);
+    else if (k === 'si') setCfg({ si: v === 'out' || v === 'work' ? v : AU() ? 'home' : undefined }, 'Status: 시온 ' + b.textContent);
     else if (k === 'autoReact') setCfg({ autoReact: v === 'off' ? false : undefined }, 'Status: 자동 리액션 ' + b.textContent);
     else if (k === 'byAct') setCfg({ byAct: v === 'off' ? false : undefined }, 'Status: 방 ' + b.textContent);
     else setCfg({ mode: v === 'auto' ? undefined : v }, 'Status: 지금 ' + b.textContent);
@@ -2435,6 +2458,7 @@
       setInterval(() => { if (!document.hidden) pull(); }, 60000);
     }
     setInterval(loadCal, 3 * 60000);
+    setInterval(() => { if (!document.hidden && H) apply(); }, 60000);   // 알바 시작·끝 · 오가는 길 10분이 시간 따라 바뀜
     setInterval(loadWeather, 30 * 60000);
   }
   function start() {

@@ -1592,7 +1592,33 @@ def together():
     if st.get('mode') == 'together':
         return 'out'
     place = {'home': '집', 'out': '외출'}.get(st.get('me'), st.get('me')) or '집'
+    if place == '집' and mj_at_work(st):   # 캘린더 알바 (앞뒤 10분은 오가는 길) → 밖
+        return ''
+    if is_au(load(CONFIG, {}) or {}):   # 현대물: 시온은 기본 떨어져 있음 ('시온이랑 함께'를 켜야 같이)
+        return 'home' if place == '집' and st.get('si') == 'home' else ''
     return 'home' if place == '집' and st.get('si') not in ('out', 'work') else ''   # 시온 외출·출근이면 떨어져 있음
+
+
+def mj_at_work(st=None):
+    """캘린더에 지금 알바(출근·근무) 일정 — Status 와 같게: 직접 고른 위치가 알바 시작보다 나중이면 그게 먼저"""
+    cal = load('diary/calendar.json', {}) or {}
+    t, pad = now(), timedelta(minutes=10)
+    for e in cal.get('events') or []:
+        if e.get('allDay') or not e.get('start') or str(e.get('cal', '')).startswith('AT'):
+            continue
+        if not re.search(r'알바|아르바이트|출근|근무', f"{e.get('title') or ''} {e.get('cal') or ''}"):
+            continue
+        try:
+            s0 = datetime.fromisoformat(f"{e['date']}T{e['start']}:00+09:00")
+            s1 = datetime.fromisoformat(f"{e.get('endDate') or e['date']}T{e.get('end') or e['start']}:00+09:00")
+        except (KeyError, ValueError):
+            continue
+        if s0 - pad <= t <= s1 + pad:
+            me_at = str((st or {}).get('meAt') or '')
+            if (st or {}).get('me') and me_at and me_at > (s0 - pad).astimezone(timezone.utc).isoformat():
+                return False
+            return True
+    return False
 
 
 def last_contact(store, channel=None):
@@ -2336,7 +2362,8 @@ def make_status(store, cfg):
     ctx, me = st.get('ctx') or {}, st.get('me') or {}
     t = now()
     day = t.strftime('%Y-%m-%d')
-    where = lambda v: '집' if v == 'home' else '회사(출근해서 일하는 중)' if v == 'work' else '밖(외출 중)'
+    au = is_au(cfg)
+    where = lambda v: '집' if v == 'home' else ('부대(군인 · 자기 일과대로 근무·생활 중)' if au else '회사(출근해서 일하는 중)') if v == 'work' else '밖(외출 중)'
     apart = together() == ''   # 떨어져 있으면 (외출·출근) 옆에서 하는 말이 아니라 메시지로 연락
     acts = [a for a in me.get('acts') or [] if a != 'etc.']
     fresh_me = bool(me.get('at')) and me['at'] >= (t - timedelta(hours=6)).isoformat()
@@ -2396,7 +2423,7 @@ def make_status(store, cfg):
     can_react = bool(said and said.get('id') and said.get('kind') in (None, 'line') and not said.get('src')) and react_ok(talk)   # 민정이 대화창에서 한 말·한 줄에만 공감
     typed = bool(said and said.get('kind') is None and not said.get('src'))   # 민정이 대화창에 직접 말 걸었으면 그 자리에서 대답
     by_msg = apart and not typed   # 떨어져 있을 때 (기록·상태 바뀜 등) 시온이 먼저 하는 말은 메시지로
-    prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. " + ('시온과 민정은 장거리 부부야 (지금은 만나서 같이 있는 시간). ' if is_au(cfg) else '시온과 민정은 부부로 같이 살고 있어. ')
+    prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. " + (('시온과 민정은 장거리 부부야. ' if apart else '시온과 민정은 장거리 부부야 (지금은 만나서 같이 있는 시간). ') if is_au(cfg) else '시온과 민정은 부부로 같이 살고 있어. ')
               + ("지금은 둘이 떨어져 있어. 시온이 할 말은 민정에게 보내는 문자(메시지)야.\n\n" if by_msg else "지금은 둘의 평범한 생활 속 한 장면이고, 시온이 할 말은 옆에서 실제로 하는 말이야 (문자가 아님).\n\n")
               + f"# 지금 상황\n- 장소: {STATUS_PLACE.get(ctx.get('mode'), '집')} · 방: {ctx.get('bg') or '-'} · 시간대: {({'dawn': '해 뜰 무렵(새벽)', 'day': '낮', 'eve': '저녁', 'dusk': '해 질 무렵(저녁)', 'night': '밤'}).get(ctx.get('ph'), '-')} · 날씨: {ctx.get('weather') or '-'}\n"
               f"- 시온: {where(ctx.get('si', 'home'))}\n- 민정: {where(ctx.get('me', 'home'))}{(' (' + ctx['place'] + ')') if ctx.get('place') and ctx.get('place') not in ('집', '외출') else ''} · 지금 하는 일: {doing}\n"
@@ -2418,11 +2445,14 @@ def make_status(store, cfg):
               "민정이 하는 일에 맞춰 옆에서 같이 하거나 챙겨 줘도 되고, 자기 일을 하고 있어도 돼. 행동은 자유롭게 정해. 지시사항이 있으면 따라.\n"
               f"그리고 지금 시온의 기분을 하나 골라 (시온은 차분한 편이라 대부분 calm, happy는 정말 행복할 때만): {', '.join(f'{k}={v}' for k, v in STATUS_MOODS.items())}\n"
               '마지막으로 지금 민정(토끼)의 상태·기분에 어울리는 카오모지를 하나 골라 (민정이 하는 일·메모·한 줄·최근 말을 보고, 예: (｡•ᴗ•｡) ( ˘ω˘ ) (ง •̀_•́)ง (｡>﹏<｡)). 15자 이내, 글자 없이 기호만.\n'
-              '둘이 집에 같이 있으면 지금 있을 방도 하나 골라 (민정·시온이 하는 일, 메모, 방금 한 말을 보고 판단): living=거실(기본·쉬기·놀기), kitchen=부엌(요리·밥·저녁 준비·간식), study=서재(공부·작업·독서·과제), bedroom=침실(잘 자·자러 감·누워 쉬기·숙면). 애매하면 living.\n'
+              + ('현대물이라 시온은 지금 민정과 떨어져 자기 직업(프로필)대로 혼자 생활하는 중이야. 하는 일(act)은 지금 시각에 맞는 시온의 일과로 정해 (예: 아침 점호, 훈련, 사무 업무, 식사, 개인 정비, 취침 준비). '
+                 '그리고 시온이 지금 있는 곳을 "spot"에 하나: barracks=숙소(생활관·쉬기·자기·씻기·식사), field=훈련장(훈련·체력단련·작업), office=사무실(서류·회의·당직).\n' if au and ctx.get('si', 'home') != 'home' and ctx.get('mode') != 'together' else '')
+              + '둘이 집에 같이 있으면 지금 있을 방도 하나 골라 (민정·시온이 하는 일, 메모, 방금 한 말을 보고 판단): living=거실(기본·쉬기·놀기), kitchen=부엌(요리·밥·저녁 준비·간식), study=서재(공부·작업·독서·과제), bedroom=침실(잘 자·자러 감·누워 쉬기·숙면). 애매하면 living.\n'
               + (f"{react_rule(cfg)} 달 거면 \"react\"에 이모티콘 하나, 아니면 빈 글자.\n" if can_react else '')
               + (('카톡 이모티콘(그림)은 가끔, 그리고 보내고 싶을 때는 언제든 "emo"에 이름 하나를 써 (말 뒤에 그림 하나가 같이 감). 평소엔 빈 글자. 고를 수 있는 것 (이름: 키워드 / 모양):\n'
                   + '\n'.join(emo_line(e) for e in emoticons(cfg)[:40]) + '\n') if emoticons(cfg) else '')
               + '아래 JSON만 출력: {"act": "시온이 지금 하는 일 (20자 안팎, 예: 소파에서 책 읽는 중)", "line": "민정에게 하는 말 (괄호·행동 묘사 없이, 위 말풍선 나누기대로 줄바꿈으로 나눠서)", "mood": "기분 이름 하나", "mj_kao": "민정 카오모지", "room": "living|kitchen|study|bedroom 중 하나"'
+              + (', "spot": "barracks|field|office 중 하나"' if au else '')
               + (', "react": "민정의 방금 말에 달 공감 이모티콘 (안 달면 빈 글자)"' if can_react else '')
               + (', "emo": "보낼 이모티콘 이름 (안 보내면 빈 글자)"' if emoticons(cfg) else '')
               + ', "card": "카톡 + 카드를 보내고 싶을 때만 아래 형식 하나 (안 보내면 빈 글자)"}\n' + CARD_RULE)
@@ -2452,6 +2482,8 @@ def make_status(store, cfg):
         out['re'] = said['id']   # 이 말 · 기록에는 대답했음 (다음 실행이 또 대답하지 않게)
     if j.get('room') in ('living', 'kitchen', 'study', 'bedroom'):   # 둘이 있을 방 (Status 배경)
         out['room'] = j['room']
+    if j.get('spot') in ('barracks', 'field', 'office'):   # 현대물 시온이 있는 곳 (Status 배경: 숙소 · 훈련장 · 사무실)
+        out['spot'] = j['spot']
     mk = re.sub(r'\s+', ' ', str(j.get('mj_kao') or '')).strip()
     if mk and len(mk) <= 20 and not re.search(r'[가-힣a-zA-Z]{2,}', mk):   # 민정 카오모지 (Status 대사창 이름표)
         out['mj_kao'] = mk
