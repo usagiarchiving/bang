@@ -1991,7 +1991,7 @@
     box.querySelector('[data-tplus]').addEventListener('click', talkPlus);
     box.querySelector('[data-temo]').addEventListener('mousedown', e => e.preventDefault());
     box.querySelector('[data-temo]').addEventListener('click', () => talkEmoToggle());
-    box.querySelector('.st-emo').addEventListener('click', e => { const b = e.target.closest('[data-ei]'); if (b) talkEmoSend(+b.dataset.ei); });
+    box.querySelector('.st-emo').addEventListener('click', e => { const b = e.target.closest('[data-ei]'); if (b) return talkEmoSend(+b.dataset.ei); const g = e.target.closest('[data-eg]'); if (g) { talkEmoG = g.dataset.eg; talkEmoToggle(true); return; } if (e.target.closest('[data-eadd]')) P.emoAdd(); else if (e.target.closest('[data-eset]')) P.emoSet(); });
     box.querySelector('.st-talk-rebar').addEventListener('click', e => { if (e.target.closest('[data-rex]')) { talkReply = null; drawRebar(); } });
     // 김민정 메시지처럼: 두 번 누르기 → 수정 · 하트 · 삭제 (OOC 는 수정에서만 보임)
     let lastTap = null, dblAt = 0, lbTimer = 0;
@@ -2264,14 +2264,23 @@
     };
     fi.click();
   }
+  let talkEmoG = '';
   function talkEmoToggle(force) {
     const el = SHEETS.talk && SHEETS.talk.querySelector('.st-emo'); if (!el) return;
     el.hidden = force != null ? !force : !el.hidden;
     SHEETS.talk.querySelector('[data-temo]').classList.toggle('on', !el.hidden);
     if (el.hidden) return;
-    const l = P && P.emo ? P.emo() : [];
-    el.innerHTML = l.length ? `<div class="st-emo-grid">${l.map((e, i) => `<button type="button" data-ei="${i}" title="${esc(e.name)}"><img data-tpic="${esc(e.img)}"${TPIC[e.img] ? ` src="${TPIC[e.img]}"` : ''} alt=""><small>${esc(e.name)}</small></button>`).join('')}</div>`
-      : '<p class="st-emo-none">메시지 → 이모티콘 + 로 그림을 넣으면 여기서도 써요</p>';
+    // 메시지 이모티콘 칸과 같은 모양: 위 묶음 탭 + (추가 · 편집) / 아래 4칸 그림
+    const l = P && P.emo ? P.emo() : [], gs = new Map();
+    l.forEach((e, i) => { const g = e.grp || '기타'; if (!gs.has(g)) gs.set(g, []); gs.get(g).push(i); });
+    if (!gs.has(talkEmoG)) talkEmoG = gs.size ? [...gs.keys()][0] : '';
+    const pic = src => `<img data-tpic="${esc(src)}"${TPIC[src] ? ` src="${TPIC[src]}"` : ''} alt="">`;
+    const PL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+    const GE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>';
+    el.innerHTML = `<div class="emo-bar"><div class="emo-tabs">${[...gs].map(([g, ids]) => `<button type="button" data-eg="${esc(g)}" class="${g === talkEmoG ? 'on' : ''}" aria-label="${esc(g)}">${pic(l[ids[0]].img)}</button>`).join('')}</div>`
+      + (P && P.emoAdd ? `<button type="button" class="emo-ic" data-eadd aria-label="이모티콘 추가">${PL}</button><button type="button" class="emo-ic" data-eset aria-label="이모티콘 편집">${GE}</button>` : '') + '</div>'
+      + (l.length ? `<div class="emo-grid">${(gs.get(talkEmoG) || []).map(i => `<button type="button" data-ei="${i}" title="${esc(l[i].name)}">${pic(l[i].img)}</button>`).join('')}</div>`
+        : '<p class="st-emo-none">+ 로 이모티콘 그림을 넣어요</p>');
     el.querySelectorAll('img[data-tpic]:not([src])').forEach(im => talkPic(im.dataset.tpic).then(u => { if (u) im.src = u; }));
   }
   function talkEmoSend(i) {

@@ -1038,11 +1038,22 @@ img.emo { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: 
 .st-talk-in .st-send.acting .i-act { display: block; }
 .st-talk-in .st-send.acting { transform: scale(1.12); transition: transform .15s; }
 .st-talk-in .st-plus { font-size: 22px; font-weight: 400; line-height: 1; }
-.st-emo { flex: none; max-height: 34vh; overflow-y: auto; margin: 0 -4px 8px; padding: 8px; border-radius: 16px; background: var(--kt-input, #fff); box-shadow: 0 2px 14px rgba(0, 0, 0, .08); }
-.st-emo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
-.st-emo-grid button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; border: 0; border-radius: 10px; background: none; color: var(--kt-in-fg, #3a3235); cursor: pointer; }
-.st-emo-grid img { width: 100%; aspect-ratio: 1; object-fit: contain; }
-.st-emo-grid small { font-size: 10.5px; opacity: .6; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-emo { flex: none; display: flex; flex-direction: column; max-height: 42vh; margin: 0 -14px calc(-16px - env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: #fff; color: #111; font-family: 'Pretendard Variable', Pretendard, -apple-system, sans-serif; }   /* 메시지 이모티콘 칸과 같게: 흰 바탕 · 묶음 탭 · 4칸 */
+.st-emo[hidden] { display: none; }
+.theme-dark .st-emo { background: #161617; color: #f4f4f5; }
+.st-emo button { appearance: none; border: 0; margin: 0; background: none; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .14s cubic-bezier(.23, 1, .32, 1), background-color .15s ease; }
+.st-emo button:active { transform: scale(.94); }
+.st-emo .emo-bar { flex: none; display: flex; align-items: center; gap: 2px; padding: 8px 8px 6px; }
+.st-emo .emo-tabs { flex: 1; min-width: 0; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.st-emo .emo-tabs::-webkit-scrollbar { display: none; }
+.st-emo .emo-tabs button { flex: none; width: 44px; height: 40px; padding: 5px; border-radius: 12px; }
+.st-emo .emo-tabs button.on { background: rgba(0, 0, 0, .06); }
+.st-emo .emo-tabs img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.st-emo .emo-ic { flex: none; width: 36px; height: 40px; padding: 10px 8px; color: rgba(0, 0, 0, .55); }
+.st-emo .emo-ic svg { width: 100%; height: 100%; display: block; }
+.st-emo .emo-grid { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 2px 10px 12px; }
+.st-emo .emo-grid button { aspect-ratio: 1; padding: 6px; border-radius: 14px; }
+.st-emo .emo-grid img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .st-emo-none { margin: 6px; font-size: 12px; opacity: .6; text-align: center; }
 /* 사진 · 이모티콘 말풍선 */
 .st-talk-pic { max-width: 62%; line-height: 0; }
