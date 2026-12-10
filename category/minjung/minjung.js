@@ -3032,7 +3032,6 @@ export function init() {
                 if (S.lp) { S.lp = false; return; }
                 if (sionNeedToken()) return;
                 if (!emoPending().length) return toast('분류 안 된 이모티콘이 없어요');
-                if (emoBusy) return toast('지금 분류하는 중이에요');
                 return emoTag('', false, true);
             }
             if (k === 'aiback') { S.view = ''; return draw(); }
@@ -3205,7 +3204,13 @@ export function init() {
     const emoPending = () => emoList().filter(e => !(e.kw && e.kw.length) || !e.look || (!String(e.grp || '').trim() && !e.grp_me && !e.grp_x));
     let emoBusy = false;
     async function emoTag(img, quiet, bar) {   // 될 때까지 자동으로 다시 (3번) → 끝나면 '등록 완료' 팝업 · bar: 진행 막대 (20%부터)
-        if (emoBusy) { if (bar) ebDone(); return; } emoBusy = true;
+        if (emoBusy) {   // 뒤에서 조용히 도는 게 있으면 (편집 열 때 자동 다시) 막대 띄우고 끝날 때까지 기다렸다가 이어서
+            if (quiet && !bar) return;
+            ebShow(); ebSet(0.02); ebCreep(bar ? 0.3 : 0.15, 60000);
+            while (emoBusy) await new Promise(r => setTimeout(r, 1500));
+            if (!img && !emoPending().length) { ebDone(); return; }
+        }
+        emoBusy = true;
         const showBar = bar || !quiet, base = bar ? 0.2 : 0, n0 = Math.max(1, img ? 1 : emoPending().length);
         if (showBar) { ebShow(); ebSet(base + 0.02); }
         const ebReal = () => { if (showBar) ebSet(base + (1 - base) * (img ? 1 : Math.max(0, n0 - emoPending().length) / n0)); };
