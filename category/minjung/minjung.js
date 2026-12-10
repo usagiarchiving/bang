@@ -2926,12 +2926,15 @@ export function init() {
             el.innerHTML = `<div class="es-card">
                 <header><button type="button" class="es-ic" data-e="x" aria-label="닫기">${EI.x}</button><b>이모티콘</b><button type="button" class="es-ai" data-e="ai" title="AI로 캐릭터별 묶기">${EI.spark}<span>AI 묶기</span></button></header>
                 <nav class="es-chips">${gs.map(([g, v]) => `<button type="button" data-e="g" data-v="${esc(g)}" class="${g === S.g ? 'on' : ''}">${esc(g)}<small>${v.length}</small>${g === S.g && g !== EMO_ETC ? `<i data-e="gname" aria-label="묶음 이름 바꾸기">${EI.pen}</i>` : ''}</button>`).join('')}</nav>
+                ${S.g ? `<div class="es-gh"><b>${esc(S.g)}</b><small>${ids.length}개</small><span class="sp"></span>${S.g !== EMO_ETC ? `<button type="button" data-e="gname">${EI.pen}묶음 이름 바꾸기</button>` : ''}</div>` : ''}
+                ${S.sel.size ? '' : '<p class="es-hint">그림을 누르면 이름 · 태그 · 묶음을 바꿀 수 있어요 · 여러 개 골라 한 번에 옮기기</p>'}
                 <div class="es-grid">${ids.map(i => { const e = l[i], on = S.sel.has(e.img); return `<button type="button" data-e="pick" data-v="${esc(e.img)}" class="${on ? 'on' : ''}" aria-pressed="${on}">${imgTag(e.img, '')}<i>${EI.check}</i></button>`; }).join('')}
                     <button type="button" class="add" data-e="add" aria-label="이모티콘 추가">${EI.plus}</button></div>
                 <div class="es-sheet${S.sel.size ? ' on' : ''}">${one ? `
                     <div class="es-one"><span class="pv">${imgTag(one.img, '')}</span><div class="f">
-                        <input class="es-name" value="${esc(one.name)}" maxlength="20" aria-label="이름">
-                        <div class="es-kw">${(one.kw || []).map((k, j) => `<button type="button" data-e="kwdel" data-v="${j}">${esc(k)}${EI.x}</button>`).join('')}<input class="es-kwin" maxlength="12" placeholder="+ 키워드" aria-label="키워드 추가"></div>
+                        <label class="es-lab">이름</label><input class="es-name" value="${esc(one.name)}" maxlength="20" aria-label="이름" enterkeyhint="done">
+                        <label class="es-lab">태그</label>
+                        <div class="es-kw">${(one.kw || []).map((k, j) => `<button type="button" data-e="kwdel" data-v="${j}">${esc(k)}${EI.x}</button>`).join('')}<input class="es-kwin" maxlength="12" placeholder="+ 태그" aria-label="태그 추가"></div>
                     </div></div>
                     <div class="es-row"><span>묶음</span><div class="es-gs">${groupChips(String(one.grp || '').trim() || EMO_ETC, 'mv')}<input class="es-gin" maxlength="16" placeholder="+ 새 묶음" aria-label="새 묶음"></div></div>
                     <div class="es-acts"><button type="button" data-e="retag">${EI.spark}AI 다시</button><button type="button" data-e="del" class="bad">삭제</button></div>`
@@ -2983,6 +2986,7 @@ export function init() {
         el.addEventListener('keydown', ev => {
             if (ev.key !== 'Enter' || ev.isComposing) return;
             const t = ev.target, v = t.value.trim(); if (!v) return;
+            if (t.matches('.es-name')) { ev.preventDefault(); t.blur(); return; }   // 엔터 = 이름 저장
             if (t.matches('.es-kwin')) { ev.preventDefault(); const e = byImg([...S.sel][0]); if (!e) return; const kw = [...new Set((e.kw || []).concat(v.slice(0, 12)))].slice(0, 8); save(new Set([e.img]), x => { x.kw = kw; }); }
             if (t.matches('.es-ain')) { ev.preventDefault(); const n = v.slice(0, 16); return saveAI(a => { if (!a.groups.includes(n)) a.groups.push(n); }); }
             if (t.matches('.es-gin')) { ev.preventDefault(); const imgs = new Set(S.sel), n = v.slice(0, 16); S.g = n; S.sel.clear(); save(imgs, x => { x.grp = n; x.grp_me = 1; }); }
