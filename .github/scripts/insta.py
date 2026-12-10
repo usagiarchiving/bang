@@ -42,7 +42,7 @@ LOOK_DEFAULT = ('handsome mature male, dominant, tall man, fit body, v-taper ,pa
 PHOTO_STYLE = '휴대폰으로 찍은 듯한 자연스러운 실사 사진. 인스타 피드용 세로 4:5. 글자 · 워터마크 · 테두리 · 콜라주 없이 한 장.'
 SION, ME = 'sion', 'minjung'      # category/insta/insta.js 와 같은 계정 키
 # BANG → Insta '인스타 말투 · 규칙' 이 비어 있을 때 (사이트 BANG 에도 같은 기본값이 보임)
-RULE_DEFAULT = """- 민정과 시온 둘만 서로 팔로우하는 비공개 인스타 계정이야. 다른 사람은 없어.
+RULE_DEFAULT = """- 민정과 시온의 비공개 인스타 계정이야. 서로 맞팔한 건 민정의 친구들뿐 (누군지는 로어북 참고).
 - 댓글 · 답글은 메신저 말풍선이 아니라 인스타 댓글이야: 한 줄, 1~2문장, 짧게. 줄바꿈 없이.
 - 행동 묘사(*…*), 괄호 설명, (사진: …) 은 쓰지 마. 해시태그는 거의 쓰지 말고, 이모지는 가끔 하나 정도.
 - 시온 말투 그대로 (민정한테는 여보 · 반말/존댓말은 평소대로)."""
@@ -190,6 +190,8 @@ def context(store, cfg):
 
 
 def ask(cfg, prompt, images=None):
+    # 로어북 키워드는 최근 메시지에서만 찾아서, 인스타 글 · 댓글(친구 이름 · 아이디)에도 찾게 이번 요청 글을 같이 넣음
+    L.SCAN.append(prompt)
     text, model = L.gemini(cfg['models']['light'], L.system_prompt(cfg), prompt, max_tokens=4096, images=images, cat='insta', cfg=cfg)
     v = L.parse_json(text, dict)
     print(f'[{model}] {text[:200]!r}')
@@ -274,7 +276,8 @@ def make_fcomment(feed, store, cfg, pid, cid, text, name):
               '- 상대는 민정이 아니라 민정의 친구야. 솔직히 시온한테는 좀 귀찮은 상대지만, 민정 친구라서 민정 체면 생각해 예의는 차려.\n'
               '- 짧고 무난하게, 살짝 건성으로 한 줄 (고마워요 · 그러게요 · ㅎㅎ 정도의 온도). 무례하거나 비꼬지는 말고, 너무 다정하지도 않게.\n'
               '- 민정과 둘만의 얘기 · 애칭(여보 등)은 꺼내지 마. 친구가 민정 칭찬을 하면 은근히 자기 사람 티는 내도 돼.\n'
-              '- 존댓말이 기본 (친구가 반말로 친하게 굴어도 시온은 선을 지켜).\n\n'
+              '- 존댓말이 기본 (친구가 반말로 친하게 굴어도 시온은 선을 지켜).\n'
+              f"- 로어북에 '{name}' 설정(누구인지 · 시온과의 관계 · 말투)이 있으면 그걸 위 규칙보다 먼저 따라.\n\n"
               f"{feed_rule(cfg)}\n\n{context(store, cfg)}"
               f"# 게시물과 댓글\n{describe(p)}\n  - {name} (방금 단 친구 댓글): {text}\n\n"
               '# 답하는 법\nJSON 하나만: {"reply": "답글 한 줄"}')

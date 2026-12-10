@@ -200,7 +200,7 @@
             //   민정 게시물에 단 댓글은 Prompt → Insta '친구 댓글 답글' % 만큼 (insta.py 가 정함)
             onFriendComment: function (p, c) {
                 if (p.fr || !kit || !(forSion(p, c) || p.by === 'minjung')) return;
-                return runSion({ task: 'fcomment', id: p.id, cid: c.id, text: String(c.text || '').slice(0, 500), who: kit.account(c.by).name || kit.account(c.by).handle || '친구' });
+                return runSion({ task: 'fcomment', id: p.id, cid: c.id, text: String(c.text || '').slice(0, 500), who: (function (a) { return [a.name, a.handle && a.handle !== a.name ? '@' + String(a.handle).replace(/^@/, '') : ''].filter(Boolean).join(' ') || '친구'; })(kit.account(c.by) || {}) });
             }
         }
     });

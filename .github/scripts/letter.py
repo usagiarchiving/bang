@@ -355,7 +355,14 @@ def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=
                     if e.code in (400, 404):    # 모델 이름이 틀렸거나 없음 → 키를 바꿔도 같음
                         skip_model = True
                         break
+                    if e.code == 429 and name == VERTEX_KEY and attempt < 2 and 'PerDay' not in msg and 'per day' not in msg.lower():
+                        # Vertex 429 = 대개 그 순간 구글 쪽 자리가 없음(공유 할당량) → 조금 기다렸다 다시 (바로 다른 키로 가면 거기선 이 모델을 못 써서 실패)
+                        wait = (2, 5)[attempt] if fast else (4, 12)[attempt]
+                        print(f'[Vertex 붐빔] {model} → {wait}초 뒤 다시 ({msg[:160]!r})')
+                        time.sleep(wait)
+                        continue
                     if e.code == 429:
+                        print(f'[한도 이유] {name} · {model}: {msg[:200]!r}')
                         # 분당 한도면 잠깐 기다렸다 한 번 더, 하루 한도면 바로 다음 키
                         if not fast and attempt == 0 and name != VERTEX_KEY and not SLEPT and 'PerDay' not in msg and 'per day' not in msg.lower():
                             SLEPT.append(1)   # 기다리는 건 한 실행에 한 번만 (여러 번 기다리면 답이 몇 분씩 밀려서 한꺼번에 옴)
