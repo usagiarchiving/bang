@@ -2228,7 +2228,11 @@
     const rows = [].concat(row);   // 사진 여러 장이면 한 번에
     if (talkReply) { rows[0].q = talkReply; talkReply = null; drawRebar(); }
     P.ai.write(msg, st => { st.talk = (st.talk || []).concat(rows).slice(-3000); }, files).catch(er => { console.warn(er); say('', '저장하지 못했어요. 잠시 뒤 다시 보내 주세요.', -1); });
-    if (openSheet === 'talk') drawTalk(true);
+    if (openSheet === 'talk') {
+      drawTalk(true);
+      let sw = null; try { sw = parent.__chSwoosh; } catch (er) {}
+      if (sw && SHEETS.talk) try { sw(SHEETS.talk.querySelector('.st-talk-list'), rows.map(r => r.id)); } catch (er) {}
+    }
     talkReplyLater();
   }
   // + → 시트 (메시지와 같은 plus-sheet.js · 대화는 옆에 있으니 통화 빼고)

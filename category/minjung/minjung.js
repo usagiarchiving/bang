@@ -728,7 +728,7 @@ export function init() {
         // 불러오는 동안 까맣게 안 보이게: Status 로딩 화면 색 · 대화로 바로면 대화 테마 색
         let th = null; if (talk === true) try { th = JSON.parse(localStorage.getItem('st-talk-theme') || 'null'); } catch (e) {}
         box.style.background = talk === true ? ((th && th.colors && th.colors.bg) || '#fff') : '';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re48' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re49' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)
@@ -2680,12 +2680,13 @@ export function init() {
         const first = kids.findIndex(el => ids.includes(idOf(el))); if (first < 0) return;
         const cb = c.getBoundingClientRect(), top = kids[first].getBoundingClientRect().top, bottom = kids[kids.length - 1].getBoundingClientRect().bottom;
         // 앞 말풍선이 실제로 밀려 올라간 만큼 (짧은 대화라 스크롤이 없으면 0) · 새 말풍선은 그보다 조금 더 아래에서
-        const H = Math.max(0, bottom - top), shift = Math.min(H, c.scrollTop), from = Math.min(shift + 28, cb.height);
-        const ease = 'cubic-bezier(.23, 1, .32, 1)';
+        // 아이메시지처럼: 새 말풍선은 입력칸 쪽에서 곧게 위로 (옆으로 안 흔들림) · 앞 말풍선은 같이 밀려 올라감
+        const H = Math.max(0, bottom - top), shift = Math.min(H, c.scrollTop), from = Math.min(shift + 64, cb.height);
+        const ease = 'cubic-bezier(.22, 1, .36, 1)', dur = 560;
         kids.forEach((el, i) => {
             const r = el.getBoundingClientRect(); if (r.bottom < cb.top - shift || r.top > cb.bottom + 4) return;
-            if (i < first) { if (shift >= 2) el.animate([{ transform: `translateY(${shift}px)` }, { transform: 'none' }], { duration: 320, easing: ease }); }
-            else el.animate([{ transform: `translateY(${from}px) scale(.9)`, opacity: 0, transformOrigin: '100% 100%' }, { opacity: 1, offset: .4 }, { transform: 'none', opacity: 1, transformOrigin: '100% 100%' }], { duration: 360, easing: ease });
+            if (i < first) { if (shift >= 2) el.animate([{ transform: `translateY(${shift}px)` }, { transform: 'none' }], { duration: dur, easing: ease }); }
+            else el.animate([{ transform: `translateY(${from + (i - first) * 10}px) scale(.97)`, opacity: 0, transformOrigin: '50% 100%' }, { opacity: 1, offset: .3 }, { transform: 'none', opacity: 1, transformOrigin: '50% 100%' }], { duration: dur + (i - first) * 40, easing: ease });
         });
     }
     window.__chSwoosh = swoosh;
@@ -2806,29 +2807,46 @@ export function init() {
             <button class="add" data-act="emo-add" aria-label="이모티콘 추가">+</button></div>
             ${l.length ? '' : '<p class="sn-emo-none">+ 로 그림을 넣으면 나도 시온도 쓸 수 있어요</p>'}</div>`;
     }
-    function emoAdd() {
+    function emoAdd() {   // 여러 장 한 번에 · 이름은 안 물어봄 (AI가 이름 · 키워드 · 모양까지 정함 → 편집에서 고치기)
         if (sionNeedToken() || !sion.cfg) return;
-        pickFile(async f => {
-            const name = ((await mjPrompt('이모티콘 이름 (시온이 고를 때 보는 이름)', (f.name || '').replace(/\.[^.]+$/, ''))) || '').trim().slice(0, 20);
-            if (!name) return;
+        pickFile(async fs => {
+            fs = fs.slice(0, 12);
+            const add = [], files = {}, names = new Set(emoList().map(e => e.name));
+            toast(fs.length > 1 ? `이모티콘 ${fs.length}개 올리는 중…` : '올리는 중…');
+            for (const f of fs) {
+                try {
+                    const up = await uploadImage(f, 'emoticons', 400, 'image/png');
+                    let n = names.size + 1; while (names.has('이모티콘' + n)) n++;
+                    const name = '이모티콘' + n; names.add(name);
+                    files[up.path] = up.sha; add.push({ name, img: up.path, auto: true });
+                } catch (e) { mjAlert('올리지 못했어요.\n' + (e.message || e)); }
+            }
+            if (!add.length) return;
             try {
-                toast('올리는 중…');
-                const up = await uploadImage(f, 'emoticons', 400, 'image/png');
-                await bangPromptSave({}, { [up.path]: up.sha }, c => { c.emoticons = (c.emoticons || []).filter(e => e.name !== name).concat([{ name, img: up.path }]); });
+                await bangPromptSave({}, files, c => { c.emoticons = (c.emoticons || []).concat(add); });
                 if (wins.sion) renderWin('sion');
-                emoTag(up.path);
-            } catch (e) { mjAlert('올리지 못했어요.\n' + (e.message || e)); }
-        });
+                emoTag('');   // 키워드 없는 것 전부 한 번에
+            } catch (e) { mjAlert('저장하지 못했어요.\n' + (e.message || e)); }
+        }, '', true);
+    }
+    // 이름 · 키워드 직접 고치기
+    async function emoEdit(i) {
+        const e = emoList()[+i]; if (!e || sionNeedToken()) return;
+        const name = ((await mjPrompt('이름 (시온이 고를 때 보는 이름)', e.name)) ?? '').trim().slice(0, 20); if (!name) return;
+        const kwIn = await mjPrompt('키워드 (쉼표로 나눠서)', (e.kw || []).join(', ')); if (kwIn == null) return;
+        const kw = kwIn.split(/[,，\n]/).map(x => x.trim().slice(0, 12)).filter(Boolean).slice(0, 8);
+        bangPromptSave({}, {}, c => { (c.emoticons || []).forEach(x => { if (x && x.img === e.img) { x.name = name; delete x.auto; if (kw.length) x.kw = kw; else delete x.kw; } }); })
+            .then(() => { if (wins.sion) renderWin('sion'); });
     }
     // AI가 이모티콘 키워드·모양을 정함 (올릴 때 한 번 · 편집 → 다시 정하기) → letter.py emotag · BANG → AI → 이모티콘 (기본: 무료 키)
     function emoTag(img) {
-        toast('AI가 키워드 정하는 중… (1분쯤)');
+        toast(img ? 'AI가 키워드 정하는 중… (1분쯤)' : 'AI가 이름 · 키워드 정하는 중… (1~2분)');
         sionRun('emotag', '', '', img);
     }
     function emoMenu(b, i) {
         const e = emoList()[+i]; if (!e) return;
         const info = e.kw ? e.kw.join(', ') + (e.look ? ' / ' + e.look : '') : '키워드 아직 없음';
-        showPick(b, [{ label: 'AI로 키워드 다시 정하기', run: () => { if (!sionNeedToken()) emoTag(e.img); } }, { label: '삭제', run: () => emoDel(i) }], esc(e.name) + ' · ' + esc(info));
+        showPick(b, [{ label: '이름 · 키워드 고치기', run: () => emoEdit(i) }, { label: 'AI로 키워드 다시 정하기', run: () => { if (!sionNeedToken()) emoTag(e.img); } }, { label: '삭제', run: () => emoDel(i) }], esc(e.name) + ' · ' + esc(info));
     }
     async function emoDel(i) {
         const e = emoList()[+i]; if (!e || sionNeedToken()) return;

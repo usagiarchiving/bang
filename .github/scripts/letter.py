@@ -580,7 +580,7 @@ def make_emotag(cfg, img=''):
     """이모티콘 키워드·모양 정하기 (사이트: 이모티콘 올릴 때 한 번 · 편집 → 다시 정하기). 무료 키 기본 (BANG → AI → 이모티콘)
     img 를 주면 그것만 다시, 아니면 아직 안 정한 것 전부 (한 번에 8개까지)"""
     import base64
-    todo = [e for e in emoticons(cfg) if (e['img'] == img if img else not e.get('kw'))][:8]
+    todo = [e for e in emoticons(cfg) if (e['img'] == img if img else not e.get('kw'))][:12]
     out = []
     for e in todo:
         try:
@@ -590,10 +590,13 @@ def make_emotag(cfg, img=''):
             continue
         ext = e['img'].lower().rsplit('.', 1)[-1]
         mime = {'png': 'image/png', 'webp': 'image/webp', 'gif': 'image/gif'}.get(ext, 'image/jpeg')
-        prompt = (f"이 그림은 카톡 이모티콘이야 (이름: {e['name']}). 채팅에서 언제 보내면 어울리는지 정해.\n"
+        auto = bool(e.get('auto'))   # 이름 안 적고 올림 → 이름도 AI가
+        prompt = (("이 그림은 카톡 이모티콘이야. 채팅에서 언제 보내면 어울리는지 정해.\n"
+                   '- name: 이모티콘 이름. 한국어 2~6자, 보내는 뜻이 바로 보이게 (예: 신나, 고마워, 잘자, 삐짐)\n') if auto else
+                  f"이 그림은 카톡 이모티콘이야 (이름: {e['name']}). 채팅에서 언제 보내면 어울리는지 정해.\n") + (
                   '- kw: 어울리는 감정·상황 키워드 3~6개. 한국어 한두 단어씩 (예: 신남, 고마워, 졸림, 잘자, 삐짐, 응원)\n'
                   '- look: 그림 모양을 아주 짧게, 15자 안팎 (예: 하트 안은 흰 토끼)\n'
-                  'JSON {"kw": [...], "look": "..."} 만 출력.')
+                  + ('JSON {"name": "...", "kw": [...], "look": "..."} 만 출력.' if auto else 'JSON {"kw": [...], "look": "..."} 만 출력.'))
         text, model = gemini(EMO_MODELS, '너는 카톡 이모티콘을 보고 쓰임새를 짧게 정리하는 도우미야.', prompt, max_tokens=512, temperature=0.3,
                              json_mode=True, images=[(mime, base64.b64encode(data).decode())], cat='emo', cfg=cfg)
         v = parse_json(text, dict) or {}
@@ -602,6 +605,8 @@ def make_emotag(cfg, img=''):
             print(f'[키워드 못 정함] {e["name"]}: {text[:200]}')
             continue
         out.append({'img': e['img'], 'kw': kw, 'look': clip(str(v.get('look') or '').strip(), 30)})
+        if auto and str(v.get('name') or '').strip():
+            out[-1]['name'] = clip(str(v['name']).strip(), 10)
         print(f"[이모티콘] {e['name']}: {', '.join(kw)} / {out[-1]['look']} ({model})")
     return {'emo_tag': out} if out else None
 
@@ -617,6 +622,13 @@ def apply_emotag(patch):
     for e in cfg.get('emoticons') or []:
         t = isinstance(e, dict) and tags.get(e.get('img'))
         if t:
+            if t.get('name') and e.get('auto'):   # 이름 안 적고 올린 것 → AI 이름 (겹치면 숫자)
+                taken = {x.get('name') for x in cfg['emoticons'] if isinstance(x, dict) and x is not e}
+                n, k = t['name'], 2
+                while n in taken:
+                    n, k = f"{t['name']}{k}", k + 1
+                e['name'] = n
+                e.pop('auto', None)
             e['kw'] = t['kw']
             if t.get('look'):
                 e['look'] = t['look']
