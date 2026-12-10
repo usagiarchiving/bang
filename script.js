@@ -253,10 +253,16 @@ function loadPage(url) {
     const got = $.ajax({ url: url, dataType: 'html', cache: false });
     Promise.all([covered, got]).then(([, data]) => {
         if (curPage !== url) return;
+        window.__pageHold = null; window.__pageReady = null;
         contentArea.stop(true, true).html(data).css('opacity', '').show();
         if (window.siteEdit) window.siteEdit.apply(contentArea[0]);
         if (!first) window.scrollTo(0, 0);
-        veil.reveal(Math.max(game ? 160 : 60, VEIL_MIN - (Date.now() - shown)));   // 토끼가 한 바퀴 보일 만큼은 · 게임 화면은 그림 · 글꼴 자리 잡을 틈도
+        // 화면이 '다 그렸어요'(window.__pageReady)를 알릴 때까지 막을 덮어 둠 (메시지 · 대화: 기록 · 테마 · 그림 다 놓인 뒤) · 늦어도 8초
+        const hold = window.__pageHold || Promise.resolve();
+        Promise.race([hold, new Promise(r => setTimeout(r, 8000))]).then(() => {
+            if (curPage !== url) return;
+            veil.reveal(Math.max(game ? 160 : 60, VEIL_MIN - (Date.now() - shown)));
+        });   // 토끼가 한 바퀴 보일 만큼은 · 게임 화면은 그림 · 글꼴 자리 잡을 틈도
     }, () => {
         if (curPage !== url) return;
         contentArea.css('opacity', '').html('<p style="text-align:center; padding-top:50px; color:var(--sub-color);">내용을 불러오지 못했습니다.</p>').show();

@@ -2461,6 +2461,15 @@
     setInterval(loadCal, 3 * 60000);
     setInterval(() => { if (!document.hidden && H) apply(); }, 60000);   // 알바 시작·끝 · 오가는 길 10분이 시간 따라 바뀜
     setInterval(loadWeather, 30 * 60000);
+    (async () => {   // 대화 화면: 테마 · 기록 · 그림이 다 놓인 뒤 로딩 화면 걷기 (다시 그리는 모습이 안 보이게)
+      const nap = ms => new Promise(r => setTimeout(r, ms)), t0 = Date.now();
+      while (Date.now() - t0 < 5000 && (!SHEETS.talk || SHEETS.talk.classList.contains('th-wait') || !SHEETS.talk.querySelector('.st-talk-list'))) await nap(50);
+      try { await Promise.race([document.fonts.ready, nap(1500)]); } catch (e) {}
+      const imgs = SHEETS.talk ? [...SHEETS.talk.querySelectorAll('img')].filter(i => i.getAttribute('src') && !i.complete) : [];
+      await Promise.race([Promise.all(imgs.map(i => new Promise(r => { i.addEventListener('load', r, { once: true }); i.addEventListener('error', r, { once: true }); }))), nap(2500)]);
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      if (P && P.pageReady) P.pageReady();
+    })();
   }
   function start() {
     // 오래간만이면(시온 상태 1시간 넘음) 시온 첫 대사가 나올 때까지 로딩 화면 → 배경 + 새 대사 한 번에 (대사 두 번 안 뜨게)

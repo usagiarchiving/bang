@@ -228,6 +228,16 @@ export function init() {
     if (!root) return;
     // Status 카테고리(#status)로 들어왔으면: 이 방은 뒤에 두고 Status 만 화면 가득 (닫으면 김민정으로)
     const ONLY = window.__mjOnly; window.__mjOnly = null;
+    // 로딩 화면(사이트 막): 메시지 · 대화가 다 그려진 뒤에 걷히게 (그리는 모습이 안 보이게)
+    var sionFirstR = null; const sionFirstP = new Promise(r => { sionFirstR = r; });
+    const pageReady = () => { const f = window.__pageReady; window.__pageReady = null; if (f) f(); };
+    const settle = async (box, wait) => {   // 글꼴 · 그림이 다 놓이고 두 프레임 지난 뒤
+        const nap = ms => new Promise(r => setTimeout(r, ms));
+        try { await Promise.race([document.fonts.ready, nap(1500)]); } catch (e) {}
+        const imgs = box ? [...box.querySelectorAll('img')].filter(i => i.getAttribute('src') && !i.complete) : [];
+        await Promise.race([Promise.all(imgs.map(i => new Promise(r => { i.addEventListener('load', r, { once: true }); i.addEventListener('error', r, { once: true }); }))), nap(wait || 2500)]);
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    };
     const ONLY_STATUS = ONLY === 'status';
     // simple 화면 안에서: 방은 그리지 않고 메시지(sion) 창 · Status 대화(talk)만 그대로 띄움 (닫으면 simple 로)
     const EMBED = ONLY === 'sion' || ONLY === 'talk' || ONLY === 'bang' ? ONLY : '';   // bang: AI 카테고리 안에 BANG 설정만
@@ -611,6 +621,7 @@ export function init() {
         goTalk: () => goTalk(),         // Status 메뉴 '대화' → 대화 화면
         goMessage: () => goMessage(),   // 대화 메뉴 '메시지로 가기' → 메시지 화면
         cfg: () => clone(S().status || {}),
+        pageReady: () => pageReady(),   // 대화 화면이 다 그렸어요 → 로딩 화면 걷기
         // 세계관 ('' 기본 · 'au' 현대물) — sion.json 을 아직 못 읽었으면 지난번 값
         world: () => { try { if (sion.cfg) localStorage.setItem('sion_world', sion.cfg.world || ''); return sion.cfg ? sion.cfg.world || '' : localStorage.getItem('sion_world') || ''; } catch (e) { return (sion.cfg && sion.cfg.world) || ''; } },
         // 다른 기기에서 바뀐 같이 하기 (session · sessUi · eatStop) 를 파일에서 다시 읽어 이 화면 사본에도 맞춤
@@ -2533,6 +2544,7 @@ export function init() {
         if (wins.bang && !wins.bang.el.contains(document.activeElement) && wins.bang.st.mdraft == null && !(wins.bang.st.pd && Object.keys(wins.bang.st.pd).length)) renderWin('bang');
         sionOpenFromNotice();
         if (statusOnData) { try { statusOnData(); } catch (e) { statusOnData = null; } }   // 닫힌 Status 화면이면 그만 부름
+        if (sionFirstR) { const r = sionFirstR; sionFirstR = null; r(); }
     }
     /* 날씨 위치 — 마이홈과 같은 기억 칸(mh-place: { p, t })과 시온 설정(sion.json place: { name, lat, lon, at })
        t·at = 그 위치로 정한 때. 마이홈·김민정 어디서 바꾸든 더 최근 것을 둘 다 따라감 */
@@ -4588,7 +4600,14 @@ export function init() {
         el.textContent = css;
         if (wins.sion) renderWin('sion');
     }
-    ktApply(); ktLoad();
+    ktApply(); const ktReady = ktLoad();
+    if (EMBED === 'sion') (async () => {   // 메시지: 새 기록 · 채팅방 테마 · 글꼴 · 그림까지 다 놓인 뒤 로딩 화면 걷기
+        const nap = ms => new Promise(r => setTimeout(r, ms));
+        await Promise.race([Promise.all([sionFirstP, ktReady.catch(() => {})]), nap(6000)]);
+        for (let i = 0; i < 60 && !wins.sion; i++) await nap(50);
+        await settle(wins.sion && wins.sion.el);
+        pageReady();
+    })();
     // 상대 프사: 전화 프로필 사진 > 테마 기본 프사 > 이모티콘
     const kkAvatar = () => sion.cfg && sion.cfg.call_photo ? imgTag(sion.cfg.call_photo, '') : KT.profileUrl ? `<img src="${KT.profileUrl}" alt="">` : `<span class="kk-emoji">${esc((sion.cfg && sion.cfg.call_emoji) || '🐱')}</span>`;
     function pickAny(accept, cb) {
