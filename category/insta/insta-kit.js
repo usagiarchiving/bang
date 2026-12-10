@@ -437,7 +437,14 @@
             if (page && page.p === 'post' && !post(page.id)) { page = null; stack = []; tabKey = 'home'; }
             var y = list.scrollTop, a = anim, sf = document.activeElement && document.activeElement.closest && document.activeElement.closest('.ik-search');
             anim = ''; vc = {};
-            draw();
+            if (a || !list.firstChild) draw();
+            else {                       // 같은 화면을 다시 그릴 때 (좋아요 · 댓글 · 새로 받음): 바뀐 곳만 고침 → 사진 · 하트가 깜빡이지 않고 스크롤도 그대로
+                var rl = list, rt = top;
+                list = document.createElement('div'); list.className = rl.className; top = document.createElement('div');
+                try { draw(); } finally { var nl = list, nt = top; list = rl; top = rt; }
+                list.classList.toggle('ik-reels-on', nl.classList.contains('ik-reels-on'));
+                morph(top, nt); morph(list, nl);
+            }
             var at = page && page.at, el = at && list.querySelector('[data-pid="' + at + '"]');
             if (at) { delete page.at; list.scrollTop = el ? el.offsetTop - (list.querySelector('[data-pid]') || el).offsetTop : 0; }   // 누른 게시물부터
             else if (!a) list.scrollTop = y;   // 좋아요 · 실시간으로 다시 그릴 때는 보던 자리 그대로
@@ -448,6 +455,33 @@
             if (sf) { var si = top.querySelector('.ik-search input'); if (si) { si.focus(); si.setSelectionRange(si.value.length, si.value.length); } }
             renderNav();
             call('afterRender', [root]);
+        }
+        // ---------- 바뀐 곳만 고치기 (작은 morphdom): 같은 칸은 그대로 두고 글 · 속성만 맞춤. 키(data-pid 등)가 같은 칸끼리 짝지음
+        function mkey(n) { return n.nodeType === 1 ? (n.getAttribute('data-pid') || n.getAttribute('data-cid') || n.getAttribute('data-prof') && n.className === 'ik-story' && n.getAttribute('data-prof') || '') : ''; }
+        function morph(a, b) {
+            var olds = Array.prototype.slice.call(a.childNodes), news = Array.prototype.slice.call(b.childNodes), keyed = {};
+            olds.forEach(function (n) { var k = mkey(n); if (k) keyed[k] = n; });
+            var used = new Set();
+            news.forEach(function (nb, i) {
+                var k = mkey(nb), cur = a.childNodes[i], m = k ? keyed[k] : (cur && !used.has(cur) && !mkey(cur) && cur.nodeName === nb.nodeName ? cur : null);
+                if (m && !used.has(m) && m.nodeName === nb.nodeName) {
+                    used.add(m);
+                    if (m !== cur) a.insertBefore(m, cur || null);
+                    patch(m, nb);
+                } else a.insertBefore(nb, cur || null);
+            });
+            Array.prototype.slice.call(a.childNodes, news.length).forEach(function (n) { if (!(n.classList && n.classList.contains('ik-pop'))) n.remove(); });   // 큰 하트는 끝까지 보이게
+        }
+        function patch(a, b) {
+            if (a.nodeType === 3 || a.nodeType === 8) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+            if (a.nodeType !== 1) return;
+            var img = a.tagName === 'IMG', wasOn = a.classList.contains('ik-heart') && a.classList.contains('on');
+            Array.prototype.slice.call(b.attributes).forEach(function (t) { if (a.getAttribute(t.name) !== t.value && !(img && t.name === 'src' && a.dataset.fixed)) a.setAttribute(t.name, t.value); });
+            Array.prototype.slice.call(a.attributes).forEach(function (t) { if (!b.hasAttribute(t.name) && !(img && (t.name === 'src' || t.name === 'data-fixed'))) a.removeAttribute(t.name); });   // 받아 둔 사진은 그대로
+            if (!wasOn && a.classList.contains('ik-heart') && a.classList.contains('on')) { a.classList.add('beat'); setTimeout(function () { a.classList.remove('beat'); }, 450); }   // 방금 누른 하트만 톡
+            if (img) return;
+            if (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT') return;
+            if (a.innerHTML !== b.innerHTML) morph(a, b);
         }
         function draw() {
             var dark = !!(page && page.p === 'reels');

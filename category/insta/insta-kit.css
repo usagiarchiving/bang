@@ -80,7 +80,8 @@
 .ik-act button:active .ik-i { transform: scale(.88); }
 .ik-act .ik-save { margin-left: auto; }
 .ik-heart.on { color: var(--ik-red); }
-.ik-heart.on .ik-i { fill: var(--ik-red); stroke: var(--ik-red); animation: ikBeat .4s ease; }
+.ik-heart.on .ik-i { fill: var(--ik-red); stroke: var(--ik-red); }
+.ik-heart.beat .ik-i { animation: ikBeat 420ms cubic-bezier(.34, 1.56, .64, 1); }   /* 방금 누른 하트만 (다시 그려도 안 튐) */
 .ik-save.on .ik-i { fill: var(--ik-fg); }
 @keyframes ikBeat { 40% { transform: scale(1.25); } 70% { transform: scale(.95); } }
 .ik-likes { margin: 2px 14px 4px; font-size: 13px; display: flex; align-items: center; gap: 7px; }
@@ -275,17 +276,17 @@ button.ik-logo:active { opacity: .55; }
 .ik-nav button .ik-dot { right: calc(50% - 17px); top: auto; bottom: 13px; width: 9px; height: 9px; box-shadow: 0 0 0 1.5px #fff; }
 
 /* ---------- 화면 넘김 (simple 처럼 짧고 부드럽게) */
-.ik-list.in-fwd { animation: ikInFwd 300ms var(--ik-ease); }
-.ik-list.in-back { animation: ikInBack 300ms var(--ik-ease); }
-.ik-list.in-fade { animation: ikInFade 240ms var(--ik-ease); }
+.ik-list.in-fwd { animation: ikInFwd 280ms var(--ik-ease); }
+.ik-list.in-back { animation: ikInBack 280ms var(--ik-ease); }
+.ik-list.in-fade { animation: ikInFade 200ms var(--ik-ease); }
 .ik-top.in-fade > * { animation: ikFade 220ms ease; }
 @keyframes ikInFwd { from { opacity: 0; transform: translateX(22px); } }
 @keyframes ikInBack { from { opacity: 0; transform: translateX(-22px); } }
-@keyframes ikInFade { from { opacity: 0; transform: translateY(6px); } }
+@keyframes ikInFade { from { opacity: 0; transform: translateY(4px); } }
 /* 사진 칸 → 게시물: 누른 칸에서 커지며 열리고, 뒤로 가면 보던 칸으로 줄어듦 */
-.ik-list.in-zoom { animation: ikInZoom 420ms var(--ik-ease); transform-origin: var(--zx, 50%) var(--zy, 50%); }
-.ik-list.in-unzoom { animation: ikInUnzoom 360ms var(--ik-ease); transform-origin: var(--zx, 50%) var(--zy, 50%); }
-@keyframes ikInZoom { from { opacity: 0; transform: scale(.34); border-radius: 14px; } 45% { opacity: 1; } }
+.ik-list.in-zoom { animation: ikInZoom 340ms var(--ik-ease); transform-origin: var(--zx, 50%) var(--zy, 50%); }
+.ik-list.in-unzoom { animation: ikInUnzoom 280ms var(--ik-ease); transform-origin: var(--zx, 50%) var(--zy, 50%); }
+@keyframes ikInZoom { from { opacity: 0; transform: scale(.6); border-radius: 14px; } 40% { opacity: 1; } }
 @keyframes ikInUnzoom { from { opacity: 0; transform: scale(1.08); } }
 .ik-title2 { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; }
 .ik-title2 small { font-size: 12px; font-weight: 600; color: var(--ik-sub, #737373); }
