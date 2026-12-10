@@ -1052,6 +1052,7 @@
         <div class="st-f col"><span>글꼴 (대화창 전체)</span>${segB('font', [['pretendard', 'Pretendard'], ['system', '시스템'], ['galmuri', '갈무리'], ['mine', '내 글꼴']])}
           ${o.font === 'mine' ? `<div class="st-seg"><button type="button" data-tfont>${d.theme && d.theme.font ? '글꼴 파일 바꾸기 · ' + esc(d.theme.font.name || '') : '글꼴 파일 넣기 (.ttf · .otf · .woff)'}</button></div>` : ''}</div>
         <div class="st-f col"><span>글씨 크기</span>${segB('size', [['s', '작게'], ['m', '보통'], ['l', '크게']])}</div>
+        <div class="st-f col"><span>이모티콘 크기 (메시지와 같이 · 모든 기기 · 바로 저장)</span><label class="st-stkw"><i>작게</i><input type="range" data-stkw min="90" max="220" step="5" value="${(P && P.stkW && P.stkW()) || 150}"><i>크게</i><b>${(P && P.stkW && P.stkW()) || 150}</b></label></div>
         <div class="st-f col"><span>대화 상대 · ${esc(P && P.sionProfile ? P.sionProfile.get().name : '시온')}</span>
           <div class="st-tprof"><span class="st-av">${avatarHtml(d.photoUrl !== undefined ? d.photoUrl : undefined)}</span>
             <div class="st-seg"><button type="button" data-tphoto="pick">프사 바꾸기</button>${(d.photoUrl !== undefined ? d.photoUrl : (P && P.sionProfile && P.sionProfile.get().photo)) ? '<button type="button" data-tphoto="del">프사 빼기</button>' : ''}</div></div>
@@ -2492,3 +2493,7 @@ document.addEventListener('pointerdown', e => {
 
 /* 이모티콘 크기: 메시지 → 채팅방 설정 → 이모티콘 크기 (같은 기기 저장값) */
 (() => { const ap = () => { let v = 150; try { const B = parent !== window && parent.__mjStatus; v = (B && B.stkW && B.stkW()) || +localStorage.getItem('stk_w') || 150; } catch (e) {} document.documentElement.style.setProperty('--stk-w', Math.max(90, Math.min(220, v)) + 'px'); }; ap(); setTimeout(ap, 2500); setTimeout(ap, 8000); addEventListener('storage', e => { if (e.key === 'stk_w') ap(); }); document.addEventListener('visibilitychange', ap); })();
+
+/* 대화 → 채팅방 설정 → 이모티콘 크기: 밀면 바로 보이고, 손 떼면 저장 (메시지와 같은 값) */
+document.addEventListener('input', e => { if (!e.target.matches || !e.target.matches('[data-stkw]')) return; document.documentElement.style.setProperty('--stk-w', e.target.value + 'px'); const b = e.target.parentNode.querySelector('b'); if (b) b.textContent = e.target.value; });
+document.addEventListener('change', e => { if (!e.target.matches || !e.target.matches('[data-stkw]')) return; try { const B = parent !== window && parent.__mjStatus; if (B && B.stkSet) B.stkSet(+e.target.value); } catch (er) {} });
