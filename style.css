@@ -626,7 +626,15 @@ html.theme-dark #page-veil:not(.pink) .bun-row svg .e { fill: #e8e8e8; }
 .bgm-pick .lkp b { font-size: 11.5px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bgm-pick .lkp small { font-size: 10.5px; color: var(--gp-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bgm-pick .lk.done .lkp small { color: var(--gp-ink); }
-/* 모양 · 자리: 아이폰 세그먼트 */
+/* 모양: 색 동그라미 · 자리: 아이폰 세그먼트 */
+.bgm-pick .sw { display: flex; justify-content: center; gap: 14px; padding: 2px 0; }
+.bgm-pick .sw button { width: 30px; height: 30px; padding: 3px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px transparent; transition: box-shadow .18s ease, transform .14s cubic-bezier(.23, 1, .32, 1); }
+.bgm-pick .sw button.on { box-shadow: inset 0 0 0 1.5px var(--gp-ink); }
+.bgm-pick .sw i { display: block; width: 100%; height: 100%; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1); }
+.bgm-pick .sw [data-v="white"] i { background: #fff; }
+.bgm-pick .sw [data-v="gray"] i { background: #c4c4c6; }
+.bgm-pick .sw [data-v="glass"] i { background: linear-gradient(135deg, rgba(255, 255, 255, .95), rgba(255, 255, 255, .35)); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1), inset 0 1px 2px rgba(255, 255, 255, .9); }
+.bgm-pick .sw [data-v="clear"] i { background: none; box-shadow: inset 0 0 0 1.5px rgba(127, 127, 127, .45); }
 .bgm-pick .grp { display: flex; flex-direction: column; gap: 5px; }
 .bgm-pick .gl { padding-left: 6px; font-size: 10.5px; font-weight: 400; color: var(--gp-sub); }
 .bgm-pick .seg { display: flex; gap: 2px; padding: 3px; border-radius: 14px; background: var(--gp-fill); box-shadow: inset 0 0 0 1px var(--gp-line); }

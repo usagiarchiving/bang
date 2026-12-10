@@ -139,8 +139,8 @@
         pick.innerHTML = '<div class="ph"><b>브금</b><button type="button" class="done" data-p="done">완료</button></div>' +
             '<form class="lk"><span class="li" aria-hidden="true">' + I.link + '</span><input type="url" inputmode="url" enterkeyhint="done" placeholder="유튜브 링크 붙여넣기" aria-label="유튜브 링크" autocomplete="off"><button type="submit" class="add" aria-label="추가" disabled>' + I.plus + '</button>' +
             '<div class="lkp"><div class="in"><span class="th"></span><span class="mt"><b></b><small></small></span></div></div></form>' +
-            '<div class="grp"><span class="gl">모양</span><div class="seg">' + LOOKS.map(function (l) { return '<button type="button" data-p="look" data-v="' + l[0] + '">' + l[1] + '</button>'; }).join('') + '</div></div>' +
-            '<div class="grp"><span class="gl">자리</span><div class="seg"><button type="button" data-p="float">떠 있기</button><button type="button" data-p="dock">메뉴 안</button></div></div>' +
+            '<div class="sw">' + LOOKS.map(function (l) { return '<button type="button" data-p="look" data-v="' + l[0] + '" aria-label="' + l[1] + '" title="' + l[1] + '"><i></i></button>'; }).join('') + '</div>' +
+            '<div class="grp"><div class="seg"><button type="button" data-p="float">떠 있기</button><button type="button" data-p="dock">메뉴 안</button></div></div>' +
             '<div class="acts"><button type="button" data-p="reset">제자리로</button><button type="button" data-p="close" class="warn">브금 끄기</button></div>';
         pick.addEventListener('click', function (e) {
             var b = e.target.closest('button[data-p]'); if (!b) return;
