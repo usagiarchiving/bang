@@ -23,7 +23,7 @@
 
     <!-- 디자인 값(글꼴 · 크기 · 색) → theme.css  /  모양 → style.css -->
     <link rel="stylesheet" href="theme.css?v=1" />
-    <link rel="stylesheet" href="style.css?v=12" />
+    <link rel="stylesheet" href="style.css?v=13" />
     <!-- 깜빡임 방지: 화면을 그리기 전에 테마 · 내가 고른 디자인부터 (script.js보다 먼저) -->
     <script>try { document.documentElement.className = localStorage.getItem('theme') === 'theme-dark' ? 'theme-dark' : 'theme-light'; } catch (e) {}</script>
     <script src="site-design.js?v=3"></script>
@@ -76,12 +76,12 @@
                         </div>
                         <div class="sb-el sb-profile">
                             <a class="profile-avatar" href="#home" aria-label="토끼굴로"><img data-edit-img="site.avatar" src="https://i.ibb.co/tTdNpX19/IMG-2904.jpg" alt=""></a>
-                            <h1 class="profile-title" data-edit="site.name">토끼굴</h1>
-                            <p class="profile-desc" data-edit="site.desc">당신에게 닿는 모든 문장이 따뜻하기를.</p>
-                        </div>
-                        <!-- 꾸미기: 글 · 사진 편집 / 디자인 · 포인트 색 / 카테고리 관리 -->
-                        <div class="sb-el sb-tools">
-                            <ul class="menu-list" id="side-tools"></ul>
+                            <div class="profile-bub">
+                                <h1 class="profile-title" data-edit="site.name">토끼굴</h1>
+                                <p class="profile-desc" data-edit="site.desc">당신에게 닿는 모든 문장이 따뜻하기를.</p>
+                            </div>
+                            <!-- 알림 · 글 · 사진 편집 / 디자인 · 포인트 색 / 카테고리 관리 -->
+                            <ul class="menu-list sb-tools" id="side-tools"></ul>
                         </div>
                         <nav class="sb-el" aria-label="카테고리">
                             <h4 class="sb-title" data-edit="site.label.cate">CATEGORY</h4>
@@ -130,6 +130,7 @@
     <script src="site-settings.js?v=6"></script>
     <script src="site-edit.js?v=1"></script>
     <script src="lightbox.js?v=3"></script>
-    <script src="script.js?v=27"></script>
+    <script src="site-noti.js?v=1"></script>
+    <script src="script.js?v=28"></script>
 </body>
 </html>

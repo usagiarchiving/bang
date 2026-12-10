@@ -32,11 +32,13 @@ function sideIsDrawer() {
 function openSide() {
     if (!sideIsDrawer()) return;
     document.documentElement.classList.add('side-open');
+    if (window.siteNoti) window.siteNoti.refresh();
     $('#btn-menu').attr('aria-expanded', 'true');
     var cur = document.querySelector('#side .cate-item.on');
     setTimeout(function () { (cur || document.querySelector('#side .cate-item')) && (cur || document.querySelector('#side .cate-item')).focus({ preventScroll: true }); }, 60);
 }
 function closeSide() {
+    if (window.siteNoti) window.siteNoti.close();
     if (!document.documentElement.classList.contains('side-open')) return;
     document.documentElement.classList.remove('side-open');
     $('#btn-menu').attr('aria-expanded', 'false');
@@ -97,6 +99,7 @@ const CAT_ICON = (function () {
         memo: sv('<path d="M6 4h9l3 3v13H6z"/><path d="M15 4v3h3M9 11h6M9 15h4"/>'),
         hasion: sv('<path d="M6 4h9l3 3v13H6z"/><path d="M15 4v3h3M9 11h6M9 15h4"/>'),
         dot: sv('<circle cx="12" cy="12" r="3"/>'),
+        bell: sv('<path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.5h-14z"/><path d="M10.2 20a2 2 0 0 0 3.6 0"/>'),
         edit: sv('<path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="m14.5 7.5 3 3"/>'),
         design: sv('<circle cx="12" cy="12" r="8"/><circle cx="9" cy="9.5" r="1" fill="currentColor"/><circle cx="14.5" cy="8.5" r="1" fill="currentColor"/><circle cx="16" cy="13" r="1" fill="currentColor"/><path d="M12 20a2 2 0 0 1-1-3.7c.8-.5.5-2.3-1-2.3H8"/>'),
         gear: sv('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>')
@@ -135,11 +138,13 @@ function renderSideTools() {
     const box = document.getElementById('side-tools'); if (!box) return;
     const editing = window.siteEdit && window.siteEdit.isOn();
     const btn = (act, ic, label, on) => '<li><button type="button" class="tool-btn' + (on ? ' on' : '') + '" data-tool="' + act + '" title="' + label + '" aria-label="' + label + '"' + (act === 'edit' ? ' aria-pressed="' + (on ? 'true' : 'false') + '"' : '') + '>' + CAT_ICON[ic] + '</button></li>';
-    box.innerHTML = btn('edit', 'edit', editing ? '편집 끝내기' : '글 · 사진 편집', editing) + btn('design', 'design', '디자인 · 포인트 색') + btn('settings', 'gear', '카테고리 관리');
+    box.innerHTML = '<li><button type="button" class="tool-btn noti-btn" data-tool="noti" title="알림" aria-label="알림">' + CAT_ICON.bell + '<i class="nb-dot" hidden></i></button></li>' + btn('edit', 'edit', editing ? '편집 끝내기' : '글 · 사진 편집', editing) + btn('design', 'design', '디자인 · 포인트 색') + btn('settings', 'gear', '카테고리 관리');
+    if (window.siteNoti) window.siteNoti.refresh();
 }
 window.renderSideTools = renderSideTools;
 $(document).on('click', '#side-tools [data-tool]', function () {
     const t = this.dataset.tool;
+    if (t === 'noti') { if (window.siteNoti) window.siteNoti.toggle(this); return; }   // 옆에 팝업 카드 (서랍은 그대로)
     closeSide();
     if (t === 'edit' && window.siteEdit) window.siteEdit.toggle();
     if (t === 'design' && window.siteSettings) window.siteSettings.open('design');
