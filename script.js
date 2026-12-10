@@ -194,7 +194,7 @@ window.goBackCat = function (fallback) {
     else if (location.hash.replace('#', '') !== fallback) loadPageByHash(fallback);
 };
 // 인스타 친구 요청 링크 (#ffreq=코드): 인스타를 열면 insta-friends 가 읽고 주소를 #insta 로 정리
-function isFriendReq(h) { return /^#?ffreq=/.test(h || ''); }
+function isFriendReq(h) { return /^#?(ffreq=|access_token=|error_description=)/.test(h || ''); }   // + 공용 서버 로그인하고 돌아옴
 window.addEventListener('hashchange', function () {
     if (!isFriendReq(location.hash) || typeof CATEGORIES === 'undefined') return;
     const m = CATEGORIES.find(cat => cat.hash === 'insta');
