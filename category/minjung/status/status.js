@@ -2048,7 +2048,7 @@
     }
     box.classList.add('full'); document.body.classList.add('talk-full');   // 대화는 늘 화면 가득 (대화 전용 화면에서만 열림)
     const nl = box.querySelector('.st-talk-list'), sb = box.querySelector('.st-talk-selbar');
-    { const ps = PS(); if (ps) ps.css(document); }   // 카드 모양
+    { const ps = PS(); if (ps) { ps.css(document); if (ps.slashWatch) ps.slashWatch(document, '.st-talk-in textarea', { hide: ['call'] }); } }   // 카드 모양
     nl.innerHTML = items;
     nl.querySelectorAll('img[data-tpic]:not([src])').forEach(im => talkPic(im.dataset.tpic).then(u => { if (u) im.src = u; }));
     placeRe(nl);

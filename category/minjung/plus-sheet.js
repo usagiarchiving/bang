@@ -95,6 +95,18 @@
 .ps-send:disabled { opacity: .25; }
 .ps-send:active { transform: scale(.98); }
 /* 카드 말풍선 (메시지 · 대화) */
+.ps-slash { position: fixed; z-index: 100000; width: 220px; overflow-y: auto; padding: 5px; border-radius: 18px; scrollbar-width: none; font-family: 'Pretendard Variable', Pretendard, -apple-system, sans-serif; color: #111; background: rgba(250, 250, 252, .72); backdrop-filter: blur(22px) saturate(1.8); -webkit-backdrop-filter: blur(22px) saturate(1.8); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), inset 0 0 0 1px rgba(255, 255, 255, .45), 0 0 0 1px rgba(0, 0, 0, .05), 0 14px 36px -10px rgba(0, 0, 0, .25); transform-origin: 22px 100%; opacity: 0; transform: scale(.6, .3); filter: blur(4px); transition: opacity .2s ease, transform .38s cubic-bezier(.32, .72, 0, 1), filter .25s ease; }
+.ps-slash.on { opacity: 1; transform: none; filter: none; }
+.ps-slash.out { opacity: 0; transform: scale(.7, .4); filter: blur(3px); transition-duration: .16s; }
+.ps-slash::-webkit-scrollbar { display: none; }
+.ps-slash button { appearance: none; display: flex; align-items: center; gap: 9px; width: 100%; height: 34px; padding: 0 10px 0 6px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ps-slash button:hover, .ps-slash button:active { background: rgba(0, 0, 0, .06); }
+.ps-slash .ps-ic { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; }
+.ps-slash .ps-ic svg { width: 16px; height: 16px; }
+.ps-slash button > span:nth-child(2) { flex: 1; }
+.ps-slash small { font-size: 10.5px; color: rgba(0, 0, 0, .38); }
+.theme-dark .ps-slash { color: #f4f4f5; background: rgba(34, 34, 38, .72); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 0 0 1px rgba(255, 255, 255, .06), 0 14px 36px -10px rgba(0, 0, 0, .6); }
+.theme-dark .ps-slash small { color: rgba(255, 255, 255, .4); }
 .ps-card { display: flex; flex-direction: column; width: 210px; max-width: 100%; overflow: hidden; border: 1px solid rgba(0, 0, 0, .05); border-radius: 20px; box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 6px 18px rgba(0, 0, 0, .05); background: #fff; color: #1d1d1f; text-align: left; line-height: 1.35; text-shadow: none;
   font-family: Inter, 'Pretendard Variable', Pretendard, -apple-system, sans-serif; letter-spacing: -.01em; }
 .ps-card-top { display: flex; align-items: center; gap: 10px; padding: 14px 14px 12px; }
@@ -485,5 +497,39 @@
         if (k === 'link') { const u = safeUrl(q) || (/^[\w-]+(\.[\w-]+)+/.test(q) ? 'https://' + q : ''); if (!u) return null; const c = { k, t: u }; try { Object.assign(c, await linkMeta(u)); } catch (e) {} return c; }
         return null;
     }
-    window.PlusSheet = { open, card, of, text, css, play, ICON, slash, quick, config: o => Object.assign(CFG, o || {}) };
+    // '/' 만 쳐도 입력칸 위에 유리 메뉴 (명령어 목록 · 치는 대로 걸러짐) → 누르면 '/노래 ' 처럼 채워 줌
+    const CMDS = [['music', '노래'], ['gift', '선물하기'], ['money', '송금'], ['cal', '일정'], ['map', '위치'], ['movie', '영화'], ['movie', '드라마'], ['book', '책'],
+        ['link', '링크'], ['text', '글'], ['vote', '투표'], ['photo', '사진'], ['camera', '카메라'], ['call', '통화']];
+    function slashWatch(doc, sel, opt) {
+        opt = opt || {}; css(doc);
+        if (doc.__psSlash) { doc.__psSlash.sel = sel; doc.__psSlash.hide = new Set(opt.hide || []); return; }
+        const W = doc.__psSlash = { sel, hide: new Set(opt.hide || []), el: null, ta: null };
+        const win = doc.defaultView || window;
+        const shut = () => { const e = W.el; W.el = null; if (!e) return; e.classList.add('out'); setTimeout(() => e.remove(), 180); };
+        const show = ta => {
+            const m = /^\/(\S*)$/.exec(ta.value);
+            if (!m) return shut();
+            const q = m[1], list = CMDS.filter(([k, n]) => !W.hide.has(k) && (!q || n.startsWith(q) || n.includes(q)));
+            if (!list.length) return shut();
+            let e = W.el;
+            if (!e) { e = W.el = doc.createElement('div'); e.className = 'ps-slash'; doc.body.appendChild(e); requestAnimationFrame(() => e.classList.add('on')); }
+            W.ta = ta;
+            e.innerHTML = list.map(([k, n]) => `<button type="button" data-sl="${n}"><span class="ps-ic">${ICON[k]}</span><span>${n}</span><small>/${n}</small></button>`).join('');
+            const r = ta.getBoundingClientRect();
+            e.style.left = Math.max(8, Math.min(r.left, win.innerWidth - 228)) + 'px';
+            e.style.bottom = (win.innerHeight - r.top + 8) + 'px';
+            e.style.maxHeight = Math.max(120, r.top - 20) + 'px';
+        };
+        doc.addEventListener('input', e => { const t = e.target; if (t && t.matches && t.matches(W.sel)) show(t); }, true);
+        doc.addEventListener('focusout', e => { if (W.el && e.target === W.ta) setTimeout(() => { if (doc.activeElement !== W.ta) shut(); }, 150); }, true);
+        doc.addEventListener('pointerdown', e => {
+            const b = e.target.closest && e.target.closest('.ps-slash [data-sl]');
+            if (!b) { if (W.el && !e.target.closest('.ps-slash') && e.target !== W.ta) shut(); return; }
+            e.preventDefault();   // 입력칸에서 포커스 안 빠지게 (키보드 그대로)
+            const ta = W.ta; if (!ta) return;
+            ta.value = '/' + b.dataset.sl + ' '; ta.dispatchEvent(new Event('input', { bubbles: true })); shut();
+            const t2 = doc.querySelector(W.sel) || ta; try { t2.focus(); t2.setSelectionRange(t2.value.length, t2.value.length); } catch (er) {}
+        }, true);
+    }
+    window.PlusSheet = { open, card, of, text, css, play, ICON, slash, quick, slashWatch, config: o => Object.assign(CFG, o || {}) };
 })();
