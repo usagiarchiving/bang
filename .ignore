@@ -1,0 +1,26 @@
+# ripgrep / Claude Code Grep·Glob 검색에서 빼는 것들 (git에는 그대로 남아요)
+# 데이터·이미지·외부 라이브러리가 검색 결과에 섞여 토큰을 낭비하지 않게.
+.claude/skills/
+vendor/
+data/
+capture/
+lvb/
+minjung/*.json
+minjung/archive/
+minjung/images/
+minjung/assets/
+myhome/*.json
+myhome/assets/
+diary/*.json
+diary/assets/
+diary/photos/
+*.min.js
+category/minjung/status/fonts.css
+category/minjung/themes/
+*.ktheme
+*.enc
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
