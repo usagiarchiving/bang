@@ -19,3 +19,6 @@ GitHub Pages 정적 사이트. 빌드·테스트 없음. 데이터는 화면에�
 7. `.js`/`.css` 고치면 불러오는 HTML의 `?v=` 숫자 +1 (캐시).
 8. 답변은 짧게: 바꾼 것만 한두 줄. 코드 전문 붙여넣지 말 것.
 9. git: main merge는 push가 거절될 때만. `git log`/`git diff`는 `--stat`이나 `-n 5`로 짧게.
+
+## 기능 규칙
+- 새로 AI를 쓰는 기능을 만들면 **AI 설정 카테고리에 알아서 추가**: `minjung.js` `AI_CATS`(+ 필요하면 `AI_DEF`) ↔ `letter.py` `AI_CATS`·`THINK_DEFAULT`, 호출은 `gemini(..., cat='새이름', cfg=cfg)`.
