@@ -50,7 +50,7 @@
   background: var(--ps-panel); color: var(--ps-ink); border-radius: 26px 26px 0 0; box-shadow: 0 -12px 40px rgba(0, 0, 0, .08);
   font-family: Inter, 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', sans-serif; letter-spacing: -.01em;
   transform: translateY(100%); transition: transform .42s cubic-bezier(.32, .72, 0, 1), bottom .25s ease; will-change: transform; touch-action: none; }
-.ps-bg.on .ps { transform: translateY(0); }
+.ps-bg.on .ps { transform: translateY(var(--ps-y, 0px)); }
 .ps-bg.out .ps { transition-duration: .28s; transition-timing-function: cubic-bezier(.4, 0, 1, 1); }
 .ps.drag { transition: none; }
 .ps.dark { --ps-bg: #232325; --ps-panel: #161617; --ps-ink: #f5f5f5; --ps-sub: #9a9a9e; --ps-line: rgba(255, 255, 255, .08); --ps-soft: #2c2c2e; --ps-sh: none; }
@@ -326,6 +326,11 @@
         doc.body.appendChild(bg);
         const sheet = bg.querySelector('.ps');
         if (o.font) sheet.style.fontFamily = o.font;   // 채팅방 글꼴 그대로
+        // 처음엔 화면 절반까지만 → 위로 끌어올리면 끝까지 (마우스 쓰는 PC 는 바로 끝까지)
+        let full = win.matchMedia && win.matchMedia('(pointer: fine)').matches;
+        const halfY = () => Math.max(0, sheet.offsetHeight - win.innerHeight * 0.5);
+        const snap = f => { full = f; sheet.style.setProperty('--ps-y', (full ? 0 : halfY()) + 'px'); };
+        snap(full);
         void bg.offsetWidth; bg.classList.add('on');
         let done = false;
         const close = then => {
@@ -340,6 +345,7 @@
         if (vv) vv.addEventListener('resize', lift);
         // 두 번째 화면: 한 줄 입력
         function ask(x) {
+            snap(true);
             const v0 = sheet.querySelector('.ps-view'), h0 = sheet.offsetHeight;
             v0.classList.add('hide');
             setTimeout(() => {
@@ -435,11 +441,16 @@
         // 손잡이 · 위쪽을 끌어내리면 닫기
         let y0 = null, dy = 0;
         sheet.addEventListener('touchstart', e => { if (e.target.closest('input, textarea, .ps-chips, .ps-res')) return; y0 = e.touches[0].clientY; dy = 0; }, { passive: true });
-        sheet.addEventListener('touchmove', e => { if (y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0); if (dy > 4) { sheet.classList.add('drag'); sheet.style.transform = `translateY(${dy}px)`; } }, { passive: true });
+        sheet.addEventListener('touchmove', e => {
+            if (y0 == null) return; dy = e.touches[0].clientY - y0;
+            if (Math.abs(dy) > 4) { const b = full ? 0 : halfY(), y = b + dy; sheet.classList.add('drag'); sheet.style.transform = `translateY(${y < 0 ? y / 4 : y}px)`; }
+        }, { passive: true });
         sheet.addEventListener('touchend', () => {
-            if (y0 == null) return; y0 = null; sheet.classList.remove('drag');
-            if (dy > 80) close(); else sheet.style.transform = '';
+            if (y0 == null) return; y0 = null; sheet.classList.remove('drag'); sheet.style.transform = '';
+            if (dy < -50) snap(true);                       // 위로 → 끝까지
+            else if (dy > 80) { if (full && halfY() > 40) snap(false); else close(); }   // 아래로 → 절반 · 절반에서 더 내리면 닫기
         });
+        sheet.querySelector('.ps-grab').addEventListener('click', () => snap(!full));
         win.addEventListener('keydown', function k(e) { if (e.key === 'Escape') { win.removeEventListener('keydown', k); close(); } });
         return { close };
     }
