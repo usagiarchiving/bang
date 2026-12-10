@@ -23,7 +23,7 @@
   .home-mode.sheet-open .hm-bottom { display: flex; left: calc((100vw - var(--sheet-w) - 28px) / 2); width: min(560px, calc(100vw - var(--sheet-w) - 60px)); }
 }
 html, body.home-mode { height: 100%; overflow: hidden; background: #1a1418; }
-body.home-mode.loading { background: var(--tf-bg, #fcf0f4); }   /* 그리기 전에 까맣게 안 보이게 */
+body.home-mode.loading { background: #fff; }   /* 그리기 전에 까맣게 안 보이게 */
 body.home-mode { margin: 0; padding: 0; min-height: 0; font-family: var(--f-body); font-size: 12px; color: var(--text); -webkit-font-smoothing: none; }
 body.home-mode::after { display: none; }
 body.home-mode button, body.home-mode input, body.home-mode select { font-family: var(--f-body); }
@@ -457,7 +457,8 @@ body.home-mode { -webkit-font-smoothing: antialiased; color: var(--pp-ink); }
 .home-mode .hm-h { font: 700 10px var(--pp-mono); color: var(--pp-tag); }
 
 /* 로딩 화면 (게임처럼) */
-.home-mode .boot.st-load { background: radial-gradient(120% 80% at 50% 30%, #fffafc, #fcf0f4 60%, #f6e2ea); }
+/* 들어올 때: 하얀 화면이 천천히 걷힘 (예전 로딩 화면 · 집 그림 · 막대는 없앰) */
+.home-mode .boot.st-load { background: #fff; transition: opacity .6s cubic-bezier(.4, 0, .2, 1); }
 .st-load-in { display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(260px, 74vw); }
 .st-load-home { width: 112px; height: auto; filter: drop-shadow(0 8px 14px #b9708a30); animation: stHome 1.6s ease-in-out infinite; }
 @keyframes stHome { 50% { transform: translateY(-5px); } }

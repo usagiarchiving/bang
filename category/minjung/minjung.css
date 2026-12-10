@@ -1131,7 +1131,9 @@ html.sn-lock, html.sn-lock body { height: 100%; overflow: hidden; overscroll-beh
 .sn-imgi { display: block; width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; }
 
 /* Status (새집 스티커를 누르면 화면 가득) */
-.mj-status { position: fixed; inset: 0; z-index: 9000; background: #fcf0f4; }   /* 불러오는 동안 까맣게 암전되지 않게 (Status 로딩 화면 색) */
+.mj-status { position: fixed; inset: 0; z-index: 9000; background: #fff; animation: mjStIn .22s ease both; }   /* 들어갈 때 하얀 화면으로 부드럽게 → 안에서 하얀 막이 걷힘 */
+@keyframes mjStIn { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mj-status { animation: none; } }
 .mj-status iframe { display: block; width: 100%; height: 100%; border: 0; }
 html.mj-status-open, html.mj-status-open body { overflow: hidden; }
 

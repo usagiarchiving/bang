@@ -219,6 +219,11 @@ html.side-open .side-bg { opacity: 1; pointer-events: auto; }
 @keyframes fadeInEffect { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 body.game-page .fade-in-element { animation-name: fadeOnlyEffect; animation-duration: .25s; animation-timing-function: ease; }
 @keyframes fadeOnlyEffect { from { opacity: 0; } to { opacity: 1; } }
+/* 화면 전환: 하얀 막 (Gravity 스킨 '부드러운 화면 전환') — 덮을 땐 짧게, 걷을 땐 천천히 */
+#page-veil { position: fixed; inset: 0; z-index: 99990; background: var(--color-bg); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s ease, visibility 0s linear .2s; }
+#page-veil.on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .2s ease, visibility 0s; }
+#page-veil.now { transition: none; }
+#page-veil.out { transition: opacity .55s cubic-bezier(.4, 0, .2, 1), visibility 0s linear .55s; }
 /* 처음 열 때 사이드바 줄들이 차례로 */
 html.sb-pc body.is-home .side.intro .side-in > * { animation: sbIn 520ms var(--ease-out) both; }
 html.sb-pc body.is-home .side.intro .side-in > :nth-child(2) { animation-delay: 50ms; }

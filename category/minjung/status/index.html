@@ -187,7 +187,7 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
 @media (prefers-reduced-motion:reduce){.boot i,#garlandLights,.lights i{animation:none}.boot{transition:none}}
 </style>
 <script>if (/talk/.test(location.hash)) { document.documentElement.classList.add('talk-first', 'talk-only'); try { var tf = (JSON.parse(localStorage.getItem('st-talk-theme') || 'null') || {}).colors; document.documentElement.style.setProperty('--tf-bg', (tf && tf.bg) || '#fff'); } catch (e) {} }</script>
-<link rel="stylesheet" href="status.css?v=ai54">
+<link rel="stylesheet" href="status.css?v=ai55">
 <link rel="stylesheet" href="sess-bar.css?v=4">
 <link rel="stylesheet" href="../find-fx.css?v=3">
 <link rel="stylesheet" href="../chat-ui.css?v=2">
@@ -215,7 +215,7 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
           <div class="rec" id="rec" hidden="">LOADING…</div>
           <div class="recguide" id="recGuide" hidden=""></div>
           <div class="press" id="press" hidden="">끌어서 돌리기 · 톡 점프 · 꾹 누르면 상태</div>
-          <div class="boot st-load" id="boot"><div class="st-load-in"><img class="st-load-home" src="../../../minjung/assets/home.webp" alt="" draggable="false"><p class="st-load-title">Status</p><div class="st-load-bar"><span id="stLoadBar"></span></div><p class="st-load-msg" id="stLoadMsg">문 여는 중…</p><p class="st-load-tip" id="stLoadTip"></p></div></div>
+          <div class="boot st-load" id="boot"></div>
           <div class="err" id="err" hidden=""></div>
         </section>
       </div>
@@ -3554,5 +3554,5 @@ window.HOME_BOOT_DONE = () => { $('#boot').classList.add('gone'); document.body.
 </script>
 <script src="../find-fx.js?v=3"></script>
 <script src="sess-bar.js?v=7"></script>
-<script src="status.js?v=ai68"></script>
+<script src="status.js?v=ai69"></script>
 </body></html>

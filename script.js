@@ -233,47 +233,47 @@ function loadPage(url) {
         window.siteSettings.showGear(url === 'category/home.html');
     }
     const game = GAME_PAGES.test(url);
-    if (game) {
-        // 게임 화면은 기다림 없이 바로 바꿈 (전환이 버벅이지 않게)
-        document.body.classList.add('game-page');
-        setHeaderHeight();
-        $.ajax({ url: url, dataType: 'html', cache: false,
-            success: function (data) {
-                contentArea.stop(true, true).html(data).css('opacity', '').show();
-                if (window.siteEdit) window.siteEdit.apply(contentArea[0]);
-                // 메시지 · 대화는 바로 (흐려졌다 나타나면 바탕이 반짝여 보여서) · 나머지 게임 화면만 살짝
-                if (/category\/(message|talk)\//.test(url)) return;
-                contentArea.addClass('fade-in-element');
-                setTimeout(() => { contentArea.removeClass('fade-in-element'); }, 300);
-            },
-            error: function () { contentArea.html('<p style="text-align:center; padding-top:50px; color:var(--sub-color);">내용을 불러오지 못했습니다.</p>').show(); }
-        });
-        return;
-    }
-    document.body.classList.remove('game-page');
+    document.body.classList.toggle('game-page', game);
     setHeaderHeight();
     const first = !contentArea.children().length;
-    if (first) { const sd = document.getElementById('side'); if (sd) { sd.classList.add('intro'); setTimeout(() => sd.classList.remove('intro'), 900); } }
-    // 나갈 때는 짧게(흐려지기만), 들어올 때는 살짝 올라오며 (처음 들어올 때는 바로)
-    contentArea.stop(true, true).animate({ opacity: 0 }, first ? 0 : 140, function () {
-        $.ajax({
-            url: url,
-            dataType: 'html',
-            cache: false, 
-            success: function(data) {
-                if (curPage !== url) return;
-                contentArea.html(data).css('opacity', '').show().removeClass('fade-in-element');
-                if (window.siteEdit) window.siteEdit.apply(contentArea[0]);
-                void contentArea[0].offsetWidth;
-                contentArea.addClass('fade-in-element');
-                if (!first) window.scrollTo(0, 0);
-                setTimeout(() => { contentArea.removeClass('fade-in-element'); }, 480);
-            },
-            error: function() {
-                contentArea.css('opacity', '').html('<p style="text-align:center; padding-top:50px; color:var(--sub-color);">내용을 불러오지 못했습니다.</p>').show();
-            }
-        });
+    if (first && !game) { const sd = document.getElementById('side'); if (sd) { sd.classList.add('intro'); setTimeout(() => sd.classList.remove('intro'), 900); } }
+    // 화면 전환 (Gravity 스킨의 '부드러운 화면 전환'처럼): 하얀 막이 살짝 덮였다가 → 새 화면을 그린 뒤 천천히 걷힘
+    // 불러오기는 막이 덮이는 동안 같이 시작 (기다림이 안 늘게)
+    const veil = pageVeil();
+    const covered = veil.cover(first);   // 처음 열 때는 하얗게 시작해서 천천히 드러남
+    const got = $.ajax({ url: url, dataType: 'html', cache: false });
+    Promise.all([covered, got]).then(([, data]) => {
+        if (curPage !== url) return;
+        contentArea.stop(true, true).html(data).css('opacity', '').show();
+        if (window.siteEdit) window.siteEdit.apply(contentArea[0]);
+        if (!first) window.scrollTo(0, 0);
+        veil.reveal(game ? 160 : 40);   // 게임 화면은 그림 · 글꼴이 자리 잡을 틈을 조금 더
+    }, () => {
+        if (curPage !== url) return;
+        contentArea.css('opacity', '').html('<p style="text-align:center; padding-top:50px; color:var(--sub-color);">내용을 불러오지 못했습니다.</p>').show();
+        veil.reveal(0);
     });
+}
+// 하얀 막 (사이트 바탕색): cover() 덮기 → 끝나면 resolve · reveal(ms) 그만큼 기다렸다가 걷기
+function pageVeil() {
+    let v = document.getElementById('page-veil');
+    if (!v) { v = document.createElement('div'); v.id = 'page-veil'; v.setAttribute('aria-hidden', 'true'); document.body.appendChild(v); }
+    const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return {
+        cover(now) {
+            clearTimeout(v._t);
+            if (v.classList.contains('on')) return Promise.resolve();
+            v.classList.remove('out');
+            if (now) { v.classList.add('on', 'now'); void v.offsetWidth; v.classList.remove('now'); return Promise.resolve(); }
+            void v.offsetWidth; v.classList.add('on');
+            return new Promise(res => setTimeout(res, reduce ? 0 : 200));
+        },
+        reveal(wait) {
+            clearTimeout(v._t);
+            const go = () => { v.classList.add('out'); v.classList.remove('on'); };
+            v._t = setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(go)), wait || 0);
+        }
+    };
 }
 
 function setTheme(themeName) {

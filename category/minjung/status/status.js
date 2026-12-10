@@ -1838,7 +1838,9 @@
   const CM_ICON = {
     fav: on => CM_SVG(`<path d="M12 19.5s-7-4.3-7-9.4A3.9 3.9 0 0 1 12 7.8a3.9 3.9 0 0 1 7 2.3c0 5.1-7 9.4-7 9.4z"${on ? ' fill="currentColor"' : ''}/>`),
     del: () => CM_SVG('<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10.5 10.5v5.5M13.5 10.5v5.5"/>'),
-    act: () => '<b class="st-cm-emo">🐱🐰</b>',
+    act: on => on   // 행동 줄이 보일 때 = 숨기기(눈 감기) · 숨었을 때 = 보이기(눈 뜨기)
+      ? CM_SVG('<path d="M3.5 12s3.2-5.5 8.5-5.5S20.5 12 20.5 12s-3.2 5.5-8.5 5.5S3.5 12 3.5 12z"/><circle cx="12" cy="12" r="2.6"/><path d="M4.5 4.5l15 15"/>')
+      : CM_SVG('<path d="M3.5 12s3.2-5.5 8.5-5.5S20.5 12 20.5 12s-3.2 5.5-8.5 5.5S3.5 12 3.5 12z"/><circle cx="12" cy="12" r="2.6"/>'),
     ai: () => CM_SVG('<path d="M12 4.5 13.6 9l4.4 1.6-4.4 1.6L12 16.7l-1.6-4.5L6 10.6 10.4 9z"/><path d="M18 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>'),
     set: () => CM_SVG('<path d="M5 7h9M18 7h1M5 12h3M12 12h7M5 17h11M20 17h-1"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="17" r="2"/>'),
     cat: () => CM_SVG('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>'),
@@ -1848,7 +1850,7 @@
     const items = [
       [CM_ICON.fav(talkFav), talkFav ? '하트 모아 보기 닫기' : '하트 모아 보기', () => { talkFav = !talkFav; talkQ = null; talkSel = null; drawTalk(true); }],
       [CM_ICON.del(), talkSel ? '삭제 그만' : '메시지 삭제', () => { talkSel = talkSel ? null : new Set(); talkQ = null; talkFav = false; drawTalk(); }],
-      [CM_ICON.act(), talkOpt().act ? '행동 줄 숨기기' : '행동 줄 보이기', () => { setCfg({ talk: Object.assign({}, cfg.talk || {}, { act: !talkOpt().act }) }, 'Status: 행동 줄 ' + (talkOpt().act ? '숨기기' : '보이기')); talkLook(); drawTalk(); }],
+      [CM_ICON.act(talkOpt().act), '<b class="st-cm-emo">🐱🐰</b>', () => { setCfg({ talk: Object.assign({}, cfg.talk || {}, { act: !talkOpt().act }) }, 'Status: 행동 줄 ' + (talkOpt().act ? '숨기기' : '보이기')); talkLook(); drawTalk(); }],
       [CM_ICON.ai(), 'AI 설정', () => openExtra('ai')],
       [CM_ICON.set(), '채팅방 설정', () => openExtra('tset')]];
     if (P && P.goMessage) items.push([CM_ICON.go(), '메시지로 가기', () => P.goMessage(), 'go']);
@@ -2257,7 +2259,7 @@
       if (msg) msg.textContent = w && k > 2 ? short(names().si) + (k % 2 ? '이 생각하는 중…' : '이 할 말 고르는 중…') : steps[Math.min(k, steps.length - 1)];
       if (bar) bar.style.width = (w ? Math.min(94, 30 + 64 * (1 - Math.exp(-k / 40))) : Math.min(92, 30 + k * 28)) + '%'; }, 420);
     if (bar) requestAnimationFrame(() => { bar.style.width = '30%'; });
-    return () => { clearInterval(iv); if (bar) bar.style.width = '100%'; setTimeout(() => { if (window.HOME_BOOT_DONE) window.HOME_BOOT_DONE(); }, 260); };
+    return () => { clearInterval(iv); if (bar) bar.style.width = '100%'; requestAnimationFrame(() => { if (window.HOME_BOOT_DONE) window.HOME_BOOT_DONE(); }); };
   }
   window.__openTalk = () => { if (openSheet !== 'talk') showSheet('talk'); };
   // 대화 전용: 3D 방 · 시온 혼잣말 · 놀이는 안 돌리고 대화창만 (시온한테 물을 때 쓰는 날씨 · 일정은 받아 둠)
