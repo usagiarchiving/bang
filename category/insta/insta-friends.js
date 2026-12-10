@@ -128,7 +128,7 @@
                 shareData = nd; fdMerge(); loading = false;
                 if (o.onFriends) try { o.onFriends(Object.keys(friendData).map(function (id) { return { id: id, accounts: friendData[id].accounts, fol: followsMe(id) }; })); } catch (e) {}   // 토끼굴: 친구를 시온 로어북에
                 notice(); shareArm(); H.render();
-                var s = document.querySelector('.ikf'); if (s) sheetFriends(true);
+                redraw();
             }
             // 친구가 내 게시물 · 내 댓글에 새로 단 댓글 → ai.onFriendComment (캐릭터가 답하게)
             function notice() {
@@ -309,7 +309,7 @@
                     sbBuild(); sbErr = ''; sbArm();
                 } catch (e) { sbErr = e.code || 'error'; console.warn('feed server', e.code || 'error', e.status || ''); }
                 sbBusy = false; fdMerge(); H.render();
-                if (document.querySelector('.ikf')) sheetFriends(true);
+                redraw();
             }
             // 서버 내용 → 친구 공유 파일과 같은 모양
             function sbBuild() {
@@ -430,13 +430,16 @@
             async function sbAnswer(aid, ok) { try { await sbRpc('zz_act', { acts: [{ t: ok ? 'accept' : 'decline', from: aid }] }); } catch (e) { return sbFail(e); } sbAt = 0; await sbLoad(true); }
             function sbAccOf(k) { var p = fParse(k), d = p && sbData[p.id]; return d && d.accounts[p.a] ? d.accounts[p.a].aid : ''; }
             function sbFidAids(fid) { var d = sbData[fid]; return d ? Object.keys(d.accounts).map(function (k) { return d.accounts[k].aid; }) : []; }
-            function sbBox() {              // 친구 창 맨 위: 로그인 · 아이디로 찾기
+            function sbBox(set) {           // 설정: 로그인 · 로그아웃 / 친구 창: 아이디로 찾기 (로그인 안 했으면 설정으로 안내)
+                if (!set && !sbOn()) return '<p class="ikf-h">공용 서버</p><div class="ikf-grp"><div class="ikf-li"><span><b>로그인 안 됨</b><small>내 프로필 오른쪽 위 ☰ → 설정에서 로그인하면 아이디로 친구를 찾아요</small></span></div></div>';
                 if (!sbOn()) return '<p class="ikf-h">공용 서버</p><p class="ikf-note" style="margin:0 4px 8px!important">로그인하면 아이디로 친구를 찾아 팔로우해요 (t · cotalk 키트 사람들과 같은 서버). 방법마다 서버 계정은 따로예요</p><div class="ikf-grp">' +
                     '<button type="button" class="ikf-li ikf-cs" data-sbin="github"><span><b>GitHub로 로그인</b></span></button>' +
                     '<button type="button" class="ikf-li ikf-cs" data-sbin="kakao"><span><b>카카오로 로그인</b></span></button>' +
                     '<button type="button" class="ikf-li ikf-cs" data-sbmail><span><b>이메일로 로그인</b><small>메일로 온 링크나 코드로</small></span></button></div><div class="ikf-sbmail"' + (sbMail ? '' : ' hidden') + '>' + sbMailHtml() + '</div>';
                 var accs = (sbSt && sbSt.accounts || []).filter(function (a) { return sbLk(a.ckey); }).map(function (a) { return '@' + a.handle; }).join(' · ');
-                return '<p class="ikf-h">공용 서버</p><div class="ikf-grp"><div class="ikf-li"><span><b>로그인됨</b><small>' + esc(sbErr ? '연결이 안 돼요. 잠시 뒤 다시 해 볼게요' : accs || '계정 만드는 중…') + '</small></span><button type="button" class="ikf-sm" data-sbout>로그아웃</button></div></div>' +
+                var head = '<p class="ikf-h">공용 서버</p><div class="ikf-grp"><div class="ikf-li"><span><b>로그인됨</b><small>' + esc(sbErr ? '연결이 안 돼요. 잠시 뒤 다시 해 볼게요' : accs || '계정 만드는 중…') + '</small></span>' + (set ? '<button type="button" class="ikf-sm" data-sbout>로그아웃</button>' : '') + '</div></div>';
+                if (set) return head;
+                return head +
                     '<div class="ikf-add" style="margin-top:8px"><input class="ikf-sbq" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="아이디나 이름으로 찾기"><button type="button" data-sbfind>찾기</button></div><div class="ikf-grp ikf-sbres" style="margin-top:8px" hidden></div>';
             }
             function sbMailHtml() {
@@ -444,16 +447,33 @@
                 return '<p class="ikf-note"><b>' + esc(sbMail) + '</b> — 메일의 링크를 꾹 눌러 <b>링크 복사</b> → 아래에 붙여넣기 (숫자 코드가 왔으면 코드도 돼요)</p>' +
                     '<div class="ikf-add"><input class="ikf-sbcode" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" placeholder="링크 붙여넣기 또는 숫자 코드"><button type="button" data-sbcodego>확인</button></div><button type="button" class="ikf-link" data-sbemre>다른 주소로 / 다시 보내기</button>';
             }
+            function redraw() { if (document.querySelector('.ik-sheet .ikf-set')) sheetSettings(true); else if (document.querySelector('.ik-sheet .ikf')) sheetFriends(true); }
+            // 내 프로필 오른쪽 위 ☰ → 설정: 공용 서버 로그인 · 피드 친구 · (붙인 사이트가 주는) AI 설정 등
+            function sheetSettings(keep) {
+                var extra = typeof o.settings === 'function' ? o.settings() || [] : [];
+                var row = function (attr, t, sub) { return '<button type="button" class="ikf-li" ' + attr + '><span><b>' + esc(t) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span><i class="ikf-chev">›</i></button>'; };
+                var html = '<div class="ikf ikf-set">' + sbBox(true) +
+                    '<p class="ikf-h">피드</p><div class="ikf-grp">' + row('data-set="friends"', '피드 친구', '팔로잉 · 친구 코드 · 아이디로 찾기') + '</div>' +
+                    (extra.length ? '<p class="ikf-h">설정</p><div class="ikf-grp">' + extra.map(function (it, i) { return row('data-set="' + i + '"', it[0], it[1]); }).join('') + '</div>' : '') + '</div>';
+                var body = keep && document.querySelector('.ik-sheet .ikf-set') ? document.querySelector('.ik-sheet .ik-sheet-body') : null;
+                if (body) body.innerHTML = html; else body = H.sheet('설정', html, 'tall');
+                body.onclick = function (e) {
+                    var y = e.target.closest('[data-sbin],[data-sbmail],[data-sbemre],[data-sbemgo],[data-sbcodego],[data-sbout],[data-sbfind]'); if (y) return sbClick(y, body);
+                    var x = e.target.closest('[data-set]'); if (!x) return;
+                    if (x.dataset.set === 'friends') { sheetFriends(); load(true); sbLoad(true); return; }
+                    var it = extra[+x.dataset.set]; if (it) { H.closeSheet(); setTimeout(it[2], 220); }
+                };
+            }
             async function sbClick(x, body) {   // 친구 창 안 공용 서버 버튼
                 if (x.dataset.sbin) return sbLogin(x.dataset.sbin);
                 if (x.hasAttribute('data-sbmail')) { var m = body.querySelector('.ikf-sbmail'); m.hidden = !m.hidden; return; }
-                if (x.hasAttribute('data-sbemre')) { sbMail = ''; return sheetFriends(true); }
+                if (x.hasAttribute('data-sbemre')) { sbMail = ''; return redraw(); }
                 if (x.hasAttribute('data-sbemgo')) {
                     var v = body.querySelector('.ikf-sbem').value.trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return H.toast('이메일 주소를 확인해 주세요');
                     x.disabled = true;
                     try { await sbAuth('otp?redirect_to=' + encodeURIComponent(sbBack()), { email: v, create_user: true }); sbMail = v; }
                     catch (e) { x.disabled = false; return H.toast(e.code === 'many' ? '메일을 너무 자주 보냈어요. 조금 뒤에 다시 해 주세요' : '메일을 못 보냈어요. 잠시 뒤 다시 해 주세요', 2600); }
-                    return sheetFriends(true);
+                    return redraw();
                 }
                 if (x.hasAttribute('data-sbcodego')) {
                     var raw = body.querySelector('.ikf-sbcode').value.trim(), bd = null, lk = /[?&#]token=([^&#\s]+)/.exec(raw);
@@ -461,13 +481,13 @@
                     else { var c = raw.replace(/\D/g, ''); if (c.length >= 6 && c.length <= 10) bd = { type: 'email', email: sbMail, token: c }; }
                     if (!bd) return H.toast('메일의 로그인 링크를 복사해서 붙여 넣어 주세요', 1800);
                     x.disabled = true;
-                    try { var j = await sbAuth('verify', bd); if (!j || !j.access_token) throw sbE('auth'); sbSetTok(j); sbMail = ''; H.toast('공용 서버에 로그인했어요', 1800); sheetFriends(true); sbLoad(true); }
+                    try { var j = await sbAuth('verify', bd); if (!j || !j.access_token) throw sbE('auth'); sbSetTok(j); sbMail = ''; H.toast('공용 서버에 로그인했어요', 1800); redraw(); sbLoad(true); }
                     catch (e) { x.disabled = false; H.toast(e.code === 'many' ? '너무 여러 번 했어요. 조금 뒤에 다시 해 주세요' : '코드가 맞지 않거나 시간이 지났어요', 2400); }
                     return;
                 }
                 if (x.hasAttribute('data-sbout')) {
                     if (!(await H.ask('공용 서버에서 로그아웃할까요? 서버 친구 게시물이 안 보여요. (내 게시물은 서버에 그대로 있어요)', '로그아웃', true))) return;
-                    sbSave(null); sbSt = null; sbData = {}; sbFr = []; sbRq = []; sbOutL = []; fdMerge(); H.render(); return sheetFriends(true);
+                    sbSave(null); sbSt = null; sbData = {}; sbFr = []; sbRq = []; sbOutL = []; fdMerge(); H.render(); return redraw();
                 }
                 if (x.hasAttribute('data-sbfind')) return sbFind(body);
             }
@@ -675,6 +695,7 @@
                 onReady: function () { load(true); hashReq(); shareArm(); sbHash(); sbLoad(true); },
                 onSave: function () { shareArm(); sbArm(); },
                 afterRender: function (root) { loadImgs(root); },
+                settings: function () { sheetSettings(); sbLoad(true); },
                 topButtons: function () { return [{ id: 'friends', icon: 'addp', label: '피드 친구' }]; },
                 onTop: function (id) { if (id === 'friends') { sheetFriends(); load(true); sbLoad(true); } return true; },
                 account: function (k) { var p = fParse(k), d = p && friendData[p.id]; return d ? (d.accounts || {})[p.a] || {} : null; },
@@ -785,6 +806,7 @@
             '.ikf-acc button{width:100%;margin-top:10px;border:0;border-radius:8px;height:30px;font-size:13px;font-weight:600;background:#efefef}',
             '.ikf button.ikf-li{width:100%;border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer}.ikf button.ikf-li+button.ikf-li{border-top:.5px solid #e3e3e8}',
             '.ikf-sbmail{margin-top:8px}.ikf-sbres .ikf-row small{flex:none;font-size:12px;color:#8e8e93}',
+            '.ikf-chev{flex:none;font-style:normal;color:#c4c4c7;font-size:20px;line-height:1}',
             '.ikf-rq{flex:none;display:flex;gap:6px}.ikf-rq button{border:0;border-radius:8px;background:#efefef;font-size:13px;font-weight:600;padding:7px 12px}'
         ].join('\n');
         document.head.appendChild(st);

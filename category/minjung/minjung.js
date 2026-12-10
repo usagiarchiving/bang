@@ -1142,7 +1142,8 @@ export function init() {
 
     /* ---------------- 창 ---------------- */
     function newState(id) {
-        const st = { tab: tabsOf(id) ? tabsOf(id)[0] : null, date: todayKey(), form: null };
+        const ti = id === 'bang' && window.__bangTabInit; if (id === 'bang') window.__bangTabInit = null;   // 인스타 설정 → AI › Setting › Insta 처럼 바로 그 탭
+        const st = { tab: tabsOf(id) ? (ti && tabsOf(id).includes(ti) ? ti : tabsOf(id)[0]) : null, date: todayKey(), form: null };
         if (id === 'daily' || id === 'quest') st.sub = 'all';
         if (id === 'hp' || id === 'lines') st.form = {};
         return st;

@@ -487,7 +487,7 @@
             var dark = !!(page && page.p === 'reels');
             root.classList.toggle('ik-dark', dark); list.classList.toggle('ik-reels-on', dark);
             var hb = function (id, ic, lb, dot) { return '<button type="button" class="ik-hb" data-top="' + id + '" aria-label="' + lb + '">' + fi(ic) + (dot ? '<i class="ik-dot"></i>' : '') + '</button>'; };
-            var exit = opt.onExit && (!opt.canExit || opt.canExit()) ? hb('exit', 'back', '뒤로') : '';
+            var exit = opt.exitButton && opt.onExit && (!opt.canExit || opt.canExit()) ? hb('exit', 'back', '뒤로') : '';   // 첫 화면 '<' 는 exitButton 일 때만
             var bk = stack.length ? '<button type="button" class="ik-hb" data-top="back" aria-label="뒤로">' + fi('back') + '</button>' : (tabKey === 'home' && exit) || '<span class="ik-hb"></span>';
             if (!page) {
                 // 인스타처럼: 왼쪽 ＋ · 가운데 로고 · 오른쪽 알림 (친구 추가는 내 프로필 버튼 줄로)
@@ -793,6 +793,7 @@
             if (t.indexOf('pl:') === 0) { var id = t.slice(3); P.some(function (x) { return x.onTop && x.onTop(id); }); return; }
             if (t === 'pmenu') {
                 var k = page.who;
+                if (k === ME && P.some(function (pl) { return pl.settings && (pl.settings(), true); })) return;   // 내 프로필 ☰ → 설정 (플러그인)
                 menu(b, (own(k) ? [['프로필 편집', function () { editProfile(k); }]] : []).concat([['프로필 정보 복사', function () { copy(name(k) + ' (@' + handle(k) + ')' + (A(k).bio ? '\n' + A(k).bio : '')); }]]));
             }
         });
