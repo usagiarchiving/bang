@@ -3838,9 +3838,10 @@ export function init() {
     const first = v => String(v || '').split(/\s*\n\s*/).filter(Boolean)[0] || '';
     // 지금 이 기능이 쓰는 모델: 고른 것 → 안 골랐으면 예전에 쓰던 모델
     const effModel = (st, k) => {
-        const own = first(mval(st, 'by_' + k)); if (own) return own;
-        const m = (sion.cfg || {}).models || {}, def = (AI_CATS.find(x => x[0] === k) || [])[3];
-        if (def === 'emo') return 'gemini-3.6-flash';   // letter.py EMO_MODELS (무료 키로 되는 모델)
+        const own = first(mval(st, 'by_' + k)), def = (AI_CATS.find(x => x[0] === k) || [])[3];
+        if (def === 'emo') return own && !(own.startsWith('gemini-4-') && (aval(st, 'key_' + k) || 'free') === 'free') ? own : 'gemini-3.6-flash';   // 무료 키 기능: Vertex 전용은 안 됨 → 무료로 되는 가장 좋은 모델 (letter.py EMO_MODELS)
+        if (own) return own;
+        const m = (sion.cfg || {}).models || {};
         return ((def === 'letter' ? m.letter : m.light) || [])[0] || '';
     };
     const optHtml = (opts, v) => opts.map(([id, l]) => `<option value="${esc(id)}"${id === v ? ' selected' : ''}>${esc(l)}</option>`).join('');

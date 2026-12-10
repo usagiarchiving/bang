@@ -504,6 +504,10 @@ def MODELS(cfg, cat, default):
     """고른 모델(models.by_<cat>) → 예비 모델(models.backup) → 예전에 쓰던 모델 순서로 (겹치면 한 번만)"""
     m = cfg.get('models') or {}
     as_list = lambda v: [x.strip() for x in v.splitlines() if x.strip()] if isinstance(v, str) else list(v or [])
+    if cat in ('emo', 'tr'):   # 무료 키 기능 (이모티콘 정리 · 번역): Vertex 전용 모델(gemini-4-*)·예비 모델은 빼고, 무료 키로 되는 가장 좋은 모델부터
+        free = str(AI(cfg, 'key_' + cat, 'free') or 'free').strip().lower() == 'free'
+        own = [x for x in as_list(m.get('by_' + cat)) if not (free and x.startswith('gemini-4-'))]
+        return list(dict.fromkeys(own + list(default or [])))
     return list(dict.fromkeys(as_list(m.get('by_' + cat)) + as_list(m.get('backup')) + list(default or [])))
 
 
@@ -736,7 +740,7 @@ def emo_line(e):
     return f"  · {e['name']}" + (f": {kw}" if kw else '') + (f" / {e['look']}" if e.get('look') else '')
 
 
-EMO_MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-2.5-flash']   # 이모티콘 키워드: 무료 키로 되는 모델 (BANG → AI 에서 바꿀 수 있음)
+EMO_MODELS = ['gemini-3.6-flash', 'gemini-2.5-pro', 'gemini-3.5-flash', 'gemini-2.5-flash']   # 이모티콘 키워드: 무료 키로 되는 모델 (BANG → AI 에서 바꿀 수 있음)
 
 
 def make_emotag(cfg, img=''):
