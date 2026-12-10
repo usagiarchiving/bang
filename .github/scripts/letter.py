@@ -646,9 +646,31 @@ CHAT_IMG_DIR = 'minjung/images/chat/'
 # 시온도 카톡 + 기능처럼 카드를 보냄 (사이트 plus-sheet.js 가 같은 글자를 카드로 그림)
 CARD_RULE = ('- 카톡 + 기능도 쓸 수 있어 (어울릴 때만 · 가끔 · 쓰고 싶을 때). 말풍선 하나를 통째로 이 형식으로 써:\n'
              '  (선물: 보낼 것) · (송금: 금액원, 예: 30,000원) · (노래: 제목 - 가수) · (영화: 제목) · (드라마: 제목) · (책: 제목 - 작가) · (위치: 장소 이름) · (일정: 언제 무엇)\n'
-             '  예: 민정이 힘들어하면 (선물: 딸기 케이크) · 같이 듣고 싶은 노래 (노래: 밤편지 - 아이유) · 약속 잡기 (일정: 토요일 7시 영화). 실제로 있는 노래 · 영화 · 책만.')
-CARD_RE = re.compile(r'\(\s*(선물|송금|노래|영화|드라마|책|위치|일정)\s*[:：]\s*([^()]{1,80}?)\s*\)')
-CARD_KIND = {'선물': 'gift', '송금': 'money', '노래': 'music', '영화': 'movie', '드라마': 'movie', '책': 'book', '위치': 'map', '일정': 'cal'}
+             '  (투표: 질문 — 1) 보기 / 2) 보기 / 3) 보기) · (링크: 제목 주소) — 주소를 모르면 (링크: 검색할 말) 만 써 (검색 링크로 만들어 줌) · (글: 나누고 싶은 글귀·시·문장 — 출처) — 한 줄로\n'
+             '  예: 민정이 힘들어하면 (선물: 딸기 케이크) · 같이 듣고 싶은 노래 (노래: 밤편지 - 아이유) · 약속 잡기 (일정: 토요일 7시 영화) · 저녁 메뉴 고르기 (투표: 저녁 뭐 먹지 — 1) 파스타 / 2) 국밥). '
+             '실제로 있는 노래 · 영화 · 책 · 주소만 (지어내지 마).')
+CARD_RE = re.compile(r'\(\s*(선물|송금|노래|영화|드라마|책|위치|일정|투표|링크|글)\s*[:：]\s*([\s\S]+?)\s*\)')
+CARD_KIND = {'선물': 'gift', '송금': 'money', '노래': 'music', '영화': 'movie', '드라마': 'movie', '책': 'book', '위치': 'map', '일정': 'cal', '투표': 'vote', '링크': 'link', '글': 'text'}
+
+
+def link_meta(u):
+    """링크 미리보기: 페이지 제목 · 설명 · 그림 (og 태그)"""
+    out = {}
+    try:
+        req = urllib.request.Request(u, headers={'User-Agent': 'Mozilla/5.0 (compatible; link-preview)'})
+        with urllib.request.urlopen(req, timeout=12) as r:
+            h = r.read(300000).decode('utf-8', 'ignore')
+        for key, name in (('ti', 'og:title'), ('de', 'og:description'), ('img', 'og:image')):
+            m = re.search(r'<meta[^>]+(?:property|name)=["\']' + name + r'["\'][^>]*content=["\']([^"\']+)', h) or re.search(r'<meta[^>]+content=["\']([^"\']+)["\'][^>]*(?:property|name)=["\']' + name, h)
+            if m:
+                out[key] = html.unescape(m.group(1)).strip()[:200]
+        if 'ti' not in out:
+            m = re.search(r'<title[^>]*>([^<]+)', h)
+            if m:
+                out['ti'] = html.unescape(m.group(1)).strip()[:120]
+    except Exception as e:
+        print(f'[링크 미리보기] {e}')
+    return out
 
 
 def card_of(t):
@@ -657,7 +679,32 @@ def card_of(t):
     if not m:
         return None
     k, v = CARD_KIND[m.group(1)], m.group(2).strip()
-    c = {'k': k, 't': v}
+    c = {'k': k, 't': v[:80] if k not in ('text', 'link', 'vote') else v}
+    if k == 'vote':   # 질문 — 1) 보기 / 2) 보기
+        parts = re.split(r'\s*[—–-]{1,2}\s*(?=1\s*[).])', v, maxsplit=1)
+        q, rest = (parts + [''])[:2]
+        o = [re.sub(r'^\s*\d+\s*[).]\s*', '', x).strip() for x in re.split(r'\s*/\s*(?=\d+\s*[).])', rest or '') if x.strip()]
+        if len(o) < 2:
+            return None
+        return {'k': 'vote', 't': q.strip()[:60], 'o': [x[:30] for x in o[:6]]}
+    if k == 'text':   # 글귀 — 출처
+        body, _, src = v.rpartition(' — ') if ' — ' in v else (v, '', '')
+        c = {'k': 'text', 't': body.strip()[:3000]}
+        if src.strip():
+            c['src'] = src.strip()[:40]
+        return c
+    if k == 'link':   # 제목 주소 · 주소 없으면 검색 링크
+        um = re.search(r'https?://\S+', v)
+        if um:
+            u = um.group(0).rstrip('.,)')
+            c = {'k': 'link', 't': u}
+            c.update(link_meta(u))
+            ti = v.replace(um.group(0), '').strip()
+            if ti and not c.get('ti'):
+                c['ti'] = ti[:80]
+        else:
+            c = {'k': 'link', 't': 'https://search.naver.com/search.naver?query=' + urllib.parse.quote(v), 'ti': v[:80], 'de': '네이버 검색'}
+        return c
     if k == 'movie' and m.group(1) == '드라마':
         c['tv'] = 1
     if k in ('music', 'book') and ' - ' in v:
