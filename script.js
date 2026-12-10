@@ -359,3 +359,13 @@ window.toggleTheme = toggleTheme;
         history.replaceState(null, '', location.pathname + '#' + CAT[m[1]]);
     }
 })();
+
+/* 버튼 누르면: 포인트색이 살짝 비쳤다가 돌아옴 (눌렸다는 표시 · 모든 화면) */
+(function () {
+    document.addEventListener('pointerdown', function (e) {
+        var b = e.target.closest && e.target.closest('button, [role="button"], .btn');
+        if (!b || b.disabled) return;
+        b.classList.remove('tapflash', 'tapback'); void b.offsetWidth; b.classList.add('tapflash');
+        clearTimeout(b._tf); b._tf = setTimeout(function () { b.classList.add('tapback'); b.classList.remove('tapflash'); setTimeout(function () { b.classList.remove('tapback'); }, 320); }, 180);
+    }, true);
+})();

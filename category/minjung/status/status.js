@@ -2481,3 +2481,11 @@
   else if (H) start();
   else { if (window.HOME_BOOT_DONE) window.HOME_BOOT_DONE(); drawTop(); say('', '3D 화면을 켜지 못했어요. 닫았다가 다시 열어 주세요.', -1); }
 })();
+
+/* 버튼 누르면: 포인트색이 살짝 비쳤다가 돌아옴 (눌렸다는 표시) */
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest && e.target.closest('button, [role="button"]');
+  if (!b || b.disabled) return;
+  b.classList.remove('tapflash', 'tapback'); void b.offsetWidth; b.classList.add('tapflash');
+  clearTimeout(b._tf); b._tf = setTimeout(() => { b.classList.add('tapback'); b.classList.remove('tapflash'); setTimeout(() => b.classList.remove('tapback'), 320); }, 180);
+}, true);
