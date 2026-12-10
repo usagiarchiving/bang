@@ -673,8 +673,8 @@ def make_emotag(cfg, img=''):
     elif img == '*grpall':   # 전부 다시: 모음에 없는 묶음부터 (내가 옮긴 건 그대로)
         todo = [e for e in allE if not e.get('grp_me')]
         todo = sorted(todo, key=lambda e: (bool(fixed) and str(e.get('grp') or '') in fixed, bool(e.get('grp'))))[:30]
-    else:
-        todo = [e for e in allE if (e['img'] == img if img else not e.get('kw'))][:12]
+    else:   # 올릴 때 · 자동 다시: 키워드 없거나 아직 묶음 없는 것 (내가 옮긴 것 · AI가 기타로 둔 건 빼고)
+        todo = [e for e in allE if (e['img'] == img if img else (not e.get('kw') or (not e.get('grp') and not e.get('grp_me') and not e.get('grp_x'))))][:30]
     groups = list(dict.fromkeys(fixed + [str(e.get('grp')).strip() for e in allE if str(e.get('grp') or '').strip()] if free else fixed))
     out = []
     for e in todo:
@@ -697,11 +697,19 @@ def make_emotag(cfg, img=''):
                   '- look: 그림 모양을 아주 짧게, 15자 안팎 (예: 하트 안은 흰 토끼)\n'
                   + grp_rule
                   + ('JSON {"name": "...", "kw": [...], "look": "...", "grp": "..."} 만 출력.' if auto else 'JSON {"kw": [...], "look": "...", "grp": "..."} 만 출력.'))
-        text, model = gemini(EMO_MODELS, '너는 카톡 이모티콘을 보고 쓰임새를 짧게 정리하는 도우미야.', prompt, max_tokens=512, temperature=0.3,
-                             json_mode=True, images=[(mime, base64.b64encode(data).decode())], cat='emo', cfg=cfg)
-        v = parse_json(text, dict) or {}
+        text, model, v = '', '', {}
+        for tr in range(3):   # 안 되면 잠깐 쉬고 다시 (될 때까지 · 3번)
+            try:
+                text, model = gemini(EMO_MODELS, '너는 카톡 이모티콘을 보고 쓰임새를 짧게 정리하는 도우미야.', prompt, max_tokens=512, temperature=0.3,
+                                     json_mode=True, images=[(mime, base64.b64encode(data).decode())], cat='emo', cfg=cfg)
+                v = parse_json(text, dict) or {}
+            except Exception as er:
+                text, v = str(er), {}
+            if v.get('kw') and (v.get('grp') or not grouping):
+                break
+            time.sleep(4 * (tr + 1))
         kw = [clip(str(k).strip(), 12) for k in (v.get('kw') or []) if str(k).strip()][:6]
-        if grouping and e.get('kw'):   # 묶기만: 키워드 · 모양은 그대로
+        if e.get('kw') and (grouping or not img):   # 묶기만: 키워드 · 모양은 그대로
             kw, v['look'] = e['kw'], e.get('look') or v.get('look')
         if not kw:
             print(f'[키워드 못 정함] {e["name"]}: {text[:200]}')
@@ -761,7 +769,7 @@ def photo_rule(cfg, proactive=False):
         out += '\n- 이번 메시지에는 지금 시온이 있는 곳 · 보고 있는 것 · 셀카 같은 사진 한 장을 꼭 같이 보내 (말풍선 하나를 통째로 (사진: …)).'
     em = emoticons(cfg)
     if em:
-        out += ('\n- 가끔(대화 몇 번에 한 번) 카톡 이모티콘을 보낼 수 있어. 그때는 말풍선 하나를 통째로 (이모티콘: 이름) 으로 써. '
+        out += ('\n- 카톡 이모티콘을 보낼 수 있어: 가끔, 그리고 보내고 싶을 때는 언제든 (기분 좋을 때 · 장난칠 때 · 달래 줄 때 등). 그때는 말풍선 하나를 통째로 (이모티콘: 이름) 으로 써. '
                 '지금 기분·상황이 키워드와 맞는 것만 골라. 고를 수 있는 것 (이름: 키워드 / 모양):\n'
                 + '\n'.join(emo_line(e) for e in em[:40]))
     if random.random() < num(AI(cfg, 'bio_chance'), 8) / 100:
@@ -2326,7 +2334,7 @@ def make_status(store, cfg):
               '마지막으로 지금 민정(토끼)의 상태·기분에 어울리는 카오모지를 하나 골라 (민정이 하는 일·메모·한 줄·최근 말을 보고, 예: (｡•ᴗ•｡) ( ˘ω˘ ) (ง •̀_•́)ง (｡>﹏<｡)). 15자 이내, 글자 없이 기호만.\n'
               '둘이 집에 같이 있으면 지금 있을 방도 하나 골라 (민정·시온이 하는 일, 메모, 방금 한 말을 보고 판단): living=거실(기본·쉬기·놀기), kitchen=부엌(요리·밥·저녁 준비·간식), study=서재(공부·작업·독서·과제), bedroom=침실(잘 자·자러 감·누워 쉬기·숙면). 애매하면 living.\n'
               + (f"{react_rule(cfg)} 달 거면 \"react\"에 이모티콘 하나, 아니면 빈 글자.\n" if can_react else '')
-              + (('카톡 이모티콘(그림)을 보내고 싶을 때만 (가끔, 기분·상황이 키워드와 딱 맞을 때) "emo"에 이름 하나를 써 (말 뒤에 그림 하나가 같이 감). 평소엔 빈 글자. 고를 수 있는 것 (이름: 키워드 / 모양):\n'
+              + (('카톡 이모티콘(그림)은 가끔, 그리고 보내고 싶을 때는 언제든 "emo"에 이름 하나를 써 (말 뒤에 그림 하나가 같이 감). 평소엔 빈 글자. 고를 수 있는 것 (이름: 키워드 / 모양):\n'
                   + '\n'.join(emo_line(e) for e in emoticons(cfg)[:40]) + '\n') if emoticons(cfg) else '')
               + '아래 JSON만 출력: {"act": "시온이 지금 하는 일 (20자 안팎, 예: 소파에서 책 읽는 중)", "line": "민정에게 하는 말 (괄호·행동 묘사 없이, 위 말풍선 나누기대로 줄바꿈으로 나눠서)", "mood": "기분 이름 하나", "mj_kao": "민정 카오모지", "room": "living|kitchen|study|bedroom 중 하나"'
               + (', "react": "민정의 방금 말에 달 공감 이모티콘 (안 달면 빈 글자)"' if can_react else '')

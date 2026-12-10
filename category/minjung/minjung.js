@@ -1394,7 +1394,7 @@ export function init() {
                 case 'sn-photo': sionPlus(st); break;
                 case 'sn-prof': sionProfile(); break;
                 case 'sn-cat': if (window.openSide) window.openSide(); break;   // 메시지 화면: 위 머리줄 = 카테고리 메뉴 (프로필은 프사)
-                case 'sn-emo': st.emo = !st.emo; st.emoPv = null; st.stick = true; fresh(); break;
+                case 'sn-emo': st.emo = !st.emo; st.emoPv = null; st.stick = true; fresh(); if (st.emo) emoAuto(); break;
                 case 'emo-add': emoAdd(); break;
                 case 'emo-tab': st.emoG = v; fresh(); break;
                 case 'emo-set': emoStudio(); break;
@@ -3018,6 +3018,7 @@ export function init() {
             if (t.matches('.es-gin')) { ev.preventDefault(); const imgs = new Set(S.sel), n = v.slice(0, 16); S.g = n; S.sel.clear(); S.multi = false; save(imgs, x => { x.grp = n; x.grp_me = 1; }); }
         });
         draw(); requestAnimationFrame(() => el.classList.add('on'));
+        emoAuto();
     }
     function emoAdd() {   // 여러 장 한 번에 · 이름은 안 물어봄 (AI가 이름 · 키워드 · 모양까지 정함 → 편집에서 고치기)
         if (sionNeedToken() || !sion.cfg) return;
@@ -3043,9 +3044,32 @@ export function init() {
         }, '', true);
     }
     // AI가 이모티콘 키워드·모양을 정함 (올릴 때 한 번 · 편집 → 다시 정하기) → letter.py emotag · BANG → AI → 이모티콘 (기본: 무료 키)
-    function emoTag(img) {
-        toast(img ? 'AI가 키워드 정하는 중… (1분쯤)' : 'AI가 이름 · 키워드 정하는 중… (1~2분)');
-        sionRun('emotag', '', '', img);
+    // 아직 안 된 것: 키워드 없음 · 묶음 없음 (내가 옮긴 것 · AI가 기타로 둔 건 빼고)
+    const emoPending = () => emoList().filter(e => !(e.kw && e.kw.length) || (!String(e.grp || '').trim() && !e.grp_me && !e.grp_x));
+    let emoBusy = false;
+    async function emoTag(img, quiet) {   // 될 때까지 자동으로 다시 (3번) → 끝나면 '등록 완료' 팝업
+        if (emoBusy) return; emoBusy = true;
+        if (!quiet) toast(img ? 'AI가 키워드 정하는 중… (1분쯤)' : 'AI가 이름 · 키워드 · 묶음 정하는 중… (1~2분)');
+        try {
+            for (let k = 0; k < (img ? 1 : 3); k++) {
+                await sionRun('emotag', '', '', img);
+                await loadSion(false, true).catch(() => {});
+                if (wins.sion) renderWin('sion'); if (emoSt) emoSt.draw();
+                if (img || !emoPending().length) break;
+                await new Promise(r => setTimeout(r, 20000));   // 잠깐 쉬고 남은 것 다시
+            }
+            try { localStorage.setItem('emo_try_at', String(Date.now())); } catch (e) {}
+            const left = img ? [] : emoPending();
+            if (left.length) mjAlert(`이모티콘 ${left.length}개는 아직 못 정했어요.\n조금 뒤 다시 열면 자동으로 또 해요.`);
+            else if (!quiet || !img) mjAlert('이모티콘 등록 완료 ✓\n' + emoGroups().map(([g, v]) => `· ${g} ${v.length}`).join('\n'));
+        } finally { emoBusy = false; }
+    }
+    function emoAuto() {   // 안 된 게 남아 있으면 열 때 조용히 다시 (10분에 한 번)
+        if (emoBusy || !sion.cfg || !emoPending().length || !window.ghdb.hasToken()) return;
+        let at = 0; try { at = +localStorage.getItem('emo_try_at') || 0; } catch (e) {}
+        if (Date.now() - at < 600000) return;
+        try { localStorage.setItem('emo_try_at', String(Date.now())); } catch (e) {}
+        emoTag('', true);
     }
     async function emoDel(i) {
         const e = emoList()[+i]; if (!e || sionNeedToken()) return;
