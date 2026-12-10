@@ -91,7 +91,7 @@ async function load() {
     (I.posts || []).forEach(p => {
         if (!p.fr && us(p.by)) add('insta', p, { from: p.by === 'sion' ? 'ai' : 'me', text: noOoc(p.text), img: p.img || p.fimg || '', post: true });
         (p.comments || []).forEach(c => {
-            if (!us(c.by) || (p.fr && c.by !== 'minjung')) return;
+            if (!us(c.by) || p.fr || !us(p.by)) return;   // 둘의 게시물에 단 댓글만 (친구한테 단 답글은 @아이디)
             const to = c.to && (p.comments || []).find(x => x.id === c.to), tk = to ? to.by : p.by;
             add('insta', c, { from: c.by === 'sion' ? 'ai' : 'me', text: noOoc(c.text), to: !us(tk) && tk ? '@' + handle(tk, to || p) : '' });
         });
