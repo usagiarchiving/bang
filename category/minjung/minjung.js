@@ -216,7 +216,7 @@ function shrink(file, max, type, q) {
 // + 시트 (메시지 · 대화 공통 · plus-sheet.js): 미리 불러 둠 (카드 말풍선도 이걸로 그림)
 function plusLoad() {
     if (window.PlusSheet || document.getElementById('ps-js')) return;
-    const sc = document.createElement('script'); sc.id = 'ps-js'; sc.src = 'category/minjung/plus-sheet.js?v=3';
+    const sc = document.createElement('script'); sc.id = 'ps-js'; sc.src = 'category/minjung/plus-sheet.js?v=4';
     sc.onload = () => { window.PlusSheet.css(document); window.PlusSheet.config({ tmdb: TMDB_KEY }); window.dispatchEvent(new Event('plussheet')); };
     document.head.appendChild(sc);
 }

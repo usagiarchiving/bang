@@ -22,6 +22,7 @@
         movie: I('<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 9h17M8 5l-1.5 4M13 5l-1.5 4M18 5l-1.5 4"/>'),
         book: I('<path d="M5 4.5h10.5A3.5 3.5 0 0 1 19 8v11.5H8.5A3.5 3.5 0 0 1 5 16z"/><path d="M5 16a3 3 0 0 1 3-3h11"/>'),
         vote: I('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 2.5 2.5L16 9"/>'),
+        here: I('<path d="M20 4 4 11l7 2 2 7z"/>'),
         search: I('<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>'),
         play: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>',
         pause: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"/></svg>'
@@ -136,6 +137,11 @@
 .ps-hit.in { opacity: 1; transform: none; }
 .ps-hit.movie img, .ps-hit.book img { width: 36px; height: 52px; border-radius: 5px; }
 .ps-hic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--ps-bg); box-shadow: var(--ps-sh); color: var(--ps-ink); }
+.ps-here { display: inline-flex; align-items: center; gap: 6px; margin: 10px 0 0 4px; padding: 6px 12px 6px 10px; border: 0; border-radius: 999px; background: var(--ps-bg); box-shadow: var(--ps-sh); color: var(--ps-ink); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: transform .16s cubic-bezier(.23, 1, .32, 1); }
+.ps-here svg { width: 15px; height: 15px; }
+.ps-here:active { transform: scale(.97); }
+.ps-here.busy svg { animation: psSpin .9s linear infinite; }
+@keyframes psSpin { to { transform: rotate(360deg); } }
 .ps-pick { padding: 4px 6px 0; animation: psIn .28s cubic-bezier(.23, 1, .32, 1); }
 .ps-pick .ps-map { width: 100% !important; border-radius: 22px; box-shadow: var(--ps-sh); }
 .ps-pick p { display: flex; flex-direction: column; margin: 12px 4px 0; }
@@ -277,6 +283,11 @@
         const j = await (await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=0&limit=8&accept-language=ko&q=' + encodeURIComponent(q))).json();
         return (j || []).map(p => { const parts = String(p.display_name || '').split(',').map(x => x.trim()); return { k: 'map', t: p.name || parts[0], ad: parts.slice(p.name ? 1 : 1, 4).reverse().join(' '), lat: +(+p.lat).toFixed(6), lon: +(+p.lon).toFixed(6) }; });
     }
+    async function whereIs(lat, lon) {   // 좌표 → 이름 · 주소
+        const p = await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=ko&lat=${lat}&lon=${lon}`)).json();
+        const parts = String(p.display_name || '').split(',').map(x => x.trim()).filter(Boolean);
+        return { t: p.name || parts.slice(0, 2).reverse().join(' ') || '내 위치', ad: parts.slice(1, 4).reverse().join(' ') };
+    }
     const FIND = { music: q => songs(q), movie: movies, book: books, map: places };
     // 링크 미리보기: microlink (무료 · 키 없음) → 제목 · 설명 · 그림 · 사이트 (못 받으면 주소만)
     async function linkMeta(u) {
@@ -336,7 +347,7 @@
                 const opt = i => `<label class="ps-field small"><input class="ps-o" autocomplete="off" maxlength="30" placeholder="항목 ${i + 1}"></label>`;
                 const field = txt ? `<label class="ps-field area"><textarea rows="6" maxlength="3000" placeholder="${esc(x[3])}"></textarea></label><label class="ps-field small"><input class="ps-src-in" autocomplete="off" maxlength="40" placeholder="누가 쓴 글? (선택)"></label>`
                     : vote ? `<label class="ps-field"><input autocomplete="off" maxlength="60" placeholder="${esc(x[3])}"></label><div class="ps-olist">${opt(0)}${opt(1)}</div><button type="button" class="ps-addo" data-addo>+ 항목 추가</button>`
-                    : `<label class="ps-field${music ? ' find' : ''}"><input ${money ? 'inputmode="numeric" ' : k === 'link' ? 'type="url" inputmode="url" ' : music ? 'type="search" ' : ''}enterkeyhint="${music ? 'search' : 'send'}" autocomplete="off" maxlength="${money ? 13 : k === 'link' ? 500 : 60}" placeholder="${esc(x[3])}">${money ? '<b>원</b>' : music ? `<span class="ps-sic">${ICON.search}</span>` : ''}</label>`;
+                    : `<label class="ps-field${music ? ' find' : ''}"><input ${money ? 'inputmode="numeric" ' : k === 'link' ? 'type="url" inputmode="url" ' : music ? 'type="search" ' : ''}enterkeyhint="${music ? 'search' : 'send'}" autocomplete="off" maxlength="${money ? 13 : k === 'link' ? 500 : 60}" placeholder="${esc(x[3])}">${money ? '<b>원</b>' : music ? `<span class="ps-sic">${ICON.search}</span>` : ''}</label>${k === 'map' ? `<button type="button" class="ps-here" data-here>${ICON.here}<span>내 위치 보내기</span></button>` : ''}`;
                 v0.outerHTML = `<div class="ps-view ps-ask from"><div class="ps-head"><button type="button" data-back aria-label="뒤로">${ICON.back}</button>${x[1]}</div>${field}
                     ${money ? '<div class="ps-chips">' + [10000, 50000, 100000, 1000000].map(n => `<button type="button" data-add="${n}">+${n >= 10000 ? n / 10000 + '만' : n}</button>`).join('') + '</div>' : ''}
                     ${music ? `<div class="ps-res"><p class="ps-hint">${HINT[k]}</p></div>` : '<button type="button" class="ps-send" disabled>보내기</button>'}</div>`;
@@ -369,12 +380,28 @@
                     const h = e.target.closest('[data-hit]'); if (!h) return;
                     const c = found[+h.dataset.hit];
                     if (k !== 'map') return close(() => o.onPick && o.onPick(k, c));
-                    // 위치: 지도로 한 번 보고 보내기 (레퍼런스처럼 미리보기)
+                    pickMap(c);
+                });
+                function pickMap(c) {   // 위치: 지도로 한 번 보고 보내기 (레퍼런스처럼 미리보기)
+                    clearTimeout(ft); fq = '\u0000';
                     const hh = sheet.offsetHeight;
                     res.innerHTML = `<div class="ps-pick">${mapTiles(+c.lat, +c.lon, Math.min(res.clientWidth - 12, 420), 170, 16)}<p><b>${esc(c.t)}</b><small>${esc(c.ad || '')}</small></p><button type="button" class="ps-send" data-mapgo>이 위치 보내기</button></div>`;
                     sheet.animate([{ height: hh + 'px' }, { height: sheet.offsetHeight + 'px' }], { duration: 280, easing: 'cubic-bezier(.32,.72,0,1)' });
                     res.querySelector('[data-mapgo]').onclick = () => close(() => o.onPick && o.onPick(k, c));
-                });
+                }
+                // 내 위치: 폰 위치 → 주소 (Nominatim 거꾸로 찾기) → 지도 미리보기
+                const here = v.querySelector('[data-here]');
+                if (here) here.onclick = () => {
+                    if (!navigator.geolocation) { res.innerHTML = '<p class="ps-hint">이 기기는 위치를 못 알려 줘요</p>'; return; }
+                    here.classList.add('busy'); res.innerHTML = '<p class="ps-hint">내 위치 찾는 중…</p>';
+                    navigator.geolocation.getCurrentPosition(async pos => {
+                        const lat = +pos.coords.latitude.toFixed(6), lon = +pos.coords.longitude.toFixed(6);
+                        let c = { k: 'map', t: '내 위치', lat, lon };
+                        try { Object.assign(c, await whereIs(lat, lon)); } catch (e) {}
+                        here.classList.remove('busy'); pickMap(c);
+                    }, err => { here.classList.remove('busy'); res.innerHTML = `<p class="ps-hint">${err && err.code === 1 ? '위치 권한을 허용해 주세요 (설정 → 사파리 → 위치)' : '위치를 못 찾았어요. 다시 해 주세요'}</p>`; },
+                    { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+                };
                 v.addEventListener('click', e => {
                     if (!e.target.closest('[data-addo]')) return;
                     const l = v.querySelector('.ps-olist'), n = l.children.length; if (n >= 6) return;
