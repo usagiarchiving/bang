@@ -724,3 +724,6 @@ html.theme-dark #page-veil:not(.pink) .bun-row svg .e { fill: #e8e8e8; }
 /* 브금 편집 카드: 꾹 눌러 끌어서 순서 바꾸기 */
 .bgm-ed .es[data-drag] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; transition: transform .22s cubic-bezier(.32, .72, 0, 1); }
 .bgm-ed .el.dragging .es.lift { position: relative; z-index: 2; transition: none; background: rgba(255, 255, 255, .96); border-radius: 12px; box-shadow: 0 10px 26px rgba(0, 0, 0, .16); }
+/* 브금 창 속 그림: 꾹 눌러도 사진 미리보기 · 저장 메뉴 안 뜨게 (누름은 창이 받음) */
+.bgm, .bgm * { -webkit-touch-callout: none; }
+.bgm img { pointer-events: none; -webkit-user-drag: none; user-select: none; -webkit-user-select: none; }
