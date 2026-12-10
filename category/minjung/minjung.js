@@ -2534,7 +2534,7 @@ export function init() {
             const [d, c] = await Promise.all([repo.readJSON(SION_DATA, {}), repo.readJSON(SION_CFG, null)]);
             // 방금 저장한 직후엔 GitHub가 잠깐 옛 내용을 줄 때가 있음 → 30초 동안은 화면을 되돌리지 않음 (시온 새 글은 force 로 바로)
             if (force || !(sion.writeAt && Date.now() - sion.writeAt < 30000)) { const oldSt = sion.data && sion.data.status; sion.data = Object.assign({ letters: {}, chat: [] }, d || {}); keepPending(oldSt); }
-            if (c) { sion.cfg = c; WIN.sion.title = contact(); stkApply(); }
+            if (c) { if (emoQ.length) emoQ.forEach(f => f(c)); sion.cfg = c; WIN.sion.title = contact(); stkApply(); }   // 아직 저장 줄에 있는 이모티콘 고친 것은 새로 받은 설정에도
             try { localStorage.setItem(SION_CACHE, JSON.stringify({ data: sion.data, cfg: sion.cfg })); } catch (e) {}
         } catch (e) { console.error(e); if (!sion.data) sion.data = { letters: {}, chat: [] }; }
         sionCheckNew(quiet);
@@ -2945,7 +2945,8 @@ export function init() {
         const el = document.createElement('div'); el.id = 'emo-st'; el.className = 'emo-st';
         document.body.appendChild(el); emoSt = { el, S, draw };
         const L = () => emoList(), byImg = img => L().find(e => e.img === img);
-        const save = (imgs, fn, msg) => bangPromptSave({}, {}, c => { (c.emoticons || []).forEach(x => { if (x && imgs.has(x.img)) fn(x); }); }).then(() => { draw(); if (wins.sion) renderWin('sion'); });
+        // 고치기: 화면엔 바로 · 저장은 뒤에서 모아서 한 번에 (태그 · 이름 고칠 때 버벅이지 않게)
+        const save = (imgs, fn) => { emoQuick(c => { (c.emoticons || []).forEach(x => { if (x && imgs.has(x.img)) fn(x); }); }); draw(); if (wins.sion) renderWin('sion'); return Promise.resolve(); };
         const AIc = () => Object.assign({ groups: [], free: true }, (sion.cfg && sion.cfg.emo_ai) || {});
         const saveAI = fn => bangPromptSave({}, {}, c => { const a = Object.assign({ groups: [], free: true }, c.emo_ai || {}); fn(a); c.emo_ai = a; }).then(draw);
         function drawAI() {   // AI 묶기 설정: 캐릭터 모음 (AI가 이 중에서 고름) · 없으면 새로 만들지 · 범위
@@ -2966,6 +2967,7 @@ export function init() {
             const l = L(), gs = emoGroups(); if (!gs.some(([g]) => g === S.g)) S.g = gs.length ? gs[0][0] : '';
             [...S.sel].forEach(i => { if (!byImg(i)) S.sel.delete(i); });
             const ids = (gs.find(([g]) => g === S.g) || [, []])[1], one = S.sel.size === 1 ? byImg([...S.sel][0]) : null;
+            const ae = document.activeElement, af = ae && el.contains(ae) && ae.matches('input') ? '.' + ae.className.trim().split(/\s+/).join('.') : '';   // 적던 칸은 다시 그려도 커서 그대로
             const og = el.querySelector('.es-grid'), oc = el.querySelector('.es-chips'), keep = [og ? og.scrollTop : 0, oc ? oc.scrollLeft : 0], hadSheet = !!el.querySelector('.es-sheet.on');   // 다시 그려도 스크롤 그대로
             const groupChips = (on, act) => gs.map(([g]) => `<button type="button" data-e="${act}" data-v="${esc(g)}" class="${g === on ? 'on' : ''}">${esc(g)}</button>`).join('');
             el.innerHTML = `<div class="es-card">
@@ -2990,8 +2992,9 @@ export function init() {
             const ng = el.querySelector('.es-grid'), nc = el.querySelector('.es-chips'), sh = el.querySelector('.es-sheet');
             ng.scrollTop = keep[0]; nc.scrollLeft = keep[1];
             if (sh.classList.contains('on') && !hadSheet) { sh.classList.remove('on'); void sh.offsetHeight; sh.classList.add('on'); }   // 처음 고를 때만 아래에서 올라옴
+            if (af) { const n = el.querySelector(af); if (n) n.focus({ preventScroll: true }); }
         }
-        const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 220); emoSt = null; };
+        const close = () => { emoFlush(); el.classList.add('out'); setTimeout(() => el.remove(), 220); emoSt = null; };
         el.addEventListener('click', async ev => {
             if (ev.target === el) return close();
             const b = ev.target.closest('[data-e]'); if (!b) return;
@@ -3162,6 +3165,16 @@ export function init() {
     function ebDone() {
         if (!EB.el) return; EB.creep = null; EB.to = 1;
         const el = EB.el; setTimeout(() => { el.classList.remove('on'); setTimeout(() => { el.remove(); if (EB.el === el) { EB.el = null; clearInterval(EB.t); } }, 300); }, 900);
+    }
+    // 이모티콘 편집 저장 줄: 바로 이 화면 설정(sion.cfg)에 반영 → 1.2초 동안 더 고친 게 없으면 한 번에 커밋 (순서대로)
+    let emoQ = [], emoQT = 0, emoQP = Promise.resolve();
+    function emoQuick(fn) { if (!sion.cfg || sionNeedToken()) return; fn(sion.cfg); emoQ.push(fn); clearTimeout(emoQT); emoQT = setTimeout(emoFlush, 1200); }
+    function emoFlush() {
+        clearTimeout(emoQT); const fns = emoQ; emoQ = []; if (!fns.length) return emoQP;
+        sion.writeAt = Date.now();
+        return (emoQP = emoQP.then(() => repo.commit('김민정: 이모티콘 편집', {}, { [SION_CFG]: { fallback: {}, mutate: c => { fns.forEach(f => f(c)); return c; } } }))
+            .then(() => { try { localStorage.setItem(SION_CACHE, JSON.stringify({ data: sion.data, cfg: sion.cfg })); } catch (e) {} },
+                e => { mjAlert('이모티콘 고친 걸 저장하지 못했어요.\n' + (e.message || e)); loadSion(true); }));
     }
     function emoAdd() {   // 여러 장 한 번에 · 이름은 안 물어봄 (AI가 이름 · 키워드 · 모양까지 정함 → 편집에서 고치기)
         if (sionNeedToken() || !sion.cfg) return;
