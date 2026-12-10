@@ -1940,7 +1940,7 @@
       const shown = noOoc(r.text);
       if (!shown) { prev = prev === who ? who : ''; return sep; }   // OOC 만 있는 말은 안 보임
       return `${sep}<div class="st-talk-row ${who}${first ? ' first' : ''}${re}" data-tid="${esc(r.id)}">${prof}<p class="st-talk-b${qh ? ' has-q' : ''}">${qh}${mark(shown)}</p>${tmOf(r, i, d)}</div>${reRow(who)}`;
-    }).join('') + (filtering && !rows.length ? `<p class="st-talk-empty">${talkFav ? '하트를 누른 대화가 없어요' : '찾는 대화가 없어요'}</p>` : '') + (thinking && !filtering ? `<div class="st-talk-row si st-wait${prev !== 'si' ? ' first' : ''}">${prev !== 'si' ? `<span class="st-av">${av}</span><span class="st-nm">${esc(sname)}</span>` : ''}<p class="st-talk-b wait"><span class="st-dots"><i></i><i></i><i></i></span></p></div>` : '');
+    }).join('') + (filtering && !rows.length ? `<p class="st-talk-empty">${talkFav ? '하트를 누른 대화가 없어요' : '찾는 대화가 없어요'}</p>` : '') + (talkBusy() && !filtering ? `<div class="st-talk-row si st-wait${prev !== 'si' ? ' first' : ''}">${prev !== 'si' ? `<span class="st-av">${av}</span><span class="st-nm">${esc(sname)}</span>` : ''}<p class="st-talk-b wait"><span class="st-dots"><i></i><i></i><i></i></span></p></div>` : '');
     box.classList.add('kt');   // 카톡 테마 (김민정 → 하시온 메시지처럼)
     if (!box.querySelector('.st-talk-list')) {
     box.innerHTML = `<div class="hm-sheet-h st-khead"><button class="st-kpill st-kback" type="button" data-close aria-label="닫기">${BACK_ICON}</button><b class="st-kname">${esc(P && P.sionProfile ? P.sionProfile.get().name : '대화')}</b>
@@ -2281,6 +2281,9 @@
   }
   const TALK_WAIT = 60000;
   let talkTimer = null;
+  // 시온이 쓰는 중: 여기서 부른 것 (thinking) + Actions 가 대화 답을 쓰는 중 (다른 화면 · 나갈 때 부른 것도)
+  function talkBusy() { return thinking || !!(P && P.ai && P.ai.busy && P.ai.busy()); }
+  setInterval(() => { if (openSheet !== 'talk') return; const b = talkBusy(); if (b !== talkBusy.was) { talkBusy.was = b; const nl = SHEETS.talk && SHEETS.talk.querySelector('.st-talk-list'); drawTalk(!!(nl && nl.scrollHeight - nl.scrollTop - nl.clientHeight < 80)); } }, 1200);   // 맨 아래 보던 중이면 ••• 까지
   function talkReplyLater() { clearTimeout(talkTimer); talkTimer = setTimeout(talkReplyNow, TALK_WAIT); }
   function talkReplyNow() {
     if (!talkTimer) return;

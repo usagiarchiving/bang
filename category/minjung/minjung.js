@@ -708,6 +708,7 @@ export function init() {
             },
             // 시온 AI 실행 (GitHub Actions letter.yml status) → 끝나면 새 letters.json 을 받아 둠
             run: () => sionRun('status'),
+            busy: () => !!sion.wait.status,   // Actions 가 대화 답을 쓰는 중 (다른 데서 부른 것도) → 대화창 ••• 
             reload: () => loadSion(false, true),   // 다른 데서(마이홈·알림) 바뀐 letters.json 다시 받기
             hasToken: () => window.ghdb.hasToken()
         }
@@ -728,7 +729,7 @@ export function init() {
         // 불러오는 동안 까맣게 안 보이게: Status 로딩 화면 색 · 대화로 바로면 대화 테마 색
         let th = null; if (talk === true) try { th = JSON.parse(localStorage.getItem('st-talk-theme') || 'null'); } catch (e) {}
         box.style.background = talk === true ? ((th && th.colors && th.colors.bg) || '#fff') : '';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re49' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re50' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)
@@ -2554,6 +2555,13 @@ export function init() {
             const run = sion.data.chat.filter(r => r.from === 'ai' && r.at === a.at);
             sionBanner(run.map(r => PHOTO_RE.test(r.text) ? '사진' : r.text).join(' '), 'Message');
         } else if (today && sion.lastLetters !== null && !sion.lastLetters && !(wins.diary && wins.diary.st.tab === 'Letter')) sionBanner('편지가 도착했어요 ♡', null, { run: () => openArchive('Letter') });
+        // 대화(Status) 새 말도 화면 위 알림 띠 — Status 를 보고 있으면 생략 (거기서 바로 보이니까)
+        const tk = ((sion.data.status || {}).talk || []).filter(r => r.from === 'ai' && r.kind !== 'act' && noOoc(r.text || '')), lt = tk[tk.length - 1];
+        if (lt && sion.lastTalk != null && lt.id !== sion.lastTalk && !quiet && !briefShown && !document.getElementById('mj-status') && !root.querySelector('.sn-banner.open')) {
+            const run = tk.filter(r => r.at === lt.at || (r.at > (sion.lastTalkAt || '')));
+            sionBanner((run.length ? run : [lt]).map(r => r.stk ? '이모티콘' : r.img ? '사진' : noOoc(r.text)).join(' '), null, { run: () => openStatus(true) });
+        }
+        sion.lastTalk = lt ? lt.id : ''; sion.lastTalkAt = lt ? lt.at : '';
         sion.lastAi = a ? a.id : '';
         sion.lastLetters = !!today;
     }
