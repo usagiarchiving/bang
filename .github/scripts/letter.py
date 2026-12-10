@@ -1232,12 +1232,89 @@ def brief_text(b):
 
 
 def memory(store):
-    """시온이 참고하는 기억: 정리된 기억(BANG에서 고칠 수 있음) + 최근 사흘의 하루 결산"""
+    """시온이 참고하는 기억 (3단):
+    정리된 기억(BANG) + 큰 일정(시온이 크다고 본 것 · 고정) + 지난 달들(접은 몇 줄) + 이번 연표(그날 중요한 사건 0~3줄)
+    + 대화에 나온 날짜·키워드에 맞는 옛날 하루 결산(떠올림) + 최근 사흘 하루 결산(자세히)"""
     base = (store['memory'].get('summary') or '').strip()
     days = store.get('days') or {}
-    tail = '\n'.join(days[k].get('text', '') for k in sorted(days)[-3:])
-    out = base + (('\n\n# 최근 하루 결산\n' + tail) if tail else '')
-    return out.strip() or '(아직 없음)'
+    recent = sorted(days)[-3:]
+    tl = [x for x in store.get('timeline') or [] if isinstance(x, dict) and x.get('t')]
+    big = [x for x in tl if x.get('big') or x.get('pin')]
+    small = [x for x in tl if not (x.get('big') or x.get('pin')) and x.get('d') not in recent]
+    dl = lambda d: d[2:].replace('-', '.') if len(d) == 10 else d
+    parts = [base] if base else []
+    if big:
+        parts.append('# 큰 일정 (오래 기억)\n' + '\n'.join(f"- {dl(x['d'])} {x['t']}" for x in sorted(big, key=lambda x: x.get('d', ''))[-40:]))
+    mo = store.get('months') or {}
+    if mo:
+        parts.append('# 지난 달들\n' + '\n'.join(f"[{k}] {mo[k]}" for k in sorted(mo)[-12:]))
+    if small:
+        parts.append('# 요즘 사건\n' + '\n'.join(f"- {dl(x['d'])} {x['t']}" for x in sorted(small, key=lambda x: x.get('d', ''))[-60:]))
+    rc = recall(store, recent)
+    if rc:
+        parts.append('# 떠오른 날 (지금 얘기에 나온 날짜·일)\n' + rc)
+    tail = '\n'.join(days[k].get('text', '') for k in recent)
+    if tail:
+        parts.append('# 최근 하루 결산\n' + tail)
+    return '\n\n'.join(parts).strip() or '(아직 없음)'
+
+
+WEEK = '월화수목금토일'
+
+
+def said_days(hay, today):
+    """대화에 나온 날짜 → 'YYYY-MM-DD' 목록 (12월 3일 · 12/3 · 그저께 · 5일 전 · 지난주 토요일)"""
+    out = []
+    def put(y, m, d):
+        try:
+            out.append(datetime(y, m, d).strftime('%Y-%m-%d'))
+        except ValueError:
+            pass
+    for y, m, d in re.findall(r'(?:(\d{4})\s*년\s*)?(\d{1,2})\s*월\s*(\d{1,2})\s*일', hay):
+        m, d = int(m), int(d)
+        put(int(y) if y else today.year if (m, d) <= (today.month, today.day) else today.year - 1, m, d)   # 연도 없이 아직 안 온 날짜면 작년
+    for m, d in re.findall(r'(?<![\d/])(\d{1,2})/(\d{1,2})(?![\d/])', hay):
+        if 1 <= int(m) <= 12 and 1 <= int(d) <= 31:
+            put(today.year if (int(m), int(d)) <= (today.month, today.day) else today.year - 1, int(m), int(d))
+    if re.search(r'그저께|그제', hay):
+        out.append((today - timedelta(days=2)).strftime('%Y-%m-%d'))
+    for n in re.findall(r'(\d{1,3})\s*일\s*전', hay):
+        out.append((today - timedelta(days=int(n))).strftime('%Y-%m-%d'))
+    for w in re.findall(r'지난\s*주\s*([월화수목금토일])요일', hay):
+        out.append((today - timedelta(days=today.weekday() + 7 - WEEK.index(w))).strftime('%Y-%m-%d'))
+    return out
+
+
+def recall(store, skip=()):
+    """최근 대화(로어북과 같은 SCAN)에 나온 날짜 · 키워드에 맞는 옛날 하루 결산을 찾아 붙임 (AI 호출 없이)"""
+    days = store.get('days') or {}
+    if not days or not SCAN:
+        return ''
+    hay = '\n'.join(SCAN[-12:])
+    low = hay.lower()
+    score = {}
+    for d in said_days(hay, now()):
+        if d in days:
+            score[d] = score.get(d, 0) + 10
+    tl = {}
+    for x in store.get('timeline') or []:
+        if isinstance(x, dict) and x.get('d') in days:
+            tl.setdefault(x['d'], []).append(str(x.get('t') or ''))
+    for d, v in days.items():
+        kws = [k for k in (v.get('kw') or []) if len(str(k)) >= 2]
+        n = sum(1 for k in kws if str(k).lower() in low)
+        if n:
+            score[d] = score.get(d, 0) + n * 2
+    pick = [d for d, _ in sorted(score.items(), key=lambda x: (-x[1], x[0]), reverse=False) if d not in skip][:3]
+    out, left = [], 3600
+    for d in sorted(pick):
+        t = clip(days[d].get('text', ''), 1200)
+        if t and len(t) <= left:
+            out.append(t)
+            left -= len(t)
+    if out:
+        print('[떠올림] ' + ', '.join(sorted(pick)))
+    return '\n\n'.join(out)
 
 
 # ---------------------------------------------------------------- 하루 결산 (장기기억 · 편지 대신 메시지·대화로)
@@ -1314,6 +1391,9 @@ def make_digest(store, cfg, day, force):
     if not text:
         return None
     patch = {'digest': {'date': day, 'text': text, 'at': stamp(), 'model': model}}
+    tl = make_timeline(cfg, day, text)   # 사건 연표 0~3줄 + 찾기 키워드
+    if tl:
+        patch['timeline'] = tl
     # 정리된 기억도 오늘 결산을 넣어서 새로 (요즘 일 위주로 짧게)
     try:
         mprompt = ("아래는 기존 기억과 하루 결산이야. 하시온이 민정에게 메시지를 보내거나 옆에서 말할 때 참고할 짧은 기억을 500자 안쪽으로 다시 정리해 줘. "
@@ -1325,6 +1405,48 @@ def make_digest(store, cfg, day, force):
     except SystemExit as e:
         print(f'[기억 정리 건너뜀] {e}', file=sys.stderr)
     return patch
+
+
+def make_timeline(cfg, day, text):
+    """하루 결산 → 사건 연표: 그날 오래 기억할 사건 0~3줄 (큰 일정이면 big) + 나중에 찾을 키워드"""
+    prompt = (f"아래는 {date_label(day)} 하루 결산이야. 하시온이 몇 주·몇 달 뒤에도 기억할 만한 그날의 사건만 골라.\n"
+              "- events: 0~3개. 한 줄 30자 안팎, 사실만 (예: 처음으로 영상통화, 주말에 신혼집 가기로 약속). 별일 없던 날은 빈 목록.\n"
+              "- big: 하시온이 생각하기에 '큰 일정'이면 true — 여행 · 캠핑 · 기념일 · 중요한 약속 · 큰 다툼과 화해 · 처음 한 일 · 이사 · 시험처럼 오래 남을 일. 평범한 하루 일은 false.\n"
+              "- kw: 나중에 이 날을 찾을 키워드 3~8개 (장소 · 사람 · 물건 · 사건 · 음식, 한국어 한두 단어씩).\n"
+              'JSON {"events": [{"t": "...", "big": false}], "kw": [...]} 만 출력.\n\n'
+              f"# 하루 결산\n{clip(text, 6000)}")
+    try:
+        out, _ = gemini(cfg['models']['light'], '너는 기록에서 오래 남길 사건만 골라내는 비서야.', prompt, max_tokens=1024, temperature=0.2, json_mode=True, think='low', cat='etc', cfg=cfg)
+    except SystemExit as e:
+        print(f'[연표 건너뜀] {e}', file=sys.stderr)
+        return None
+    v = parse_json(out, dict) or {}
+    ev = [{'t': clip(str(x.get('t') or '').strip(), 60), 'big': bool(x.get('big'))} for x in (v.get('events') or []) if isinstance(x, dict) and str(x.get('t') or '').strip()][:3]
+    kw = [clip(str(k).strip(), 12) for k in (v.get('kw') or []) if str(k).strip()][:8]
+    print(f"[연표] {day}: {' / '.join(x['t'] + (' ★' if x['big'] else '') for x in ev) or '(없음)'} · {', '.join(kw)}")
+    return {'date': day, 'events': ev, 'kw': kw}
+
+
+def make_fold(store, cfg):
+    """지난달 연표 접기: 큰 일정 · 고정은 그대로 두고, 나머지 줄은 그 달 흐름 2~4줄로 (한 번 실행에 한 달)"""
+    month = now().strftime('%Y-%m')
+    tl = [x for x in store.get('timeline') or [] if isinstance(x, dict)]
+    todo = sorted({x['d'][:7] for x in tl if x.get('d', '')[:7] < month and not (x.get('big') or x.get('pin'))})
+    if not todo:
+        return None
+    m = todo[0]
+    lines = '\n'.join(f"- {x['d'][5:].replace('-', '.')} {x['t']}" + (' (큰 일정)' if x.get('big') or x.get('pin') else '') for x in sorted(tl, key=lambda x: x['d']) if x['d'][:7] == m)
+    prompt = (f"아래는 {m.replace('-', '년 ')}월 하시온과 민정의 사건 연표야. 그 달의 흐름을 하시온이 기억할 2~4줄로 접어.\n"
+              "- '(큰 일정)' 줄은 따로 계속 남으니 되풀이하지 말고, 나머지 일상의 흐름 · 분위기 · 이어지는 일 위주로.\n"
+              "- 한 줄에 40자 안팎. 줄마다 '- '로 시작. 본문만.\n\n" + lines)
+    try:
+        out, _ = gemini(cfg['models']['light'], '너는 기록을 간결하게 정리하는 비서야.', prompt, max_tokens=1024, temperature=0.3, think='low', cat='etc', cfg=cfg)
+    except SystemExit as e:
+        print(f'[연표 접기 건너뜀] {e}', file=sys.stderr)
+        return None
+    text = ' '.join(l.strip().lstrip('-').strip() for l in out.strip().split('\n') if l.strip().lstrip('-').strip())
+    print(f'[연표 접기] {m}: {text}')
+    return {'fold': {'month': m, 'text': clip(text, 300)}}
 
 
 # ---------------------------------------------------------------- 밤 편지
@@ -1594,6 +1716,18 @@ def make_tick(store, cfg):
                     patch.update(dg)
             except SystemExit as e:
                 print(f'[하루 결산 실패] {e}')
+    # 사건 연표: 예전 결산 중 아직 안 뽑은 날 하나씩 (최근 것부터) · 지난달 접기
+    if 'timeline' not in patch:
+        dd = store.get('days') or {}
+        left = [k for k in sorted(dd, reverse=True) if not dd[k].get('tl') and dd[k].get('text')]
+        if left:
+            r = make_timeline(cfg, left[0], dd[left[0]]['text'])
+            if r:
+                patch['timeline'] = r
+    if 'fold' not in patch and h >= 4:
+        r = make_fold(store, cfg)
+        if r:
+            patch.update(r)
     if h >= 8 and not (store.get('briefs') or {}).get(day):
         m = make_morning(store, cfg, t, day)
         if m:
@@ -2416,6 +2550,19 @@ def apply(store, patch):
         days = store.setdefault('days', {})
         days[dg['date']] = dg
         store['days'] = {k: days[k] for k in sorted(days)[-400:]}
+    if patch.get('timeline'):   # 사건 연표 (그날 것 바꿔 넣음 · 내가 고정한 줄은 그대로)
+        tp = patch['timeline']
+        d = tp['date']
+        keep = [x for x in store.get('timeline') or [] if isinstance(x, dict) and (x.get('d') != d or x.get('pin') or x.get('me'))]
+        store['timeline'] = sorted(keep + [{'d': d, 't': e['t'], 'big': True} if e.get('big') else {'d': d, 't': e['t']} for e in tp.get('events') or []], key=lambda x: x.get('d', ''))
+        if d in (store.get('days') or {}):
+            store['days'][d]['tl'] = 1
+            if tp.get('kw'):
+                store['days'][d]['kw'] = tp['kw']
+    if patch.get('fold'):   # 지난달 접기: 큰 일정 · 고정만 남기고 나머지는 그 달 몇 줄로
+        f = patch['fold']
+        store.setdefault('months', {})[f['month']] = f['text']
+        store['timeline'] = [x for x in store.get('timeline') or [] if not (str(x.get('d', ''))[:7] == f['month'] and not (x.get('big') or x.get('pin')))]
     if patch.get('memory'):
         old = store.get('memory') or {}
         if old.get('summary'):

@@ -1425,3 +1425,19 @@ button.kk-smile.on { background: rgba(127, 127, 127, .32); color: inherit; }
 .bg-ann-add:hover { color: var(--mj-deep); border-color: var(--mj-deep); }
 .bg-wsw { display: flex; align-items: center; gap: 10px; margin: 18px 0 4px; }
 .bg-wsw .ln { flex: 1; height: 1px; background: var(--mj-line); }
+
+/* BANG → Memory: 사건 연표 (★ 큰 일정 = 오래 기억) */
+.bg-tladd { display: flex; gap: 6px; align-items: center; margin: 4px 0 8px; }
+.bg-tladd input { min-width: 0; height: 32px; padding: 0 8px; border: 1px solid var(--mj-line); border-radius: 6px; background: var(--mj-card); color: inherit; font: inherit; font-size: 12px; }
+.bg-tladd .tl-d { flex: none; width: 128px; }
+.bg-tladd .tl-t { flex: 1; }
+.bg-tl { display: flex; flex-direction: column; margin-bottom: 10px; border: 1px solid var(--mj-line); border-radius: 8px; overflow: hidden; background: var(--mj-card); }
+.bg-tl.months { opacity: .85; }
+.bg-tlr { display: flex; align-items: center; gap: 8px; padding: 6px 4px 6px 10px; font-size: 12px; line-height: 1.45; }
+.bg-tlr + .bg-tlr { border-top: 1px solid var(--mj-line); }
+.bg-tlr .d { flex: none; width: 54px; font-size: 11px; opacity: .55; font-variant-numeric: tabular-nums; }
+.bg-tlr .t { flex: 1; min-width: 0; word-break: keep-all; }
+.bg-tlr.on .t { font-weight: 700; }
+.bg-tlr button { flex: none; width: 26px; height: 26px; padding: 5px; border: 0; background: none; color: inherit; cursor: pointer; opacity: .45; font-size: 14px; line-height: 1; }
+.bg-tlr.on .pin { opacity: 1; color: #e0a43a; }
+.bg-tlr .del svg { width: 100%; height: 100%; }

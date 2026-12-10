@@ -1418,6 +1418,30 @@ export function init() {
                 case 'bg-reset': st.mdraft = null; fresh(); break;
                 // 하루 결산: 만들기·다시 만들기 (그 날짜로 GitHub Actions) · 복사
                 case 'bg-dg': if (!sion.wait.digest) sionRun('digest', v, null, null, true).then(() => { if (wins.bang) renderWin('bang'); }); if (wins.bang) setTimeout(() => renderWin('bang'), 50); break;
+                case 'tl-add': {   // 사건 연표에 직접 한 줄 (내가 쓴 건 AI가 안 바꿈)
+                    if (sionNeedToken()) break;
+                    const box = b.closest('.bg-tladd'), d = box.querySelector('.tl-d').value, t = box.querySelector('.tl-t').value.trim().slice(0, 60);
+                    if (!d || !t) break;
+                    const row = { d, t, me: 1 };
+                    const add = c => { c.timeline = (c.timeline || []).concat([row]).sort((a, z) => (a.d || '').localeCompare(z.d || '')); };
+                    add(sion.data); fresh(); sionCommit('사건 연표 추가', add).catch(e => { mjAlert('저장하지 못했어요.\n' + (e.message || e)); loadSion(true); });
+                    break;
+                }
+                case 'tl-pin': case 'tl-del': {   // ★ 큰 일정(오래 기억 · 지난달 접을 때도 남음) 켜고 끄기 · 지우기
+                    if (sionNeedToken()) break;
+                    const x = (sion.data.timeline || [])[+v]; if (!x) break;
+                    const same = y => y.d === x.d && y.t === x.t;
+                    const fn = act === 'tl-del' ? c => { c.timeline = (c.timeline || []).filter(y => !same(y)); }
+                        : c => { (c.timeline || []).forEach(y => { if (same(y)) { if (y.big || y.pin) { delete y.big; delete y.pin; } else y.pin = 1; y.me = 1; } }); };
+                    fn(sion.data); fresh(); sionCommit(act === 'tl-del' ? '사건 연표 지우기' : '큰 일정 표시', fn).catch(e => { mjAlert('저장하지 못했어요.\n' + (e.message || e)); loadSion(true); });
+                    break;
+                }
+                case 'tl-mdel': {
+                    if (sionNeedToken() || !await mjConfirm(v.replace('-', '.') + ' 접은 기억을 지울까요?', '삭제')) break;
+                    const fn = c => { if (c.months) delete c.months[v]; };
+                    fn(sion.data); fresh(); sionCommit('지난달 기억 지우기', fn).catch(e => { mjAlert('저장하지 못했어요.\n' + (e.message || e)); loadSion(true); });
+                    break;
+                }
                 case 'bg-dgcp': { const d = (sion.data.days || {})[v]; if (d) navigator.clipboard.writeText(d.text || '').then(() => toast('복사했어요'), () => mjAlert('복사하지 못했어요')); break; }
                 case 'bg-dgall': { const D = sion.data.days || {}, t = Object.keys(D).sort().slice(-7).map(k => D[k].text || '').join('\n'); navigator.clipboard.writeText(t).then(() => toast('최근 7일을 복사했어요'), () => mjAlert('복사하지 못했어요')); break; }
                 case 'dl-open': st.dday = v; fresh(); break;
@@ -3686,10 +3710,17 @@ export function init() {
                 ${dk.length ? '<button class="mj-btn ghost" data-act="bg-dgall">최근 7일 복사</button>' : ''}<span class="sp"></span></div>
             ${dk.length ? dk.slice(0, 30).map(k => `<div class="bg-log" data-dk="${k}"><div class="d">${esc(k.replace(/-/g, '.'))} <button class="mj-link" data-act="bg-dgcp" data-v="${k}">복사</button> <button class="mj-link" data-act="bg-dg" data-v="${k}"${dgBusy ? ' disabled' : ''}>다시</button></div><div class="tx">${nl(days[k].text || '')}</div></div>`).join('')
                 : empty('아직 하루 결산이 없어요.<br>내일 새벽부터 매일 쌓여요. 지금 어제 것을 만들어 봐도 돼요.')}`;
+        // 사건 연표: 하루 결산에서 뽑은 그날 사건 0~3줄 · ★ = 큰 일정(오래 기억 · 시온이 정하거나 내가 고정) · 지난달은 몇 줄로 접힘
+        const tl = (sion.data.timeline || []).map((x, i) => Object.assign({ _i: i }, x)).filter(x => x.t).reverse(), mo = sion.data.months || {};
+        const tlHtml = `<div class="bg-group">사건 연표</div>
+            <div class="bg-tladd"><input type="date" class="tl-d" value="${yday}" aria-label="날짜"><input class="tl-t" maxlength="60" placeholder="기억할 일" aria-label="기억할 일"><button type="button" class="mj-btn ghost" data-act="tl-add">추가</button></div>
+            ${tl.length ? `<div class="bg-tl">${tl.slice(0, 120).map(x => `<div class="bg-tlr${x.big || x.pin ? ' on' : ''}"><span class="d">${esc(String(x.d || '').slice(2).replace(/-/g, '.'))}</span><span class="t">${esc(x.t)}</span>
+                <button class="pin" data-act="tl-pin" data-v="${x._i}" aria-label="큰 일정 (오래 기억)" title="큰 일정">${x.big || x.pin ? '★' : '☆'}</button><button class="del" data-act="tl-del" data-v="${x._i}" aria-label="지우기">${X_SVG}</button></div>`).join('')}</div>` : empty('하루 결산이 생기면 그날 중요한 일이 여기 쌓여요')}
+            ${Object.keys(mo).length ? `<div class="bg-tl months">${Object.keys(mo).sort().reverse().map(k => `<div class="bg-tlr"><span class="d">${esc(k.replace('-', '.'))}</span><span class="t">${esc(mo[k])}</span><button class="del" data-act="tl-mdel" data-v="${esc(k)}" aria-label="지우기">${X_SVG}</button></div>`).join('')}</div>` : ''}`;
         return `            <div class="mj-form"><textarea data-bg="mem" rows="12" placeholder="아직 정리된 기억이 없어요. 직접 적어 둬도 돼요.">${esc(val)}</textarea></div>
             <div class="mj-btns"><span class="bg-count">${val.length}자</span><span class="sp"></span>
                 ${st.mdraft != null ? '<button class="mj-btn ghost" data-act="bg-reset">Cancel</button>' : ''}<button class="mj-btn" data-act="bg-save">Save</button></div>
-            ${digestHtml}`;
+            ${tlHtml}${digestHtml}`;
     }
     // AI 칸: 생각 단계 · 모델 · 한도 · 선톡 켜기/끄기 (minjung/sion.json 의 ai · models · max_*)
     // AI 기능별 설정 (letter.py AI_CATS 와 같은 이름) — 모델 models.by_<기능> · 생각 ai.think_<기능> · 키 ai.key_<기능>
