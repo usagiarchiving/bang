@@ -168,7 +168,7 @@
         pick = document.createElement('div'); pick.className = 'bgm-pick'; pick.hidden = true; pick.setAttribute('role', 'dialog'); pick.setAttribute('aria-label', '브금 설정');
         pick.innerHTML = '<div class="ph"><button type="button" class="plb" data-p="pl" aria-haspopup="listbox"><span></span>' + I.chev + '</button><button type="button" class="done" data-p="done">완료</button></div>' +
             '<div class="pld"><div class="in" role="listbox"></div></div>' +
-            '<form class="lk"><span class="li" aria-hidden="true">' + I.link + '</span><input type="url" inputmode="url" enterkeyhint="done" aria-label="유튜브 링크" autocomplete="off"><button type="submit" class="add" aria-label="추가" disabled>' + I.plus + '</button>' +
+            '<form class="lk"><span class="li" aria-hidden="true">' + I.link + '</span><input type="url" inputmode="url" enterkeyhint="done" aria-label="유튜브 링크" autocomplete="off"><button type="button" class="pst" tabindex="-1">붙여넣기</button><button type="submit" class="add" aria-label="추가" disabled>' + I.plus + '</button>' +
             '<div class="lkp"><div class="in"><span class="th"></span><span class="mt"><b></b><small></small></span></div></div></form>' +
             '<div class="sw">' + LOOKS.map(function (l) { return '<button type="button" data-p="look" data-v="' + l[0] + '" aria-label="' + l[1] + '" title="' + l[1] + '"><i></i></button>'; }).join('') + '</div>' +
             '<div class="grp"><div class="seg"><button type="button" data-p="float">떠 있기</button><button type="button" data-p="dock">메뉴 안</button></div></div>' +
@@ -188,8 +188,19 @@
         });
         // 링크 추가: 붙여넣으면 아래로 자라며 영상 미리보기 → 추가 (다이어리 → YouTube 목록에 같이 들어감)
         var lk = pick.querySelector('.lk'), inp = lk.querySelector('input'), addB = lk.querySelector('.add'), info = null, seq = 0;
+        // 칸을 누르면 (비어 있을 때) '붙여넣기' 버튼 → 누르면 클립보드 글을 바로 넣음
+        var pst = lk.querySelector('.pst');
+        var pstShow = function () { lk.classList.toggle('pst-on', document.activeElement === inp && !inp.value && !!(navigator.clipboard && navigator.clipboard.readText)); };
+        inp.addEventListener('focus', pstShow); inp.addEventListener('blur', function () { setTimeout(pstShow, 120); });
+        pst.addEventListener('pointerdown', function (e) { e.preventDefault(); });   // 칸에서 포커스 안 빠지게
+        pst.addEventListener('click', function () {
+            navigator.clipboard.readText().then(function (t) {
+                t = String(t || '').trim(); if (!t) return;
+                inp.value = t; inp.dispatchEvent(new Event('input', { bubbles: true })); pstShow();
+            }, function () { lk.classList.remove('pst-on'); });
+        });
         inp.addEventListener('input', function () {
-            var v = ytId(inp.value.trim()), my = ++seq; info = null;
+            var v = ytId(inp.value.trim()), my = ++seq; info = null; pstShow();
             addB.disabled = !v; lk.classList.toggle('has', !!v); lk.classList.remove('done');
             if (!v) return;
             lk.querySelector('.th').innerHTML = '<img src="' + thumb(v) + '" alt="">';

@@ -635,7 +635,12 @@ html.theme-dark #page-veil:not(.pink) .bun-row svg .e { fill: #e8e8e8; }
 .bgm-pick .lk.has { grid-template-rows: auto 1fr; }
 .bgm-pick .li { width: 15px; height: 15px; color: var(--gp-sub); }
 .bgm-pick .li svg, .bgm-pick .add svg { width: 100%; height: 100%; display: block; }
-.bgm-pick .lk input { min-width: 0; height: 38px; padding: 0 8px; border: 0; outline: 0; background: none; color: inherit; font-size: 16px; transform: scale(.8); transform-origin: left center; width: 125%; margin-right: -25%; }   /* 16px(아이폰 확대 방지)를 12.8 로 보이게 */
+.bgm-pick .lk input { min-width: 0; height: 38px; padding: 0 8px; border: 0; outline: 0; background: none; color: inherit; font-size: 13px; -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }   /* 확대는 viewport 로 막혀 있음 · 꾹 눌러 붙여넣기 되게 (예전 scale 은 아이폰 메뉴를 막았음) */
+.bgm-pick .lk { position: relative; }
+.bgm-pick .lk .pst { position: absolute; left: 34px; top: 6px; height: 26px; padding: 0 11px; border: 0; border-radius: 9px; background: rgba(17, 17, 17, .86); color: #fff; font-size: 12px; font-weight: 500; cursor: pointer;
+    opacity: 0; transform: translateY(3px) scale(.96); pointer-events: none; transition: opacity .18s ease, transform .22s var(--gp-ease); }
+.bgm-pick .lk.pst-on .pst { opacity: 1; transform: none; pointer-events: auto; }
+.theme-dark .bgm-pick .lk .pst { background: rgba(255, 255, 255, .9); color: #111; }
 .bgm-pick .lk input::placeholder { color: var(--gp-sub); }
 .bgm-pick .add { width: 30px; height: 30px; padding: 8px; border-radius: 50%; background: none; color: var(--gp-ink); }
 .bgm-pick .add:disabled { opacity: .2; cursor: default; }
