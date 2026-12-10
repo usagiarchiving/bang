@@ -1,5 +1,4 @@
-// 같이 하기 타이머 (sess-bar.js · Status 와 같은 것) — 같이 하기 할 때만 뜸
-function withSessBar(fn) { if (window.SessBar) return fn(); const sc = document.createElement('script'); sc.src = 'category/minjung/status/sess-bar.js?v=7'; sc.onload = fn; document.head.appendChild(sc); }
+import { pad, keyOf as ymd, todayKey, parseKey, addDays, esc, uid, clone, stamp, TODO_COLORS, TODO_CAT, QUAD_OPT, withSessBar } from '../common.js?v=1';
 /* ==========================================================================
    다이어리 — 바탕화면 + 창(다이어리 / 할 일 / 영수증 / 메모) + 꾸미기
    - 기록: 이 저장소의 diary/diary.json (마이홈처럼 GitHub에 커밋)
@@ -59,7 +58,6 @@ const WEEK_KO = ['일', '월', '화', '수', '목', '금', '토'];
 // 할 일 = Todo 카테고리와 같은 파일, 일기·프로필·내 스티커 = 김민정과 같은 파일, 집안일 = 마이홈 (영수증에 모아 보기만)
 const SHARED = { todos: 'data/todos.json', mj: 'minjung/minjung.json', mh: 'myhome/myhome.json', memos: 'diary/memos.json', cal: 'diary/calendar.json' };
 // 회색 기본 · 빨강 공부 · 주황 · 노랑 일상 · 연두 기록 · 초록 자기돌봄 · 하늘 운동 · 남색 작업 · 보라 학업 · 핑크 취미
-const TODO_COLORS = { gray: '#bdb7b9', red: '#f08a8a', orange: '#f5b17a', yellow: '#f0cf62', green: '#b7dc8a', mint: '#6fbf8e', blue: '#8cc8ec', navy: '#6b7fb8', purple: '#b79be0', pink: '#f4a3b8' };
 const MYHOME_ACTS = {
     entrance: '🚪 현관 정리', shoes: '👟 신발 정리', sink: '🫧 설거지', stove: '🧽 조리대 청소', cook: '🍳 요리', upper1: '✨ 상부장 정리', upper2: '✨ 상부장 정리',
     lower1: '✨ 하부장 정리', lower2: '✨ 하부장 정리', washer: '🧺 빨래', fridge: '🧊 냉장고 정리', trash: '🗑️ 쓰레기 버리기', kfloor: '🧹 주방 바닥 청소',
@@ -162,23 +160,12 @@ const ICO = {
 const ic = n => '<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICO[n] + '</svg>';
 
 /* ---------------- 작은 도우미 ---------------- */
-const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const pad = n => String(n).padStart(2, '0');
-const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-const todayKey = () => ymd(new Date());
-const parseKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
-const addDays = (k, n) => { const d = parseKey(k); d.setDate(d.getDate() + n); return ymd(d); };
 const monthKey = (y, m) => y + '-' + pad(m + 1);
-const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // 시간 표시: '+09:00'처럼 시간대가 적힌 기록은 적힌 시간 그대로 (어느 기기에서 봐도 같게)
 const hhmm = iso => { if (!iso) return ''; const m = /T(\d\d:\d\d)(?::\d\d(?:\.\d+)?)?[+-]\d\d:\d\d$/.exec(iso); if (m) return m[1]; const d = new Date(iso); return isNaN(d) ? '' : pad(d.getHours()) + ':' + pad(d.getMinutes()); };
 const isUrl = s => /^https?:\/\/\S+$/i.test(String(s).trim());
 const safeUrl = s => isUrl(s || '') ? String(s).trim() : '';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-function stamp() {
-    const d = new Date(), off = -d.getTimezoneOffset(), sg = off >= 0 ? '+' : '-';
-    return ymd(d) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + sg + pad(Math.floor(Math.abs(off) / 60)) + ':' + pad(Math.abs(off) % 60);
-}
 function ddayText(dateKey) {
     const diff = Math.round((parseKey(dateKey) - parseKey(todayKey())) / 86400000);
     return diff === 0 ? 'D-DAY' : diff > 0 ? 'D-' + diff : 'D+' + (-diff);
@@ -1130,8 +1117,6 @@ export function init() {
     };
     // 할 일 자세히 고치기 — Todo 카테고리의 상세 편집과 같은 항목
     // (색 · 내용 · 하위 할 일 · 영역 · 계획일 · 완료일 · 반복 · 순서 · 지우기)
-    const TODO_CAT = { gray: '기본', red: '공부', orange: '', yellow: '일상', green: '기록', mint: '자기돌봄', blue: '운동', navy: '작업', purple: '학업', pink: '취미' };
-    const QUAD_OPT = [[0, '미지정'], [1, '실행'], [2, '계획'], [3, '위임'], [4, '제거']];
     const REPEAT_OPT = [['none', '반복 안 함'], ['daily', '매일'], ['weekly', '매주'], ['monthly', '매월']];
     function openTodoCard(x0) {
         const d = { content: x0.content || '', category: x0.category || 'gray', subtasks: JSON.parse(JSON.stringify(x0.subtasks || [])),
@@ -1216,7 +1201,6 @@ export function init() {
     }
 
     // 사분면 (보기 전용): Todo 카테고리 매트릭스와 같은 기준 — 오늘까지의 못 한 일
-    const QUADS = [[1, '실행', '긴급 · 중요'], [2, '계획', '중요'], [3, '위임', '긴급'], [4, '제거', '']];
     function openQuadCard() {
         const tk = todayKey();
         const open = ext.todos.filter(t => !t.parent_id && !t.is_completed && (!t.target_date || t.target_date <= tk))
@@ -1670,7 +1654,6 @@ export function init() {
     const R = { m: todayKey().slice(0, 7), tab: 'todo', open: {} };
     const HEART = on => '<svg class="hh' + (on ? ' on' : '') + '" viewBox="0 0 16 16"><path d="M8 13.4S2.6 10.3 2.6 6.4A2.7 2.7 0 0 1 8 4.9a2.7 2.7 0 0 1 5.4 1.5c0 3.9-5.4 7-5.4 7z"/></svg>';
     const rpH = t => '<div class="rp-h"><span class="dy-heart">♥</span>' + t + '</div>';
-    const chips = rows => rows.length ? '<div class="rp-cats">' + rows.map(([n, v]) => '<span>' + esc(n) + ' <b>' + v + '</b></span>').join('') + '</div>' : '';
     function heat(mk, countOf, color) {     // 한 달 달력 칸 진하기
         const [y, m] = mk.split('-').map(Number), first = new Date(y, m - 1, 1).getDay(), days = new Date(y, m, 0).getDate();
         let h = '<div class="rp-heat">' + WEEK_KO.map(w => '<b>' + w + '</b>').join('') + '<span></span>'.repeat(first);
@@ -1684,7 +1667,6 @@ export function init() {
         tools.innerHTML = '';
         const mk = R.m, [y, m] = mk.split('-').map(Number);
         const inM = k => k && k.slice(0, 7) === mk;
-        const elapsed = mk === todayKey().slice(0, 7) ? parseKey(todayKey()).getDate() : new Date(y, m, 0).getDate();
         let html = '';
         if (R.tab === 'todo') {
             const done = ext.todos.filter(t => !t.parent_id && t.is_completed && inM(t.completed_date || t.target_date));
@@ -2286,7 +2268,6 @@ export function init() {
     // 날짜 카드: 고친 것은 [저장]을 눌러야 한 번에 저장 (일기는 김민정 Diary와 같은 기록)
     function openDayCard(k) {
         const d0 = parseKey(k);
-        const clone = o => JSON.parse(JSON.stringify(o));
         const orig = clone(db.days[k] || {});
         const dr = clone(orig);
         const origE = diaryOf(k).map(x => ({ id: x.id, title: x.title || '', body: x.body || '' }));

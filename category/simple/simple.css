@@ -295,24 +295,17 @@
 .chat { display: flex; flex-direction: column; gap: 2px; padding: 4px 0 8px; }
 .chat .when { text-align: center; color: var(--ink-3); font-size: var(--fs-xs); margin: 14px 0 6px; }
 .chat .note { text-align: center; color: var(--ink-2); font-size: var(--fs-xs); margin: 6px auto; max-width: 86%; }
-.b-row { display: flex; align-items: flex-end; gap: 6px; }
-.b-row.me { justify-content: flex-end; }
-.b-row + .b-row.gap { margin-top: 8px; }
+
 .b { max-width: min(76%, 520px); padding: 8px 12px; border-radius: var(--r-l); white-space: pre-wrap; word-break: break-word; line-height: 1.5; }
-.b-row.you .b { background: var(--fill); border: var(--border); border-bottom-left-radius: var(--r-s); }
-.b-row.me .b { background: var(--pri); color: var(--on-pri); border-bottom-right-radius: var(--r-s); }
-.b-row .t { font-size: 10px; color: var(--ink-3); padding-bottom: 2px; font-variant-numeric: tabular-nums; }
+
 .b.photo { display: flex; gap: 8px; align-items: center; color: var(--ink-2); }
 .b.pic { padding: 0; background: none !important; border: 0 !important; overflow: hidden; border-radius: var(--r-l); max-width: 220px; }
 .b .fav { color: var(--red); font-size: 10px; margin-left: 4px; }
-.b-re { font-size: 13px; margin: -2px 6px 2px; }
-.b-row.me + .b-re { text-align: right; }
+
 .typing { display: inline-flex; gap: 3px; padding: 12px 14px; }
 .typing i { width: 6px; height: 6px; border-radius: 9px; background: var(--ink-3); animation: sp-typing 1.2s infinite ease-in-out; }
 .typing i:nth-child(2) { animation-delay: .15s; } .typing i:nth-child(3) { animation-delay: .3s; }
 @keyframes sp-typing { 0%, 60%, 100% { opacity: .35; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-2px); } }
-.more-old { display: block; margin: 0 auto 8px; }
-.wait-pill { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: var(--fs-xs); color: var(--ink-2); margin: 10px 0 0; }
 
 .sp-dock {
     position: fixed; z-index: 25; left: 0; right: 0; bottom: 0;

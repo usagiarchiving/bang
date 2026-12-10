@@ -187,7 +187,7 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
 @media (prefers-reduced-motion:reduce){.boot i,#garlandLights,.lights i{animation:none}.boot{transition:none}}
 </style>
 <script>if (/talk/.test(location.hash)) { document.documentElement.classList.add('talk-first', 'talk-only'); try { var tf = (JSON.parse(localStorage.getItem('st-talk-theme') || 'null') || {}).colors; document.documentElement.style.setProperty('--tf-bg', (tf && tf.bg) || '#fff'); } catch (e) {} }</script>
-<link rel="stylesheet" href="status.css?v=ai55">
+<link rel="stylesheet" href="status.css?v=ai56">
 <link rel="stylesheet" href="sess-bar.css?v=4">
 <link rel="stylesheet" href="../find-fx.css?v=3">
 <link rel="stylesheet" href="../chat-ui.css?v=2">
@@ -686,7 +686,6 @@ function tone(hex){
   if (tint) v = mixHex(v, tint, amt);
   toneCache.set(key, v); return v;
 }
-const nearestTex = c => { const t=new THREE.CanvasTexture(c); t.magFilter=t.minFilter=THREE.NearestFilter; t.generateMipmaps=false; return t; };
 
 const rt = new THREE.WebGLRenderTarget(4,4,{minFilter:THREE.LinearFilter, magFilter:THREE.LinearFilter}); rt.texture.encoding = THREE.sRGBEncoding;
 const postU = { tDiffuse:{value:rt.texture}, uDither:{value:1}, uQuant:{value:31}, uVig:{value:0.3}, uRes:{value:new THREE.Vector2(320,240)} };
@@ -1038,41 +1037,6 @@ const NK = {
   sled(W, p, ry){ const g = grp(W, p, 1, ry); put(g, rbox(1.1,0.1,0.55,0.04), '#9a2a2a', [0,0.32,0], null, null, {rough:0.5});
     [-0.24,0.24].forEach(z => { put(g, rbox(1.3,0.04,0.05,0.015), '#2a2420', [0,0.04,z], null, null, {metal:0.6, rough:0.4}); [-0.35,0.35].forEach(x => put(g, rbox(0.05,0.26,0.05,0.015), '#2a2420', [x,0.17,z], null, null, {metal:0.6, rough:0.4})); }); }
 };
-const XK = {
-  tree(W, p, k, lit){ const g = grp(W, p, k);
-    piece(g, new THREE.CylinderGeometry(0.2,0.26,0.7,6), '#6a4228', [0,0.35,0]);
-    const tiers = [[1.55,1.5,1.25],[1.2,1.3,2.15],[0.82,1.1,2.9]];
-    tiers.forEach(([r,h,y],i) => piece(g, new THREE.ConeGeometry(r,h,8), i%2?'#24894a':'#1d7a40', [0,y,0], null, [0,i*0.4,0]));
-    const balls = ['#e8283c','#ffcc33','#3f7bff','#f2f2f6','#c45cff'];
-    tiers.forEach(([r,h,y],i) => { for (let j=0;j<7;j++){ const a = j/7*Math.PI*2 + i*0.5, rr = r*0.82, yy = y - h*0.38;
-      piece(g, new THREE.SphereGeometry(0.1,8,6), balls[(i*3+j)%balls.length], [Math.sin(a)*rr, yy, Math.cos(a)*rr]); } });
-    if (lit){ const lc = ['#ffe27a','#ff6b6b','#7ad7ff','#9dff8a'];
-      for (let j=0;j<34;j++){ const u = j/34, a = u*Math.PI*2*3.2, y = 0.85 + u*2.75, r = 1.45*(1-u*0.82);
-        const m = piece(g, new THREE.SphereGeometry(0.05,4,3), lc[j%4], [Math.sin(a)*r, y, Math.cos(a)*r], null, null, {unlit:true, nofog:true});
-        const ph = j*1.3; anims.push(t => m.visible = Math.sin(t*2.6+ph) > -0.5); } }
-    const star = piece(g, new THREE.ExtrudeGeometry(starShape,{depth:0.08,bevelEnabled:false}), '#ffd84a', [0,3.62,-0.04], null, null, {unlit:true});
-    anims.push(t => star.rotation.y = Math.sin(t*0.8)*0.5);
-    return g; },
-  house(W, p, wall, ry){ const g = grp(W, p, 1, ry);
-    piece(g, new THREE.BoxGeometry(2.4,1.7,2), wall, [0,0.85,0]);
-    piece(g, new THREE.ConeGeometry(1.95,1.2,4), '#8a3a3a', [0,2.3,0], [1,1,0.8], [0,Math.PI/4,0]);
-    piece(g, new THREE.ConeGeometry(2.0,0.5,4), '#f6f9ff', [0,2.72,0], [1,1,0.8], [0,Math.PI/4,0]);
-    [-0.55,0.6].forEach(x => piece(g, new THREE.PlaneGeometry(0.5,0.5), '#ffcf6b', [x,1.05,1.01], null, null, {unlit:true}));
-    piece(g, new THREE.PlaneGeometry(0.5,0.85), '#5a3020', [0.02,0.43,1.01]);
-    piece(g, new THREE.BoxGeometry(0.3,0.7,0.3), '#6a4a40', [0.7,2.6,-0.3]); return g; },
-  cane(W, p, k, ry){ const g = grp(W, p, k, ry);
-    for (let i=0;i<6;i++) piece(g, new THREE.CylinderGeometry(0.07,0.07,0.2,7), i%2?'#fbfbf6':'#e8283c', [0,0.1+i*0.2,0]);
-    piece(g, new THREE.TorusGeometry(0.18,0.07,6,10,Math.PI), '#e8283c', [0.18,1.2,0]); return g; },
-  lamp(W, p){ const g = grp(W, p); piece(g, new THREE.CylinderGeometry(0.05,0.07,2.3,5), '#2a2a34', [0,1.15,0]); piece(g, new THREE.BoxGeometry(0.34,0.38,0.34), '#ffd38a', [0,2.45,0], null, null, {unlit:true});
-    piece(g, new THREE.ConeGeometry(0.3,0.2,4), '#2a2a34', [0,2.74,0], null, [0,Math.PI/4,0]); glow(W, '#ffd38a', [p[0],0.012,p[2]+0.2], 1.4, 1.1, 0.16); },
-  sled(W, p, ry){ const g = grp(W, p, 1, ry); piece(g, new THREE.BoxGeometry(1.1,0.12,0.55), '#c8323c', [0,0.32,0]);
-    [-0.22,0.22].forEach(z => { piece(g, new THREE.BoxGeometry(1.25,0.05,0.06), '#3a2a2a', [0,0.05,z]); piece(g, new THREE.BoxGeometry(0.06,0.26,0.06), '#3a2a2a', [0.35,0.18,z]); piece(g, new THREE.BoxGeometry(0.06,0.26,0.06), '#3a2a2a', [-0.35,0.18,z]); }); },
-  wreath(W, p){ const g = grp(W, p); piece(g, new THREE.TorusGeometry(0.42,0.12,6,14), '#1f7a3f', [0,0,0]);
-    for (let i=0;i<6;i++){ const a = i/6*Math.PI*2; piece(g, new THREE.SphereGeometry(0.05,4,3), '#e8283c', [Math.cos(a)*0.42, Math.sin(a)*0.42, 0.1]); }
-    [-1,1].forEach(q => piece(g, new THREE.ConeGeometry(0.1,0.2,4), '#e8283c', [q*0.1,-0.42,0.12], [1,1,0.4], [0,0,q*Math.PI/2])); },
-  stocking(W, p, col){ const g = grp(W, p); piece(g, new THREE.BoxGeometry(0.28,0.46,0.1), col, [0,-0.25,0]); piece(g, new THREE.BoxGeometry(0.22,0.16,0.1), col, [0.12,-0.5,0]);
-    piece(g, new THREE.BoxGeometry(0.34,0.12,0.13), '#fbfbf6', [0,0,0]); }
-};
 function scenery(bg){
   const W = world;
   window.HOME_FRAMES = []; window.HOME_LAMPS = [];
@@ -1334,33 +1298,6 @@ const sdEll = (x,y,z,rx,ry,rz) => { const k0=Math.hypot(x/rx,y/ry,z/rz), k1=Math
 const sdTaper = (x,y,z,sx,sy,sz,k,n) => { let ux=x/sx, uy=y/sy, uz=z/sz; const f=1-k*(clamp(uy,-1,1)+1)*0.5; ux/=f; uz/=f; return (pn(ux,uy,uz,n)-1)*Math.min(sx,sy,sz)*f*0.9; };
 const sdCap = (x,y,z,ax,ay,az,bx,by,bz,r) => { const px=x-ax,py=y-ay,pz=z-az,qx=bx-ax,qy=by-ay,qz=bz-az; const h=clamp((px*qx+py*qy+pz*qz)/(qx*qx+qy*qy+qz*qz),0,1); return Math.hypot(px-qx*h,py-qy*h,pz-qz*h)-r; };
 const sdTorusY = (x,y,z,R,r) => Math.hypot(Math.hypot(x,z)-R, y)-r;
-const sdCone = (x,y,z,h,r1,r2) => {
-  const qx=Math.hypot(x,z), qy=y, k2x=r2-r1, k2y=2*h;
-  const cax = qx-Math.min(qx, qy<0?r1:r2), cay = Math.abs(qy)-h;
-  const t = clamp(((r2-qx)*k2x+(h-qy)*k2y)/(k2x*k2x+k2y*k2y),0,1);
-  const cbx = qx-r2+k2x*t, cby = qy-h+k2y*t;
-  const s = (cbx<0 && cay<0) ? -1 : 1; return s*Math.sqrt(Math.min(cax*cax+cay*cay, cbx*cbx+cby*cby)); };
-const rz = (x,y,cx,cy,a) => { const c=Math.cos(a), s=Math.sin(a), vx=x-cx, vy=y-cy; return [c*vx+s*vy, -s*vx+c*vy]; };
-const bez = (a,b,c,t) => a.map((v,i)=>(1-t)*(1-t)*v+2*(1-t)*t*b[i]+t*t*c[i]);
-const tube = (pts, rad) => (x,y,z) => { let d=1e5; for (let i=0;i<pts.length-1;i++){ const a=pts[i], b=pts[i+1];
-  d = Math.min(d, sdCap(x,y,z,a[0],a[1],a[2],b[0],b[1],b[2], rad((i+0.5)/(pts.length-1)))); } return d; };
-const sample = (segs, n) => { const pts=[]; segs.forEach((s,si) => { for (let i=si?1:0;i<=n;i++) pts.push(bez(...s,i/n)); }); return pts; };
-
-
-const sdPoly = (px,py,v) => {   // exact 2D polygon distance (negative inside)
-  let d = (px-v[0][0])**2+(py-v[0][1])**2, sg = 1;
-  for (let i=0,j=v.length-1;i<v.length;j=i,i++){ const ex=v[j][0]-v[i][0], ey=v[j][1]-v[i][1], wx=px-v[i][0], wy=py-v[i][1];
-    const t = clamp((wx*ex+wy*ey)/(ex*ex+ey*ey),0,1), bx=wx-ex*t, by=wy-ey*t; d = Math.min(d, bx*bx+by*by);
-    const c1 = py>=v[i][1], c2 = py<v[j][1], c3 = ex*wy > ey*wx; if ((c1&&c2&&c3) || (!c1&&!c2&&!c3)) sg = -sg; }
-  return sg*Math.sqrt(d); };
-const sdRoundCone = (px,py,pz, ax,ay,az, bx,by,bz, r1, r2) => {
-  const bax=bx-ax, bay=by-ay, baz=bz-az, l2=bax*bax+bay*bay+baz*baz, rr=r1-r2, a2=l2-rr*rr, il2=1/l2;
-  const pax=px-ax, pay=py-ay, paz=pz-az, y=pax*bax+pay*bay+paz*baz, z=y-l2;
-  const xvx=pax*l2-bax*y, xvy=pay*l2-bay*y, xvz=paz*l2-baz*y, x2=xvx*xvx+xvy*xvy+xvz*xvz, y2=y*y*l2, z2=z*z*l2, k=Math.sign(rr)*rr*rr*x2;
-  if (Math.sign(z)*a2*z2 > k) return Math.sqrt(x2+z2)*il2 - r2;
-  if (Math.sign(y)*a2*y2 < k) return Math.sqrt(x2+y2)*il2 - r1;
-  return (Math.sqrt(x2*a2*il2)+y*rr)*il2 - r1;
-};
 
 /* body plan (대두 = 말랑 프렌즈 비율, 미니 = 머리 작고 몸 동글) */
 const HP = 3.0;
@@ -2017,54 +1954,6 @@ function bbOf(parts, pad){ if (parts.length===1 && parts[0].bb) return parts[0].
   parts.forEach(p => { const b=p.b, xs = p.f.m ? [b[0],-b[0]] : [b[0]];
     xs.forEach(x => { lo=[Math.min(lo[0],x-b[3]),Math.min(lo[1],b[1]-b[3]),Math.min(lo[2],b[2]-b[3])]; hi=[Math.max(hi[0],x+b[3]),Math.max(hi[1],b[1]+b[3]),Math.max(hi[2],b[2]+b[3])]; }); });
   return [lo[0]-pad, Math.max(-0.04,lo[1]-pad), lo[2]-pad, hi[0]+pad, hi[1]+pad, hi[2]+pad];
-}
-const LP_SEG = {low:0.75, mid:1, high:1.35};
-const dirCache = {};
-function sphDirs(w, h){ const k = w+'x'+h; if (!dirCache[k]){ const g = new THREE.SphereGeometry(1, w, h).toNonIndexed(); dirCache[k] = g.attributes.position.array.slice(); g.dispose(); } return dirCache[k]; }
-function lcg(seed){ let s = seed; return () => (s = (s*16807) % 2147483647) / 2147483647; }
-function starShaped(p, cx, cy, cz, r){
-  if (p.f(cx,cy,cz) >= 0) return false;
-  const rnd = lcg(1234567); let tot = 0, ok = 0;
-  for (let i=0;i<400;i++){ const x = cx+(rnd()*2-1)*r*1.5, y = cy+(rnd()*2-1)*r*1.5, z = cz+(rnd()*2-1)*r*1.5;
-    if (p.f(x,y,z) >= 0) continue; tot++; let good = true;
-    for (let k=1;k<7;k++){ const t = k/7; if (p.f(cx+(x-cx)*t, cy+(y-cy)*t, cz+(z-cz)*t) >= 0){ good = false; break; } }
-    if (good) ok++; }
-  return tot >= 6 && ok/tot > 0.97;
-}
-function wrapPart(p, cx, cy, cz, r, pos, keys){
-  const m = LP_SEG[GS.poly] || 1, w = clamp(Math.round((4.5 + r*6.5)*m), 5, 14), h = Math.max(4, Math.round(w*0.62)), D = sphDirs(w, h), tmax = r*2.4 + 0.25, st = r/14 + 0.008, memo = new Map();
-  for (let i=0;i<D.length;i+=3){
-    const dx = D[i], dy = D[i+1], dz = D[i+2], mk = dx.toFixed(3)+','+dy.toFixed(3)+','+dz.toFixed(3);
-    let t = memo.get(mk);
-    if (t == null){ let t0 = 0, t1 = -1;
-      for (let tt = st; tt <= tmax; tt += st){ if (p.f(cx+dx*tt, cy+dy*tt, cz+dz*tt) >= 0){ t1 = tt; break; } t0 = tt; }
-      if (t1 < 0) t = tmax; else { for (let it=0; it<14; it++){ const mid = (t0+t1)/2; if (p.f(cx+dx*mid, cy+dy*mid, cz+dz*mid) < 0) t0 = mid; else t1 = mid; } t = (t0+t1)/2; }
-      memo.set(mk, t); }
-    pos.push(cx+dx*t, Math.max(cy+dy*t, 0), cz+dz*t); keys.push(p.key);
-  }
-}
-function deepCenter(p){   // the part's bounding centre can sit outside a tapered shape: look for the deepest point nearby instead
-  let [bx,by,bz,br] = p.b; if (p.f.m && Math.abs(bx) < 1e-6) bx = 0.001;
-  let best = [bx,by,bz], bd = p.f(bx,by,bz); const rnd = lcg(7654321);
-  for (let i=0;i<90;i++){ const x = bx+(rnd()*2-1)*br, y = by+(rnd()*2-1)*br, z = bz+(rnd()*2-1)*br; if (p.f.m && x <= 0) continue;
-    const d = p.f(x,y,z); if (d < bd){ bd = d; best = [x,y,z]; } }
-  return best;
-}
-function lowPoly(parts, h){
-  const pos = [], keys = [], rest = [];
-  parts.forEach(p => { const br = p.b[3], c = deepCenter(p), sides = p.f.m ? [1,-1] : [1];
-    if (!starShaped(p, c[0], c[1], c[2], br)){ rest.push(p); return; }
-    sides.forEach(sx => wrapPart(p, c[0]*sx, c[1], c[2], br, pos, keys)); });
-  let P = new Float32Array(pos), K = keys;
-  if (rest.length){ const g2 = meshSDF(rest, bbOf(rest, 0.1), h), P2 = g2.attributes.position.array;
-    const all = new Float32Array(P.length + P2.length); all.set(P); all.set(P2, P.length); P = all; K = K.concat(g2.userData.keys); g2.dispose(); }
-  const N = new Float32Array(P.length);
-  for (let t=0;t<P.length;t+=9){
-    const ux=P[t+3]-P[t], uy=P[t+4]-P[t+1], uz=P[t+5]-P[t+2], wx=P[t+6]-P[t], wy=P[t+7]-P[t+1], wz=P[t+8]-P[t+2];
-    let nx=uy*wz-uz*wy, ny=uz*wx-ux*wz, nz=ux*wy-uy*wx; const l=Math.hypot(nx,ny,nz)||1; nx/=l; ny/=l; nz/=l;
-    for (let j=0;j<3;j++){ N[t+j*3]=nx; N[t+j*3+1]=ny; N[t+j*3+2]=nz; } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P,3)); g.setAttribute('normal', new THREE.BufferAttribute(N,3));
-  g.userData.keys = K; return g;
 }
 function addMesh(ch, parent, g, kind){ g.userData.kind = kind; paint(g); const m = new THREE.Mesh(g, ch.mat); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; }
 function build(ch){
@@ -3375,7 +3264,6 @@ function deskPose(ch){
   }
 }
 window.HOME_POSE = deskPose;
-const _dc = new THREE.Vector3();
 window.HOME_CAM = c => {
   const D = HOME_DESK; if (!D.on) return;
   if (D.view === 'desk'){ const nar = W/H < 1.2; c.position.set(0, nar ? 2.5 : 2.1, nar ? 1.25 : 0.85); c.lookAt(0, 1.05, -1.35); return; }
@@ -3554,5 +3442,5 @@ window.HOME_BOOT_DONE = () => { $('#boot').classList.add('gone'); document.body.
 </script>
 <script src="../find-fx.js?v=3"></script>
 <script src="sess-bar.js?v=7"></script>
-<script src="status.js?v=ai69"></script>
+<script src="status.js?v=ai70"></script>
 </body></html>
