@@ -2924,8 +2924,8 @@ export function init() {
             const og = el.querySelector('.es-grid'), oc = el.querySelector('.es-chips'), keep = [og ? og.scrollTop : 0, oc ? oc.scrollLeft : 0], hadSheet = !!el.querySelector('.es-sheet.on');   // 다시 그려도 스크롤 그대로
             const groupChips = (on, act) => gs.map(([g]) => `<button type="button" data-e="${act}" data-v="${esc(g)}" class="${g === on ? 'on' : ''}">${esc(g)}</button>`).join('');
             el.innerHTML = `<div class="es-card">
-                <header><button type="button" class="es-ic" data-e="x" aria-label="닫기">${EI.x}</button><b>이모티콘</b><button type="button" class="es-ai" data-e="ai" title="AI로 캐릭터별 묶기">${EI.spark}<span>AI 묶기</span></button></header>
-                <nav class="es-chips">${gs.map(([g, v]) => `<button type="button" data-e="g" data-v="${esc(g)}" class="${g === S.g ? 'on' : ''}">${esc(g)}<small>${v.length}</small></button>`).join('')}</nav>
+                <div class="es-top"><nav class="es-chips">${gs.map(([g, v]) => `<button type="button" data-e="g" data-v="${esc(g)}" class="${g === S.g ? 'on' : ''}"><span class="t">${imgTag(l[v[0]].img, '')}</span><span class="n">${esc(g)}</span></button>`).join('')}</nav>
+                    <button type="button" class="es-ic" data-e="ai" aria-label="AI로 캐릭터별 묶기" title="AI 묶기">${EI.spark}</button><button type="button" class="es-ic" data-e="x" aria-label="닫기">${EI.x}</button></div>
                 ${S.g ? `<div class="es-gh"><b>${esc(S.g)}</b><small>${ids.length}</small>${S.g !== EMO_ETC ? `<button type="button" class="pen" data-e="gname" aria-label="묶음 이름 바꾸기">${EI.pen}</button>` : ''}</div>` : ''}
                 <div class="es-grid${S.multi ? ' multi' : ''}">${ids.map(i => { const e = l[i], on = S.sel.has(e.img); return `<button type="button" data-e="pick" data-v="${esc(e.img)}" class="${on ? 'on' : ''}" aria-pressed="${on}">${imgTag(e.img, '')}<i>${EI.check}</i></button>`; }).join('')}
                     <button type="button" class="add" data-e="add" aria-label="이모티콘 추가">${EI.plus}</button></div>

@@ -1291,7 +1291,7 @@ button.kk-smile.on { background: rgba(127, 127, 127, .32); color: inherit; }
 .emo-st button:active { transform: scale(.95); }
 .emo-st svg { display: block; width: 100%; height: 100%; }
 .emo-st input { appearance: none; border: 0; outline: 0; background: none; color: inherit; font-size: 12px; min-width: 0; }
-.es-card { position: relative; width: 100%; max-width: 520px; height: min(88vh, 760px); height: min(calc(100dvh - 24px - env(safe-area-inset-top)), 760px); display: flex; flex-direction: column; background: #fff; border-radius: 24px 24px 0 0; padding-bottom: env(safe-area-inset-bottom); transform: translateY(100%); transition: transform .42s cubic-bezier(.32, .72, 0, 1); overflow: hidden; }
+.es-card { position: relative; width: 100%; max-width: 520px; height: min(76vh, 680px); height: min(76dvh, 680px); display: flex; flex-direction: column; background: #fff; border-radius: 24px 24px 0 0; padding-bottom: env(safe-area-inset-bottom); transform: translateY(100%); transition: transform .42s cubic-bezier(.32, .72, 0, 1); overflow: hidden; }
 .emo-st.on .es-card { transform: none; }
 .emo-st.out .es-card { transform: translateY(100%); transition-duration: .22s; transition-timing-function: cubic-bezier(.4, 0, 1, 1); }
 .es-card header { flex: none; display: flex; align-items: center; gap: 6px; padding: 12px 12px 6px; }
@@ -1300,13 +1300,16 @@ button.kk-smile.on { background: rgba(127, 127, 127, .32); color: inherit; }
 .emo-st .es-ic:hover { background: rgba(0, 0, 0, .05); }
 .emo-st .es-ai { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 11px 0 9px; border-radius: 999px; background: #111 !important; color: #fff !important; font-size: 11.5px !important; }
 .emo-st .es-ai svg { width: 13px; height: 13px; }
-.es-chips { flex: none; display: flex; gap: 6px; padding: 6px 12px 10px; overflow-x: auto; scrollbar-width: none; }
+.es-top { flex: none; display: flex; align-items: center; gap: 2px; padding: 10px 8px 8px 4px; }
+.es-chips { flex: 1; min-width: 0; display: flex; gap: 2px; padding: 0 4px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
 .es-chips::-webkit-scrollbar { display: none; }
-.emo-st .es-chips button { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px; border-radius: 999px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1); font-size: 12px; white-space: nowrap; }
-.es-chips button small { font-size: 10.5px; color: rgba(0, 0, 0, .4); }
-.es-chips button.on { background: #111; color: #fff; box-shadow: none; }
-.es-chips button.on small { color: rgba(255, 255, 255, .55); }
-.es-chips button i { display: inline-block; width: 13px; height: 13px; margin-right: -3px; opacity: .8; }
+.emo-st .es-chips button { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 58px; padding: 5px 2px 4px; border-radius: 14px; }
+.es-chips .t { width: 36px; height: 36px; display: block; }
+.es-chips .t img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+.es-chips .n { max-width: 100%; font-size: 10.5px; line-height: 1.2; color: rgba(0, 0, 0, .5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.es-chips button.on { background: rgba(0, 0, 0, .06); }
+.es-chips button.on .n { color: #111; font-weight: 600; }
+.es-top .es-ic { flex: none; }
 .es-grid { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; overscroll-behavior: contain; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-content: start; gap: 6px; padding: 4px 12px 14px; }
 .emo-st .es-grid button { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; position: relative; min-width: 0; aspect-ratio: 1; padding: 8px; border-radius: 16px; background: #f6f6f7; }
 .es-grid button img { width: 100%; height: 100%; min-width: 0; object-fit: contain; display: block; pointer-events: none; -webkit-touch-callout: none; }
