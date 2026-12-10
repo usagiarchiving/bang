@@ -399,3 +399,7 @@ Prompt 탭에는 `prompt.msgex` '시간대·상황별 대사 예시 (메시지·
 
 - 사이트가 `me`(캘린더 자동이면 `auto: true`)·`sion_note`·`ctx`를 적고 `letter.yml`을 `status`로 실행 → `letter.py make_status`가 `act`·`line`·`mood`를 정해 `sion`에 넣고 `log`(최근 30개)에 쌓음
 - 언제: 민정 카드에서 저장할 때, 시온 카드에서 물어보기·다시 정하기, Status를 열었는데 시온이 집이고 한 시간 넘게 새 상태가 없을 때
+
+## 브금 플레이리스트
+
+`bgm.lists` — 사이트 브금 창(`site-bgm.js`)에서 만든 플레이리스트. `[{ "id": "pl…", "name": "이름", "ids": ["library 의 id", …] }]` (순서 = 재생 순서). '전체'는 저장하지 않고 `library` 의 YouTube 전부(다이어리와 연동).

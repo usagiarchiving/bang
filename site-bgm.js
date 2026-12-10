@@ -10,11 +10,11 @@
     var S = (function () { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } })();
     S = Object.assign({ on: false, mode: 'float', look: 'white' }, S);
     if (FORMS.indexOf(S.form) < 0) S.form = S.min ? 'bar' : 'big';   // 큰 카드 → 줄 → 원 (누를 때마다)
-    var wasOn = false, list = [], cur = 0, player = null, ready = false, playing = false, wantPlay = false, apiP = null, card = null, pick = null, edit = false, draft = null, swallow = false;
+    var lib = [], lists = [], wasOn = false, list = [], cur = 0, player = null, ready = false, playing = false, wantPlay = false, apiP = null, card = null, pick = null, edit = false, draft = null, swallow = false;
     var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
     var ytId = function (u) { var m = /(?:youtu\.be\/|v=|shorts\/|embed\/|live\/)([\w-]{11})/.exec(u || ''); return m ? m[1] : ''; };
     var thumb = function (v) { return v ? 'https://i.ytimg.com/vi/' + v + '/mqdefault.jpg' : ''; };
-    function save() { try { localStorage.setItem(KEY, JSON.stringify({ on: S.on, mode: S.mode, form: S.form, look: S.look, x: S.x, y: S.y, id: S.id })); } catch (e) {} }
+    function save() { try { localStorage.setItem(KEY, JSON.stringify({ on: S.on, mode: S.mode, form: S.form, look: S.look, pl: S.pl, x: S.x, y: S.y, id: S.id })); } catch (e) {} }
     var I = {
         prev: '<svg viewBox="0 0 24 24"><path d="M7 5v14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M19 5.5v13L9 12z" fill="currentColor"/></svg>',
         next: '<svg viewBox="0 0 24 24"><path d="M17 5v14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M5 5.5v13L15 12z" fill="currentColor"/></svg>',
@@ -23,18 +23,46 @@
         yt: '<svg viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="4" fill="currentColor"/><path d="M10 9v6l5-3z" fill="var(--bgm-bg, #b3b3b3)"/></svg>',
         link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
         plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg>',
+        chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 10 5 5 5-5"/></svg>',
+        right: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10 7 5 5-5 5"/></svg>',
+        back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 7-5 5 5 5"/></svg>',
+        check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 12.5 4 4 8-9"/></svg>',
+        up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 14 5-5 5 5"/></svg>',
+        down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 10 5 5 5-5"/></svg>',
+        minus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 12h10"/></svg>',
+        x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg>',
         min: '<svg viewBox="0 0 24 24"><path d="M6 12h12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>'
     };
 
-    /* ---- 목록: 김민정 Library 의 YouTube (최근 것부터) ---- */
+    /* ---- 목록: 김민정 Library 의 YouTube 전체(기본 · 다이어리와 연동) + 내가 만든 플레이리스트 (minjung.json bgm.lists = [{id, name, ids}]) ---- */
+    var byNew = function (a, b) { var ka = (a.date || '') + (a.time || '') + (a.at || ''), kb = (b.date || '') + (b.time || '') + (b.at || ''); return ka < kb ? 1 : ka > kb ? -1 : 0; };
+    function plOf(id) { return lists.find(function (l) { return l.id === id; }); }
+    function plName(id) { var l = plOf(id); return l ? l.name || '이름 없음' : '전체'; }
+    function songsOf(id) {
+        var l = plOf(id); if (!l) return lib;
+        return (l.ids || []).map(function (i) { return lib.find(function (x) { return x.id === i; }); }).filter(Boolean);
+    }
+    function rebuild() {   // 지금 고른 플레이리스트로 재생 목록 다시 (지금 곡은 그대로 이어서)
+        if (S.pl && S.pl !== 'all' && !plOf(S.pl)) S.pl = 'all';
+        list = songsOf(S.pl || 'all');
+        var i = list.findIndex(function (x) { return x.id === S.id; }); cur = i >= 0 ? i : 0;
+    }
     function load() {
         if (!window.ghdb || !window.ghdb.repo) return Promise.resolve();
         return window.ghdb.repo().readJSON('minjung/minjung.json', {}).then(function (d) {
-            list = ((d && d.library) || []).filter(function (x) { return x && x.type === 'youtube' && ytId(x.url); })
-                .sort(function (a, b) { var ka = (a.date || '') + (a.time || '') + (a.at || ''), kb = (b.date || '') + (b.time || '') + (b.at || ''); return ka < kb ? 1 : ka > kb ? -1 : 0; });
-            var i = list.findIndex(function (x) { return x.id === S.id; }); cur = i >= 0 ? i : 0;
-            draw();
+            lib = ((d && d.library) || []).filter(function (x) { return x && x.type === 'youtube' && ytId(x.url); }).sort(byNew);
+            lists = (((d && d.bgm) || {}).lists || []).filter(function (l) { return l && l.id; });
+            rebuild(); draw(); if (ed) edDraw();
         }).catch(function () {});
+    }
+    function commitMj(msg, fn) {
+        if (!window.ghdb || !window.ghdb.repo) return Promise.reject(new Error('저장소 없음'));
+        return window.ghdb.repo().commit(msg, {}, { 'minjung/minjung.json': { fallback: {}, mutate: function (d) { d = d && typeof d === 'object' ? d : {}; fn(d); d.updated_at = stamp(); return d; } } });
+    }
+    var saveT = 0;
+    function saveLists() {   // 플레이리스트 고친 건 잠깐 모았다가 한 번에 저장
+        clearTimeout(saveT);
+        saveT = setTimeout(function () { var v = JSON.parse(JSON.stringify(lists)); commitMj('브금: 플레이리스트', function (d) { d.bgm = Object.assign({}, d.bgm, { lists: v }); }).catch(function (e) { console.warn('bgm', e); }); }, 700);
     }
 
     function ytInfo(url) {   // 영상 제목 · 채널 (다이어리와 같은 방법)
@@ -42,12 +70,14 @@
         return us.reduce(function (p, u) { return p.then(function (r) { return r || fetch(u + encodeURIComponent(url)).then(function (x) { return x.ok ? x.json() : null; }).then(function (j) { return j && j.title ? { title: j.title, author: j.author_name || '' } : null; }).catch(function () { return null; }); }); }, Promise.resolve(null));
     }
     function stamp() { var d = new Date(), o = -d.getTimezoneOffset(), p = function (n) { return String(n).padStart(2, '0'); }; return new Date(d.getTime() + o * 60000).toISOString().slice(0, 19) + (o >= 0 ? '+' : '-') + p(Math.floor(Math.abs(o) / 60)) + ':' + p(Math.abs(o) % 60); }
-    function addLink(url, inf) {   // 김민정 Library 에 YouTube 로 저장 (다이어리 → YouTube 와 같은 곳) · 맨 앞에 넣고 바로 재생
-        if (!window.ghdb || !window.ghdb.repo) return Promise.reject(new Error('저장소 없음'));
+    function addLink(url, inf, plId) {   // 김민정 Library 에 YouTube 로 저장 (다이어리 → YouTube 와 같은 곳) · 고른 플레이리스트에도 · 바로 재생
         var t = stamp(), row = { id: 'lb' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type: 'youtube', title: (inf && inf.title) || 'YouTube', url: url, status: 'done', date: t.slice(0, 10), time: t.slice(11, 16), at: t };
         if (inf && inf.author) row.creator = inf.author;
-        return window.ghdb.repo().commit('브금: YouTube 추가', {}, { 'minjung/minjung.json': { fallback: {}, mutate: function (d) { d = d || {}; d.library = d.library || []; d.library.push(row); d.updated_at = t; return d; } } })
-            .then(function () { list.unshift(row); playIdx(0, true); });
+        var l = plOf(plId);
+        if (l) { l.ids = (l.ids || []).concat(row.id); }
+        var v = JSON.parse(JSON.stringify(lists));
+        return commitMj('브금: YouTube 추가', function (d) { d.library = d.library || []; d.library.push(row); if (l) d.bgm = Object.assign({}, d.bgm, { lists: v }); })
+            .then(function () { lib.unshift(row); S.id = row.id; rebuild(); playIdx(cur, true); if (ed) edDraw(); });
     }
 
     /* ---- 유튜브: 화면 밖 작은 칸 하나 (자리 옮겨도 그대로라 안 끊김) ---- */
@@ -136,8 +166,9 @@
             else if (k === 'i') playIdx(+b.dataset.i, true);
         });
         pick = document.createElement('div'); pick.className = 'bgm-pick'; pick.hidden = true; pick.setAttribute('role', 'dialog'); pick.setAttribute('aria-label', '브금 설정');
-        pick.innerHTML = '<div class="ph"><b>브금</b><button type="button" class="done" data-p="done">완료</button></div>' +
-            '<form class="lk"><span class="li" aria-hidden="true">' + I.link + '</span><input type="url" inputmode="url" enterkeyhint="done" placeholder="유튜브 링크 붙여넣기" aria-label="유튜브 링크" autocomplete="off"><button type="submit" class="add" aria-label="추가" disabled>' + I.plus + '</button>' +
+        pick.innerHTML = '<div class="ph"><button type="button" class="plb" data-p="pl" aria-haspopup="listbox"><span></span>' + I.chev + '</button><button type="button" class="done" data-p="done">완료</button></div>' +
+            '<div class="pld"><div class="in" role="listbox"></div></div>' +
+            '<form class="lk"><span class="li" aria-hidden="true">' + I.link + '</span><input type="url" inputmode="url" enterkeyhint="done" aria-label="유튜브 링크" autocomplete="off"><button type="submit" class="add" aria-label="추가" disabled>' + I.plus + '</button>' +
             '<div class="lkp"><div class="in"><span class="th"></span><span class="mt"><b></b><small></small></span></div></div></form>' +
             '<div class="sw">' + LOOKS.map(function (l) { return '<button type="button" data-p="look" data-v="' + l[0] + '" aria-label="' + l[1] + '" title="' + l[1] + '"><i></i></button>'; }).join('') + '</div>' +
             '<div class="grp"><div class="seg"><button type="button" data-p="float">떠 있기</button><button type="button" data-p="dock">메뉴 안</button></div></div>' +
@@ -150,6 +181,9 @@
             else if (a === 'reset') { var u = ui(); delete u.x; delete u.y; draft = u; place(); }
             else if (a === 'close') { editOff(); close(); return; }
             else if (a === 'done') { editOff(); return; }
+            else if (a === 'pl') { pick.classList.toggle('plo'); return; }
+            else if (a === 'plset') { S.pl = b.dataset.v; save(); rebuild(); pick.classList.remove('plo'); draw(); if (playing || wantPlay) playIdx(cur, true); }
+            else if (a === 'pled') { pick.classList.remove('plo'); edOpen(b); return; }
             drawPick();
         });
         // 링크 추가: 붙여넣으면 아래로 자라며 영상 미리보기 → 추가 (다이어리 → YouTube 목록에 같이 들어감)
@@ -168,13 +202,13 @@
         lk.addEventListener('submit', function (e) {
             e.preventDefault(); var url = inp.value.trim(); if (!ytId(url) || addB.disabled) return;
             addB.disabled = true; lk.querySelector('.mt small').textContent = '저장 중…';
-            addLink(url, info).then(function () {
+            addLink(url, info, S.pl).then(function () {
                 lk.classList.add('done'); lk.querySelector('.mt small').textContent = '추가했어요 · 지금 재생';
                 setTimeout(function () { inp.value = ''; lk.classList.remove('has', 'done'); }, 1400);
             }, function (er) { addB.disabled = false; lk.querySelector('.mt small').textContent = '저장 못 했어요 · ' + ((er && er.message) || er); });
         });
         document.body.appendChild(pick);
-        document.addEventListener('pointerdown', function (e) { if (edit && !e.target.closest('.bgm, .bgm-pick')) editOff(); }, true);
+        document.addEventListener('pointerdown', function (e) { if (edit && !e.target.closest('.bgm, .bgm-pick, .bgm-ed')) editOff(); }, true);
         addEventListener('resize', place);
     }
     var ui = function () { return Object.assign({ mode: S.mode, look: S.look, x: S.x, y: S.y }, draft || {}); };
@@ -186,7 +220,7 @@
     }
     function editOff() {
         if (!edit) return; edit = false; card.classList.remove('edit');
-        pick.classList.remove('in'); pick.classList.add('out'); clearTimeout(pick._t); pick._t = setTimeout(function () { pick.hidden = true; pick.classList.remove('out'); }, 200);   // 다시 접혀 들어감
+        pick.classList.remove('in', 'plo'); pick.classList.add('out'); edClose(); clearTimeout(pick._t); pick._t = setTimeout(function () { pick.hidden = true; pick.classList.remove('out'); }, 200);   // 다시 접혀 들어감
         if (document.activeElement && pick.contains(document.activeElement)) document.activeElement.blur();
         var u = draft; draft = null; if (u) { S.mode = u.mode; S.look = u.look; S.x = u.x; S.y = u.y; save(); }
         draw(); setTimeout(function () { swallow = false; }, 0);
@@ -196,6 +230,11 @@
         pick.querySelectorAll('[data-p="look"]').forEach(function (b) { b.classList.toggle('on', b.dataset.v === u.look); });
         pick.querySelectorAll('[data-p="float"],[data-p="dock"]').forEach(function (b) { b.classList.toggle('on', b.dataset.p === u.mode); });
         pick.querySelector('[data-p="reset"]').hidden = u.mode !== 'float';
+        pick.querySelector('.plb span').textContent = plName(S.pl || 'all');
+        pick.querySelector('.pld .in').innerHTML = [{ id: 'all', name: '전체' }].concat(lists).map(function (l) {
+            var on = (S.pl || 'all') === l.id;
+            return '<button type="button" role="option" aria-selected="' + on + '" class="' + (on ? 'on' : '') + '" data-p="plset" data-v="' + esc(l.id) + '"><span>' + esc(l.name || '이름 없음') + '</span><small>' + songsOf(l.id).length + '</small>' + (on ? I.check : '') + '</button>';
+        }).join('') + '<button type="button" class="pladd" data-p="pled" aria-label="플레이리스트 편집">' + I.plus + '</button>';
         placePick();
     }
     function place() {
@@ -218,9 +257,15 @@
     function placePick() {
         if (!pick || pick.hidden || !card) return;
         var r = card.getBoundingClientRect(), pw = pick.offsetWidth, ph = pick.offsetHeight;
-        var L = Math.max(8, Math.min(innerWidth - pw - 8, r.left + r.width / 2 - pw / 2)), T = r.top - ph - 10 > 8 ? r.top - ph - 10 : Math.min(innerHeight - ph - 8, r.bottom + 10);
-        pick.style.left = L + 'px'; pick.style.top = Math.max(8, T) + 'px';
-        pick.style.transformOrigin = (r.left + r.width / 2 - L) + 'px ' + (r.top + r.height / 2 - Math.max(8, T)) + 'px';   // 브금 창 한가운데에서 펼쳐지고 접힘
+        var L = Math.max(8, Math.min(innerWidth - pw - 8, r.left + r.width / 2 - pw / 2)), up = r.top - ph - 10 > 8 || r.top > innerHeight / 2, ox = r.left + r.width / 2 - L;
+        pick.style.left = L + 'px';
+        if (up) {   // 브금 창 위: 아래쪽을 붙여 둬서 목록이 펼쳐지면 위로 자람
+            pick.style.top = 'auto'; pick.style.bottom = (innerHeight - r.top + 10) + 'px'; pick.style.maxHeight = (r.top - 18) + 'px';
+            pick.style.transformOrigin = ox + 'px calc(100% + ' + (10 + r.height / 2) + 'px)';
+        } else {
+            pick.style.bottom = 'auto'; pick.style.top = (r.bottom + 10) + 'px'; pick.style.maxHeight = (innerHeight - r.bottom - 18) + 'px';
+            pick.style.transformOrigin = ox + 'px ' + (-10 - r.height / 2) + 'px';
+        }   // 브금 창 한가운데에서 펼쳐지고 접힘
     }
     function setForm(f) {   // 모양 바꿀 때 살짝 줄었다 펴지게 (자리는 오른쪽 아래 기준 그대로)
         if (!card || f === S.form) return;
@@ -266,6 +311,89 @@
     function markBtn() { document.querySelectorAll('.bgm-btn').forEach(function (b) { b.classList.toggle('on', !!S.on); b.classList.toggle('playing', playing); }); }
     function open() { S.on = true; S.form = 'big'; save(); if (!list.length) load(); draw(); ensurePlayer(); }
     function close() { S.on = false; save(); if (player && ready) { try { player.pauseVideo(); } catch (e) {} } draw(); }
+
+    /* ---- 플레이리스트 편집 카드: 목록 만들기 · 이름 · 지우기 / 목록 안 노래 순서 · 빼기 · 라이브러리에서 넣기 ---- */
+    var ed = null, edAt = 'lists';
+    function edOpen(from) {
+        if (ed) return;
+        ed = document.createElement('div'); ed.className = 'bgm-ed'; ed.setAttribute('role', 'dialog'); ed.setAttribute('aria-label', '플레이리스트 편집');
+        ed.innerHTML = '<div class="eb"></div><div class="ec"></div>';
+        document.body.appendChild(ed); edAt = 'lists'; edDraw();
+        var c = ed.querySelector('.ec'), r = from && from.getBoundingClientRect(), cr = c.getBoundingClientRect();
+        if (r) c.style.transformOrigin = (r.left + r.width / 2 - cr.left) + 'px ' + (r.top + r.height / 2 - cr.top) + 'px';   // + 자리에서 펼쳐짐
+        requestAnimationFrame(function () { ed && ed.classList.add('on'); });
+        ed.addEventListener('click', edClick);
+        ed.addEventListener('submit', edSubmit);
+        ed.addEventListener('change', function (e) {
+            if (e.target.matches('.ename')) { var l = plOf(edAt); if (l) { l.name = e.target.value.trim() || l.name; saveLists(); drawPick(); } }
+        });
+    }
+    function edClose() {
+        if (!ed) return; var el = ed; ed = null;
+        el.classList.remove('on'); el.classList.add('out'); setTimeout(function () { el.remove(); }, 200);
+    }
+    function row(x, i, n, mine) {
+        var v = ytId(x.url);
+        return '<div class="es" data-id="' + esc(x.id) + '"><span class="th"><img src="' + thumb(v) + '" alt="" loading="lazy"></span><span class="mt"><b>' + esc(x.title || 'YouTube') + '</b><small>' + esc(x.creator || '') + '</small></span>' +
+            (mine ? '<button type="button" class="ib" data-e="up" aria-label="위로"' + (i ? '' : ' disabled') + '>' + I.up + '</button><button type="button" class="ib" data-e="down" aria-label="아래로"' + (i < n - 1 ? '' : ' disabled') + '>' + I.down + '</button>' : '') +
+            '<button type="button" class="ib rm" data-e="rm" aria-label="' + (mine ? '목록에서 빼기' : '지우기') + '">' + I.minus + '</button></div>';
+    }
+    function edDraw() {
+        if (!ed) return;
+        var c = ed.querySelector('.ec'), h;
+        if (edAt === 'lists') {
+            h = '<div class="eh"><b>플레이리스트</b><button type="button" class="ib" data-e="x" aria-label="닫기">' + I.x + '</button></div><div class="el">' +
+                [{ id: 'all', name: '전체' }].concat(lists).map(function (l) {
+                    return '<div class="er"><button type="button" class="go" data-e="open" data-id="' + esc(l.id) + '"><span>' + esc(l.name || '이름 없음') + '</span><small>' + songsOf(l.id).length + '곡' + (l.id === 'all' ? ' · 다이어리 연동' : '') + '</small>' + I.right + '</button>' +
+                        (l.id === 'all' ? '' : '<button type="button" class="ib rm" data-e="del" data-id="' + esc(l.id) + '" aria-label="플레이리스트 지우기">' + I.minus + '</button>') + '</div>';
+                }).join('') + '</div><form class="enew" data-f="new"><input name="n" placeholder="새 플레이리스트" aria-label="새 플레이리스트 이름" maxlength="30" autocomplete="off"><button type="submit" class="ib" aria-label="새 플레이리스트">' + I.plus + '</button></form>';
+        } else {
+            var mine = edAt !== 'all', l = plOf(edAt), songs = songsOf(edAt);
+            h = '<div class="eh"><button type="button" class="ib" data-e="back" aria-label="뒤로">' + I.back + '</button>' +
+                (mine ? '<input class="ename" value="' + esc(l.name || '') + '" maxlength="30" aria-label="플레이리스트 이름">' : '<b>전체</b>') +
+                '<button type="button" class="ib" data-e="x" aria-label="닫기">' + I.x + '</button></div>' +
+                '<div class="el">' + (songs.length ? songs.map(function (x, i) { return row(x, i, songs.length, mine); }).join('') : '<p class="emp">아직 노래가 없어요</p>') + '</div>';
+            if (mine) {
+                var rest = lib.filter(function (x) { return (l.ids || []).indexOf(x.id) < 0; });
+                if (rest.length) h += '<div class="esub">넣을 수 있는 노래</div><div class="el more">' + rest.map(function (x) {
+                    return '<div class="es" data-id="' + esc(x.id) + '"><span class="th"><img src="' + thumb(ytId(x.url)) + '" alt="" loading="lazy"></span><span class="mt"><b>' + esc(x.title || 'YouTube') + '</b><small>' + esc(x.creator || '') + '</small></span><button type="button" class="ib" data-e="put" aria-label="넣기">' + I.plus + '</button></div>';
+                }).join('') + '</div>';
+            }
+        }
+        c.innerHTML = h;
+    }
+    function edClick(e) {
+        if (e.target.classList.contains('eb')) return edClose();
+        var b = e.target.closest('[data-e]'); if (!b) return;
+        var k = b.dataset.e, l = plOf(edAt), it = b.closest('.es'), id = it && it.dataset.id;
+        if (k === 'x') return edClose();
+        if (k === 'back') { edAt = 'lists'; return edDraw(); }
+        if (k === 'open') { edAt = b.dataset.id; return edDraw(); }
+        if (k === 'del') {
+            var d = plOf(b.dataset.id); if (!d || !confirm('‘' + (d.name || '이름 없음') + '’ 플레이리스트를 지울까요? (노래는 그대로)')) return;
+            lists = lists.filter(function (x) { return x !== d; }); saveLists(); rebuild(); draw(); drawPick(); return edDraw();
+        }
+        if (k === 'rm' && !l) {   // 전체에서 지우기 = 다이어리 YouTube 에서도 지워짐
+            var x = lib.find(function (y) { return y.id === id; }); if (!x || !confirm('‘' + (x.title || 'YouTube') + '’ 을(를) 지울까요?\n다이어리 YouTube 에서도 지워져요.')) return;
+            lib = lib.filter(function (y) { return y !== x; }); lists.forEach(function (q) { q.ids = (q.ids || []).filter(function (i) { return i !== id; }); });
+            commitMj('브금: YouTube 지우기', function (d) { d.library = (d.library || []).filter(function (y) { return y.id !== id; }); if (d.bgm && d.bgm.lists) d.bgm.lists.forEach(function (q) { q.ids = (q.ids || []).filter(function (i) { return i !== id; }); }); }).catch(function (er) { alert('지우지 못했어요.\n' + (er.message || er)); });
+            rebuild(); draw(); drawPick(); return edDraw();
+        }
+        if (!l) return;
+        var ids = l.ids = l.ids || [], p = ids.indexOf(id);
+        if (k === 'rm' && p >= 0) ids.splice(p, 1);
+        else if (k === 'put' && p < 0) ids.push(id);
+        else if ((k === 'up' && p > 0) || (k === 'down' && p >= 0 && p < ids.length - 1)) { var q = k === 'up' ? p - 1 : p + 1, t = ids[p]; ids[p] = ids[q]; ids[q] = t; }
+        else return;
+        saveLists(); rebuild(); draw(); drawPick(); edDraw();
+    }
+    function edSubmit(e) {
+        e.preventDefault();
+        if (e.target.dataset.f !== 'new') return;
+        var n = (e.target.n.value || '').trim(); if (!n) return;
+        var l = { id: 'pl' + Date.now().toString(36), name: n, ids: [] };
+        lists.push(l); saveLists(); drawPick(); edAt = l.id; edDraw();
+    }
 
     window.siteBgm = {
         button: function () { if (!S.on) open(); else setForm(S.form === 'big' ? 'dot' : 'big'); },
