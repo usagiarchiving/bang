@@ -2955,8 +2955,21 @@ export function init() {
             if (k === 'g') { if (ev.target.closest('[data-e="gname"]')) return; S.g = v; S.sel.clear(); return draw(); }
             if (k === 'gname') {   // 묶음 이름 바꾸기 (그 묶음 전부)
                 const n = ((await mjPrompt('묶음 이름', S.g)) ?? '').trim().slice(0, 16); if (!n || n === S.g) return;
-                const old = S.g, imgs = new Set(L().filter(e => (String(e.grp || '').trim() || EMO_ETC) === old).map(e => e.img)); S.g = n;
-                return save(imgs, x => { x.grp = n; x.grp_me = 1; });
+                const old = S.g, gOf = e => String(e.grp || '').trim() || EMO_ETC, imgs = new Set(L().filter(e => gOf(e) === old).map(e => e.img)); S.g = n;
+                // 비슷한 애들도 같이: 새 이름의 마지막 낱말(예: 흰 강아지 → 강아지)이 들어간 다른 묶음 · 묶음 없는 것 중 생김새(look)·이름·태그에 그 낱말이 있는 것
+                const core = n.split(/\s+/).pop().replace(/(이|가|들)$/, ''), has = t => core.length >= 2 && String(t || '').includes(core);
+                const sim = new Map();
+                L().forEach(e => {
+                    const g = gOf(e); if (imgs.has(e.img) || g === n) return;
+                    const hit = g !== EMO_ETC ? has(g) : !e.grp_me && (has(e.look) || has(e.name) || (e.kw || []).some(has));
+                    if (hit) { if (!sim.has(g)) sim.set(g, []); sim.get(g).push(e.img); }
+                });
+                if (sim.size && await mjConfirm(`'${core}' 비슷한 것도 '${n}'(으)로 같이 묶을까요?\n` + [...sim].map(([g, v]) => `· ${g === EMO_ETC ? '묶음 없는 것 중' : g} ${v.length}개`).join('\n'), '같이 묶기')) sim.forEach(v => v.forEach(i => imgs.add(i)));
+                if (sim.has(n) || L().some(e => gOf(e) === n)) L().forEach(e => { if (gOf(e) === n) imgs.add(e.img); });
+                return bangPromptSave({}, {}, c => {
+                    (c.emoticons || []).forEach(x => { if (x && imgs.has(x.img)) { x.grp = n; x.grp_me = 1; delete x.grp_x; } });
+                    const a = c.emo_ai; if (a && Array.isArray(a.groups)) { a.groups = a.groups.map(g => g === old ? n : g).filter((g, j, l) => l.indexOf(g) === j); }   // AI 묶기 모음도 새 이름으로
+                }).then(() => { draw(); if (wins.sion) renderWin('sion'); });
             }
             if (k === 'pick') { S.sel.has(v) ? S.sel.delete(v) : S.sel.add(v); return draw(); }
             if (k === 'none') { S.sel.clear(); return draw(); }
