@@ -1395,7 +1395,7 @@ export function init() {
                 case 'bg-psave': bangPromptSave(st); break;
                 case 'bg-pcancel': st.pd = null; st.lore = st.rx = null; fresh(); break;
                 case 'card-in': cardImport(w); break;
-                case 'bg-world': if (!sionNeedToken() && sion.cfg && (sion.cfg.world || '') !== (v || '')) bangPromptSave({}, {}, c => { if (v) c.world = v; else delete c.world; c.world_at = stamp(); }).then(() => toast(v ? '현대물 AU 로 바꿨어요' : '기본 세계관으로 바꿨어요')); break;
+                case 'bg-world': (st.pd = st.pd || {})['@world'] = v || ''; fresh(); break;   // Save 눌러야 저장
                 case 'card-out': cardExport(v).catch(e => mjAlert('내보내지 못했어요.\n' + (e.message || e))); break;
                 case 'lr-add': loreList(st).push({ name: '', keys: '', text: '', on: true, _new: 1 }); bangLoreDirty(w); fresh(); break;
                 case 'rx-add': rxList(st).push({ name: '', find: '', replace: '', flags: '', on: true, _new: 1 }); bangLoreDirty(w); fresh(); break;
@@ -3495,7 +3495,7 @@ export function init() {
                 ${saveBar}`;
         }
         if (st.tab === 'Prompt') {
-            const au = sion.cfg.world === 'au';
+            const au = (st.pd && st.pd['@world'] != null ? st.pd['@world'] : sion.cfg.world) === 'au';
             return `<div class="bg-world"><span>세계관</span><div class="bg-seg"><button data-act="bg-world" data-v="" class="${au ? '' : 'on'}">기본</button><button data-act="bg-world" data-v="au" class="${au ? 'on' : ''}">현대물 AU</button></div></div>
                 <p class="bg-info">같은 하시온 · 같은 기억 · 같은 채팅방이에요. AU 로 바꾸면 Profile · 기념일 대신 아래 '현대물 AU' 칸을 쓰고, 시온은 바뀐 티 내지 않고 자연스럽게 이어가요.</p>
                 <div class="bg-card"><span>캐릭터 카드</span><button class="mj-btn ghost" data-act="card-in">불러오기</button><button class="mj-btn ghost" data-act="card-out" data-v="png">내보내기 PNG</button><button class="mj-btn ghost" data-act="card-out" data-v="json">JSON</button></div>
