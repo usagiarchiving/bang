@@ -168,6 +168,12 @@
         root.classList.add('ik');
         root.innerHTML = '<div class="ik-top"></div><div class="ik-list"></div><nav class="ik-nav"></nav><div class="ik-layer"></div>';
         var top = root.querySelector('.ik-top'), list = root.querySelector('.ik-list'), nav = root.querySelector('.ik-nav'), layer = root.querySelector('.ik-layer');
+        root.addEventListener('scroll', function (e) {   // 사진 여러 장: 몇 번째인지 (1/3 · 점)
+            var tr = e.target; if (!tr.classList || !tr.classList.contains('ik-car-tr')) return;
+            var i = Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)), c = tr.parentNode, n = c.querySelectorAll('.ik-car-dots i');
+            c.querySelector('.ik-car-n').textContent = (i + 1) + '/' + n.length;
+            n.forEach(function (d, j) { d.classList.toggle('on', j === i); });
+        }, true);
         root.addEventListener('error', function (e) {   // 사진을 못 불러오면 붙인 쪽에 맡김 (한 번만)
             var im = e.target; if (!opt.onImgError || !im || im.tagName !== 'IMG' || !im.dataset.src || im.dataset.fixed) return;
             im.dataset.fixed = '1'; opt.onImgError(im, im.dataset.src);
@@ -220,6 +226,13 @@
             if (p.img) return '<img' + (cls ? ' class="' + cls + '"' : '') + ' src="' + esc(opt.src(p.img)) + '" data-src="' + esc(p.img) + '" alt="" loading="lazy">';
             if (p.fimg) { var h = first('img', [p]) || ''; return cls ? h.replace('class="', 'class="' + cls + ' ') : h; }
             return '';
+        }
+        // 사진 여러 장: 옆으로 밀어서 넘기기 (p.imgs = 모든 사진 · p.img = 첫 장)
+        function many(p) { return Array.isArray(p.imgs) && p.imgs.length > 1 ? p.imgs : null; }
+        function carousel(p) {
+            var l = many(p);
+            return '<div class="ik-car"><div class="ik-car-tr">' + l.map(function (x) { return '<img src="' + esc(opt.src(x)) + '" data-src="' + esc(x) + '" alt="" loading="lazy" draggable="false">'; }).join('') + '</div>' +
+                '<span class="ik-car-n">1/' + l.length + '</span><div class="ik-car-dots">' + l.map(function (_, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') + '</div></div>';
         }
         function links(k) {
             return String(A(k).links || '').split('\n').map(function (l) {
@@ -611,7 +624,7 @@
         function empty(ic, b, s) { return '<div class="ik-empty"><span class="ik-empty-ic">' + fi(ic) + '</span><b>' + esc(b) + '</b>' + (s ? '<small>' + esc(s) + '</small>' : '') + '</div>'; }
         function tile(p) {
             var inner = p.img || p.fimg ? media(p) : p.pic ? pcard({ pic: clip(p.pic, 60) }, 'sm') : '<span class="ik-tile-tx">' + esc(clip(p.text, 80)) + '</span>';
-            return '<button type="button" class="ik-tile" data-post="' + esc(p.id) + '">' + inner + ((p.comments || []).length ? '<i>' + fi('comment') + p.comments.length + '</i>' : '') + '</button>';
+            return '<button type="button" class="ik-tile" data-post="' + esc(p.id) + '">' + inner + (many(p) ? '<b class="ik-tmulti" aria-label="사진 여러 장"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="14" height="14" rx="3" fill="currentColor"/><path d="M4 7v11a3 3 0 0 0 3 3h11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></b>' : '') + ((p.comments || []).length ? '<i>' + fi('comment') + p.comments.length + '</i>' : '') + '</button>';
         }
         // 글만 올린 게시물: 스레드처럼 (사진 칸 없이 프로필 옆에 글 · 아래 반응)
         function threadHTML(p) {
@@ -631,7 +644,7 @@
             if (!isPhoto(p)) return threadHTML(p);
             var lk = likes(p), on = lk.indexOf(ME) >= 0, cm = p.comments || [];
             var orig = page && (page.p === 'post' || page.p === 'feed') && (p.img || p.fimg);      // 게시물 화면: 원본 비율
-            var pic = '<div class="ik-pic' + (orig ? ' orig' : '') + '" data-like="' + esc(p.id) + '">' + (p.img || p.fimg ? media(p) : pcard(p)) + '</div>';
+            var pic = '<div class="ik-pic' + (orig ? ' orig' : '') + (many(p) ? ' car' : '') + '" data-like="' + esc(p.id) + '">' + (many(p) ? carousel(p) : p.img || p.fimg ? media(p) : pcard(p)) + '</div>';
             var who = '';
             if (lk.length) {
                 var first = on && lk.length > 1 ? lk.filter(function (x) { return x !== ME; })[0] : lk[0];
@@ -736,16 +749,25 @@
 
         // ---------- 새 게시물 · 프로필 편집
         function newPost() {
-            var file = null, body = sheet('새 게시물', '<div class="ik-new"><div class="ik-newcap">' + av(ME, 'sm') + '<textarea rows="3" maxlength="2200" placeholder="문구를 작성하세요…"></textarea></div>' +
-                '<button type="button" class="ik-pick">' + fi('cam') + '<span>사진 고르기 (없어도 돼요)</span></button><input type="file" accept="image/*" hidden><button type="button" class="ik-pri">공유</button></div>', 'tall');
+            var files = [], body = sheet('새 게시물', '<div class="ik-new"><div class="ik-newcap">' + av(ME, 'sm') + '<textarea rows="3" maxlength="2200" placeholder="문구를 작성하세요…"></textarea></div>' +
+                '<button type="button" class="ik-pick">' + fi('cam') + '<span>사진 고르기 (여러 장 · 없어도 돼요)</span></button><input type="file" accept="image/*" multiple hidden><button type="button" class="ik-pri">공유</button></div>', 'tall');
             var pick = body.querySelector('.ik-pick'), inp = body.querySelector('input'), go1 = body.querySelector('.ik-pri');
             pick.onclick = function () { inp.click(); };
-            inp.onchange = function () { file = inp.files[0] || null; if (file) { pick.innerHTML = '<img src="' + URL.createObjectURL(file) + '" alt="">'; pick.classList.add('has'); } };
+            inp.onchange = function () {   // 여러 장 고르면 옆으로 미리보기 (최대 10장)
+                files = Array.prototype.slice.call(inp.files || []).slice(0, 10); if (!files.length) return;
+                pick.innerHTML = files.length > 1 ? '<span class="ik-pstrip">' + files.map(function (f) { return '<img src="' + URL.createObjectURL(f) + '" alt="">'; }).join('') + '</span><b class="ik-pcount">' + files.length + '장</b>' : '<img src="' + URL.createObjectURL(files[0]) + '" alt="">';
+                pick.classList.add('has'); pick.classList.toggle('multi', files.length > 1);
+            };
             go1.onclick = async function () {
-                var cap = body.querySelector('textarea').value.trim(); if (!cap && !file) return toast('사진이나 글을 넣어 주세요');
-                go1.disabled = true; go1.textContent = file ? '사진 올리는 중…' : '올리는 중…';
+                var cap = body.querySelector('textarea').value.trim(); if (!cap && !files.length) return toast('사진이나 글을 넣어 주세요');
+                go1.disabled = true; go1.textContent = files.length ? '사진 올리는 중…' : '올리는 중…';
                 var p = { id: uid('p'), by: ME, at: stamp(), text: cap.slice(0, 2200), likes: [], comments: [] };
-                if (file) { try { p.img = await opt.uploadImage(file); } catch (e) { go1.disabled = false; go1.textContent = '공유'; return toast('사진을 올리지 못했어요'); } }
+                if (files.length) {
+                    var up = [];
+                    try { for (var i = 0; i < files.length; i++) { if (files.length > 1) go1.textContent = '사진 올리는 중… ' + (i + 1) + '/' + files.length; up.push(await opt.uploadImage(files[i])); } }
+                    catch (e) { go1.disabled = false; go1.textContent = '공유'; return toast('사진을 올리지 못했어요'); }
+                    p.img = up[0]; if (up.length > 1) p.imgs = up;
+                }
                 closeSheet(); page = null; stack = []; tabKey = 'home';
                 await save(function (d) { d.posts.push(p); });
                 list.scrollTop = 0;
@@ -773,7 +795,7 @@
                 var tx = body.querySelector('[data-e=text]').value.trim().slice(0, 2200), pe = body.querySelector('[data-e=pic]'), pc = pe ? pe.value.trim().slice(0, 400) : null;
                 closeSheet();
                 await save(function (d) { d.posts.forEach(function (y) {
-                    if (y.id !== pid) return; y.text = tx; if (img) y.img = img; else delete y.img;
+                    if (y.id !== pid) return; y.text = tx; if (img !== y.img) delete y.imgs; if (img) y.img = img; else delete y.img;   // 사진을 바꾸거나 빼면 여러 장도 같이
                     if (pc != null) { if (pc) y.pic = pc; else delete y.pic; }
                 }); });
                 if (re) hook(opt.ai.onReroll, '사진 다시 만드는 중…', [clone(post(pid))]);

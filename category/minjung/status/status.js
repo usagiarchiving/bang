@@ -2491,4 +2491,4 @@ document.addEventListener('pointerdown', e => {
 }, true);
 
 /* 이모티콘 크기: 메시지 → 채팅방 설정 → 이모티콘 크기 (같은 기기 저장값) */
-(() => { const ap = () => { let v = 150; try { v = +localStorage.getItem('stk_w') || 150; } catch (e) {} document.documentElement.style.setProperty('--stk-w', Math.max(90, Math.min(220, v)) + 'px'); }; ap(); addEventListener('storage', e => { if (e.key === 'stk_w') ap(); }); })();
+(() => { const ap = () => { let v = 150; try { const B = parent !== window && parent.__mjStatus; v = (B && B.stkW && B.stkW()) || +localStorage.getItem('stk_w') || 150; } catch (e) {} document.documentElement.style.setProperty('--stk-w', Math.max(90, Math.min(220, v)) + 'px'); }; ap(); setTimeout(ap, 2500); setTimeout(ap, 8000); addEventListener('storage', e => { if (e.key === 'stk_w') ap(); }); document.addEventListener('visibilitychange', ap); })();

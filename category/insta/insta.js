@@ -31,7 +31,7 @@
     // 이 기록이 쓰는 사진 (지운 게시물 · 바꾼 프로필 사진은 저장소에서도 지움)
     function imgs(d) {
         var o = {};
-        d.posts.forEach(function (p) { if (p.img && p.img.indexOf(IMG) === 0) o[p.img] = 1; });
+        d.posts.forEach(function (p) { [p.img].concat(Array.isArray(p.imgs) ? p.imgs : []).forEach(function (x) { if (x && x.indexOf(IMG) === 0) o[x] = 1; }); });
         Object.keys(d.accounts).forEach(function (k) { var ph = d.accounts[k] && d.accounts[k].photo; if (ph && ph.indexOf(IMG) === 0) o[ph] = 1; });
         return o;
     }

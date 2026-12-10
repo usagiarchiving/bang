@@ -632,7 +632,7 @@ export function init() {
         inputColors: c => ktInputColors(c),
         // 대화 입력칸도 메시지처럼: 이모티콘 목록(같은 것) · + 사진 올리기 (minjung/images/chat/)
         emo: () => emoList().map(e => ({ name: e.name, img: e.img, grp: String(e.grp || '').trim() || EMO_ETC })),
-        emoAdd: () => emoAdd(), emoSet: () => emoStudio(),   // 대화 이모티콘 칸도 메시지와 같은 + · 편집
+        emoAdd: () => emoAdd(), emoSet: () => emoStudio(), stkW: () => stkW(),   // 대화 이모티콘 칸도 메시지와 같은 + · 편집
         upPhoto: f => uploadImage(f, 'chat', 1280, 'image/jpeg'),
         // 시온 프사·이름 (메시지·전화와 같은 것) · 대화에서도 바꿀 수 있게
         sionProfile: {
@@ -2495,7 +2495,7 @@ export function init() {
             const [d, c] = await Promise.all([repo.readJSON(SION_DATA, {}), repo.readJSON(SION_CFG, null)]);
             // 방금 저장한 직후엔 GitHub가 잠깐 옛 내용을 줄 때가 있음 → 30초 동안은 화면을 되돌리지 않음 (시온 새 글은 force 로 바로)
             if (force || !(sion.writeAt && Date.now() - sion.writeAt < 30000)) { const oldSt = sion.data && sion.data.status; sion.data = Object.assign({ letters: {}, chat: [] }, d || {}); keepPending(oldSt); }
-            if (c) { sion.cfg = c; WIN.sion.title = contact(); }
+            if (c) { sion.cfg = c; WIN.sion.title = contact(); stkApply(); }
             try { localStorage.setItem(SION_CACHE, JSON.stringify({ data: sion.data, cfg: sion.cfg })); } catch (e) {}
         } catch (e) { console.error(e); if (!sion.data) sion.data = { letters: {}, chat: [] }; }
         sionCheckNew(quiet);
@@ -4515,10 +4515,15 @@ export function init() {
         i.onchange = () => { const f = i.files && i.files[0]; if (f) cb(f); };
         i.click();
     }
-    // 채팅 이모티콘 크기 (설정 → 이모티콘 크기 · 메시지와 Status 대화 같이 · 이 기기)
-    function stkW() { let v = 150; try { v = +localStorage.getItem('stk_w') || 150; } catch (e) {} return Math.max(90, Math.min(220, v)); }
+    // 채팅 이모티콘 크기 (설정 → 이모티콘 크기 · 메시지와 Status 대화 같이 · sion.json stk_w 로 모든 기기)
+    function stkW() { let v = +((sion && sion.cfg && sion.cfg.stk_w) || 0); if (!v) try { v = +localStorage.getItem('stk_w') || 150; } catch (e) { v = 150; } return Math.max(90, Math.min(220, v)); }
     function stkApply() { document.documentElement.style.setProperty('--stk-w', stkW() + 'px'); }
     stkApply();
+    document.addEventListener('change', e => {   // 손 떼면 저장 (모든 기기)
+        if (!e.target.matches || !e.target.matches('.kk-stk')) return;
+        const v = +e.target.value; if (sion.cfg) sion.cfg.stk_w = v;
+        bangPromptSave({}, {}, c => { c.stk_w = v; }).catch(() => {});
+    });
     document.addEventListener('input', e => {
         if (!e.target.matches || !e.target.matches('.kk-stk')) return;
         try { localStorage.setItem('stk_w', e.target.value); } catch (er) {}
@@ -4548,7 +4553,7 @@ export function init() {
             <div class="kk-card kk-fonts">${fonts.map(([k, l]) => `<button class="${o.font === k ? 'on' : ''}" data-act="kk-font" data-v="${k}">${l}</button>`).join('')}
                 <small>${o.font === 'mine' ? '' : '‘내 글꼴’을 누르면 글꼴 파일(.ttf · .otf · .woff)을 넣을 수 있어요'}</small></div>
             <div class="kk-sec">이모티콘 크기</div>
-            <div class="kk-card"><label class="kk-opt kk-stkw"><span>작게</span><input type="range" class="kk-stk" min="90" max="220" step="5" value="${stkW()}" aria-label="이모티콘 크기"><span>크게</span><b>${stkW()}</b></label><small>메시지 · 대화 둘 다 (이 기기)</small></div>
+            <div class="kk-card"><label class="kk-opt kk-stkw"><span>작게</span><input type="range" class="kk-stk" min="90" max="220" step="5" value="${stkW()}" aria-label="이모티콘 크기"><span>크게</span><b>${stkW()}</b></label><small>메시지 · 대화 둘 다 · 모든 기기</small></div>
             <div class="kk-sec">대화 상대</div>
             <div class="kk-card">
                 <label class="kk-opt"><span>이름</span><button class="mj-link" data-act="kk-name">${esc(contact())}</button></label>
