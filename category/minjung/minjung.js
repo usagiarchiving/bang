@@ -410,7 +410,17 @@ export function init() {
     const moodList = () => S().mood_list.map(x => [x.key, x.emoji || '', x.label]);
     const beautySlots = () => S().beauty_slots.map(x => [x.key, x.label]);
     const beautySubs = () => [['all', 'All']].concat(S().beauty_slots.filter(x => x.tab).map(x => [x.key, x.label]));
-    const tabsOf = id => WIN[id].dyn ? ['All'].concat(libTypes().map(x => x[1])) : WIN[id].tabs;
+    // AI 카테고리: 위 탭(Prompt · Log · Setting)마다 BANG 탭 묶음만 (ai.js 가 window.__bangGroup 으로 고름)
+    const BANG_GROUP = { prompt: ['Profile', 'Prompt', 'Lore'], log: ['Memory', 'Log'], setting: ['AI', 'Status', 'Insta'] };
+    let bangGroup = EMBED === 'bang' ? BANG_GROUP[window.__bangGroupInit] || null : null;
+    window.__bangGroup = g => {
+        if (EMBED !== 'bang') return;
+        bangGroup = BANG_GROUP[g] || null; const w = wins.bang; if (!w) return;
+        if (bangGroup && !bangGroup.includes(w.st.tab)) w.st.tab = bangGroup[0];
+        renderWin('bang');
+    };
+    window.__bangGroupOf = tab => Object.keys(BANG_GROUP).find(g => BANG_GROUP[g].includes(tab));
+    const tabsOf = id => WIN[id].dyn ? ['All'].concat(libTypes().map(x => x[1])) : id === 'bang' && bangGroup ? bangGroup : WIN[id].tabs;
     let bgIdx = -1;                 // -1: 아직 안 정함 (밤 20시~아침 7시는 침실로 시작)
     let edit = null;                // 배치 편집 중: { k, char: {x,h}, home: {x,y,w}, stickers: [...], files: {} }
 

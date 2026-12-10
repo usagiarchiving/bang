@@ -15,22 +15,25 @@
     let bangLoaded = false, curTab = 'usage';
     function setTab(t) {
         page.querySelectorAll('[data-ai-tab]').forEach(b => { const on = b.dataset.aiTab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
-        page.querySelectorAll('[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== t; });
+        const pane = t === 'usage' ? 'usage' : 'bang';   // Prompt · Log · Setting 은 같은 BANG 화면에서 탭 묶음만 다르게
+        page.querySelectorAll('[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== pane; });
+        if (pane === 'bang') { window.__bangGroupInit = t; if (window.__bangGroup) window.__bangGroup(t); }
         try { sessionStorage.setItem(TAB_KEY, t); } catch (e) {}
         curTab = t; if (typeof runFind === 'function') runFind();
-        if (t === 'bang' && !bangLoaded) {
+        if (pane === 'bang' && !bangLoaded) {
             bangLoaded = true;
             window.__mjOnly = 'bang';
             window.__mjCat = 'ai';
             window.__mjEmbedClose = null;
             $b.innerHTML = '<div class="ai-empty">불러오는 중…</div>';
-            $($b).load('category/minjung/index.html?v=142');
+            $($b).load('category/minjung/index.html?v=148');
         }
     }
     page.addEventListener('click', e => { const b = e.target.closest('[data-ai-tab]'); if (b) setTab(b.dataset.aiTab); });
     let first = 'usage';
     try { first = sessionStorage.getItem(TAB_KEY) || 'usage'; } catch (e) {}
-    if (sessionStorage.getItem('ai_open') === 'bang') { first = 'bang'; sessionStorage.removeItem('ai_open'); }
+    if (sessionStorage.getItem('ai_open') === 'bang') { first = 'prompt'; sessionStorage.removeItem('ai_open'); }
+    if (!['usage', 'prompt', 'log', 'setting'].includes(first)) first = first === 'bang' ? 'prompt' : 'usage';   // 예전 탭 이름
 
     /* ---------------- 값 다루기 ---------------- */
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -219,8 +222,8 @@
     function runFind() {
         if (!$f) return;
         const q = $f.hidden ? '' : $q.value.trim();
-        $q.placeholder = curTab === 'bang' ? 'Prompt 칸 이름 · 내용 찾기' : '기록 찾기 (모델 · 기능 · 키 · 실패 이유 · 글)';
-        if (curTab !== 'bang') { $fr.hidden = true; if ((ui.q || '') !== q) { ui.q = q; ui.shown = 40; if (usage) draw(); } return; }
+        $q.placeholder = curTab !== 'usage' ? '칸 이름 · 내용 찾기' : '기록 찾기 (모델 · 기능 · 키 · 실패 이유 · 글)';
+        if (curTab === 'usage') { $fr.hidden = true; if ((ui.q || '') !== q) { ui.q = q; ui.shown = 40; if (usage) draw(); } return; }
         if (ui.q) { ui.q = ''; if (usage) draw(); }
         if (!q) { $fr.hidden = true; $fr.innerHTML = ''; return; }
         const r = window.__bangFind ? window.__bangFind(q) : null;
@@ -242,10 +245,11 @@
         $fr.addEventListener('click', e => {
             const b = e.target.closest('[data-fi]'); if (!b) return;
             const r = found[+b.dataset.fi]; if (!r || !window.__bangGo) return;
+            const g = window.__bangGroupOf && window.__bangGroupOf(r.tab); if (g && g !== curTab) setTab(g);   // 그 칸이 있는 탭으로
             $fr.hidden = true; $q.blur();
             window.__bangGo(r, $q.value.trim());
         });
-        $q.addEventListener('focus', () => { if (curTab === 'bang' && $q.value.trim()) runFind(); });
+        $q.addEventListener('focus', () => { if (curTab !== 'usage' && $q.value.trim()) runFind(); });
     }
 
     /* ---------------- 크레딧 (Vertex) ---------------- */
