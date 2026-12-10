@@ -11,6 +11,8 @@ $(document).ready(function () {
 
     // 사이드바 서랍: 홈은 왼쪽 위 아이콘 · 다른 카테고리는 왼쪽 가장자리 손잡이 (또는 왼쪽 끝에서 밀기)
     $('#btn-menu').on('click', function (e) { e.stopPropagation(); toggleSide(); });
+    // 화면 안 메뉴 버튼 (Gravity ☰ · 김민정 날짜 등): data-open-side 를 누르면 사이드바
+    document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-open-side]')) { e.stopPropagation(); openSide(); } });
     $('#side-bg').on('click', function () { closeSide(); });
     $(document).on('keydown', function (e) { if (e.key === 'Escape') closeSide(); });
     edgeSwipe();

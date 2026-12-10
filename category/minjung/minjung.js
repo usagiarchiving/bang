@@ -718,7 +718,7 @@ export function init() {
         // 불러오는 동안 까맣게 안 보이게: Status 로딩 화면 색 · 대화로 바로면 대화 테마 색
         let th = null; if (talk === true) try { th = JSON.parse(localStorage.getItem('st-talk-theme') || 'null'); } catch (e) {}
         box.style.background = talk === true ? ((th && th.colors && th.colors.bg) || '#fff') : '';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re36' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re37' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)
@@ -894,7 +894,9 @@ export function init() {
 
     function drawDate() {
         const el = $('mj-date');
-        if (el) el.textContent = dayTitle(todayKey());
+        if (!el) return;
+        if (!el.firstElementChild) el.innerHTML = '<i class="mj-date-ic"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></i><span></span>';
+        el.lastElementChild.textContent = dayTitle(todayKey());
     }
     // 지금 HP: 마지막 기록 뒤로 해가 떴으면 5 (자고 일어남)
     function hpNow() {
@@ -931,6 +933,11 @@ export function init() {
     }
     $('mj-hp').addEventListener('click', () => openWin('hp'));
     $('mj-quest').addEventListener('click', () => openWin('quest'));
+    // 왼쪽 위 날짜 = 카테고리 메뉴 (게임 화면이라 ☰ 이 없어서)
+    { const d = $('mj-date'); d.setAttribute('role', 'button'); d.tabIndex = 0; d.title = '메뉴';
+      const go = () => { if (window.openSide) window.openSide(); };
+      d.setAttribute('aria-label', '카테고리 메뉴');
+      d.addEventListener('click', go); d.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }); }
     $('mj-sion').addEventListener('click', () => goMessage());                           // 하트 = 메시지 (#message)
     $('mj-talk').addEventListener('click', () => { if (!edit) goTalk(); });             // 고양이 = 시온이랑 대화 (#talk)
     $('mj-home').addEventListener('click', () => { if (!edit) openStatus(); });
@@ -2392,6 +2399,7 @@ export function init() {
         push: on => CM_SVG(`<path d="M6.5 16.5h11l-1.3-1.8V10.5a4.2 4.2 0 0 0-8.4 0v4.2z"${on ? ' fill="currentColor"' : ''}/><path d="M10.5 19a1.6 1.6 0 0 0 3 0"/>`),
         ai: () => CM_SVG('<path d="M12 4.5 13.6 9l4.4 1.6-4.4 1.6L12 16.7l-1.6-4.5L6 10.6 10.4 9z"/><path d="M18 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>'),
         set: () => CM_SVG('<path d="M5 7h9M18 7h1M5 12h3M12 12h7M5 17h11M20 17h-1"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="17" r="2"/>'),
+        cat: () => CM_SVG('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>'),
         go: () => CM_SVG('<path d="M12 4.5c-4.7 0-8.5 2.9-8.5 6.5 0 2.1 1.3 4 3.4 5.2L6.3 19.5l3.8-2.1c.6.1 1.2.2 1.9.2 4.7 0 8.5-2.9 8.5-6.6s-3.8-6.5-8.5-6.5z"/>')
     };
     function chatMenu(o, here) {
@@ -2402,6 +2410,7 @@ export function init() {
         if (o.ai) it.push({ icon: CM_ICON.ai(), label: 'AI 설정', run: o.ai });
         if (o.set) it.push({ icon: CM_ICON.set(), label: '채팅방 설정', run: o.set });
         if (o.go) it.push({ icon: CM_ICON.go(), label: here === 'message' ? '대화로 가기' : '메시지로 가기', run: o.go, cls: 'go' });
+        if (CAT && window.openSide) it.push({ icon: CM_ICON.cat(), label: '카테고리', run: () => window.openSide(), cls: 'go' });   // 사이트 다른 화면으로
         return it;
     }
     /* 공감(반응) 이모티콘: 카톡처럼 말풍선에 하나씩 · 메시지와 Status 대화 같은 목록
@@ -2869,9 +2878,14 @@ export function init() {
         const cur = myReact(m);
         showPick(b, [
             { react: cur, run: e => sionEditMsg(m.id, x => setReact(x, e), e === cur ? '반응 빼기' : '반응 ' + e) },
+            ...(m.text ? [{ label: '복사', run: () => copyText(m.text).then(ok => toast(ok ? '복사했어요' : '복사하지 못했어요')) }] : []),
             { label: '수정', run: async () => {
-                const t = await mjPrompt('수정', m.text); if (t == null || !t.trim() || t.trim() === m.text) return;
-                sionEditMsg(m.id, x => { x.text = t.trim().slice(0, SION_MAX); x.edited = stamp(); }, '메시지 수정');
+                const r = await editMsgCard({ who: m.from === 'me' ? '보낸 메시지' : '받은 메시지', text: m.text || '', at: m.at, max: SION_MAX, kst: true });
+                if (!r) return;
+                sionEditMsg(m.id, x => {
+                    if (r.text != null) { x.text = r.text; x.edited = stamp(); }
+                    if (r.at) x.at = r.at;
+                }, r.at && r.text == null ? '메시지 시간 수정' : '메시지 수정', !!r.at);
             } },
             { label: '삭제', run: async () => {
                 if (!await mjConfirm('이 메시지를 지울까요?', '삭제')) return;
@@ -2879,10 +2893,65 @@ export function init() {
             } }
         ]);
     }
+    // 전체 복사 (클립보드 못 쓰는 곳은 예전 방식으로)
+    function copyText(t) {
+        const old = () => { try { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(a); a.select(); a.setSelectionRange(0, t.length); const ok = document.execCommand('copy'); a.remove(); return ok; } catch (e) { return false; } };
+        if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t).then(() => true, () => old());
+        return Promise.resolve(old());
+    }
+    /* 말 고치기 카드 (메시지 · 대화 같은 모양 — chat-ui.css .ch-ed): 글 + 보낸 날짜 · 시각
+       at: 기록된 시각 · kst: 메시지처럼 '적힌 시각 그대로'(+09:00 등 붙은 그대로) · 아니면 ISO(기기 시간으로 보여 줌)
+       → { text?(바뀐 때만), at?(바뀐 때만) } 또는 null */
+    function editMsgCard({ who, text, at, max, hint, kst, doc }) {
+        const D = doc || document, W = D.defaultView || window;   // 대화(Status 안쪽 창)는 그 창에 띄움
+        return new Promise(resolve => {
+            const p2 = n => String(n).padStart(2, '0');
+            const had = (text || '').trim();
+            let d0 = '', t0 = '', off = '';
+            if (kst) { const mm = /^(\d{4}-\d\d-\d\d)T(\d\d:\d\d)(?::\d\d(?:\.\d+)?)?(Z|[+-]\d\d:\d\d)?/.exec(at || ''); if (mm) { d0 = mm[1]; t0 = mm[2]; off = mm[3] || stamp().slice(19); } }
+            else { const d = new Date(at); if (!isNaN(d)) { d0 = d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); t0 = p2(d.getHours()) + ':' + p2(d.getMinutes()); } }
+            const bg = D.createElement('div');
+            bg.className = 'ch-ed-bg';
+            bg.innerHTML = `<form class="ch-ed" role="dialog" aria-modal="true" aria-label="메시지 고치기">
+                <div class="ch-ed-h"><b>메시지 고치기</b><span>${esc(who || '')}</span></div>
+                <textarea class="ch-ed-t" rows="3"${max ? ` maxlength="${max}"` : ''} aria-label="내용">${esc(text || '')}</textarea>
+                ${hint ? `<p class="ch-ed-hint">${esc(hint)}</p>` : ''}
+                ${d0 ? `<div class="ch-ed-time"><span>보낸 시각</span><input type="date" value="${d0}" aria-label="날짜" required><input type="time" value="${t0}" aria-label="시각" required></div>` : ''}
+                <div class="ch-ed-btns"><button type="button" class="no">취소</button><button type="submit" class="main">저장</button></div>
+            </form>`;
+            D.body.appendChild(bg);
+            const f = bg.firstElementChild, ta = f.querySelector('textarea'), [di, ti] = f.querySelectorAll('input'), ok = f.querySelector('.main');
+            const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, W.innerHeight * .4) + 'px'; ok.disabled = !ta.value.trim() && !!had; };
+            const done = r => { D.removeEventListener('keydown', key, true); bg.classList.add('out'); setTimeout(() => bg.remove(), 160); resolve(r); };
+            const key = e => { if (e.key === 'Escape') { e.preventDefault(); done(null); } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); f.requestSubmit ? f.requestSubmit() : ok.click(); } };
+            D.addEventListener('keydown', key, true);
+            ta.addEventListener('input', fit); fit();
+            bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('.no')) done(null); });
+            f.addEventListener('submit', e => {
+                e.preventDefault();
+                const t = ta.value.trim(); if (!t && had) return;
+                const r = {};
+                if (t !== had) r.text = t;
+                if (di && di.value && ti.value && (di.value !== d0 || ti.value !== t0)) r.at = kst ? `${di.value}T${ti.value}:00${off}` : new Date(`${di.value}T${ti.value}`).toISOString();
+                done(r.text != null || r.at ? r : null);
+            });
+            setTimeout(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 60);
+        });
+    }
+    window.__chEdit = editMsgCard; window.__chCopy = copyText;   // 대화(Status)도 같은 카드 · 복사
     // 메시지 하나 고치기(fn) 또는 지우기(fn 없음)
-    function sionEditMsg(mid, fn, message) {
+    function sionEditMsg(mid, fn, message, resort) {
         if (sionNeedToken()) return;
-        const apply = list => { const i = list.findIndex(x => x.id === mid); if (i < 0) return; if (fn) fn(list[i]); else list.splice(i, 1); };
+        const apply = list => {
+            const i = list.findIndex(x => x.id === mid); if (i < 0) return;
+            if (!fn) { list.splice(i, 1); return; }
+            fn(list[i]);
+            if (resort) {   // 시간을 바꿨으면 그 시간 자리로 옮김
+                const [x] = list.splice(i, 1), t = Date.parse(x.at);
+                let j = list.findIndex(y => Date.parse(y.at) > t); if (j < 0) j = list.length;
+                list.splice(j, 0, x);
+            }
+        };
         apply(sion.data.chat); renderWin('sion'); drawSionBtn();
         sionCommit(message, cur => apply(cur.chat)).catch(e => { mjAlert('저장하지 못했어요.\n' + (e.message || e)); loadSion(true); });
     }

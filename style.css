@@ -53,38 +53,22 @@ html, body, #wrap { position: relative; height: 100%; }
    #header 는 휴대폰 위쪽 안전 영역만큼의 빈 자리 (게임 화면들은 --hdr-h 만큼 아래에서 시작) */
 #header { position: sticky; top: 0; z-index: 999; height: env(safe-area-inset-top, 0px); }
 
-/* 메뉴 버튼 — 홈: 왼쪽 위 아이콘 / 다른 카테고리: 왼쪽 가장자리 손잡이 */
-.hd-menu {
-    position: fixed; z-index: 999; padding: 0; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent;
-    display: grid; place-items: center; color: var(--color-font-sub);
+/* 메뉴 버튼 (Gravity: 포인트 색 네모 + ☰) — 보통 카테고리: 왼쪽 위에 떠 있음
+   게임 화면은 각자 화면 안에 같은 버튼(.cat-mb)이나 날짜 칩을 둠 → 여기 버튼은 숨기고 왼쪽 끝 밀기만 남김 */
+.hd-menu, .cat-mb {
+    padding: 0; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent;
+    display: inline-grid; place-items: center; flex: none;
+    width: 34px; height: 34px; border-radius: var(--round-s);
+    background: var(--color-primary); color: var(--color-icon);
+    transition: transform 160ms var(--ease-out), filter 160ms ease, opacity 200ms ease;
 }
-.hd-menu svg { width: 18px; height: 18px; display: block; }
-/* 손잡이 (기본) — 화면 왼쪽 가운데, 얇은 알약. 눌리는 자리는 넉넉하게 */
-.hd-menu {
-    left: 0; top: 50%; width: 22px; height: 72px; margin-top: -36px; background: transparent;
-    transition: transform 260ms var(--ease-out), opacity 200ms ease;
-}
-.hd-menu svg { display: none; }
-.hd-grip {
-    display: block; width: 4px; height: 40px; border-radius: 0 4px 4px 0; margin-right: auto;
-    background: color-mix(in srgb, var(--color-font-sub) 45%, transparent);
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-bg) 60%, transparent);
-    transition: width 220ms var(--ease-out), background-color 200ms ease, height 220ms var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) { .hd-menu:hover .hd-grip { width: 7px; height: 48px; background: var(--color-primary); } }
-.hd-menu:active .hd-grip { width: 7px; background: var(--color-primary); }
-body.game-page .hd-grip { background: rgba(140, 130, 135, .45); box-shadow: 0 0 0 1px rgba(255, 255, 255, .5); }
-/* 홈 · 보통 카테고리: 왼쪽 위 아이콘 (게임 화면만 가장자리 손잡이) */
-body:not(.game-page) .hd-menu {
-    top: calc(14px + env(safe-area-inset-top, 0px)); left: 14px; margin: 0; width: 36px; height: 36px;
-    border: var(--border); border-radius: var(--round); background: color-mix(in srgb, var(--color-bg) 88%, transparent);
-    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); color: var(--color-font);
-    transition: transform 160ms var(--ease-out), color var(--transition), border-color var(--transition);
-}
-body:not(.game-page) .hd-menu svg { display: block; }
-body:not(.game-page) .hd-grip { display: none; }
-body:not(.game-page) .hd-menu:active { transform: scale(.94); }
-@media (hover: hover) and (pointer: fine) { body:not(.game-page) .hd-menu:hover { color: var(--color-primary); border-color: var(--color-primary); } }
+.hd-menu svg, .cat-mb svg { width: 18px; height: 18px; display: block; }
+.hd-menu:active, .cat-mb:active { transform: scale(.94); }
+@media (hover: hover) and (pointer: fine) { .hd-menu:hover, .cat-mb:hover { filter: brightness(1.06) saturate(1.05); } }
+.hd-menu:focus-visible, .cat-mb:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.hd-menu { position: fixed; z-index: 999; top: calc(14px + env(safe-area-inset-top, 0px)); left: 14px; }
+.hd-grip { display: none; }
+body.game-page .hd-menu { display: none; }
 html.side-open .hd-menu { opacity: 0; pointer-events: none; }
 
 /* 사이드바 맨 위: 라이트/다크 · 편집 · 잠금 · 글쓰기 */

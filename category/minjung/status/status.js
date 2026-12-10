@@ -18,6 +18,8 @@
   if (TALK_ONLY) document.documentElement.classList.add('talk-only');
   const close = () => { if (P) P.close(); else history.back(); };
   $('#hmBack').addEventListener('click', close);
+  // 위 날짜 칩 = 사이트 카테고리 메뉴 (김민정 날짜와 같음)
+  $('#hmChip').addEventListener('click', () => { try { const t = window.top; if (t && t.openSide) t.openSide(); } catch (e) {} });
   document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('#stPop').hidden) closeCard(); else if (openSheet && !(TALK_ONLY && openSheet === 'talk')) closeSheets(); else close(); });
 
   const H = window.HOME;
@@ -344,7 +346,7 @@
   function drawTop(s) {
     s = s || situation();
     const d = new Date(), n = names(), sio = ai().sion || {};
-    $('#hmChip').textContent = `${d.getMonth() + 1}.${pad(d.getDate())} ${DOW[d.getDay()]} ${pad(d.getHours())}:${pad(d.getMinutes())}` + (wx ? ` · ${wx.d} ${wx.t}°` : '');
+    $('#hmChipT').textContent = `${d.getMonth() + 1}.${pad(d.getDate())} ${DOW[d.getDay()]} ${pad(d.getHours())}:${pad(d.getMinutes())}` + (wx ? ` · ${wx.d} ${wx.t}°` : '');
     const where = (inn, own) => s.mode === 'together' ? '외출' : inn ? '집' : own === 'out' ? '외출' : '집';
     const siAct = thinking ? '생각 중…' : (sio.act && fresh(sio.at, 6) ? sio.act : (s.inSi ? '꾹 눌러서 물어보기' : ''));
     const myActs = s.my.acts.concat(s.my.etc ? [s.my.etc] : []).join(', ');
@@ -1839,6 +1841,7 @@
     act: () => '<b class="st-cm-emo">🐱🐰</b>',
     ai: () => CM_SVG('<path d="M12 4.5 13.6 9l4.4 1.6-4.4 1.6L12 16.7l-1.6-4.5L6 10.6 10.4 9z"/><path d="M18 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>'),
     set: () => CM_SVG('<path d="M5 7h9M18 7h1M5 12h3M12 12h7M5 17h11M20 17h-1"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="17" r="2"/>'),
+    cat: () => CM_SVG('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>'),
     go: () => CM_SVG('<path d="M12 4.5c-4.7 0-8.5 2.9-8.5 6.5 0 2.1 1.3 4 3.4 5.2L6.3 19.5l3.8-2.1c.6.1 1.2.2 1.9.2 4.7 0 8.5-2.9 8.5-6.6s-3.8-6.5-8.5-6.5z"/>')
   };
   function talkHeadMenu(btn) {
@@ -1849,6 +1852,8 @@
       [CM_ICON.ai(), 'AI 설정', () => openExtra('ai')],
       [CM_ICON.set(), '채팅방 설정', () => openExtra('tset')]];
     if (P && P.goMessage) items.push([CM_ICON.go(), '메시지로 가기', () => P.goMessage(), 'go']);
+    let topW = null; try { topW = window.top !== window && window.top.openSide ? window.top : null; } catch (e) {}
+    if (TALK_ONLY && topW) items.push([CM_ICON.cat(), '카테고리', () => topW.openSide(), 'go']);   // 사이트 다른 화면으로
     closePick();
     pickEl = document.createElement('div');
     pickEl.className = 'st-pick-bg';
@@ -2055,7 +2060,27 @@
     const id = el.dataset.tid, row = (ai().talk || []).find(x => x.id === id); if (!row) return;
     if (navigator.vibrate) try { navigator.vibrate(10); } catch (er) {}
     const items = [];
-    if (row.kind !== 'act') items.push(['수정', () => openExtra('tedit', { id, text: row.text || '' })]);
+    const pw = (() => { try { return parent !== window ? parent : null; } catch (e) { return null; } })();
+    if (row.kind !== 'act' && row.text) items.push(['복사', () => {
+      const t = row.text, cp = pw && pw.__chCopy;
+      (cp ? cp(t) : Promise.resolve(false)).then(ok => talkNote(ok ? '복사했어요' : '복사하지 못했어요'));
+    }]);
+    if (row.kind !== 'act') items.push(['수정', async () => {
+      const ed = pw && pw.__chEdit;
+      if (!ed) { openExtra('tedit', { id, text: row.text || '' }); return; }
+      const r = await ed({ doc: document, who: row.from === 'me' ? '보낸 말' : '받은 말', text: row.text || '', at: row.at, max: 600, hint: '*OOC: …* 는 여기서만 보여요' });
+      if (!r) return;
+      talkFix(st => {
+        const list = st.talk || [], i = list.findIndex(x => x.id === id); if (i < 0) return;
+        const x = list[i];
+        if (r.text != null) { x.text = r.text; x.edited = new Date().toISOString(); }
+        if (r.at) {   // 시간을 바꿨으면 그 시간 자리로 옮김
+          x.at = r.at; list.splice(i, 1);
+          const t = Date.parse(r.at); let j = list.findIndex(y => Date.parse(y.at) > t); if (j < 0) j = list.length;
+          list.splice(j, 0, x);
+        }
+      }, r.at && r.text == null ? 'Status: 대화 시간 고침' : 'Status: 대화 고침');
+    }]);
     const cur = row.kind !== 'act' ? myReact(row) : null;
     const react = e => talkFix(st => { (st.talk || []).forEach(r => {
       if (r.id !== id) return;

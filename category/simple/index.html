@@ -1,12 +1,15 @@
 <!-- simple — 김민정 · Status · 마이홈 · 다이어리 · 하시온을 한 화면에 (같은 저장소 그대로: minjung/ · diary/ · myhome/ · data/)
      모양은 사이트 디자인(theme.css · 메뉴 → 디자인)을 그대로 따름. 저장은 ghdb.js 하나만 씀 → 다른 화면과 실시간으로 같이 바뀜
      · simple 안의 화면 이동: PC = 왼쪽 목록 / 휴대폰 = 제목 아래 탭
-     · 사이트의 다른 카테고리로: 왼쪽 가장자리 손잡이(사이트 사이드바) -->
-<link rel="stylesheet" href="category/simple/simple.css?v=5">
+     · 사이트의 다른 카테고리로: 제목 옆 ☰ (사이트 사이드바) -->
+<link rel="stylesheet" href="category/simple/simple.css?v=6">
 
 <div class="sp" id="sp">
     <header class="sp-top" id="sp-top">
-        <h1 class="sp-title" id="sp-title">today.</h1>
+        <div class="sp-lead">
+            <button class="cat-mb" type="button" data-open-side aria-label="카테고리 메뉴"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+            <h1 class="sp-title" id="sp-title">today.</h1>
+        </div>
         <div class="sp-acts">
             <button class="g-btn sp-day" id="sp-today" type="button" aria-label="오늘로"></button>
             <button class="g-btn" id="sp-search-btn" type="button" aria-label="찾기" aria-expanded="false"></button>

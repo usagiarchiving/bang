@@ -61,7 +61,10 @@
     background: rgba(255, 255, 255, .78); border: 1px solid rgba(231, 218, 221, .95); border-radius: 3px;
     box-shadow: 0 0 0 2px rgba(255, 255, 255, .45);
 }
-.mj-date { left: 10px; padding: 5px 9px; font-family: 'Galmuri9', sans-serif; font-size: 10px; letter-spacing: .5px; }
+.mj-date { left: 10px; padding: 5px 9px; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .16s cubic-bezier(.23,1,.32,1); font-family: 'Galmuri9', sans-serif; font-size: 10px; letter-spacing: .5px; }
+.mj-date:active { transform: scale(.96); }
+.mj-date { display: inline-flex; align-items: center; gap: 5px; }
+.mj-date-ic { display: grid; place-items: center; flex: none; width: 14px; height: 14px; border-radius: 2px; background: var(--mj-deep, #d98aa0); color: #fff; }
 .mj-hp { right: 8px; padding: 4px; display: flex; gap: 3px; background: none; border: 0; box-shadow: none; }
 .mj-hp .mj-heart { filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, .95)); }
 .mj-heart { width: 14px; height: 12px; display: block; image-rendering: pixelated; }

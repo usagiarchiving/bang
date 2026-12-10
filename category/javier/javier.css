@@ -68,6 +68,7 @@
     flex: 0 0 auto; display: flex; align-items: center; gap: var(--s1);
     height: 48px; padding: 0 var(--s2) 0 var(--s1); border-bottom: 1px solid var(--jv-line); background: var(--jv-bg);
 }
+.jv-top .jv-menu { width: 32px; height: 32px; margin-left: 4px; background: var(--color-primary); color: var(--color-icon); border-radius: var(--round-s); }
 .jv-ibtn { width: 36px; height: 36px; display: grid; place-items: center; border-radius: var(--r-md); color: var(--jv-ink); }
 .jv-ibtn svg { width: 20px; height: 20px; }
 .jv-who-btn { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s2); height: 40px; padding: 0 var(--s1); border-radius: var(--r-md); text-align: left; }

@@ -74,6 +74,7 @@
     font-size: var(--fs-xxl); line-height: 1.15; font-weight: var(--w-heavy); letter-spacing: -.035em;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.sp-lead { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .sp-acts { display: flex; gap: 6px; align-items: center; flex: none; }
 .sp-day { font-size: var(--fs-s); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; color: var(--ink) !important; }
 .dot { width: 6px; height: 6px; border-radius: 9px; background: var(--red); flex: none; }
@@ -134,7 +135,7 @@
     .sp { --hdr: 72px; }
     .sp-top, .sp-body { padding-left: max(32px, calc((100vw - (var(--sb-width) + var(--gap) + 760px)) / 2)); padding-right: max(24px, calc((100vw - (var(--sb-width) + var(--gap) + 760px)) / 2)); max-width: none; }
     .sp-top { padding-top: 24px; }
-    .sp-title { padding-left: calc(var(--sb-width) + var(--gap)); }
+    .sp-title { padding-left: calc(var(--sb-width) + var(--gap) - 34px - 12px); }
     .sp-tabs { display: none; }
     .sp-side { display: block; width: var(--sb-width); flex: none; position: sticky; top: calc(var(--hdr) + 8px); align-self: flex-start; max-height: calc(100% - var(--hdr)); }
 }

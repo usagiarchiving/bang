@@ -187,10 +187,10 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
 @media (prefers-reduced-motion:reduce){.boot i,#garlandLights,.lights i{animation:none}.boot{transition:none}}
 </style>
 <script>if (/talk/.test(location.hash)) { document.documentElement.classList.add('talk-first', 'talk-only'); try { var tf = (JSON.parse(localStorage.getItem('st-talk-theme') || 'null') || {}).colors; document.documentElement.style.setProperty('--tf-bg', (tf && tf.bg) || '#fff'); } catch (e) {} }</script>
-<link rel="stylesheet" href="status.css?v=ai51">
+<link rel="stylesheet" href="status.css?v=ai52">
 <link rel="stylesheet" href="sess-bar.css?v=4">
 <link rel="stylesheet" href="../find-fx.css?v=3">
-<link rel="stylesheet" href="../chat-ui.css?v=1">
+<link rel="stylesheet" href="../chat-ui.css?v=2">
 </head>
 <body class="home-mode loading">
 <div class="app">
@@ -292,7 +292,7 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;point
 <div class="hm-top">
   <button class="hm-btn hm-back" id="hmBack" type="button" aria-label="돌아가기"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg></button>
   <span class="hm-sp"></span>
-  <span class="hm-chip" id="hmChip"></span>
+  <button class="hm-chip" id="hmChip" type="button" aria-label="카테고리 메뉴"><i class="hm-chip-ic"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></i><span id="hmChipT"></span></button>
 </div>
 <section class="st-status" id="stStatus" aria-label="상태"></section>
 <nav class="hm-side" aria-label="메뉴">
@@ -3554,5 +3554,5 @@ window.HOME_BOOT_DONE = () => { $('#boot').classList.add('gone'); document.body.
 </script>
 <script src="../find-fx.js?v=3"></script>
 <script src="sess-bar.js?v=7"></script>
-<script src="status.js?v=ai66"></script>
+<script src="status.js?v=ai67"></script>
 </body></html>
