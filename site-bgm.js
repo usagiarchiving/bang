@@ -167,7 +167,7 @@
         });
         card.addEventListener('click', function (e) {
             if (swallow) { swallow = false; return; }
-            if (edit) return;
+            if (edit) { editOff(); return; }   // 설정 열려 있을 때 브금 창을 누르면 닫힘
             var b = e.target.closest('[data-b]'); if (!b) { cycle(); return; }
             var k = b.dataset.b;
             if (k === 'pp') toggle();
