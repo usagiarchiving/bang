@@ -2927,7 +2927,7 @@ export function init() {
                 <header><button type="button" class="es-ic" data-e="x" aria-label="닫기">${EI.x}</button><b>이모티콘</b><button type="button" class="es-ai" data-e="ai" title="AI로 캐릭터별 묶기">${EI.spark}<span>AI 묶기</span></button></header>
                 <nav class="es-chips">${gs.map(([g, v]) => `<button type="button" data-e="g" data-v="${esc(g)}" class="${g === S.g ? 'on' : ''}">${esc(g)}<small>${v.length}</small></button>`).join('')}</nav>
                 ${S.g ? `<div class="es-gh"><b>${esc(S.g)}</b><small>${ids.length}</small>${S.g !== EMO_ETC ? `<button type="button" class="pen" data-e="gname" aria-label="묶음 이름 바꾸기">${EI.pen}</button>` : ''}</div>` : ''}
-                <div class="es-grid">${ids.map(i => { const e = l[i], on = S.sel.has(e.img); return `<button type="button" data-e="pick" data-v="${esc(e.img)}" class="${on ? 'on' : ''}" aria-pressed="${on}">${imgTag(e.img, '')}<i>${EI.check}</i></button>`; }).join('')}
+                <div class="es-grid${S.multi ? ' multi' : ''}">${ids.map(i => { const e = l[i], on = S.sel.has(e.img); return `<button type="button" data-e="pick" data-v="${esc(e.img)}" class="${on ? 'on' : ''}" aria-pressed="${on}">${imgTag(e.img, '')}<i>${EI.check}</i></button>`; }).join('')}
                     <button type="button" class="add" data-e="add" aria-label="이모티콘 추가">${EI.plus}</button></div>
                 <div class="es-sheet${S.sel.size ? ' on' : ''}">${S.sel.size ? `<button type="button" class="es-sx" data-e="none" aria-label="닫기">${EI.x}</button>` : ''}${one ? `
                     <div class="es-one"><span class="pv">${imgTag(one.img, '')}</span><div class="f">
@@ -2951,7 +2951,7 @@ export function init() {
             const b = ev.target.closest('[data-e]'); if (!b) return;
             const k = b.dataset.e, v = b.dataset.v;
             if (k === 'x') return close();
-            if (k === 'g') { if (ev.target.closest('[data-e="gname"]')) return; S.g = v; S.sel.clear(); return draw(); }
+            if (k === 'g') { if (ev.target.closest('[data-e="gname"]')) return; S.g = v; S.sel.clear(); S.multi = false; return draw(); }
             if (k === 'gname') {   // 묶음 이름 바꾸기 (그 묶음 전부)
                 const n = ((await mjPrompt('묶음 이름', S.g)) ?? '').trim().slice(0, 16); if (!n || n === S.g) return;
                 const old = S.g, gOf = e => String(e.grp || '').trim() || EMO_ETC, imgs = new Set(L().filter(e => gOf(e) === old).map(e => e.img)); S.g = n;
@@ -2970,8 +2970,13 @@ export function init() {
                     const a = c.emo_ai; if (a && Array.isArray(a.groups)) { a.groups = a.groups.map(g => g === old ? n : g).filter((g, j, l) => l.indexOf(g) === j); }   // AI 묶기 모음도 새 이름으로
                 }).then(() => { draw(); if (wins.sion) renderWin('sion'); });
             }
-            if (k === 'pick') { S.sel.has(v) ? S.sel.delete(v) : S.sel.add(v); return draw(); }
-            if (k === 'none') { S.sel.clear(); return draw(); }
+            if (k === 'pick') {   // 아이폰 사진처럼: 한 번 누르면 하나만 · 꾹 누르면 그때부터 여러 개
+                if (S.lp) { S.lp = false; return; }
+                if (S.multi) { S.sel.has(v) ? S.sel.delete(v) : S.sel.add(v); if (!S.sel.size) S.multi = false; }
+                else if (S.sel.size === 1 && S.sel.has(v)) S.sel.clear(); else { S.sel.clear(); S.sel.add(v); }
+                return draw();
+            }
+            if (k === 'none') { S.sel.clear(); S.multi = false; return draw(); }
             if (k === 'add') return emoAdd();
             if (k === 'ai') { S.view = 'ai'; return draw(); }
             if (k === 'aiback') { S.view = ''; return draw(); }
@@ -2980,17 +2985,26 @@ export function init() {
             if (k === 'aifree') return saveAI(a => { a.free = !a.free; });
             if (k === 'aiscope') { S.scope = v; return draw(); }
             if (k === 'airun') { if (sionNeedToken()) return; toast('AI가 캐릭터별로 묶는 중… (몇 분)'); S.view = ''; draw(); return sionRun('emotag', '', '', S.scope === 'all' ? '*grpall' : '*grp'); }
-            if (k === 'mv') { const imgs = new Set(S.sel); S.g = v; S.sel.clear(); return save(imgs, x => { if (v === EMO_ETC) delete x.grp; else x.grp = v; x.grp_me = 1; }); }
+            if (k === 'mv') { const imgs = new Set(S.sel); S.g = v; S.sel.clear(); S.multi = false; return save(imgs, x => { if (v === EMO_ETC) delete x.grp; else x.grp = v; x.grp_me = 1; }); }
             if (k === 'kwdel') { const e = byImg([...S.sel][0]); if (!e) return; const kw = (e.kw || []).filter((_, j) => j !== +v); return save(new Set([e.img]), x => { if (kw.length) x.kw = kw; else delete x.kw; }); }
             if (k === 'retag') { if (!sionNeedToken()) emoTag([...S.sel][0]); return; }
             if (k === 'del') {
                 const imgs = [...S.sel]; if (!imgs.length || !await mjConfirm(imgs.length > 1 ? imgs.length + '개를 지울까요?' : '이 이모티콘을 지울까요?', '삭제')) return;
                 const set = new Set(imgs), files = {};
                 imgs.forEach(img => { if (!(sion.data.chat || []).some(r => r.img === img)) files[img] = null; });   // 보낸 메시지에 쓰였으면 그림은 남김
-                S.sel.clear();
+                S.sel.clear(); S.multi = false;
                 return bangPromptSave({}, files, c => { c.emoticons = (c.emoticons || []).filter(x => !set.has(x.img)); }).then(() => { draw(); if (wins.sion) renderWin('sion'); });
             }
         });
+        let lpT = 0;
+        el.addEventListener('pointerdown', ev => {
+            const b = ev.target.closest('.es-grid [data-e="pick"]'); if (!b) return;
+            const x0 = ev.clientX, y0 = ev.clientY; clearTimeout(lpT);
+            lpT = setTimeout(() => { S.lp = true; S.multi = true; S.sel.add(b.dataset.v); try { navigator.vibrate && navigator.vibrate(10); } catch (er) {} draw(); }, 420);
+            const stop = e2 => { if (e2.type === 'pointermove' && Math.hypot(e2.clientX - x0, e2.clientY - y0) < 8) return; clearTimeout(lpT); if (S.lp && e2.type !== 'pointermove') setTimeout(() => { S.lp = false; }, 60); removeEventListener('pointermove', stop); removeEventListener('pointerup', stop); removeEventListener('pointercancel', stop); };
+            addEventListener('pointermove', stop); addEventListener('pointerup', stop); addEventListener('pointercancel', stop);
+        });
+        el.addEventListener('contextmenu', ev => { if (ev.target.closest('.es-grid')) ev.preventDefault(); });
         el.addEventListener('change', ev => {
             const e = byImg([...S.sel][0]), t = ev.target;
             if (t.matches('.es-name') && e) { const n = t.value.trim().slice(0, 20); if (n && n !== e.name) save(new Set([e.img]), x => { x.name = n; delete x.auto; }); }
@@ -3001,7 +3015,7 @@ export function init() {
             if (t.matches('.es-name')) { ev.preventDefault(); t.blur(); return; }   // 엔터 = 이름 저장
             if (t.matches('.es-kwin')) { ev.preventDefault(); const e = byImg([...S.sel][0]); if (!e) return; const kw = [...new Set((e.kw || []).concat(v.slice(0, 12)))].slice(0, 8); save(new Set([e.img]), x => { x.kw = kw; }); }
             if (t.matches('.es-ain')) { ev.preventDefault(); const n = v.slice(0, 16); return saveAI(a => { if (!a.groups.includes(n)) a.groups.push(n); }); }
-            if (t.matches('.es-gin')) { ev.preventDefault(); const imgs = new Set(S.sel), n = v.slice(0, 16); S.g = n; S.sel.clear(); save(imgs, x => { x.grp = n; x.grp_me = 1; }); }
+            if (t.matches('.es-gin')) { ev.preventDefault(); const imgs = new Set(S.sel), n = v.slice(0, 16); S.g = n; S.sel.clear(); S.multi = false; save(imgs, x => { x.grp = n; x.grp_me = 1; }); }
         });
         draw(); requestAnimationFrame(() => el.classList.add('on'));
     }
