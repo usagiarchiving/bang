@@ -403,3 +403,8 @@ Prompt 탭에는 `prompt.msgex` '시간대·상황별 대사 예시 (메시지·
 ## 브금 플레이리스트
 
 `bgm.lists` — 사이트 브금 창(`site-bgm.js`)에서 만든 플레이리스트. `[{ "id": "pl…", "name": "이름", "ids": ["library 의 id", …] }]` (순서 = 재생 순서). '전체'는 저장하지 않고 `library` 의 YouTube 전부(다이어리와 연동).
+
+## 기록 보관함 (`category/sionlog/`)
+- 날짜별로 시온이랑 주고받은 것 다시 보기 · 찾기 (읽기만). 목록 미리보기 = `diary/receipt.json notes[날짜]`
+- `minjung/archive/chat-YYYY-MM.json` — 지난달까지의 `chat` · `talk`(status.talk) · `calls` · `days`(하루 결산, `date` 포함). letter.py `archive_chat` 이 실행 때마다 채움 (대화창에서 지워져도 남음)
+- `minjung/archive/index.json` — `{ months: ['YYYY-MM', …] }`

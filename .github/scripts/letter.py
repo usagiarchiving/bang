@@ -2467,26 +2467,44 @@ def apply_receipt(patch):
 ARCHIVE_DIR = 'minjung/archive/'
 
 
-def archive_chat(chat):
-    """지난달까지의 대화를 minjung/archive/chat-YYYY-MM.json 에 모아 둠 (단순 기록 · 90일 지나 대화창에서 지워져도 남음)"""
+def archive_chat(store):
+    """지난달까지의 메시지·옆에서 한 말·통화·하루 결산을 minjung/archive/chat-YYYY-MM.json 에 모아 둠
+    (기록 보관함에서 다시 보기용 · 대화창에서 지워져도 남음) + index.json 에 달 목록"""
     month = now().strftime('%Y-%m')
     by = {}
-    for r in chat:
-        if r['at'][:7] < month:
-            by.setdefault(r['at'][:7], []).append(r)
-    for m, rows in by.items():
+    def put(kind, r, at):
+        if at and at[:7] < month:
+            by.setdefault(at[:7], {}).setdefault(kind, []).append(r)
+    for r in store.get('chat') or []:
+        put('chat', r, r.get('at') or '')
+    for r in (store.get('status') or {}).get('talk') or []:
+        put('talk', r, r.get('at') or '')
+    for c in store.get('calls') or []:
+        put('calls', c, c.get('at') or '')
+    for d, v in (store.get('days') or {}).items():
+        put('days', dict(v, date=d), d)
+    months = set()
+    for m, kinds in by.items():
         f = f'{ARCHIVE_DIR}chat-{m}.json'
-        old = load(f, None) or {'month': m, 'chat': []}
-        have = {x.get('id'): x for x in old.get('chat') or []}
-        changed = False
-        for r in rows:
-            r = {k: v for k, v in r.items() if not k.startswith('_')}
-            if have.get(r.get('id')) != r:
-                have[r.get('id')] = r
-                changed = True
-        if changed or not os.path.exists(path(f)):
+        old = load(f, None) or {'month': m}
+        changed = not os.path.exists(path(f))
+        for kind, rows in kinds.items():
+            key = 'date' if kind == 'days' else 'id'
+            have = {x.get(key): x for x in old.get(kind) or []}
+            for r in rows:
+                r = {k: v for k, v in r.items() if not k.startswith('_')}
+                if have.get(r.get(key)) != r:
+                    have[r.get(key)] = r
+                    changed = True
+            old[kind] = sorted(have.values(), key=lambda x: x.get('date') or x.get('at') or '')
+        if changed:
             os.makedirs(os.path.dirname(path(f)), exist_ok=True)
-            write(f, {'month': m, 'chat': sorted(have.values(), key=lambda x: x.get('at', ''))})
+            write(f, old)
+    if os.path.isdir(path(ARCHIVE_DIR)):
+        months = sorted(x[5:12] for x in os.listdir(path(ARCHIVE_DIR)) if re.match(r'chat-\d{4}-\d{2}\.json$', x))
+        idx = f'{ARCHIVE_DIR}index.json'
+        if (load(idx, None) or {}).get('months') != months:
+            write(idx, {'months': months})
 
 
 def apply(store, patch):
@@ -2588,7 +2606,7 @@ def apply(store, patch):
         if rp['item']['id'] not in {x.get('id') for x in reps}:
             reps.append(rp['item'])
     cut = (now() - timedelta(days=KEEP_CHAT_DAYS)).strftime('%Y-%m-%d')
-    archive_chat(store['chat'])   # 지난달까지 대화는 지워지기 전에 월별 기록으로
+    archive_chat(store)   # 지난달까지 대화·통화·결산은 지워지기 전에 월별 기록으로
     store['chat'] = [r for r in store['chat'] if r['at'][:10] >= cut]
     store['chat'].sort(key=lambda r: r['at'])
     store['updated_at'] = stamp()
