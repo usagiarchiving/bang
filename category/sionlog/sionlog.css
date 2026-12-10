@@ -57,7 +57,7 @@
 .sl-back { width: 28px; height: 28px; display: inline-flex !important; align-items: center; justify-content: center; border: var(--border) !important; border-radius: var(--round-s); color: var(--ink-2) !important; font-size: 18px; line-height: 1; padding-bottom: 2px !important; }
 .sl-daily .sl-note { margin: 0; padding: 12px 0 14px; font-size: var(--fs-xs); line-height: 1.55; color: var(--ink-2); }
 .sl-daily .sl-part .sl-note { padding: 0; }
-.sl-sec { margin: 36px 0 12px; font-size: var(--fs-xxs); font-weight: var(--w-bold); letter-spacing: .08em; color: var(--ink-3); }
+.sl .sl-sec { display: block; width: 100%; margin: 34px 0 12px; text-align: left; font-size: var(--fs-xs); font-weight: var(--w-bold); line-height: 1.4; letter-spacing: 0; color: var(--ink); }
 
 /* Daily: 시온 아침 말(말풍선) + 날씨 · 운세 · 일정 한 칸 (가는 선으로 나눔) */
 .sl-sion { margin: 4px 0 18px; }
@@ -88,10 +88,9 @@
 
 /* 시온이랑: 대화처럼 — 시온 왼쪽(회색) · 민정 오른쪽(포인트 색 옅게) · 시각은 묶음 끝에만 */
 .sl-rows { display: flex; flex-direction: column; gap: 4px; }
-.sl .sl-k { display: flex; justify-content: center; width: 100%; margin: 22px 0 12px; }
+.sl-k { display: flex; justify-content: center; width: 100%; margin: 22px 0 12px; }
 .sl-seg:first-child .sl-k { margin-top: 4px; }
 .sl-k span { padding: 3px 10px; border-radius: 99px; background: var(--fill); color: var(--ink-2); font-size: var(--fs-xxs); font-variant-numeric: tabular-nums; transition: opacity var(--transition); }
-.sl-fold.shut .sl-k span { opacity: .55; }
 .sl-b { display: flex; align-items: flex-end; gap: 6px; max-width: 100%; }
 .sl-b.ai { align-self: flex-start; }
 .sl-b.me { align-self: flex-end; flex-direction: row-reverse; }
@@ -114,11 +113,10 @@
 /* 말풍선 ↔ 행동 줄 사이는 넉넉히 · 행동끼리는 조금 */
 .sl-b + .sl-act { margin-top: 14px; }
 .sl-act + .sl-b { margin-top: 17px; }
-.sl-fb { display: flex; flex-direction: column; gap: 4px; }
+.sl-fb, .sl-segb { display: flex; flex-direction: column; gap: 4px; }
 .sl-fold.shut > .sl-fb { display: none; }
-.sl .sl-sec { display: block; width: 100%; text-align: left; }
-.sl-fold.shut > .sl-sec { color: var(--ink-2); }
-.sl-talk { margin-top: 26px; }
+.sl-fold.shut > .sl-sec { color: var(--ink-3); }
+.sl-talk > .sl-sec { margin-top: 30px; }
 
 /* 반응: 말풍선 오른쪽 위 작은 하트 · 이모티콘 */
 .sl-bw { position: relative; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
@@ -141,3 +139,12 @@
 .sl-tags .add { font-size: 18px; color: var(--ink-2); border: 1px dashed var(--line) !important; }
 .sl .sl-tday { display: block; margin: 22px 0 8px; font-size: var(--fs-s); font-weight: var(--w-bold); }
 .sl .sl-tday small { margin-left: 5px; font-size: var(--fs-xxs); font-weight: var(--w-regular); color: var(--ink-3); }
+
+/* 카톡 반응 알약 (말풍선 아래) · 남한테 단 인스타 댓글 @아이디 */
+.sl-rx { display: flex; gap: 4px; margin: 2px 0 8px; }
+.sl-rx.me { align-self: flex-end; }
+.sl-rx.ai { align-self: flex-start; }
+.sl-rx span { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px 0 7px; border-radius: 99px; background: var(--fill); font-size: 13px; }
+.sl-rx small { font-size: var(--fs-xxs); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.sl-to { display: block; padding: 0 4px; font-size: var(--fs-xxs); color: var(--ink-3); }
+.sl-b.me .sl-to { text-align: right; }

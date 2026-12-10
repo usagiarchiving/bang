@@ -3,7 +3,8 @@
    - minjung/letters.json (요즘) + minjung/archive/chat-YYYY-MM.json (지난달까지 · letter.py archive_chat)
    - 목록 미리보기: diary/receipt.json notes[날짜] (다이어리 영수증의 시온 한마디)
    - 본문 위: 김민정 → 다이어리 → Daily 카드 (letters.json briefs) · 아래: 그날 시온이랑 한 것 시간순
-   - 말풍선 꾹 → 반응(태그) 달기: ❤️ = fav · 그 밖 = rm (메시지 · 대화와 같은 값) · 태그 목록은 sion.json log_tags (꾸미기 모드에서 고침)
+   - 카톡 반응(fav ❤️ · rm · 시온 rs)은 말풍선 아래 알약 · Log 태그는 따로 tg: [이모지] → 말풍선 오른쪽 위
+     말풍선 꾹 → 태그 달기/빼기 · 태그 목록은 sion.json log_tags (꾸미기 모드에서 고침)
    ========================================================================== */
 import { esc, noOoc, KDOW } from '../common.js?v=1';
 
@@ -79,10 +80,16 @@ async function load() {
     file = 'L';
     Object.entries(L.briefs || {}).forEach(([k, b]) => { day(k).brief = b; });
     Object.entries(L.letters || {}).forEach(([k, lt]) => { if (lt && lt.body) day(k).letter = lt; });
+    // 인스타: 둘의 게시물 · 둘의 댓글 (남한테 단 댓글은 위에 @아이디)
+    const acc = I.accounts || {}, us = k => k === 'sion' || k === 'minjung';
+    const handle = (k, o) => { const a = acc[k] || {}; return a.handle || (o && (o.handle || o.name)) || a.name || String(k || '').replace(/^f\./, ''); };
     (I.posts || []).forEach(p => {
-        if (p.fr) return;
-        if (p.by === 'sion' || p.by === 'minjung') add('insta', p, { from: p.by === 'sion' ? 'ai' : 'me', text: noOoc(p.text), img: p.img || p.fimg || '', post: true });
-        (p.comments || []).forEach(c => { if (c.by === 'sion' || c.by === 'minjung') add('insta', c, { from: c.by === 'sion' ? 'ai' : 'me', text: noOoc(c.text) }); });
+        if (!p.fr && us(p.by)) add('insta', p, { from: p.by === 'sion' ? 'ai' : 'me', text: noOoc(p.text), img: p.img || p.fimg || '', post: true });
+        (p.comments || []).forEach(c => {
+            if (!us(c.by) || (p.fr && c.by !== 'minjung')) return;
+            const to = c.to && (p.comments || []).find(x => x.id === c.to), tk = to ? to.by : p.by;
+            add('insta', c, { from: c.by === 'sion' ? 'ai' : 'me', text: noOoc(c.text), to: !us(tk) && tk ? '@' + handle(tk, to || p) : '' });
+        });
     });
     Object.values(days).forEach(d => d.rows.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)));
     D.days = days;
@@ -125,12 +132,16 @@ function dailyHtml(b, k) {
 
 // 대화처럼: 시온 왼쪽 · 민정 오른쪽 말풍선 · 종류(메시지/옆에서/통화/인스타)가 바뀌면 가운데 머리 (누르면 그 묶음 접기)
 // 행동·전화 기록은 가운데 회색 줄 · 반응(하트 · 이모티콘)은 말풍선 오른쪽 위
-const reOf = r => { const x = r.ref ? r.ref.raw : r; return [x.rm || (x.fav ? '❤️' : ''), x.rs].filter(Boolean); };
+const rawOf = r => r.ref ? r.ref.raw : r;
+const reOf = r => { const x = rawOf(r); return [x.fav ? '❤️' : '', x.rm, x.rs].filter(Boolean); };   // 카톡 반응
+const tgOf = r => { const t = rawOf(r).tg; return Array.isArray(t) ? t : []; };                     // Log 태그
 function bubble(r, me, last, ri) {
-    const text = r.text, re = reOf(r);
+    const text = r.text, re = reOf(r), tg = tgOf(r);
     const pic = r.img ? `<img class="sl-pic${r.stk ? ' stk' : ''}" src="${esc(r.img)}" alt="" loading="lazy">` : '';
     const body = text || r.post ? `<p>${r.post ? '<i>게시물</i>' : ''}${hl(text)}</p>` : '';
-    return `<div class="sl-b ${me ? 'me' : 'ai'}${last ? ' last' : ''}${re.length ? ' has-re' : ''}"><div class="sl-bw"${ri != null && r.ref ? ` data-ri="${ri}"` : ''}>${pic}${body}${re.length ? `<span class="sl-re">${re.map(esc).join('')}</span>` : ''}</div>${last ? `<span class="tm">${hm(r.at)}</span>` : ''}</div>`;
+    const cnt = {}; re.forEach(e => { cnt[e] = (cnt[e] || 0) + 1; });
+    const pills = re.length ? `<div class="sl-rx ${me ? 'me' : 'ai'}">${Object.keys(cnt).map(e => `<span>${esc(e)}<small>${cnt[e]}</small></span>`).join('')}</div>` : '';
+    return `<div class="sl-b ${me ? 'me' : 'ai'}${last && !pills ? ' last' : ''}${tg.length ? ' has-re' : ''}"><div class="sl-bw"${ri != null && r.ref ? ` data-ri="${ri}"` : ''}>${r.to ? `<span class="sl-to">${esc(r.to)}</span>` : ''}${pic}${body}${tg.length ? `<span class="sl-re">${tg.map(esc).join('')}</span>` : ''}</div>${last ? `<span class="tm">${hm(r.at)}</span>` : ''}</div>${pills}`;
 }
 function rowsHtml(rows, all) {
     let out = '', kind = '', open = false;
@@ -139,7 +150,7 @@ function rowsHtml(rows, all) {
         if (r.kind !== kind) {
             if (open) out += '</div></div>';
             kind = r.kind; open = true;
-            out += `<div class="sl-fold sl-seg"><button class="sl-k" data-tg aria-expanded="true"><span>${KIND[r.kind]} · ${hm(r.at)}</span></button><div class="sl-fb">`;
+            out += `<div class="sl-seg"><div class="sl-k"><span>${KIND[r.kind]} · ${hm(r.at)}</span></div><div class="sl-segb">`;
         }
         if (r.act || r.note) { out += `<p class="sl-act">${r.act && !/^[🐰🐱]/u.test(r.text || '') ? `<b>${me ? '🐰' : '🐱'}</b>` : ''}${hl(r.text)}</p>`; return; }
         const last = !nx || nx.kind !== r.kind || (nx.from !== 'ai' || nx.line) !== me || nx.act || nx.note || hm(nx.at) !== hm(r.at);
@@ -152,34 +163,33 @@ function rowsHtml(rows, all) {
 function tagView() {
     const e = st.tag, out = [];
     D.keys.forEach(k => {
-        const rows = D.days[k].rows.filter(r => reOf(r).includes(e));
+        const rows = D.days[k].rows.filter(r => tgOf(r).includes(e));
         if (rows.length) out.push(`<button class="sl-tday" data-k="${k}">${short(k)}<small>${dow(k)}</small></button><div class="sl-rows">${rows.map(r => bubble(r, r.from !== 'ai' || r.line, true, D.days[k].rows.indexOf(r))).join('')}</div>`);
     });
     return `<div class="sl-head"><button class="sl-back" data-act="untag" aria-label="목록">‹</button><b>${esc(e)}</b></div>` + (out.join('') || '<p class="sl-empty">아직 없어요</p>');
 }
-function setRe(x, e) {   // 메시지 · 대화와 같은 규칙: 같은 걸 다시 누르면 빼기 · ❤️ 는 fav
-    const cur = x.rm || (x.fav ? '❤️' : '');
-    delete x.rm; delete x.fav;
-    if (!e || e === cur) return;
-    if (e === '❤️') x.fav = true; else x.rm = e;
+function setRe(x, e) {   // 태그 켜고 끄기 (여러 개 가능)
+    const t = Array.isArray(x.tg) ? x.tg.filter(y => y !== e) : [];
+    if (!(x.tg || []).includes(e)) t.push(e);
+    if (t.length) x.tg = t; else delete x.tg;
 }
 async function react(row, e) {
-    if (!window.ghdb.hasToken()) { alert('반응을 달려면 GitHub 토큰이 있어야 해요.'); return; }
+    if (!window.ghdb.hasToken()) { alert('태그를 달려면 GitHub 토큰이 있어야 해요.'); return; }
     const ref = row.ref;
     setRe(ref.raw, e); render();
     const path = ref.file === 'L' ? 'minjung/letters.json' : `minjung/archive/chat-${ref.file}.json`;
     const pick = cur => ref.list === 'talk' ? (ref.file === 'L' ? ((cur.status || {}).talk || []) : (cur.talk || [])) : (cur.chat || []);
     try {
-        await window.ghdb.repo().commit('Log: 반응', {}, { [path]: { fallback: {}, mutate: cur => { const x = pick(cur).find(y => y.id === ref.id); if (x) setRe(x, e); return cur; } } });
+        await window.ghdb.repo().commit('Log: 태그', {}, { [path]: { fallback: {}, mutate: cur => { const x = pick(cur).find(y => y.id === ref.id); if (x) setRe(x, e); return cur; } } });
     } catch (er) { alert('저장하지 못했어요.\n' + (er.message || er)); }
 }
 let pickEl = null;
 function closePick() { if (pickEl) { pickEl.remove(); pickEl = null; } }
 function showReact(el, row) {
     closePick();
-    const cur = reOf({ ref: row.ref })[0] && (row.ref.raw.rm || (row.ref.raw.fav ? '❤️' : ''));
+    const on = tgOf(row);
     pickEl = document.createElement('div'); pickEl.className = 'sl-pick';
-    pickEl.innerHTML = D.tags.map(e => `<button type="button" data-e="${esc(e)}" aria-pressed="${e === cur}">${esc(e)}</button>`).join('');
+    pickEl.innerHTML = D.tags.map(e => `<button type="button" data-e="${esc(e)}" aria-pressed="${on.includes(e)}">${esc(e)}</button>`).join('');
     root.appendChild(pickEl);
     const b = el.getBoundingClientRect(), w = pickEl.offsetWidth, h = pickEl.offsetHeight;
     pickEl.style.left = Math.max(8, Math.min(innerWidth - w - 8, b.left + b.width / 2 - w / 2)) + 'px';
@@ -225,7 +235,7 @@ function dayView(k) {
     const lt = d.letter;
     return `<div class="sl-head"><button class="sl-back" data-act="back" aria-label="목록">‹</button><b>${kDate(k)}</b></div>
         ${dailyHtml(d.brief, k)}
-        ${d.rows.length ? `<div class="sl-rows sl-talk">${rowsHtml(d.rows)}</div>` : ''}
+        ${d.rows.length ? `<div class="sl-fold sl-talk"><button class="sl-sec" data-tg aria-expanded="true">Chat</button><div class="sl-rows sl-fb">${rowsHtml(d.rows)}</div></div>` : ''}
         ${lt ? `<div class="sl-sec">편지</div><section class="sl-card sl-letter"><p class="body">${hl(lt.body)}</p>
             </section>${(lt.replies || []).length ? `<div class="sl-rows">${(lt.replies || []).map(r => `<div class="sl-b ${r.from === 'ai' ? 'ai' : 'me'} last"><p>${hl(noOoc(r.text))}</p><span class="tm">${hm(r.at)}</span></div>`).join('')}</div>` : ''}` : ''}
         ${d.digest ? `<div class="sl-fold"><button class="sl-sec" data-tg aria-expanded="true">하루 결산</button><section class="sl-card sl-dg sl-fb">${hl(d.digest)}</section></div>` : ''}`;
