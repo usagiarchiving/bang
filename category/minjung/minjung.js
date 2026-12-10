@@ -1250,9 +1250,26 @@ export function init() {
       return true;
     }
     function kbBack(t) { if (!t) return; t.focus(); const n = t.value.length; try { t.setSelectionRange(n, n); } catch (e) {} }   // 그냥 focus: 폰이 입력칸을 키보드 위로 다시 올려 줌
+    // 메시지 창: 입력칸에 커서가 있으면 입력칸(.sn-bar)은 그대로 두고 나머지만 바꿔 끼움 (대화 창처럼 · 키보드·스크롤이 안 튐)
+    function sionPatch(w, html) {
+        const bar = w.el.querySelector('.mj-win-body > .sn-bar'), ta = bar && bar.querySelector('[data-sn=msg]');
+        if (!ta || document.activeElement !== ta) return false;
+        const tp = document.createElement('template'); tp.innerHTML = html;
+        const nb = tp.content.querySelector('.mj-win-body'), nbar = nb && nb.querySelector(':scope > .sn-bar');
+        if (!nbar) return false;
+        const body = bar.parentNode;
+        [...w.el.children].forEach(c => { if (c !== body) c.remove(); });
+        [...tp.content.children].forEach(c => { if (c !== nb) w.el.insertBefore(c, body); });
+        [...body.childNodes].forEach(c => { if (c !== bar) c.remove(); });
+        let after = false;
+        [...nb.childNodes].forEach(c => { if (c === nbar) { after = true; return; } if (after) body.appendChild(c); else body.insertBefore(c, bar); });
+        ['.sn-send', '.kk-smile', '.kk-plus'].forEach(q => { const a = bar.querySelector(q), b = nbar.querySelector(q); if (a && b) a.className = b.className; });
+        const nv = nbar.querySelector('[data-sn=msg]'); if (nv && ta.value !== nv.value) ta.value = nv.value;
+        return true;
+    }
     function renderWin(id) {
         const w = wins[id]; if (!w) return;
-        const kb = id === 'sion' && kbHold(w.el);
+        let kb = false;
         const def = WIN[id], st = w.st;
         const body = w.el.querySelector('.mj-win-body');
         const top = body ? body.scrollTop : 0;
@@ -1262,7 +1279,7 @@ export function init() {
         st.chatFromBottom = oldChat ? oldChat.scrollHeight - oldChat.scrollTop - oldChat.clientHeight : null;
         const tabs = tabsOf(id), canList = id === 'library' || id === 'daily' || id === 'food' || id === 'state';
         if (id === 'sion') w.el.classList.toggle('kk-themed', !!KT.theme);
-        w.el.innerHTML = id === 'sion' ? (st.view === 'call' || st.view === 'ring' ? `<div class="mj-win-body kk-callbody">${VIEW[id](st)}</div>` : `
+        const html = id === 'sion' ? (st.view === 'call' || st.view === 'ring' ? `<div class="mj-win-body kk-callbody">${VIEW[id](st)}</div>` : `
             <div class="mj-win-head sn-head kk-head" data-drag${CAT && (!st.view || st.view === 'chat') ? ' data-act="sn-cat"' : ''}>
                 <button class="kk-pill kk-back" data-act="sn-back" aria-label="뒤로">${KK.back}${!st.view || st.view === 'chat' ? `<span class="n">${(sion.data && sion.data.chat || []).length}</span>` : ''}</button>
                 ${!st.view || st.view === 'chat' ? `<b class="kk-name"${CAT ? '' : ' data-act="sn-prof"'}>${esc(contact())}</b>`
@@ -1280,6 +1297,7 @@ export function init() {
             ${tabs ? `<div class="mj-tabs">${tabs.map(t => `<button data-act="tab" data-v="${t}" class="${st.tab === t ? 'on' : ''}">${t}</button>`).join('')}
                 <span class="sp"></span>${canAdd(id, st) ? `<button class="mj-plus" data-act="plus" aria-label="추가">${PLUS_SVG}</button>` : ''}</div>` : ''}
             <div class="mj-win-body">${st.listedit ? listEditView(id) : VIEW[id](st)}</div>`;
+        if (!(id === 'sion' && sionPatch(w, html))) { kb = id === 'sion' && kbHold(w.el); w.el.innerHTML = html; }
         w.el.querySelector('.mj-win-body').scrollTop = top;
         const nt = w.el.querySelector('.mj-tabs'); if (nt) nt.scrollLeft = tabsLeft;
         const ng = w.el.querySelector('.emo-grid'); if (ng) ng.scrollTop = egTop; const nt2 = w.el.querySelector('.emo-tabs'); if (nt2) nt2.scrollLeft = etLeft;
@@ -2739,7 +2757,7 @@ export function init() {
         }
         if (w.st.tab === 'Message' && sion.data && document.visibilityState === 'visible') sionMarkSeen();
         const t = w.el.querySelector('[data-sn=msg]');
-        if (t && t.value) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 110) + 'px'; }
+        if (t && t.value) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 110) + 'px'; } else if (t) t.style.height = '';   // 보내고 비면 한 줄로
     }
     // 보낸 말풍선이 입력칸에서 '슉' 올라오게: 화면에 보이는 앞 말풍선들은 새 말풍선 높이만큼 아래에서 같이 밀려 올라가고,
     // 새 말풍선은 오른쪽 아래(입력칸 쪽)에서 살짝 작게 시작해 제자리로 — 다시 그린 뒤 맨 아래로 스크롤한 상태에서 부름 (대화 iframe 도 같이 씀)
