@@ -2790,6 +2790,9 @@ export function init() {
     function sionBind(w) {
         w.el.addEventListener('pointerdown', e => { const b = e.target.closest('[data-ctl]'); if (!b) return; e.preventDefault(); callCtl(b.dataset.ctl); });
         const el = w.el;
+        // 보내기 버튼: 누르는 순간 입력칸 커서가 빠지지 않게 (키보드·입력칸 그대로 · 대화 창과 같게)
+        el.addEventListener('mousedown', e => { if (e.target.closest('.sn-send, .sn-emo-btn, [data-act=emo-pv-send]')) e.preventDefault(); });
+        el.addEventListener('touchend', e => { const b = e.target.closest('.sn-send, [data-act=emo-pv-send]'), t = el.querySelector('[data-sn=msg]'); if (!b || !t || document.activeElement !== t) return; e.preventDefault(); b.click(); if (document.activeElement !== t) kbBack(t); });
         // 적던 글은 다시 그려도 남게, 칸 높이는 글 길이에 맞게, Enter = 보내기 (Shift+Enter 줄바꿈)
         el.addEventListener('input', e => {
             const t = e.target;
