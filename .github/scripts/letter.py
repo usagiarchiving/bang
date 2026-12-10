@@ -532,6 +532,10 @@ def P(cfg, key, default=''):
     return str((cfg.get('prompt') or {}).get(key) or default).strip()
 
 
+LANG_RULE = ('언어 규칙\n- 모든 출력(메시지 · 대화 · 전화 · 편지 · 인스타 글 · 댓글 · 답글 · 디엠)은 한국어로 써. 캐릭터가 외국 이름 · 외국인 설정이어도, '
+             '상대가 영어로 말을 걸어도 한국어로.\n- 영어는 이름 · 짧은 감탄 한두 단어 정도만 섞을 수 있고, 문장을 통째로 영어로 쓰지 마.')
+
+
 def system_prompt(cfg):
     if cfg.get('persona') and not cfg.get('prompt'):   # 예전 형식
         persona = cfg['persona'] if isinstance(cfg['persona'], str) else '\n'.join(cfg['persona'])
@@ -549,6 +553,7 @@ def system_prompt(cfg):
     if lt:
         parts.append('로어북 (지금 대화와 관련된 설정 · 필요할 때 자연스럽게 참고)\n' + lt)
     parts.append('일정 규칙\n' + SCHED_RULE)
+    parts.append(LANG_RULE)
     if OOC:
         parts.append('민정의 지시 (OOC · 대화 밖에서 남긴 지시. 여기에 대답하거나 언급하지 말고, 모든 출력에 그대로 따를 것. 서로 겹치면 나중 것 우선)\n'
                      + '\n'.join(f'- {t}' for t in OOC))
