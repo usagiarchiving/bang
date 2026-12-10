@@ -350,29 +350,46 @@
             return null;
         }
         // 아래 메뉴: 같은 칸을 또 누르면 맨 위로
+        // 메시지: opt.onDMEmbed(자리, 닫기) 가 있으면 화면을 떠나지 않고 이 안에 띄움 (아래 메뉴는 그대로)
+        var dmHost = null, dmOn = false;
+        function openDM() {
+            if (!opt.onDMEmbed) return opt.onDM && opt.onDM();
+            if (dmOn) return;
+            closeSheet(); dmOn = true;
+            if (!dmHost) { dmHost = document.createElement('div'); dmHost.className = 'ik-dm'; root.insertBefore(dmHost, nav); }
+            void dmHost.offsetWidth; dmHost.classList.add('on'); root.classList.add('ik-dm-open');
+            try { opt.onDMEmbed(dmHost, closeDM); } catch (e) { console.error(e); }
+            renderNav();
+        }
+        function closeDM() {
+            if (!dmOn) return; dmOn = false;
+            if (dmHost) dmHost.classList.remove('on'); root.classList.remove('ik-dm-open');
+            renderNav();
+        }
         function tabTo(key) {
+            if (dmOn) { closeDM(); if (tabKey === key) return; }
             var p = key === 'home' ? null : key === 'me' ? { p: 'prof', who: ME } : { p: key };
             if (tabKey === key && !stack.length) { list.scrollTo({ top: 0, behavior: 'smooth' }); return; }
             closeSheet(); tabKey = key; stack = []; page = p; anim = 'fade'; render(); list.scrollTop = 0;
         }
         var NAV = [['home', '홈'], ['reels', '릴스'], ['dm', '메시지'], ['search', '검색'], ['me', '프로필']];
         function renderNav() {
-            var items = NAV.filter(function (n) { return n[0] !== 'dm' || opt.onDM; });
+            var items = NAV.filter(function (n) { return n[0] !== 'dm' || opt.onDM || opt.onDMEmbed; });
             if (!nav.firstChild) {
                 nav.style.setProperty('--n', items.length);
                 nav.innerHTML = '<i class="ik-nav-ind"></i>' + items.map(function (n) {
                     return '<button type="button" data-nav="' + n[0] + '" aria-label="' + n[1] + '">' + (n[0] === 'me' ? '' : fi(n[0] === 'dm' ? 'send' : n[0])) + '</button>';
                 }).join('');
             }
-            var i = items.map(function (n) { return n[0]; }).indexOf(tabKey);
+            var cur = dmOn ? 'dm' : tabKey, i = items.map(function (n) { return n[0]; }).indexOf(cur);
             nav.style.setProperty('--i', Math.max(0, i));
-            nav.querySelectorAll('[data-nav]').forEach(function (b) { b.classList.toggle('on', b.dataset.nav === tabKey); });
+            nav.querySelectorAll('[data-nav]').forEach(function (b) { b.classList.toggle('on', b.dataset.nav === cur); });
             var me = nav.querySelector('[data-nav="me"]'), mh = av(ME, 'xs') + (actNew() ? '<i class="ik-dot"></i>' : '');
             if (me.innerHTML !== mh) me.innerHTML = mh;
         }
         nav.addEventListener('click', function (e) {
             var b = e.target.closest('[data-nav]'); if (!b) return;
-            if (b.dataset.nav === 'dm') return opt.onDM && opt.onDM();
+            if (b.dataset.nav === 'dm') return openDM();
             tabTo(b.dataset.nav);
         });
         // 팔로워 · 팔로잉 (계정끼리 서로 팔로우 · opt.follows(키, 'followers'|'following') 로 바꿀 수 있음)
@@ -872,6 +889,7 @@
 
         // ---------- 바깥에서 쓰는 함수 (AI 반응 · 다른 기능과 연결)
         var api = {
+            openDM: openDM, closeDM: closeDM,
             data: function () { return clone(data); },
             account: function (k) { return A(k); },
             me: function () { return ME; },

@@ -172,14 +172,22 @@
         onImgError: onImgError,
         onExit: function () { if (window.goBackCat) window.goBackCat(); },   // 뒤로 = 들어오기 전 화면
         canExit: function () { return !!(window.catCanBack && window.catCanBack()); },
-        onDM: function () { if (window.loadPageByHash) window.loadPageByHash('message'); },   // 아래 종이비행기 = 시온 메시지
+        onDM: function () { if (window.loadPageByHash) window.loadPageByHash('message'); },
+        onDMEmbed: function (host, close) {   // 아래 종이비행기 = 시온 메시지를 이 안에 (처음 한 번만 불러 두고 다음엔 바로)
+            window.__mjEmbedClose = close;
+            if (host.dataset.loaded && host.querySelector('.mj-win')) return;   // 창을 닫았으면 다시 불러옴
+            host.dataset.loaded = '1';
+            try { var c = ((JSON.parse(localStorage.getItem('mj_kk_theme') || 'null') || {}).colors || {}).bg; if (c) host.style.setProperty('--ik-dm-bg', c); } catch (e) {}
+            window.__mjOnly = 'sion'; window.__mjCat = 'insta';
+            $(host).load('category/minjung/index.html?v=155');
+        },
         logoMenu: function () {          // 왼쪽 위 이름 = 토끼굴 메뉴 (위 틀을 없애서 여기로)
             var cats = typeof CATEGORIES !== 'undefined' ? CATEGORIES : [];
             return cats.filter(function (c) { return c.active && c.hash !== 'insta'; }).map(function (c) {
                 return [c.hash === 'home' ? '토끼굴' : c.name, function () { window.loadPageByHash(c.hash); }];
             });
         },
-        onMessage: function (k) { if (k === 'sion' && window.loadPageByHash) window.loadPageByHash('message'); },
+        onMessage: function (k) { if (k === 'sion' && kit) kit.openDM(); },
         // 친구 코드 (insta-friends.js): 코드를 주고받은 사람끼리 서로 피드 · 좋아요 · 댓글
         //   내 공유 파일 data/share/feed.enc (친구 코드 열쇠로 잠김 · 사이트 잠금과 별개) · 토큰은 이 사이트 토큰을 같이 씀
         plugins: window.InstaFriends ? [window.InstaFriends({

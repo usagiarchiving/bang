@@ -401,3 +401,13 @@ button.ik-logo.ik-logo-c { flex: none; }
 .ik-at { color: #00376b; font-weight: 500; cursor: pointer; text-decoration: none; -webkit-tap-highlight-color: transparent; }
 .ik-at:active { opacity: .6; }
 .ik.ik-dark .ik-at { color: #e0f1ff; }
+
+/* ---------- 메시지 (인스타 안에 띄움 · 아래 메뉴는 위에 그대로): 살짝 올라오며 나타남 */
+.ik-dm { position: absolute; inset: 0; z-index: 14; transform: translateY(10px); contain: layout paint; opacity: 0; visibility: hidden; pointer-events: none; background: var(--ik-dm-bg, #fbf7fa);
+  transition: opacity 220ms ease, transform 320ms var(--ik-ease), visibility 0s linear 320ms; }
+.ik-dm.on { opacity: 1; transform: translateY(0); visibility: visible; pointer-events: auto; transition: opacity 220ms ease, transform 320ms var(--ik-ease), visibility 0s; }
+.ik .ik-dm .mj-embed .mj-win { position: absolute !important; bottom: calc(80px + var(--ik-safe-b)) !important; }
+.ik .ik-dm .mj-embed .mj-desk { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .ik-dm, .ik-dm.on { transform: none; transition: opacity 120ms ease; } }
+.ik-list.in-fwd, .ik-list.in-back, .ik-list.in-fade, .ik-list.in-zoom, .ik-list.in-unzoom { will-change: transform, opacity; }
+.ik-top.in-fade > * { animation-duration: 200ms; }
