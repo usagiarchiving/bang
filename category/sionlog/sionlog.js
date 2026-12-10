@@ -10,7 +10,8 @@ import { esc, noOoc, KDOW } from '../common.js?v=1';
 
 const WX = { '맑음': '☀︎', '구름 조금': '⛅︎', '흐림': '☁︎', '안개': '≋', '이슬비': '☂︎', '비': '☂︎', '눈': '❄︎', '소나기': '☔︎', '뇌우': 'ϟ' };
 const KIND = { chat: '메시지', talk: '옆에서', call: '통화', letter: '편지', insta: '인스타' };
-const D = { days: {}, keys: [], notes: {}, tags: [], ready: false };
+const D = { days: {}, keys: [], notes: {}, tags: [], calls: {}, ready: false };
+const PHONE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 4h3l1.5 4-2 1.3a11 11 0 0 0 6.7 6.7l1.3-2 4 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 3.5 6.2 2 2 0 0 1 5.5 4z"/></svg>';
 const TAGS_DEF = ['❤️', '👍', '😆', '😮', '😢', '🥺'];
 let st = { day: null, q: '', tag: '', fold: new Set(), y: 0 };
 try { st.day = sessionStorage.getItem('sl_day') || null; } catch (e) {}   // 새로고침해도 보던 날 그대로
@@ -58,11 +59,13 @@ async function load() {
         if (t || extra.img) add(kind, r, Object.assign({ text: extra.stk ? '' : t }, extra));
     };
     const chatRow = r => {
-        if (r.kind === 'call') return add('call', r, { text: r.status === 'missed' ? '부재중 전화' : (r.text || '전화'), note: true });
+        if (r.kind === 'call') { if (r.call) { linked.add(r.call); if (r.text) dur[r.call] = r.text; } return add('call', r, { call: r.call || '', pill: true, missed: r.status === 'missed', text: r.status === 'missed' ? '부재중 전화' : '통화' + (r.text ? ' ' + r.text : '') }); }
         say('chat', r, noOoc(r.text), { img: r.img || '', stk: !!r.stk });
     };
     const talkRow = r => r.kind === 'act' ? add('talk', r, { text: noOoc(r.text).replace(/^\*+|\*+$/g, ''), act: true }) : say('talk', r, noOoc(r.text), { line: r.kind === 'line', img: r.img || '', stk: !!r.stk });
-    const callRows = c => (c.lines || []).forEach((x, i) => x.text && add('call', Object.assign({ id: (c.id || c.at) + '.' + i, at: x.at || c.at }, x), { text: x.text }));
+    // 통화: 메시지 칸의 통화 기록 = 연초록 알약 (누르면 녹취록) · 메시지 칸에 없는 통화도 알약 하나로
+    const calls = {}, linked = new Set(), dur = {};
+    const callRows = c => { if (c && c.id && !calls[c.id]) calls[c.id] = c; };
     const digest = (k, v) => { if (v && v.text && !day(k).digest) day(k).digest = v.text; };
     // 요즘 것 먼저 (같은 id 면 요즘 것이 이김)
     (L.chat || []).forEach(chatRow);
@@ -78,6 +81,8 @@ async function load() {
         (a.days || []).forEach(v => digest(v.date, v));
     });
     file = 'L';
+    Object.values(calls).forEach(c => { if (!linked.has(c.id) && (c.lines || []).some(x => x.text)) add('call', { id: 'k.' + c.id, at: c.at, from: c.dir === 'out' ? 'me' : 'ai' }, { call: c.id, pill: true, text: '통화' }); });
+    D.calls = calls; D.dur = dur;
     Object.entries(L.briefs || {}).forEach(([k, b]) => { day(k).brief = b; });
     Object.entries(L.letters || {}).forEach(([k, lt]) => { if (lt && lt.body) day(k).letter = lt; });
     // 인스타: 둘의 게시물 · 둘의 댓글 (남한테 단 댓글은 위에 @아이디)
@@ -147,6 +152,11 @@ function rowsHtml(rows, all) {
     let out = '', kind = '', open = false;
     rows.forEach((r, i) => {
         const ri = all ? all.indexOf(r) : i, nx = rows[i + 1], me = r.from !== 'ai' || r.line;
+        if (r.pill) {
+            const c = D.calls[r.call], has = c && (c.lines || []).some(x => x.text);
+            out += `<div class="sl-call"><button type="button" class="${r.missed ? 'miss' : ''}"${has ? ` data-call="${esc(r.call)}"` : ' disabled'}>${PHONE}${hl(r.text)}<small>${hm(r.at)}</small></button></div>`;
+            return;
+        }
         if (r.kind !== kind) {
             if (open) out += '</div></div>';
             kind = r.kind; open = true;
@@ -182,6 +192,23 @@ async function react(row, e) {
     try {
         await window.ghdb.repo().commit('Log: 태그', {}, { [path]: { fallback: {}, mutate: cur => { const x = pick(cur).find(y => y.id === ref.id); if (x) setRe(x, e); return cur; } } });
     } catch (er) { alert('저장하지 못했어요.\n' + (er.message || er)); }
+}
+// 통화 녹취록: 가운데 팝업 카드 (바깥 · × 누르면 닫힘)
+function callCard(id) {
+    const c = D.calls[id]; if (!c) return;
+    const lines = (c.lines || []).filter(x => x.text);
+    const t0 = Date.parse(lines[0] && lines[0].at || c.at), t1 = Date.parse(lines.length && lines[lines.length - 1].at || c.at);
+    const mins = isNaN(t0) || isNaN(t1) ? 0 : Math.max(1, Math.round((t1 - t0) / 60000));
+    const bg = document.createElement('div'); bg.className = 'sl-modal';
+    bg.innerHTML = `<section class="sl-callcard" role="dialog" aria-modal="true" aria-label="통화 녹취록">
+        <header><span class="ic">${PHONE}</span><div><b>${c.dir === 'out' ? '민정 → 시온' : '시온 → 민정'}</b><small>${kDate(dayOf(c.at))} ${hm(c.at)}${D.dur[id] ? ` · ${esc(D.dur[id])}` : lines.length > 1 ? ` · 약 ${mins}분` : ''}</small></div><button type="button" class="x" data-x aria-label="닫기">×</button></header>
+        <div class="sl-rows">${lines.map((x, i) => { const me = x.from !== 'ai', nx = lines[i + 1]; return `<div class="sl-b ${me ? 'me' : 'ai'}${!nx || (nx.from !== 'ai') !== me ? ' last' : ''}"><div class="sl-bw"><p>${hl(noOoc(x.text))}</p></div></div>`; }).join('')}</div>
+    </section>`;
+    document.body.appendChild(bg);
+    const close = () => { bg.classList.add('out'); setTimeout(() => bg.remove(), 180); document.removeEventListener('keydown', esc1); };
+    const esc1 = e => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', esc1);
+    bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-x]')) close(); });
 }
 let pickEl = null;
 function closePick() { if (pickEl) { pickEl.remove(); pickEl = null; } }
@@ -301,6 +328,8 @@ export async function init() {
             try { localStorage.setItem('sl_fold', JSON.stringify([...st.fold])); } catch (er) {}
             render(); return;
         }
+        const cl = e.target.closest('[data-call]');
+        if (cl) { callCard(cl.dataset.call); return; }
         const a = e.target.closest('[data-k]');
         if (a) { openDay(a.dataset.k); return; }
         if (e.target.closest('[data-act="back"]')) { back(); return; }

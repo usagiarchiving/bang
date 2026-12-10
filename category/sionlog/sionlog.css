@@ -148,3 +148,29 @@
 .sl-rx small { font-size: var(--fs-xxs); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .sl-to { display: block; padding: 0 4px; font-size: var(--fs-xxs); color: var(--ink-3); }
 .sl-b.me .sl-to { text-align: right; }
+
+/* 통화: 연초록 알약 → 누르면 녹취록 카드 */
+.sl-call { display: flex; justify-content: center; margin: 14px 0; }
+.sl .sl-call button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 14px 0 11px; border-radius: 99px; background: #e3f1d6; color: #3e6a28; font-size: var(--fs-xs); font-weight: var(--w-medium); transition: transform 140ms, background-color 140ms; }
+.sl .sl-call button:active { transform: scale(.96); }
+.sl .sl-call button[disabled] { cursor: default; }
+.sl .sl-call button.miss { background: var(--fill); color: var(--ink-2); }
+.sl-call svg { width: 14px; height: 14px; }
+.sl-call small { margin-left: 2px; font-size: var(--fs-xxs); opacity: .7; font-variant-numeric: tabular-nums; }
+.theme-dark .sl .sl-call button:not(.miss) { background: #2f4224; color: #bfe0a6; }
+.sl-modal { position: fixed; inset: 0; z-index: 1300; display: flex; align-items: center; justify-content: center; padding: 24px 16px; background: rgba(0, 0, 0, .28);
+    font-family: var(--font); letter-spacing: var(--letter); animation: sl-fade 180ms ease-out; }
+.sl-modal * { font-family: var(--font); box-sizing: border-box; }
+.sl-modal.out { opacity: 0; transition: opacity 180ms; }
+@keyframes sl-fade { from { opacity: 0; } }
+.sl-callcard { width: min(440px, 100%); max-height: min(78vh, 680px); display: flex; flex-direction: column; border-radius: 20px; background: var(--color-bg); color: var(--color-font);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, .18); overflow: hidden; animation: sl-pop 240ms cubic-bezier(.32, .72, 0, 1); }
+.sl-callcard header { display: flex; align-items: center; gap: 10px; padding: 16px 16px 14px 18px; border-bottom: 1px solid var(--color-border); }
+.sl-callcard .ic { flex: none; width: 34px; height: 34px; border-radius: 99px; background: #e3f1d6; color: #3e6a28; display: inline-flex; align-items: center; justify-content: center; }
+.sl-callcard .ic svg { width: 16px; height: 16px; }
+.sl-callcard header div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.sl-callcard header b { font-size: var(--fs-s); font-weight: var(--w-bold); }
+.sl-callcard header small { font-size: var(--fs-xxs); color: var(--color-font-sub); }
+.sl-callcard .x { flex: none; width: 30px; height: 30px; border: 0; background: none; color: var(--color-font-sub); font-size: 20px; line-height: 1; cursor: pointer; border-radius: 99px; }
+.sl-callcard .sl-rows { overflow-y: auto; padding: 16px 14px 18px; overscroll-behavior: contain; --fill: var(--color-content-sub); --pri: var(--color-primary); --ink: var(--color-font); }
+.sl-callcard .sl-b p { margin: 0; max-width: min(72vw, 330px); }
