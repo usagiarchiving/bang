@@ -611,6 +611,9 @@ export function init() {
         // 메시지 채팅방 테마 (Status 대화창 '메시지와 같게')
         msgTheme: () => KT.data && KT.data.bubbles ? JSON.parse(JSON.stringify(KT.data)) : null,
         inputColors: c => ktInputColors(c),
+        // 대화 입력칸도 메시지처럼: 이모티콘 목록(같은 것) · + 사진 올리기 (minjung/images/chat/)
+        emo: () => emoList().map(e => ({ name: e.name, img: e.img })),
+        upPhoto: f => uploadImage(f, 'chat', 1280, 'image/jpeg'),
         // 시온 프사·이름 (메시지·전화와 같은 것) · 대화에서도 바꿀 수 있게
         sionProfile: {
             get: () => ({ photo: sion.cfg && sion.cfg.call_photo || '', emoji: (sion.cfg && sion.cfg.call_emoji) || '🐱', name: contact() }),
@@ -665,7 +668,7 @@ export function init() {
             get: () => clone((sion.data && sion.data.status) || {}),
             local: stLocal,
             // 내 하는 일·시온 지시사항·지금 상황을 letters.json 에 적고
-            write: (message, fn) => {
+            write: (message, fn, files) => {
                 const st0 = (sion.data || {}).status || {}, meAt = (st0.me || {}).at, had = (st0.talk || []).map(r => r.id);
                 stLocal(fn);
                 const mine = clone(sion.data.status), now = new Set((mine.talk || []).map(r => r.id));
@@ -682,7 +685,7 @@ export function init() {
                             .concat((mine.talk || []).filter(r => !ids.has(r.id))).filter(r => !del.has(r.id)).slice(-3000);   // 지운 말은 빼고
                     }
                     ['sion_note', 'examples'].forEach(k => { if (mine[k]) st[k] = mine[k]; else delete st[k]; });
-                }, undefined, homeExtra(mine.me));
+                }, files || undefined, homeExtra(mine.me));
             },
             // 시온 AI 실행 (GitHub Actions letter.yml status) → 끝나면 새 letters.json 을 받아 둠
             run: () => sionRun('status'),
@@ -706,7 +709,7 @@ export function init() {
         // 불러오는 동안 까맣게 안 보이게: Status 로딩 화면 색 · 대화로 바로면 대화 테마 색
         let th = null; if (talk === true) try { th = JSON.parse(localStorage.getItem('st-talk-theme') || 'null'); } catch (e) {}
         box.style.background = talk === true ? ((th && th.colors && th.colors.bg) || '#fff') : '';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re42' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re43' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)
@@ -1364,7 +1367,7 @@ export function init() {
                 case 'sn-emo': st.emo = !st.emo; st.emoEdit = false; st.stick = true; fresh(); break;
                 case 'emo-add': emoAdd(); break;
                 case 'emo-edit': st.emoEdit = !st.emoEdit; fresh(); break;
-                case 'emo-send': if (st.emoEdit) emoDel(v); else emoSend(st, v); break;
+                case 'emo-send': if (st.emoEdit) emoMenu(b, v); else emoSend(st, v); break;
                 case 'sn-send': if ((st.draft || '').trim()) sionSendChat(st); else { st.searching = true; st.q = ''; fresh(); const q = el.querySelector('[data-sn=q]'); if (q) q.focus(); } break;
                 case 'sn-letter': sionRun('letter', st.ldate); break;
                 case 'sn-lsend': sionSendLetterReply(st); break;
@@ -1452,6 +1455,8 @@ export function init() {
                 case 'call-end': endCall(); break;
                 case 'call-send': callSendTyped(); break;
                 case 'sn-callback': startCall(); break;
+                case 'sn-re-x': st.reply = null; fresh(); break;
+                case 'sn-qgo': sionQuoteGo(v); break;
                 case 'sn-with': withMenu(); break;
                 case 'sn-favs': st.favs = !st.favs; st.stick = true; fresh(); break;
                 case 'sn-search': st.searching = !st.searching; st.q = ''; st.who = null; st.ffArrive = st.searching; st.lfavs = false; st.stick = true; fresh(); if (st.searching) { const q = el.querySelector('[data-sn=q]'); if (q) q.focus(); } break;
@@ -2754,7 +2759,7 @@ export function init() {
         const m = (sion.data.chat || []).find(x => x.id === b.dataset.id); if (!m) return;
         const block = e => { e.stopPropagation(); e.preventDefault(); };   // 손 뗄 때 사진이 크게 열리지 않게
         window.addEventListener('click', block, true); setTimeout(() => window.removeEventListener('click', block, true), 500);
-        const items = [];
+        const items = [{ label: '답장', run: () => sionReplyTo(m) }];
         if (!m.stk && m.from !== 'me' && PHOTO_RE.test(m.text || '')) {
             items.push({ label: '사진 다시 만들기', run: () => { toast('사진 다시 만드는 중… (1~2분)'); sionRun('msgimg', '', '', m.id); } });
             items.push({ label: '사진 빼기 (사진 카드로)', run: () => sionEditMsg(m.id, x => { delete x.img; delete x.land; }, '시온 사진 빼기') });
@@ -2766,8 +2771,8 @@ export function init() {
     const emoList = () => ((sion.cfg && sion.cfg.emoticons) || []).filter(e => e && e.img);
     function emoPanel(st) {
         const l = emoList();
-        return `<div class="sn-emo${st.emoEdit ? ' edit' : ''}"><div class="sn-emo-top"><span>${st.emoEdit ? '눌러서 지우기' : '이모티콘'}</span><button data-act="emo-edit">${st.emoEdit ? '완료' : '편집'}</button></div>
-            <div class="sn-emo-grid">${l.map((e, i) => `<button data-act="emo-send" data-v="${i}" title="${esc(e.name)}">${imgTag(e.img, '')}<small>${esc(e.name)}</small></button>`).join('')}
+        return `<div class="sn-emo${st.emoEdit ? ' edit' : ''}"><div class="sn-emo-top"><span>${st.emoEdit ? '눌러서 키워드 보기 · 지우기' : '이모티콘'}</span><button data-act="emo-edit">${st.emoEdit ? '완료' : '편집'}</button></div>
+            <div class="sn-emo-grid">${l.map((e, i) => `<button data-act="emo-send" data-v="${i}" title="${esc(e.name + (e.kw ? ' · ' + e.kw.join(', ') : '') + (e.look ? ' / ' + e.look : ''))}">${imgTag(e.img, '')}<small>${esc(e.name)}</small></button>`).join('')}
             <button class="add" data-act="emo-add" aria-label="이모티콘 추가">+</button></div>
             ${l.length ? '' : '<p class="sn-emo-none">+ 로 그림을 넣으면 나도 시온도 쓸 수 있어요</p>'}</div>`;
     }
@@ -2779,10 +2784,21 @@ export function init() {
             try {
                 toast('올리는 중…');
                 const up = await uploadImage(f, 'emoticons', 400, 'image/png');
-                bangPromptSave({}, { [up.path]: up.sha }, c => { c.emoticons = (c.emoticons || []).filter(e => e.name !== name).concat([{ name, img: up.path }]); })
-                    .then(() => { if (wins.sion) renderWin('sion'); });
+                await bangPromptSave({}, { [up.path]: up.sha }, c => { c.emoticons = (c.emoticons || []).filter(e => e.name !== name).concat([{ name, img: up.path }]); });
+                if (wins.sion) renderWin('sion');
+                emoTag(up.path);
             } catch (e) { mjAlert('올리지 못했어요.\n' + (e.message || e)); }
         });
+    }
+    // AI가 이모티콘 키워드·모양을 정함 (올릴 때 한 번 · 편집 → 다시 정하기) → letter.py emotag · BANG → AI → 이모티콘 (기본: 무료 키)
+    function emoTag(img) {
+        toast('AI가 키워드 정하는 중… (1분쯤)');
+        sionRun('emotag', '', '', img);
+    }
+    function emoMenu(b, i) {
+        const e = emoList()[+i]; if (!e) return;
+        const info = e.kw ? e.kw.join(', ') + (e.look ? ' / ' + e.look : '') : '키워드 아직 없음';
+        showPick(b, [{ label: 'AI로 키워드 다시 정하기', run: () => { if (!sionNeedToken()) emoTag(e.img); } }, { label: '삭제', run: () => emoDel(i) }], esc(e.name) + ' · ' + esc(info));
     }
     async function emoDel(i) {
         const e = emoList()[+i]; if (!e || sionNeedToken()) return;
@@ -2793,6 +2809,7 @@ export function init() {
     function emoSend(st, i) {
         const e = emoList()[+i]; if (!e || !sion.data || sionNeedToken()) return;
         const m = { id: uid('m'), from: 'me', text: '(이모티콘: ' + e.name + ')', img: e.img, stk: e.name, at: stamp() };
+        if (st.reply) { m.q = st.reply; st.reply = null; }
         sion.data.chat.push(m);
         st.stick = true; st.favs = false; st.searching = false; st.q = '';
         sionReplyLater(); renderWin('sion');
@@ -2839,6 +2856,20 @@ export function init() {
             ]);
         });
     }
+    // 답장(카톡처럼 특정 말에): q = { id, from, t } · 시온도 가끔 [답장: …] 으로 (letter.py QUOTE_RULE)
+    const quoteOf = m => ({ id: m.id, from: m.from === 'me' ? 'me' : 'ai', t: m.stk ? '이모티콘' : m.img && !m.text ? '사진' : noOoc(m.text || '').replace(/\s+/g, ' ').slice(0, 60) || '사진' });
+    const quoteWho = q => q.from === 'me' ? '나' : contact();
+    const quoteHtml = q => `<span class="sn-q" data-act="sn-qgo" data-v="${esc(q.id)}"><b>${esc(quoteWho(q))}에게 답장</b><i>${esc(q.t)}</i></span>`;
+    function sionReplyTo(m) {
+        const w = wins.sion; if (!w) return;
+        w.st.reply = quoteOf(m); w.st.stick = true; renderWin('sion');
+        const t = w.el.querySelector('[data-sn=msg]'); if (t) t.focus();
+    }
+    function sionQuoteGo(id) {   // 인용 누르면 원래 말로 (깜빡)
+        const w = wins.sion, el = w && w.el.querySelector(`[data-mid="${CSS.escape(id)}"]`);
+        if (!el) return toast('원래 메시지가 너무 위에 있어요');
+        el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.remove('sn-flash'); void el.offsetWidth; el.classList.add('sn-flash');
+    }
     function sionBubbleMenu(b) {
         if (wins.sion && wins.sion.st.msel) return;
         const m = (sion.data.chat || []).find(x => x.id === b.dataset.id); if (!m) return;
@@ -2846,6 +2877,7 @@ export function init() {
         const cur = myReact(m);
         showPick(b, [
             { react: cur, run: e => sionEditMsg(m.id, x => setReact(x, e), e === cur ? '반응 빼기' : '반응 ' + e) },
+            { label: '답장', run: () => sionReplyTo(m) },
             ...(m.text ? [{ label: '복사', run: () => copyText(m.text).then(ok => toast(ok ? '복사했어요' : '복사하지 못했어요')) }] : []),
             { label: '수정', run: async () => {
                 const r = await editMsgCard({ who: m.from === 'me' ? '보낸 메시지' : '받은 메시지', text: m.text || '', at: m.at, max: SION_MAX, kst: true });
@@ -2962,12 +2994,12 @@ export function init() {
                 return;
             }
             if (r.stk) {   // 이모티콘 (말풍선 없이 그림만 · 꾹 누르면 지우기)
-                html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row ${r.from === 'me' ? 'me' : 'you'} tail"><div class="sn-stk" data-id="${esc(r.id)}">${imgTag(r.img, 'sn-stki')}</div>${tm}</div>${reRow(r, r.from !== 'me', false)}`;
+                html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row ${r.from === 'me' ? 'me' : 'you'} tail"><div class="sn-stk" data-id="${esc(r.id)}">${r.q ? quoteHtml(r.q) : ''}${imgTag(r.img, 'sn-stki')}</div>${tm}</div>${reRow(r, r.from !== 'me', false)}`;
                 return;
             }
             if (r.img) {   // 사진 (누르면 크게 · 시온 사진은 꾹 → 다시 만들기 · 빼기)
                 if (r.from !== 'me') { html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row you tail"><div class="sn-img${r.land ? ' land' : ''}" data-id="${esc(r.id)}" data-lb-group>${imgTag(r.img, 'sn-imgi').replace(' loading="lazy"', r.land == null ? ' onload="this.parentNode.classList.toggle(\'land\',this.naturalWidth>this.naturalHeight)"' : '')}</div>${tm}</div>${reRow(r, true, false)}`; return; }
-                html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row ${r.from === 'me' ? 'me' : 'you'} tail"><div class="sn-img${r.land ? ' land' : ''}" data-lb-group>${imgTag(r.img, 'sn-imgi').replace(' loading="lazy"', r.land == null ? ' onload="this.parentNode.classList.toggle(\'land\',this.naturalWidth>this.naturalHeight)"' : '')}</div>${tm}</div>${reRow(r, r.from !== 'me', false)}`;
+                html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row ${r.from === 'me' ? 'me' : 'you'} tail"><div class="sn-img${r.land ? ' land' : ''}" data-id="${esc(r.id)}" data-lb-group>${imgTag(r.img, 'sn-imgi').replace(' loading="lazy"', r.land == null ? ' onload="this.parentNode.classList.toggle(\'land\',this.naturalWidth>this.naturalHeight)"' : '')}</div>${tm}</div>${reRow(r, r.from !== 'me', false)}`;
                 return;
             }
             const shown = noOoc(r.text);
@@ -2978,7 +3010,7 @@ export function init() {
             html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row ${you ? 'you' : 'me'}${tail && !ph ? ' tail' : ''}${first ? ' first' : ''}${ph ? ' photo' : ''}${prof ? ' kk-p' + (KT.opt.showPic ? ' pic' : '') : ''}">
                 ${prof && first && KT.opt.showPic ? `<span class="kk-av" data-act="sn-prof">${kkAvatar()}</span>` : ''}
                 ${prof && first && KT.opt.showName ? `<span class="kk-nm">${esc(contact())}</span>` : ''}
-                <div class="sn-b${ph ? ' sn-photo' : ''}" data-id="${esc(r.id)}">${inner}</div>${tm}</div>${reRow(r, you, prof && KT.opt.showPic)}`;
+                <div class="sn-b${ph ? ' sn-photo' : ''}${r.q ? ' has-q' : ''}" data-id="${esc(r.id)}">${r.q ? quoteHtml(r.q) : ''}${inner}</div>${tm}</div>${reRow(r, you, prof && KT.opt.showPic)}`;
         });
         if (!filtered && waiting) {   // ••• 도 시온 말풍선처럼: 새 묶음이면 프사·이름
             const last = c[c.length - 1], prof = KT.opt.showPic || KT.opt.showName;
@@ -3039,6 +3071,7 @@ export function init() {
             : st.favs ? `<div class="kk-search kk-fav"><span>♥ 하트 모아 보기</span><button data-act="sn-favs">닫기</button></div>`
             : st.msel ? `<div class="kk-search kk-fav kk-msel"><button data-act="sn-msel-x">취소</button><span>${st.msel.size ? st.msel.size + '개 골랐어요' : '지울 메시지를 눌러요'}</span><button data-act="sn-msel-all">전체</button><button class="del" data-act="sn-msel-del"${st.msel.size ? '' : ' disabled'}>삭제</button></div>` : '';
         return top + `<div class="sn-chat sn-results${st.msel ? ' selecting' : ''}">${sionBubbles(st)}</div>
+            ${st.reply ? `<div class="kk-rebar"><div><b>${esc(quoteWho(st.reply))}에게 답장</b><span>${esc(st.reply.t)}</span></div><button data-act="sn-re-x" aria-label="답장 취소">✕</button></div>` : ''}
             <div class="sn-bar kk-bar">
                 <button class="kk-plus" data-act="sn-photo" aria-label="사진 보내기">+</button>
                 <div class="sn-field">
@@ -3469,7 +3502,8 @@ export function init() {
     // AI 기능별 설정 (letter.py AI_CATS 와 같은 이름) — 모델 models.by_<기능> · 생각 ai.think_<기능> · 키 ai.key_<기능>
     const AI_CATS = [['chat', '메시지', '답장 · 전화 끝난 뒤 메시지', 'light'], ['proactive', '선톡', '점심·저녁·밤·새벽 · 오늘의 알림 · 일정 알림', 'light'],
         ['letter', '편지', '밤 편지', 'letter'], ['reply', '편지 답글', '', 'light'], ['call', '전화', '', 'both'],
-        ['status', 'Status', '같이 있을 때 말 걸기 포함', 'both'], ['etc', '기타', '기억 정리 · 운세 번역 · 영수증', 'light'], ['insta', '인스타', '좋아요 · 댓글 · 답글 · 게시물', 'light']];
+        ['status', 'Status', '같이 있을 때 말 걸기 포함', 'both'], ['etc', '기타', '기억 정리 · 운세 번역 · 영수증', 'light'], ['insta', '인스타', '좋아요 · 댓글 · 답글 · 게시물', 'light'],
+        ['emo', '이모티콘', '그림 올릴 때 키워드·모양 정하기 (한 번)', 'emo']];
     // 고를 수 있는 Gemini 모델 (확인된 이름만 · 그 밖은 '직접 입력…') · Vertex = Vertex AI(크레딧)에서 됨 (2026-12-04 확인), 무료 = AI Studio 무료 키만
     const GEMINI_MODELS = [
         ['gemini-4-argon', 'Gemini 4 Argon · Vertex'], ['gemini-4-neon', 'Gemini 4 Neon · Vertex'], ['gemini-4-carbon', 'Gemini 4 Carbon · Vertex'], ['gemini-4-hydrogen', 'Gemini 4 Hydrogen · Vertex'],
@@ -3484,10 +3518,10 @@ export function init() {
     };
     const nval = (st, k) => st.pd && st.pd['!' + k] != null ? st.pd['!' + k] : ((sion.cfg || {}).notes || {})[k] || '';
     const THINK_OPTS = [['low', '낮음 · 빠름'], ['medium', '보통'], ['high', '높음 · 느림']];
-    const KEY_OPTS = [['', '자동 · Vertex 먼저'], ['vertex', 'Vertex (크레딧)'], ['paid', 'Vertex → 유료 키'], ['1', 'Vertex → 1번'], ['2', 'Vertex → 2번'], ['3', 'Vertex → 3번'], ['4', 'Vertex → 4번']];
+    const KEY_OPTS = [['', '자동 · Vertex 먼저'], ['free', '무료 키만 (Vertex 안 씀)'], ['vertex', 'Vertex (크레딧)'], ['paid', 'Vertex → 유료 키'], ['1', 'Vertex → 1번'], ['2', 'Vertex → 2번'], ['3', 'Vertex → 3번'], ['4', 'Vertex → 4번']];
     const AI_DEF = { think_chat: 'high', think_proactive: 'high', think_letter: 'high', think_reply: '', think_call: 'medium', call_key: '4', think_status: 'medium', status_key: '3', think_etc: 'medium', think_insta: 'medium',
         insta_memory: 'off', insta_chat: 'on', insta_auto: 'on', insta_post_chance: '30', insta_photo_chance: '50', insta_daily_min: '0', insta_daily_max: '2', insta_friend_reply: '100', insta_selfie_chance: '30', insta_img: 'on', insta_photo_ref: 'on',
-        ...Object.fromEntries(AI_CATS.map(([k]) => ['key_' + k, ''])),
+        ...Object.fromEntries(AI_CATS.map(([k]) => ['key_' + k, ''])), key_emo: 'free', think_emo: 'low',
         slot_lunch: 'on', slot_evening: 'on', slot_night: 'on', slot_dawn: 'on', slot_trip: 'on', slot_remind: 'on', dawn_chance: '25', remind_min: '5',
         slot_miss: 'on', miss_chance: '20', miss_gap: '2', miss_max: '3', miss_quiet: '',
         msg_img: 'on', msg_photo_chance: '15', bio_chance: '8', gen_temp: '', gen_top_p: '', gen_top_k: '', gen_max: '', lore_depth: '10', lore_budget: '4000' };
@@ -3498,6 +3532,7 @@ export function init() {
     const effModel = (st, k) => {
         const own = first(mval(st, 'by_' + k)); if (own) return own;
         const m = (sion.cfg || {}).models || {}, def = (AI_CATS.find(x => x[0] === k) || [])[3];
+        if (def === 'emo') return 'gemini-3.6-flash';   // letter.py EMO_MODELS (무료 키로 되는 모델)
         return ((def === 'letter' ? m.letter : m.light) || [])[0] || '';
     };
     const optHtml = (opts, v) => opts.map(([id, l]) => `<option value="${esc(id)}"${id === v ? ' selected' : ''}>${esc(l)}</option>`).join('');
@@ -4625,6 +4660,7 @@ export function init() {
         if (!text || !sion.data || sionNeedToken()) return;
         const at = stamp();
         const m = { id: uid('m'), from: 'me', text, at };
+        if (st.reply) { m.q = st.reply; st.reply = null; }
         if (!noOoc(text)) {   // 지시사항만: 저장만 하고 답장은 안 받음
             sion.data.chat.push(m); st.draft = ''; st.stick = true; renderWin('sion'); swoosh(wins.sion && wins.sion.el.querySelector('.sn-chat'), [m.id]);
             sionCommit('시온 OOC', cur => { if (!cur.chat.some(x => x.id === m.id)) cur.chat.push(m); })
@@ -4655,6 +4691,7 @@ export function init() {
             // 가로 사진이면 4:3, 세로면 3:4 말풍선
             const land = await new Promise(res => { const im = new Image(); im.onload = () => res(im.naturalWidth > im.naturalHeight); im.onerror = () => res(false); im.src = localImg[up.path] || ''; });
             const m = { id: uid('m'), from: 'me', text: '', img: up.path, land, at: stamp() };
+            if (st.reply) { m.q = st.reply; st.reply = null; }
             sion.data.chat.push(m);
             st.stick = true; st.favs = false; st.searching = false; st.q = '';
             sionReplyLater();

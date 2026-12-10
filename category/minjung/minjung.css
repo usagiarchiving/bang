@@ -1298,3 +1298,16 @@ button.kk-smile.on { background: rgba(127, 127, 127, .32); color: inherit; }
 .bg-hit { border-radius: 6px; animation: bgHit 1.8s ease; }
 @keyframes bgHit { 0%, 55% { box-shadow: 0 0 0 3px var(--mj-pink); background-color: color-mix(in srgb, var(--mj-pink) 10%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .bg-hit { animation-duration: 2.4s; } }
+
+/* 답장 (카톡처럼 특정 말에): 말풍선 안 인용 · 입력칸 위 답장 바 */
+.sn-q { display: flex; flex-direction: column; gap: 1px; margin: 0 0 6px; padding: 0 0 6px; border-bottom: 1px solid currentColor; border-bottom-color: color-mix(in srgb, currentColor 22%, transparent); cursor: pointer; text-shadow: none; line-height: 1.3; }
+.sn-q b { font-size: .78em; font-weight: 700; }
+.sn-q i { font-style: normal; font-size: .82em; opacity: .6; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.sn-stk .sn-q { line-height: 1.3; border: 0; padding: 4px 8px; margin-bottom: 4px; border-radius: 10px; background: rgba(0, 0, 0, .06); color: #555; }
+.kk-rebar { display: flex; align-items: center; gap: 8px; margin: 0 10px 6px; padding: 8px 10px 8px 14px; border-radius: 14px; background: rgba(255, 255, 255, .94); color: #3a3235; box-shadow: 0 1px 4px rgba(0, 0, 0, .06); }
+.kk-rebar > div { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.kk-rebar b { font-size: 12px; }
+.kk-rebar span { font-size: 12.5px; opacity: .6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kk-rebar button { flex: none; width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .06); color: inherit; font-size: 12px; cursor: pointer; }
+.sn-flash > * { animation: snFlash 1.2s ease; }
+@keyframes snFlash { 0%, 60% { filter: brightness(.85) drop-shadow(0 0 6px rgba(233, 167, 186, .9)); } 100% { filter: none; } }

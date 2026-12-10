@@ -1909,9 +1909,9 @@
     let lastDay = '', prev = '';   // prev: 바로 앞 말풍선 보낸 사람 (같은 사람이 이어 말하면 02 말풍선)
     const av = avatarHtml(), sname = P && P.sionProfile ? P.sionProfile.get().name : n.si;
     // 카톡처럼: 같은 사람·같은 분이면 시간은 마지막 말풍선에만 · 안 읽음 '1' (1분 모으는 동안 그대로, 시온이 ••• 하면 사라짐)
-    const whoOf = r => r.kind === 'act' || (r.kind !== 'line' && !noOoc(r.text)) ? null : (r.from === 'me' ? 'mj' : 'si');
+    const whoOf = r => r.kind === 'act' || (r.kind !== 'line' && !noOoc(r.text) && !r.img) ? null : (r.from === 'me' ? 'mj' : 'si');
     const nextOf = []; { let nx = null; for (let i = rows.length - 1; i >= 0; i--) { nextOf[i] = nx; if (r0(rows[i])) nx = rows[i]; } }
-    function r0(r) { return r.kind === 'act' || r.kind === 'line' || !!noOoc(r.text); }
+    function r0(r) { return r.kind === 'act' || r.kind === 'line' || !!r.img || !!noOoc(r.text); }
     // 읽음 = 시온이 대화로 답했을 때만 (답 안 하면 '1' 그대로)
     const lastSi = (ai().talk || []).reduce((m, r) => r.from !== 'me' ? Math.max(m, Date.parse(r.at) || 0) : m, 0);
     const unread = r => !filtering && !thinking && r.from === 'me' && r.kind !== 'act' && Date.parse(r.at) > lastSi;
@@ -1932,10 +1932,12 @@
       const pill = reactPill(r, sname), re = pill ? ' re' : '';
       const reRow = w => pill ? `<div class="st-rerow ${w}" data-tid="${esc(r.id)}">${pill}</div>` : '';
       if (r.kind === 'line') return `${sep}<div class="st-talk-row mj${first ? ' first' : ''}${re}" data-tid="${esc(r.id)}"><p class="st-talk-b line">${mark(r.text || '')}</p>${tmOf(r, i, d)}</div>${reRow('mj')}`;
+      const prof = who === 'si' && first ? `<span class="st-av">${av}</span><span class="st-nm">${esc(sname)}</span>` : '';
+      const qh = r.q ? quoteHtml(r.q, sname) : '';
+      if (r.img) return `${sep}<div class="st-talk-row ${who}${first ? ' first' : ''}${re} pic" data-tid="${esc(r.id)}">${prof}<div class="st-talk-pic${r.stk ? ' stk' : ''}">${qh}<img data-tpic="${esc(r.img)}"${TPIC[r.img] ? ` src="${TPIC[r.img]}"` : ''} alt="${r.stk ? esc(r.stk) : '사진'}"></div>${tmOf(r, i, d)}</div>${reRow(who)}`;   // 사진 · 이모티콘 (말풍선 없이)
       const shown = noOoc(r.text);
       if (!shown) { prev = prev === who ? who : ''; return sep; }   // OOC 만 있는 말은 안 보임
-      const prof = who === 'si' && first ? `<span class="st-av">${av}</span><span class="st-nm">${esc(sname)}</span>` : '';
-      return `${sep}<div class="st-talk-row ${who}${first ? ' first' : ''}${re}" data-tid="${esc(r.id)}">${prof}<p class="st-talk-b">${mark(shown)}</p>${tmOf(r, i, d)}</div>${reRow(who)}`;
+      return `${sep}<div class="st-talk-row ${who}${first ? ' first' : ''}${re}" data-tid="${esc(r.id)}">${prof}<p class="st-talk-b${qh ? ' has-q' : ''}">${qh}${mark(shown)}</p>${tmOf(r, i, d)}</div>${reRow(who)}`;
     }).join('') + (filtering && !rows.length ? `<p class="st-talk-empty">${talkFav ? '하트를 누른 대화가 없어요' : '찾는 대화가 없어요'}</p>` : '') + (thinking && !filtering ? `<div class="st-talk-row si st-wait${prev !== 'si' ? ' first' : ''}">${prev !== 'si' ? `<span class="st-av">${av}</span><span class="st-nm">${esc(sname)}</span>` : ''}<p class="st-talk-b wait"><span class="st-dots"><i></i><i></i><i></i></span></p></div>` : '');
     box.classList.add('kt');   // 카톡 테마 (김민정 → 하시온 메시지처럼)
     if (!box.querySelector('.st-talk-list')) {
@@ -1944,7 +1946,9 @@
       <div class="st-talk-selbar" hidden></div>
       <div class="st-talk-find" hidden><input type="search" placeholder="대화 검색" enterkeyhint="search" autocomplete="off"><button type="button" class="st-btn ghost" data-find-x>닫기</button></div>
       <div class="st-talk-list"></div>
-      <form class="st-talk-in"><textarea rows="1" maxlength="600" enterkeyhint="send">${esc(talkDraft)}</textarea><button type="button" class="st-act-btn" data-actsend aria-label="행동으로 보내기 (하는 중 메모)" title="행동 (하는 중 메모)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14"/><path d="M5.94 8.5l12.12 7"/><path d="M18.06 8.5l-12.12 7"/></g></svg></button><button type="submit" class="st-btn main st-send" aria-label="보내기"${thinking ? ' disabled' : ''}><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M2.6 9.1 16.5 2.9c.7-.3 1.4.4 1.1 1.1l-6.2 13.9c-.3.7-1.3.7-1.5-.1l-1.4-5.2a1 1 0 0 0-.7-.7L2.7 10.6c-.8-.2-.8-1.2-.1-1.5z"/></svg></button></form>`;
+      <div class="st-talk-rebar" hidden></div>
+      <form class="st-talk-in"><button type="button" class="st-act-btn st-plus" data-tplus aria-label="사진 보내기">+</button><textarea rows="1" maxlength="600" enterkeyhint="send">${esc(talkDraft)}</textarea><button type="button" class="st-smile" data-temo aria-label="이모티콘"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><circle cx="9" cy="10" r=".6" fill="currentColor"/><circle cx="15" cy="10" r=".6" fill="currentColor"/></svg></button><button type="button" class="st-btn main st-send" aria-label="보내기 (꾹 누르면 행동으로)" title="꾹 누르면 행동으로"${thinking ? ' disabled' : ''}><svg class="i-send" viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M2.6 9.1 16.5 2.9c.7-.3 1.4.4 1.1 1.1l-6.2 13.9c-.3.7-1.3.7-1.5-.1l-1.4-5.2a1 1 0 0 0-.7-.7L2.7 10.6c-.8-.2-.8-1.2-.1-1.5z"/></svg><svg class="i-act" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14"/><path d="M5.94 8.5l12.12 7"/><path d="M18.06 8.5l-12.12 7"/></g></svg></button></form>
+      <div class="st-emo" hidden></div>`;
     box.querySelector('[data-close]').addEventListener('click', () => { talkSel = null; if (TALK_ONLY) close(); else closeSheets(); });   // 대화 전용: 뒤로 = 대화 화면 나가기
     box.querySelector('.st-talk-menu').addEventListener('click', e => talkHeadMenu(e.currentTarget));
     box.querySelector('[data-tsearch]').addEventListener('click', () => { talkQ = talkQ == null ? '' : null; talkWho = null; talkArrive = talkQ != null; talkFav = false; talkSel = null; drawTalk(); const i = box.querySelector('.st-talk-find input'); if (i && talkQ != null) i.focus(); });
@@ -1966,13 +1970,27 @@
     ta.addEventListener('input', () => { talkDraft = ta.value; });
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendTalk(); } });   // 엔터 = 바로 보내기 (폰도, 줄바꿈은 Shift+Enter)
     box.querySelector('form').addEventListener('submit', e => { e.preventDefault(); sendTalk(); });
-    box.querySelector('[data-actsend]').addEventListener('click', () => sendTalk(true));
-    // 보내기 · 행동 버튼을 눌러도 입력칸에서 커서가 안 빠지게 (폰 키보드가 안 내려가서 이어서 보내기)
-    [[box.querySelector('.st-send'), () => sendTalk()], [box.querySelector('[data-actsend]'), () => sendTalk(true)]].forEach(([b, fn]) => {
-      if (!b) return;
-      b.addEventListener('mousedown', e => e.preventDefault());
-      b.addEventListener('touchend', e => { if (b.disabled) return; e.preventDefault(); fn(); if (document.activeElement !== ta) kbBack(ta); });
-    });
+    // 보내기: 누르면 말 · 꾹 누르면 ✱ 로 바뀌고 손 떼면 행동(하는 중 메모)으로 · 입력칸 커서는 그대로 (폰 키보드 안 내려감)
+    const sbtn = box.querySelector('.st-send');
+    let holdT = null, held = false;
+    const holdStart = () => { held = false; clearTimeout(holdT); holdT = setTimeout(() => { held = true; sbtn.classList.add('acting'); if (navigator.vibrate) try { navigator.vibrate(12); } catch (er) {} }, 450); };
+    const holdEnd = fire => {
+      clearTimeout(holdT); const a = held; held = false; sbtn.classList.remove('acting');
+      if (fire && !sbtn.disabled) { sendTalk(a); if (document.activeElement !== ta) kbBack(ta); }
+    };
+    sbtn.addEventListener('touchstart', holdStart, { passive: true });
+    sbtn.addEventListener('touchend', e => { e.preventDefault(); holdEnd(true); });
+    sbtn.addEventListener('touchcancel', () => holdEnd(false));
+    sbtn.addEventListener('mousedown', e => { e.preventDefault(); holdStart(); });
+    sbtn.addEventListener('mouseup', () => holdEnd(true));
+    sbtn.addEventListener('mouseleave', () => { if (holdT) holdEnd(false); });
+    sbtn.addEventListener('contextmenu', e => e.preventDefault());
+    // + 사진 · 이모티콘 (메시지 입력칸과 같게)
+    box.querySelector('[data-tplus]').addEventListener('click', talkPhoto);
+    box.querySelector('[data-temo]').addEventListener('mousedown', e => e.preventDefault());
+    box.querySelector('[data-temo]').addEventListener('click', () => talkEmoToggle());
+    box.querySelector('.st-emo').addEventListener('click', e => { const b = e.target.closest('[data-ei]'); if (b) talkEmoSend(+b.dataset.ei); });
+    box.querySelector('.st-talk-rebar').addEventListener('click', e => { if (e.target.closest('[data-rex]')) { talkReply = null; drawRebar(); } });
     // 김민정 메시지처럼: 두 번 누르기 → 수정 · 하트 · 삭제 (OOC 는 수정에서만 보임)
     let lastTap = null;
     nl.addEventListener('pointerup', e => {
@@ -1986,6 +2004,13 @@
     });
     nl.addEventListener('dblclick', e => e.preventDefault());
     nl.addEventListener('click', e => {   // 이전 대화 보기: 위로 더 그리고 보던 자리 그대로
+      const qg = e.target.closest('[data-qgo]');
+      if (qg) {   // 인용 누르면 원래 말로 (깜빡)
+        const o = nl.querySelector(`[data-tid="${CSS.escape(qg.dataset.qgo)}"]`);
+        if (!o) { talkNote('원래 말이 너무 위에 있어요'); return; }
+        o.scrollIntoView({ block: 'center', behavior: 'smooth' }); o.classList.remove('st-flash'); void o.offsetWidth; o.classList.add('st-flash');
+        return;
+      }
       if (!e.target.closest('[data-tmore]')) return;
       const h = nl.scrollHeight, y = nl.scrollTop; talkShow += 150; drawTalk(); nl.scrollTop = nl.scrollHeight - h + y;
     });
@@ -1993,6 +2018,7 @@
     box.classList.add('full'); document.body.classList.add('talk-full');   // 대화는 늘 화면 가득 (대화 전용 화면에서만 열림)
     const nl = box.querySelector('.st-talk-list'), sb = box.querySelector('.st-talk-selbar');
     nl.innerHTML = items;
+    nl.querySelectorAll('img[data-tpic]:not([src])').forEach(im => talkPic(im.dataset.tpic).then(u => { if (u) im.src = u; }));
     placeRe(nl);
     nl.classList.toggle('selecting', !!talkSel);
     if (talkSel) nl.querySelectorAll('[data-tid]').forEach(x => x.classList.toggle('sel', talkSel.has(x.dataset.tid)));
@@ -2059,6 +2085,7 @@
     const id = el.dataset.tid, row = (ai().talk || []).find(x => x.id === id); if (!row) return;
     if (navigator.vibrate) try { navigator.vibrate(10); } catch (er) {}
     const items = [];
+    if (row.kind !== 'act') items.push(['답장', () => { talkReply = quoteOf(row); drawRebar(); kbBack(SHEETS.talk && SHEETS.talk.querySelector('textarea')); }]);
     const pw = (() => { try { return parent !== window ? parent : null; } catch (e) { return null; } })();
     if (row.kind !== 'act' && row.text) items.push(['복사', () => {
       const t = row.text, cp = pw && pw.__chCopy;
@@ -2141,7 +2168,8 @@
         .replace(/\u0000(\d+)\u0000/g, (m, i) => oocs[+i]).replace(/[ \t]{2,}/g, ' ').trim();
       act = acts.filter(Boolean).join(' ');
     }
-    const t0 = Date.now(), prev = snapMe();
+    const t0 = Date.now(), prev = snapMe(), q = text && talkReply;
+    if (q) { talkReply = null; drawRebar(); }
     // 메시지처럼: 바로 저장만 하고, 마지막으로 보낸 뒤 1분 동안 더 안 보내면 그때 한 번에 답 받기
     P.ai.write('Status: 대화', st => {
       const add = [];
@@ -2150,7 +2178,7 @@
         st.me = { acts, etc: '', memo: act, at: new Date().toISOString() };
         add.push(withPrev({ id: 'a' + t0.toString(36), from: 'me', kind: 'act', text: act, at: new Date(t0).toISOString() }, prev, st.me));
       }
-      if (text) add.push({ id: 'm' + t0.toString(36), from: 'me', text, at: new Date(t0 + 1).toISOString() });
+      if (text) add.push(Object.assign({ id: 'm' + t0.toString(36), from: 'me', text, at: new Date(t0 + 1).toISOString() }, q ? { q } : {}));
       st.talk = (st.talk || []).concat(add).slice(-3000);
     }).catch(er => { console.warn(er); say('', '저장하지 못했어요. 잠시 뒤 다시 보내 주세요.', -1); });
     if (openSheet === 'talk') {
@@ -2161,6 +2189,53 @@
     }
     if (act) setTimeout(apply, 50);
     talkReplyLater();
+  }
+  // 답장(카톡처럼 특정 말에): q = { id, from, t } — 메시지와 같은 모양 (minjung.js quoteOf)
+  let talkReply = null;
+  const TPIC = {};   // 사진·이모티콘 그림 주소 (data:) — 한 번 받으면 다시 안 받음
+  const talkPic = p => TPIC[p] ? Promise.resolve(TPIC[p]) : P && P.sionProfile ? P.sionProfile.open(p).then(u => { if (u) TPIC[p] = u; return u; }) : Promise.resolve('');
+  const quoteOf = r => ({ id: r.id, from: r.from === 'me' ? 'me' : 'ai', t: r.stk ? '이모티콘' : r.img && !r.text ? '사진' : noOoc(r.text || '').replace(/\s+/g, ' ').slice(0, 60) || '사진' });
+  const quoteWho = (q, sn) => q.from === 'me' ? '나' : (sn || (P && P.sionProfile ? P.sionProfile.get().name : '시온'));
+  const quoteHtml = (q, sn) => `<span class="st-q" data-qgo="${esc(q.id)}"><b>${esc(quoteWho(q, sn))}에게 답장</b><i>${esc(q.t)}</i></span>`;
+  function drawRebar() {
+    const el = SHEETS.talk && SHEETS.talk.querySelector('.st-talk-rebar'); if (!el) return;
+    el.hidden = !talkReply;
+    el.innerHTML = talkReply ? `<div><b>${esc(quoteWho(talkReply))}에게 답장</b><span>${esc(talkReply.t)}</span></div><button type="button" data-rex aria-label="답장 취소">✕</button>` : '';
+  }
+  // 대화에 사진·이모티콘 보내기 (메시지와 같은 그림 폴더 · 같은 이모티콘 목록) → 시온은 사진을 직접 보고 대답
+  function talkAdd(row, files, msg) {
+    if (!P || !P.ai || !P.ai.hasToken()) { say('', 'GitHub 토큰이 있어야 시온이랑 대화할 수 있어요.', -1); return; }
+    if (talkReply) { row.q = talkReply; talkReply = null; drawRebar(); }
+    P.ai.write(msg, st => { st.talk = (st.talk || []).concat([row]).slice(-3000); }, files).catch(er => { console.warn(er); say('', '저장하지 못했어요. 잠시 뒤 다시 보내 주세요.', -1); });
+    if (openSheet === 'talk') drawTalk(true);
+    talkReplyLater();
+  }
+  function talkPhoto() {
+    if (!P || !P.upPhoto) return;
+    const fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/*';
+    fi.onchange = async () => {
+      const f = fi.files && fi.files[0]; if (!f) return;
+      let up; try { talkNote('사진 올리는 중…'); up = await P.upPhoto(f); } catch (er) { say('', '사진을 올리지 못했어요.', -1); return; }
+      try { TPIC[up.path] = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(f); }); } catch (er) {}   // 올리자마자 바로 보이게
+      const t0 = Date.now();
+      talkAdd({ id: 'm' + t0.toString(36), from: 'me', text: '', img: up.path, at: new Date(t0).toISOString() }, { [up.path]: up.sha }, 'Status: 대화 사진');
+    };
+    fi.click();
+  }
+  function talkEmoToggle(force) {
+    const el = SHEETS.talk && SHEETS.talk.querySelector('.st-emo'); if (!el) return;
+    el.hidden = force != null ? !force : !el.hidden;
+    SHEETS.talk.querySelector('[data-temo]').classList.toggle('on', !el.hidden);
+    if (el.hidden) return;
+    const l = P && P.emo ? P.emo() : [];
+    el.innerHTML = l.length ? `<div class="st-emo-grid">${l.map((e, i) => `<button type="button" data-ei="${i}" title="${esc(e.name)}"><img data-tpic="${esc(e.img)}"${TPIC[e.img] ? ` src="${TPIC[e.img]}"` : ''} alt=""><small>${esc(e.name)}</small></button>`).join('')}</div>`
+      : '<p class="st-emo-none">메시지 → 이모티콘 + 로 그림을 넣으면 여기서도 써요</p>';
+    el.querySelectorAll('img[data-tpic]:not([src])').forEach(im => talkPic(im.dataset.tpic).then(u => { if (u) im.src = u; }));
+  }
+  function talkEmoSend(i) {
+    const e = (P && P.emo ? P.emo() : [])[i]; if (!e) return;
+    const t0 = Date.now();
+    talkAdd({ id: 'm' + t0.toString(36), from: 'me', text: '(이모티콘: ' + e.name + ')', img: e.img, stk: e.name, at: new Date(t0).toISOString() }, null, 'Status: 대화 이모티콘');
   }
   const TALK_WAIT = 60000;
   let talkTimer = null;

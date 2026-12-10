@@ -1029,3 +1029,36 @@ img.emo { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: 
 /* 하는 일 카드: 타이머 바로 시작 (혼자 ▶ · 같이 ▶) */
 .st-timer-btns { margin-top: 4px; flex-wrap: wrap; }
 .st-timer-btns .st-btn { flex: 1 1 0; }
+
+/* 대화 입력칸 = 메시지처럼: [+] [입력 · 이모티콘] [보내기 (꾹 → ✱ 행동)] */
+.st-talk-in .st-smile { flex: none; order: 1; display: grid; place-items: center; width: 32px; height: 36px; align-self: center; padding: 0; border: 0; background: none; color: var(--kt-in-fg, #897164); opacity: .7; cursor: pointer; }
+.st-talk-in .st-smile.on { opacity: 1; }
+.st-talk-in .st-send .i-act { display: none; }
+.st-talk-in .st-send.acting .i-send { display: none; }
+.st-talk-in .st-send.acting .i-act { display: block; }
+.st-talk-in .st-send.acting { transform: scale(1.12); transition: transform .15s; }
+.st-talk-in .st-plus { font-size: 22px; font-weight: 400; line-height: 1; }
+.st-emo { flex: none; max-height: 34vh; overflow-y: auto; margin: 0 -4px 8px; padding: 8px; border-radius: 16px; background: var(--kt-input, #fff); box-shadow: 0 2px 14px rgba(0, 0, 0, .08); }
+.st-emo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
+.st-emo-grid button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; border: 0; border-radius: 10px; background: none; color: var(--kt-in-fg, #3a3235); cursor: pointer; }
+.st-emo-grid img { width: 100%; aspect-ratio: 1; object-fit: contain; }
+.st-emo-grid small { font-size: 10.5px; opacity: .6; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-emo-none { margin: 6px; font-size: 12px; opacity: .6; text-align: center; }
+/* 사진 · 이모티콘 말풍선 */
+.st-talk-pic { max-width: 62%; line-height: 0; }
+.st-talk-pic img { display: block; width: 100%; max-height: 320px; object-fit: cover; border-radius: 14px; }
+.st-talk-pic.stk { width: 120px; max-width: 45%; }
+.st-talk-pic.stk img { object-fit: contain; border-radius: 0; max-height: none; }
+/* 답장: 말풍선 안 인용 · 입력칸 위 답장 바 */
+.st-q { display: flex; flex-direction: column; gap: 1px; margin: 0 0 5px; padding: 0 0 5px; border-bottom: 1px solid color-mix(in srgb, currentColor 22%, transparent); cursor: pointer; line-height: 1.3; text-shadow: none; }
+.st-q b { font-size: .78em; font-weight: 700; }
+.st-q i { font-style: normal; font-size: .82em; opacity: .6; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.st-talk-pic .st-q { line-height: 1.3; border: 0; padding: 4px 8px; margin-bottom: 4px; border-radius: 10px; background: rgba(0, 0, 0, .06); color: #555; }
+.st-talk-rebar { flex: none; display: flex; align-items: center; gap: 8px; margin: 0 -4px 6px; padding: 8px 10px 8px 14px; border-radius: 14px; background: var(--kt-input, #fff); color: var(--kt-in-fg, #3a3235); box-shadow: 0 1px 4px rgba(0, 0, 0, .06); }
+.st-talk-rebar[hidden] { display: none; }
+.st-talk-rebar > div { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.st-talk-rebar b { font-size: 12px; }
+.st-talk-rebar span { font-size: 12.5px; opacity: .6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-talk-rebar button { flex: none; width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .06); color: inherit; font-size: 12px; cursor: pointer; }
+.st-flash > * { animation: stFlash 1.2s ease; }
+@keyframes stFlash { 0%, 60% { filter: brightness(.85) drop-shadow(0 0 6px rgba(233, 167, 186, .9)); } 100% { filter: none; } }

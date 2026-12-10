@@ -249,6 +249,8 @@ SLEPT = []   # 이번 실행에서 한도 때문에 이미 기다렸음
 def api_keys(first=None, paid_first=True):
     """넣은 키만 순서대로. first: 그 키부터 차례로 (예: 3번 → 3, 4, 1, 2)
     paid_first: 유료 키(GEMINI_API_KEY_PAID)를 맨 앞에 (False면 고른 키 바로 다음에)"""
+    if first == 'FREE':   # 무료 키만: AI Studio 1~4번 (Vertex · 유료 키 빼고)
+        return [(n, os.environ[n].strip()) for n in KEY_NAMES if os.environ.get(n, '').strip()]
     out = []
     order = KEY_NAMES[KEY_NAMES.index(first):] + KEY_NAMES[:KEY_NAMES.index(first)] if first in KEY_NAMES else list(KEY_NAMES)
     names = [PAID_KEY] + order if paid_first or first == PAID_KEY else order[:1] + [PAID_KEY] + order[1:]
@@ -266,14 +268,14 @@ def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=
     if cat and cfg is not None:   # 카테고리별 키·모델·생각 단계·유저 노트 (BANG → AI)
         models = MODELS(cfg, cat, models)
         think = TH(cfg, cat)
-        if cat != 'etc':
+        if cat not in ('etc', 'emo'):
             note_of = lambda m: NOTE(cfg, m)
         key_first, paid_first = KEY_OF(cfg, cat, key_first)
         keys = api_keys(key_first, paid_first)
     else:
         keys = api_keys(key_first)
     gen = {}
-    if cat and cat != 'etc' and cfg is not None:   # BANG → AI → 생성 옵션 (비우면 기본값)
+    if cat and cat not in ('etc', 'emo') and cfg is not None:   # BANG → AI → 생성 옵션 (비우면 기본값)
         t, tp, tk, mx = AI(cfg, 'gen_temp'), AI(cfg, 'gen_top_p'), AI(cfg, 'gen_top_k'), AI(cfg, 'gen_max')
         if t is not None and not json_mode:
             temperature = max(0.0, min(2.0, num(t, temperature)))
@@ -411,7 +413,7 @@ def usage_reason(code, msg):
 
 
 # BANG → AI 칸에서 고치는 설정 (minjung/sion.json 의 ai)
-THINK_DEFAULT = {'chat': 'high', 'proactive': 'high', 'letter': 'high', 'reply': 'high', 'call': 'medium', 'status': 'medium', 'etc': 'medium', 'insta': 'medium'}
+THINK_DEFAULT = {'chat': 'high', 'proactive': 'high', 'letter': 'high', 'reply': 'high', 'call': 'medium', 'status': 'medium', 'etc': 'medium', 'insta': 'medium', 'emo': 'low'}
 THINK_LEVELS = ('low', 'medium', 'high')
 THINK_BUDGET = {'low': 1024, 'medium': 8192, 'high': 24576}   # gemini-2.x 용
 
@@ -453,13 +455,15 @@ def slot_on(cfg, slot):
 # 카테고리별 메인 키·모델 (BANG → AI → 카테고리별). 사이트 minjung.js 의 AI_CATS 와 같은 이름
 #   chat 메시지 답장·전화 뒤 메시지 · proactive 선톡·아침 알림·일정 알림 · letter 편지 · reply 편지 답글
 #   call 전화 · status Status(같이 있을 때 말 걸기 포함) · etc 기억 정리·운세 번역·영수증 · insta 인스타(insta.py)
-AI_CATS = ['chat', 'proactive', 'letter', 'reply', 'call', 'status', 'etc', 'insta']
+AI_CATS = ['chat', 'proactive', 'letter', 'reply', 'call', 'status', 'etc', 'insta', 'emo']   # emo 이모티콘 키워드 (기본: 무료 키만)
 LEGACY_KEY = {'call': ('call_key', '4'), 'status': ('status_key', '3')}   # 예전 '몇 번 키부터' 설정
 
 
 def KEY_OF(cfg, cat, fallback=None):
     """(먼저 쓸 키 이름, 유료 키를 맨 앞에 둘지). sion.json ai.key_<cat>: '' 자동(유료 → 1~4) · paid · 1~4"""
-    v = str(AI(cfg, 'key_' + cat, '') or '').strip().lower()
+    v = str(AI(cfg, 'key_' + cat, 'free' if cat == 'emo' else '') or '').strip().lower()
+    if v == 'free':   # 무료 키만 (Vertex · 유료 키 안 씀)
+        return 'FREE', False
     if v == 'vertex':
         return VERTEX_KEY, True
     if v == 'paid':
@@ -533,6 +537,64 @@ def emoticons(cfg):
     return [e for e in (cfg.get('emoticons') or []) if isinstance(e, dict) and e.get('name') and e.get('img')]
 
 
+def emo_line(e):
+    """이모티콘 한 줄 (시온이 고를 때 · 민정이 보낸 것 알아볼 때): 이름: 키워드 / 모양"""
+    kw = ', '.join(e.get('kw') or [])
+    return f"  · {e['name']}" + (f": {kw}" if kw else '') + (f" / {e['look']}" if e.get('look') else '')
+
+
+EMO_MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-2.5-flash']   # 이모티콘 키워드: 무료 키로 되는 모델 (BANG → AI 에서 바꿀 수 있음)
+
+
+def make_emotag(cfg, img=''):
+    """이모티콘 키워드·모양 정하기 (사이트: 이모티콘 올릴 때 한 번 · 편집 → 다시 정하기). 무료 키 기본 (BANG → AI → 이모티콘)
+    img 를 주면 그것만 다시, 아니면 아직 안 정한 것 전부 (한 번에 8개까지)"""
+    import base64
+    todo = [e for e in emoticons(cfg) if (e['img'] == img if img else not e.get('kw'))][:8]
+    out = []
+    for e in todo:
+        try:
+            data = vault.read_bytes(path(e['img']))
+        except OSError as er:
+            print(f'[그림 못 읽음] {e["img"]}: {er}')
+            continue
+        ext = e['img'].lower().rsplit('.', 1)[-1]
+        mime = {'png': 'image/png', 'webp': 'image/webp', 'gif': 'image/gif'}.get(ext, 'image/jpeg')
+        prompt = (f"이 그림은 카톡 이모티콘이야 (이름: {e['name']}). 채팅에서 언제 보내면 어울리는지 정해.\n"
+                  '- kw: 어울리는 감정·상황 키워드 3~6개. 한국어 한두 단어씩 (예: 신남, 고마워, 졸림, 잘자, 삐짐, 응원)\n'
+                  '- look: 그림 모양을 아주 짧게, 15자 안팎 (예: 하트 안은 흰 토끼)\n'
+                  'JSON {"kw": [...], "look": "..."} 만 출력.')
+        text, model = gemini(EMO_MODELS, '너는 카톡 이모티콘을 보고 쓰임새를 짧게 정리하는 도우미야.', prompt, max_tokens=512, temperature=0.3,
+                             json_mode=True, images=[(mime, base64.b64encode(data).decode())], cat='emo', cfg=cfg)
+        v = parse_json(text, dict) or {}
+        kw = [clip(str(k).strip(), 12) for k in (v.get('kw') or []) if str(k).strip()][:6]
+        if not kw:
+            print(f'[키워드 못 정함] {e["name"]}: {text[:200]}')
+            continue
+        out.append({'img': e['img'], 'kw': kw, 'look': clip(str(v.get('look') or '').strip(), 30)})
+        print(f"[이모티콘] {e['name']}: {', '.join(kw)} / {out[-1]['look']} ({model})")
+    return {'emo_tag': out} if out else None
+
+
+def apply_emotag(patch):
+    """이모티콘 키워드·모양 → minjung/sion.json emoticons (잠금 그대로)"""
+    tags = {t['img']: t for t in patch.get('emo_tag') or [] if t.get('img')}
+    if not tags:
+        return
+    cfg = load(CONFIG, None)
+    if not cfg:
+        sys.exit(f'{CONFIG}을 읽지 못했어요.')
+    for e in cfg.get('emoticons') or []:
+        t = isinstance(e, dict) and tags.get(e.get('img'))
+        if t:
+            e['kw'] = t['kw']
+            if t.get('look'):
+                e['look'] = t['look']
+            else:
+                e.pop('look', None)
+    write(CONFIG, cfg)
+
+
 def photo_rule(cfg, proactive=False):
     """사진 규칙 + (가끔) 이번엔 사진 꼭 · 이모티콘 목록 · (가끔) 한줄소개 바꿀 기회"""
     import random
@@ -541,8 +603,9 @@ def photo_rule(cfg, proactive=False):
         out += '\n- 이번 메시지에는 지금 시온이 있는 곳 · 보고 있는 것 · 셀카 같은 사진 한 장을 꼭 같이 보내 (말풍선 하나를 통째로 (사진: …)).'
     em = emoticons(cfg)
     if em:
-        out += ('\n- 가끔(대화 몇 번에 한 번) 카톡 이모티콘을 보낼 수 있어. 그때는 말풍선 하나를 통째로 (이모티콘: 이름) 으로 써. 고를 수 있는 이름: '
-                + ', '.join(e['name'] for e in em[:40]))
+        out += ('\n- 가끔(대화 몇 번에 한 번) 카톡 이모티콘을 보낼 수 있어. 그때는 말풍선 하나를 통째로 (이모티콘: 이름) 으로 써. '
+                '지금 기분·상황이 키워드와 맞는 것만 골라. 고를 수 있는 것 (이름: 키워드 / 모양):\n'
+                + '\n'.join(emo_line(e) for e in em[:40]))
     if random.random() < num(AI(cfg, 'bio_chance'), 8) / 100:
         out += (f"\n- 카톡 프사 밑 한줄소개를 바꾸고 싶으면 (지금: {BIO[0] or '없음'}) 맨 끝 줄에 [한줄: 새 한줄소개] 라고 써. "
                 '지금 기분 · 민정 생각 · 요즘 일이 담긴 짧은 말. 바꾸고 싶을 때만, 평소엔 쓰지 마.')
@@ -746,6 +809,34 @@ def enforce_bubbles(parts, limit=4):
     return out[:limit]
 
 
+def quote_note(r, s):
+    """답장(카톡처럼 특정 말에) 표시: '민정: (↩ 시온의 "…"에 답장) 말'"""
+    q = r.get('q') if isinstance(r.get('q'), dict) else None
+    if not s or not q:
+        return s
+    w = '민정' if q.get('from') == 'me' else '시온'
+    return re.sub(r'^(\[[^\]]*\] (?:\(옆에서\) )?(?:민정|시온): )', lambda m: m.group(1) + f"(↩ {w}의 \"{clip(str(q.get('t') or ''), 40)}\"에 답장) ", s, count=1)
+
+
+def multi_said(last, run):
+    """이어 보낸 말 여러 개 → 한 번에 (사진이 끼어 있으면 그 사진도 첨부)"""
+    pic = next((r['img'] for r in reversed(run) if r.get('img') and not r.get('stk')), None)
+    return dict(last, text='\n'.join(said_text(r) for r in run), _multi=True, img=pic, stk=None)
+
+
+def said_text(r):
+    """Status: 민정이 방금 한 말 (사진 · 이모티콘 · 답장 포함)"""
+    t = str(r.get('text') or '')
+    if r.get('_multi'):
+        return t
+    if r.get('img'):
+        t = f"(이모티콘: {r['stk']})" if r.get('stk') else '(사진을 보여 줌 — 아래 첨부)'
+    q = r.get('q') if isinstance(r.get('q'), dict) else None
+    if q:
+        t = f"(↩ {'민정' if q.get('from') == 'me' else '시온'}의 \"{clip(str(q.get('t') or ''), 40)}\"에 답장) " + t
+    return t
+
+
 def chat_history(store, n=24, days=3):
     """최근 대화 — 단기 기억 위주: 최근 days일 안의 것만, 최대 n개"""
     cut = (now() - timedelta(days=days)).isoformat()
@@ -754,12 +845,17 @@ def chat_history(store, n=24, days=3):
     who = lambda r: '시온' if r['from'] == 'ai' else '민정'
 
     def line(r):
+        return quote_note(r, line0(r))
+
+    def line0(r):
         if r.get('_talk'):   # 같은 집에서 옆에서 직접 한 말 (Status)
             if r.get('kind') == 'line':
                 return f"[{r['at'][5:16].replace('T', ' ')}] (민정 한 줄 바꿈: {r.get('text') or ''})"
             if r.get('kind') == 'act':
                 return f"[{r['at'][5:16].replace('T', ' ')}] ({who(r)} 하는 일: {r.get('text') or ''})"
             t = re.sub(r'[ \t]{2,}', ' ', OOC_RE.sub(' ', str(r.get('text') or ''))).strip()
+            if r.get('img'):   # 대화에서 보여 준 사진 · 이모티콘
+                t = f"(이모티콘: {r['stk']})" if r.get('stk') else '(사진을 보여 줌)'
             return f"[{r['at'][5:16].replace('T', ' ')}] (옆에서) {who(r)}: {t}{react_note(r)}" if t else ''
         if r.get('kind') == 'call':   # 통화 기록
             what = '부재중 전화' if r.get('status') == 'missed' else f"통화 {r.get('text', '')}"
@@ -1600,7 +1696,7 @@ def make_chat(store, cfg):
               f"# 오늘의 알림·다가오는 일정\n{brief_text((store.get('briefs') or {}).get(day) or {})}\n{upcoming(day)}\n\n"
               + (f"# 최근 인스타 (참고 · 얘기 나오면 자연스럽게)\n{insta_recent(cfg)}\n\n" if insta_recent(cfg) else '')
               + f"# 대화 (마지막이 방금 온 메시지)\n{chat_history(store, 16)}\n\n"
-              f"# 쓰는 법\n{P(cfg, 'chat', '짧은 말풍선 1~4개.')}\n- 말풍선마다 줄을 바꿔. 메시지 본문만.\n{photo_rule(cfg)}\n"
+              f"# 쓰는 법\n{P(cfg, 'chat', '짧은 말풍선 1~4개.')}\n- 말풍선마다 줄을 바꿔. 메시지 본문만.\n{photo_rule(cfg)}\n{QUOTE_RULE}\n"
               + ('' if ringing else f"{P(cfg, 'callmsg', CALL_RULE)}\n")
               + (f"{react_rule(cfg)}\n- 공감을 달 때만 맨 첫 줄에 [반응: ❤️] 처럼 그 줄 하나만 따로 써 (민정의 마지막 메시지에 달림). 안 달면 쓰지 마.\n" if can_react else ''))
     if imgs:
@@ -1640,7 +1736,7 @@ def chat_photo(cfg, desc):
     return p, {'path': p, 'b64': base64.b64encode(data).decode()}
 
 
-def finish_chat(patch, cfg):
+def finish_chat(patch, cfg, store=None):
     """시온 말풍선 마무리: [한줄: …] → 프사 한줄소개 · (이모티콘: 이름) → 이모티콘 그림 · (사진: …) → 진짜 사진 (한 번에 한 장)"""
     rows = (patch or {}).get('chat') or []
     if not rows:
@@ -1652,6 +1748,15 @@ def finish_chat(patch, cfg):
             keep.append(r)
             continue
         t = r.get('text') or ''
+        qm = QUOTE_RE.match(t)
+        if qm:   # [답장: …] → 그 말에 인용
+            q = find_quote((store or {}).get('chat_all') or (store or {}).get('chat') or [], qm.group(1))
+            t = t[qm.end():].strip()
+            if not t:
+                continue
+            r['text'] = t
+            if q:
+                r['q'] = q
         m = BIO_RE.search(t)
         if m:
             patch['profile_msg'] = {'text': m.group(1).strip(), 'at': r.get('at') or stamp()}
@@ -1708,6 +1813,24 @@ def make_msgimg(store, cfg, mid):
         print('사진을 만들지 못했어요.')
         return None
     return {'img_set': {'id': mid, 'img': got[0]}, 'files': [got[1]]}
+
+
+# 답장(카톡처럼 특정 말에 콕 집어): 필요할 때만 가끔 · 말풍선 맨 앞 [답장: 민정 말 앞부분] → 그 말풍선에 인용 (사이트 q)
+QUOTE_RULE = ('- 민정이 여러 말을 보냈는데 그중 예전 말 하나에 콕 집어 대답해야 헷갈리지 않을 때만, 아주 가끔 그 말풍선 맨 앞에 '
+              '[답장: 민정 말 앞부분 몇 글자] 를 붙여 (카톡 답장처럼). 바로 앞 말에 대답할 땐 쓰지 마. 평소엔 안 써.')
+QUOTE_RE = re.compile(r'^\s*\[\s*답장\s*[:：]\s*([^\]\n]{1,60}?)\s*\]\s*')
+
+
+def find_quote(rows, snip):
+    """[답장: …] 의 글자로 민정의 최근 말 찾기 (띄어쓰기 무시) → q"""
+    k = re.sub(r'\s+', '', snip).strip('"\'“”‘’…. ')
+    if not k:
+        return None
+    for r in reversed([x for x in rows if x.get('from') == 'me' and x.get('id')][-40:]):
+        t = re.sub(r'\s+', ' ', OOC_RE.sub(' ', str(r.get('text') or ''))).strip()
+        if k in t.replace(' ', '') or (r.get('stk') and k in str(r['stk'])):
+            return {'id': r['id'], 'from': 'me', 't': '이모티콘' if r.get('stk') else (t[:60] or '사진')}
+    return None
 
 
 REACT_RE = re.compile(r'\[\s*(?:반응|공감)\s*[:：]?\s*([^\]\n]{0,12}?)\s*\]')
@@ -1810,7 +1933,7 @@ def make_status(store, cfg):
         if len(run) > 1:
             run.reverse()
             short_ooc = [m.strip() for r in run for m in OOC_RE.findall(str(r.get('text') or '')) if m.strip()]
-            said = dict(said, text='\n'.join(str(r.get('text') or '') for r in run))
+            said = multi_said(said, run)
     # 같은 기록 · 같은 말에 두 번 대답하지 않기 (줄 서 있던 실행이 이어서 돌거나, 떨어져 있어서 문자로 답한 뒤에도 그 말이 마지막에 남아 있을 때)
     last = st.get('sion') or {}
     # Status 에서 '시온한테 물어보기' · 지시사항으로 방금 직접 물었으면 새 말이 없어도 대답
@@ -1823,7 +1946,7 @@ def make_status(store, cfg):
         if last['re'] in ids:
             later = [r for r in talk[ids.index(last['re']) + 1:] if r.get('from') == 'me' and r.get('kind') is None and not r.get('src')]
             if later:
-                said = dict(later[-1], text='\n'.join(str(r.get('text') or '') for r in later))
+                said = multi_said(later[-1], later)
                 short_ooc = [m.strip() for r in later for m in OOC_RE.findall(str(r.get('text') or '')) if m.strip()]
     if not said and not asked and last.get('at') and last['at'] >= (t - timedelta(minutes=10)).isoformat():
         print('새로 대답할 게 없어요 (방금 대답함).')
@@ -1861,7 +1984,7 @@ def make_status(store, cfg):
               f"# 최근 메시지·대화 ('(옆에서)'가 붙은 건 실제로 옆에서 한 말, 나머지는 문자로 주고받은 것)\n{chat_history(store, 8, days=1) or '(없음)'}\n\n"
               f"# 시온이 최근에 한 일·말 (같은 행동·같은 말·같은 표현을 반복하지 말 것)\n{log}\n\n"
               f"{('# 옆에서 하는 말 예시 (말투만 참고, 그대로 쓰지 말 것)' + chr(10) + clip(ex, 1200) + chr(10) + chr(10)) if ex else ''}"
-              f"{(('# 민정이 방금 자기 한 줄(상태 메시지)을 바꿨어 (이걸 보고 반응해)' if said.get('kind') == 'line' else ('# 민정이 아까 한 집안일·요리·식사를 몰아서 기록했어 (지금 막 한 게 아니야. 하나하나 말고 한 번에 묶어서 칭찬하거나 챙겨 줘)' if said.get('batch') else '# 민정이 방금 집안일·요리·식사 기록을 남겼어 (이걸 보고 메시지처럼 칭찬하거나 장난치거나 챙겨 줘)') if said.get('src') in ('myhome', 'record') else '# 민정이 방금 옆에서 한 말 (여기에 대답해)') + chr(10) + said['text'] + chr(10) + chr(10)) if said else ''}"
+              f"{(('# 민정이 방금 자기 한 줄(상태 메시지)을 바꿨어 (이걸 보고 반응해)' if said.get('kind') == 'line' else ('# 민정이 아까 한 집안일·요리·식사를 몰아서 기록했어 (지금 막 한 게 아니야. 하나하나 말고 한 번에 묶어서 칭찬하거나 챙겨 줘)' if said.get('batch') else '# 민정이 방금 집안일·요리·식사 기록을 남겼어 (이걸 보고 메시지처럼 칭찬하거나 장난치거나 챙겨 줘)') if said.get('src') in ('myhome', 'record') else '# 민정이 방금 옆에서 한 말 (여기에 대답해)') + chr(10) + said_text(said) + chr(10) + chr(10)) if said else ''}"
               f"# 말풍선 나누기 (line)\n{P(cfg, 'status_bubble', PROMPT_DEFAULTS['status_bubble'])}\n"
               f"- 줄(말풍선)은 꼭 {status_max(cfg)}개 이하. 넘는 줄은 잘려서 민정에게 안 보여.\n\n"
               "# 할 일\n시온이 지금 뭘 하고 있는지 자연스럽게 정하고, 민정에게 지금 건넬 말을 해. "
@@ -1875,7 +1998,10 @@ def make_status(store, cfg):
     # Status: 3번 키부터 (BANG → AI 의 status_key 로 바꿀 수 있음), 막히면 기다리지 않고 바로 다른 모델로
     kn = str(AI(cfg, 'status_key', '3'))
     models = list(dict.fromkeys(cfg['models']['light'] + cfg['models']['letter']))
-    text, model = gemini(models, system_prompt(cfg), prompt, max_tokens=2048, json_mode=True, think=TH(cfg, 'status'),
+    imgs = new_photos([r for r in talk if r.get('kind') is None and not r.get('src')], 2) if said and said.get('img') and not said.get('stk') else None   # 대화에서 보여 준 사진 (첨부)
+    if imgs:
+        prompt += '\n민정이 옆에서 사진을 보여 줬어 (첨부). 사진을 직접 보고 그 내용에 맞게 말해.'
+    text, model = gemini(models, system_prompt(cfg), prompt, max_tokens=2048, json_mode=True, think=TH(cfg, 'status'), images=imgs,
                          key_first='GEMINI_API_KEY' + ('' if kn == '1' else '_' + kn), fast=True, cat='status', cfg=cfg)
     j = parse_json(text, dict)
     if j is None:   # JSON 이 아예 아니면 그냥 한 말로 (JSON 조각·키 이름은 절대 대사로 안 나가게)
@@ -2266,7 +2392,7 @@ def vertex_check(cfg):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('mode', choices=['digest', 'letter', 'message', 'chat', 'reply', 'weather', 'tick', 'remind', 'call', 'aftercall', 'receipt', 'status', 'apply', 'notify', 'preview', 'vertexcheck', 'msgimg'])
+    ap.add_argument('mode', choices=['digest', 'letter', 'message', 'chat', 'reply', 'weather', 'tick', 'remind', 'call', 'aftercall', 'receipt', 'status', 'apply', 'notify', 'preview', 'vertexcheck', 'msgimg', 'emotag'])
     ap.add_argument('patch', nargs='?')
     ap.add_argument('--date')
     ap.add_argument('--slot', choices=list(SLOTS) + [''], default='')
@@ -2284,7 +2410,8 @@ def main():
             print('덧붙일 결과가 없어요.')
             return
         apply_receipt(patch)
-        if set(patch) - {'receipt'}:
+        apply_emotag(patch)
+        if set(patch) - {'receipt', 'emo_tag'}:
             write(STORE, apply(load_store(), patch))
         print('저장했어요.')
         return
@@ -2326,9 +2453,11 @@ def main():
         patch = make_receipt(store, cfg, a.date or letter_day(), a.force)
     elif a.mode == 'msgimg':
         patch = make_msgimg(store, cfg, a.id)
+    elif a.mode == 'emotag':
+        patch = make_emotag(cfg, a.id)
     else:
         patch = make_reply(store, cfg, a.date or letter_day())
-    patch = finish_chat(patch, cfg) if patch else patch
+    patch = finish_chat(patch, cfg, store) if patch else patch
     if patch and a.out:
         write(a.out, patch)
         print('만들었어요.')

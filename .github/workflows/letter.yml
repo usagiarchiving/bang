@@ -24,7 +24,7 @@ on:
         required: true
         default: chat
         type: choice
-        options: [chat, letter, reply, message, weather, tick, call, aftercall, remind, receipt, status, digest, vertexcheck, msgimg]
+        options: [chat, letter, reply, message, weather, tick, call, aftercall, remind, receipt, status, digest, vertexcheck, msgimg, emotag]
       date:
         description: '날짜 (YYYY-MM-DD, 비우면 오늘)'
         required: false
@@ -34,7 +34,7 @@ on:
         required: false
         default: ''
       id:
-        description: 'call일 때: 통화 id · msgimg일 때: 메시지 id'
+        description: 'call일 때: 통화 id · msgimg일 때: 메시지 id · emotag일 때: 이모티콘 그림 경로 (비우면 안 정한 것 전부)'
         required: false
         default: ''
       force:
@@ -104,8 +104,8 @@ jobs:
             git reset -q --hard FETCH_HEAD
             python .github/scripts/letter.py apply "$RUNNER_TEMP/patch.json"
             python .github/scripts/usage.py add "$RUNNER_TEMP/usage.json" >/dev/null && { python .github/scripts/vault.py assert-sealed data/ai/usage.json; git add -A data/ai; git add -u .github; }   # AI 사용량도 같은 커밋으로
-            python .github/scripts/vault.py assert-sealed minjung/letters.json diary/receipt.json
-            git add minjung/letters.json
+            python .github/scripts/vault.py assert-sealed minjung/letters.json diary/receipt.json minjung/sion.json
+            git add minjung/letters.json minjung/sion.json   # sion.json: 이모티콘 키워드 (emotag)
             [ -d minjung/archive ] && git add minjung/archive
             [ -f diary/receipt.json ] && git add diary/receipt.json
             [ -d minjung/images/chat ] && git add minjung/images/chat   # 시온이 보낸 사진 (잠금)
