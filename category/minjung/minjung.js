@@ -1783,8 +1783,8 @@ export function init() {
     window.addEventListener('touchmove', e => { if (pdrag && pdrag.on) e.preventDefault(); }, { passive: false });
     root.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.mj-dedit img')) e.preventDefault(); });
 
-    function pickFile(cb, cap, multi) {   // multi: 여러 장 → cb([파일…])
-        fileIn.value = ''; fileIn.multiple = !!multi && !cap;
+    function pickFile(cb, cap, multi, accept) {   // multi: 여러 장 → cb([파일…]) · accept: 기본 그림
+        fileIn.value = ''; fileIn.multiple = !!multi && !cap; fileIn.accept = accept || 'image/*';
         if (cap) fileIn.setAttribute('capture', cap); else fileIn.removeAttribute('capture');   // 카메라로 바로
         fileIn.onchange = () => { const fs = [...(fileIn.files || [])]; if (fs.length) cb(multi ? fs : fs[0]); };
         fileIn.click();
@@ -3556,7 +3556,7 @@ export function init() {
                 ${saveBar}`;
         }
         if (st.tab === 'Prompt') {
-            return `                <div class="bg-card"><span>캐릭터 카드</span><button class="mj-btn ghost" data-act="card-in">불러오기</button><button class="mj-btn ghost" data-act="card-out" data-v="png">내보내기 PNG</button><button class="mj-btn ghost" data-act="card-out" data-v="json">JSON</button></div>
+            return `                <div class="bg-card"><span>캐릭터 카드</span><button class="mj-btn ghost" data-act="card-in">불러오기</button><button class="mj-btn ghost" data-act="card-out" data-v="json">내보내기</button></div>
 ` + PROMPT_GROUPS.map(([g, items]) => `<div class="bg-group">${g}</div>` + items.map(([k, l]) => `<div class="mj-sec">${l}</div>
                     <div class="mj-form"><textarea data-bf="${k}" rows="${k === 'examples' ? 18 : ['profile', 'personality', 'relationship', 'writing', 'rules'].includes(k) ? 12 : 6}">${esc(pval(st, k))}</textarea></div>`).join('')).join('') + saveBar;
         }
@@ -3795,7 +3795,7 @@ export function init() {
             bangLoreDirty(w);
             renderWin('bang');
             toast(`'${nm || '카드'}' 불러왔어요 · 확인하고 Save`);
-        });
+        }, null, false, '.json,application/json,text/plain,image/png');
     }
     // Lore 칸: 로어북 (키워드가 최근 대화에 나오면 그 설정을 프롬프트에) · 정규식 (AI 답을 찾아 바꾸기) — sion.json lore · regex
     const loreList = st => st.lore || (st.lore = JSON.parse(JSON.stringify((sion.cfg || {}).lore || [])));
