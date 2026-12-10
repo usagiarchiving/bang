@@ -216,7 +216,7 @@ function shrink(file, max, type, q) {
 // + 시트 (메시지 · 대화 공통 · plus-sheet.js): 미리 불러 둠 (카드 말풍선도 이걸로 그림)
 function plusLoad() {
     if (window.PlusSheet || document.getElementById('ps-js')) return;
-    const sc = document.createElement('script'); sc.id = 'ps-js'; sc.src = 'category/minjung/plus-sheet.js?v=1';
+    const sc = document.createElement('script'); sc.id = 'ps-js'; sc.src = 'category/minjung/plus-sheet.js?v=2';
     sc.onload = () => { window.PlusSheet.css(document); window.dispatchEvent(new Event('plussheet')); };
     document.head.appendChild(sc);
 }
@@ -718,7 +718,7 @@ export function init() {
         // 불러오는 동안 까맣게 안 보이게: Status 로딩 화면 색 · 대화로 바로면 대화 테마 색
         let th = null; if (talk === true) try { th = JSON.parse(localStorage.getItem('st-talk-theme') || 'null'); } catch (e) {}
         box.style.background = talk === true ? ((th && th.colors && th.colors.bg) || '#fff') : '';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re44' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re45' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)
@@ -4700,7 +4700,8 @@ export function init() {
     // + → 시트: 카메라 · 앨범 · 통화 · 선물 · 송금 · 위치 · 뮤직 · 일정 (plus-sheet.js)
     function sionPlus(st) {
         if (!window.PlusSheet) return sionSendPhoto(st);
-        window.PlusSheet.open({ doc: document, onPick: (k, c) => k === 'camera' ? sionSendPhoto(st, true) : k === 'photo' ? sionSendPhoto(st) : k === 'call' ? startCall() : sionSendCard(st, c) });
+        const ta = wins.sion && wins.sion.el.querySelector('[data-sn=msg]');
+        window.PlusSheet.open({ doc: document, font: ta ? getComputedStyle(ta).fontFamily : '', onPick: (k, c) => k === 'camera' ? sionSendPhoto(st, true) : k === 'photo' ? sionSendPhoto(st) : k === 'call' ? startCall() : sionSendCard(st, c) });
     }
     // 카드 말풍선: 글자는 '(송금: 5만원)' 처럼 (시온이 그대로 읽음) · card = { k, t }
     function sionSendCard(st, c) {

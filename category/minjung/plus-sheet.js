@@ -16,16 +16,21 @@
         map: I('<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>'),
         music: I('<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>'),
         cal: I('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4m-6.5 8 2.5 2 4.5-4.5"/>'),
-        back: I('<path d="m15 5-7 7 7 7"/>')
+        back: I('<path d="m15 5-7 7 7 7"/>'),
+        text: I('<path d="M6 4h9l3 3v13H6z"/><path d="M9 10h6M9 13.5h6M9 17h4"/>'),
+        link: I('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
+        play: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>',
+        pause: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"/></svg>'
     };
     // [k, 이름, 글자 꼴 이름 (시온이 읽는 괄호 말), 입력칸 안내, 묶음]
     const ITEMS = [
         ['call', '통화', '', '', 1], ['gift', '선물하기', '선물', '무엇을 보낼까요? (예: 딸기 케이크)', 1], ['money', '송금', '송금', '얼마 보낼까요?', 1],
-        ['map', '위치', '위치', '어디를 보낼까요? (예: 성수동 카페)', 2], ['music', '뮤직', '노래', '어떤 노래? (예: 제목 - 가수)', 2], ['cal', '일정', '일정', '어떤 일정? (예: 토요일 7시 영화)', 2]
+        ['text', '글', '글', '다른 사람이 쓴 글을 붙여 넣어요', 2], ['link', '링크', '링크', '주소 (https://…)', 2], ['music', '노래', '노래', '노래 제목이나 가수로 찾기', 2],
+        ['map', '위치', '위치', '어디를 보낼까요? (예: 성수동 카페)', 3], ['cal', '일정', '일정', '어떤 일정? (예: 토요일 7시 영화)', 3]
     ];
     const NAME = Object.fromEntries(ITEMS.filter(x => x[2]).map(x => [x[0], x[2]]));
     const KIND = Object.fromEntries(ITEMS.filter(x => x[2]).map(x => [x[2], x[0]]));
-    const SUB = { gift: '선물이 도착했어요', money: '송금', map: '위치 공유', music: '같이 듣고 싶은 노래', cal: '일정 공유' };
+    const SUB = { gift: '선물이 도착했어요', money: '송금', map: '위치 공유', cal: '일정 공유' };
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const won = v => { const n = Number(String(v).replace(/[^\d]/g, '')); return n ? n.toLocaleString('ko-KR') + '원' : ''; };
 
@@ -46,24 +51,36 @@
 .ps-view.hide { opacity: 0; transform: translateX(-14px); }
 .ps-view.from { opacity: 0; transform: translateX(14px); }
 .ps-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 16px 12px; }
-.ps-tile { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 18px; height: 92px; padding: 14px; box-sizing: border-box; border: 1px solid var(--ps-line); border-radius: 12px; background: var(--ps-bg); color: var(--ps-ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: transform .2s cubic-bezier(.23, 1, .32, 1), background .2s; }
+.ps-tile { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 12px; height: 78px; padding: 12px; box-sizing: border-box; border: 1px solid var(--ps-line); border-radius: 12px; background: var(--ps-bg); color: var(--ps-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: transform .2s cubic-bezier(.23, 1, .32, 1), background .2s; }
 .ps-tile.ink { background: var(--ps-ink); color: var(--ps-bg); border-color: var(--ps-ink); }
 .ps-tile:active, .ps-row:active { transform: scale(.97); }
 .ps-sec { padding: 6px 0; border-top: 1px solid var(--ps-line); }
-.ps-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 9px 20px; border: 0; background: none; color: var(--ps-ink); font: inherit; font-size: 15px; text-align: left; cursor: pointer; transition: background .15s, transform .2s cubic-bezier(.23, 1, .32, 1); }
+.ps-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 7px 20px; border: 0; background: none; color: var(--ps-ink); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; transition: background .15s, transform .2s cubic-bezier(.23, 1, .32, 1); }
 .ps-row:hover { background: var(--ps-soft); }
-.ps-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--ps-line); background: var(--ps-bg); color: var(--ps-ink); }
+.ps-ic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; border: 1px solid var(--ps-line); background: var(--ps-bg); color: var(--ps-ink); }
 .ps-row:active .ps-ic { background: var(--ps-ink); color: var(--ps-bg); border-color: var(--ps-ink); }
 .ps-ask { padding: 0 16px 4px; }
-.ps-head { display: flex; align-items: center; gap: 6px; margin: 0 0 14px -6px; font-size: 16px; font-weight: 700; }
+.ps-head { display: flex; align-items: center; gap: 6px; margin: 0 0 12px -6px; font-size: 14.5px; font-weight: 700; }
 .ps-head button { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: var(--ps-ink); cursor: pointer; }
 .ps-field { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 14px; border: 1px solid var(--ps-line); border-radius: 12px; background: var(--ps-soft); transition: border-color .2s; }
 .ps-field:focus-within { border-color: var(--ps-ink); }
-.ps-field input { flex: 1; min-width: 0; height: 40px; border: 0; outline: 0; background: none; color: var(--ps-ink); font: inherit; font-size: 16px; }
+.ps-field input, .ps-field textarea { flex: 1; min-width: 0; height: 40px; border: 0; outline: 0; background: none; color: var(--ps-ink); font: inherit; font-size: 16px; }
+.ps-field.area { padding: 8px 10px 8px 12px; }
+.ps-field.area textarea { height: auto; min-height: 120px; max-height: 40vh; resize: none; line-height: 1.5; }
+.ps-field.small { margin-top: 8px; }
+.ps-res { max-height: 46vh; overflow-y: auto; margin: 8px -6px 0; -webkit-overflow-scrolling: touch; }
+.ps-hint { margin: 14px 6px; font-size: 12.5px; color: var(--ps-sub); text-align: center; }
+.ps-hit { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px; border: 0; border-radius: 10px; background: none; color: var(--ps-ink); font: inherit; text-align: left; cursor: pointer; transition: background .15s; }
+.ps-hit:hover, .ps-hit:active { background: var(--ps-soft); }
+.ps-hit img { flex: none; width: 44px; height: 44px; border-radius: 6px; object-fit: cover; background: var(--ps-soft); }
+.ps-hit span { min-width: 0; display: flex; flex-direction: column; }
+.ps-hit b, .ps-hit small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps-hit b { font-size: 13.5px; font-weight: 600; }
+.ps-hit small { font-size: 11.5px; color: var(--ps-sub); }
 .ps-field b { font-size: 15px; color: var(--ps-sub); font-weight: 500; }
 .ps-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
 .ps-chips button { padding: 6px 12px; border: 1px solid var(--ps-line); border-radius: 99px; background: var(--ps-bg); color: var(--ps-ink); font: inherit; font-size: 13px; cursor: pointer; }
-.ps-send { display: block; width: 100%; height: 46px; margin: 14px 0 0; border: 0; border-radius: 12px; background: var(--ps-ink); color: var(--ps-bg); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; transition: opacity .2s, transform .2s cubic-bezier(.23, 1, .32, 1); }
+.ps-send { display: block; width: 100%; height: 44px; margin: 12px 0 0; font-size: 14px !important; border: 0; border-radius: 12px; background: var(--ps-ink); color: var(--ps-bg); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; transition: opacity .2s, transform .2s cubic-bezier(.23, 1, .32, 1); }
 .ps-send:disabled { opacity: .25; }
 .ps-send:active { transform: scale(.98); }
 /* 카드 말풍선 (메시지 · 대화) */
@@ -80,6 +97,30 @@
 .ps-card.mine { background: #1d1d1f; color: #fff; border-color: #1d1d1f; }
 .ps-card.mine .ps-card-top .ps-ic { background: #fff; color: #1d1d1f; }
 .ps-card.mine .ps-card-foot { border-color: #333; }
+/* 글 (다른 사람이 쓴 글): 몇 줄까지만 · 더보기 */
+.ps-card.text { width: 230px; padding: 12px 14px 10px; font-size: 12.5px; line-height: 1.55; }
+.ps-txt { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ps-card.text.long:not(.open) .ps-txt { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+.ps-src { display: block; margin-top: 6px; font-size: 11px; opacity: .6; }
+.ps-more { display: block; margin: 6px 0 0 auto; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 11.5px; font-weight: 600; opacity: .7; cursor: pointer; }
+/* 링크 미리보기 */
+.ps-card.link { width: 230px; text-decoration: none; }
+.ps-lk-img { display: block; width: 100%; aspect-ratio: 1.91; object-fit: cover; background: #f3f3f5; }
+.ps-lk { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 11px; }
+.ps-lk b { font-size: 13px; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ps-lk span { font-size: 11.5px; opacity: .65; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ps-lk a { align-self: flex-start; margin-top: 2px; font-size: 11px; color: inherit; opacity: .55; text-decoration: none; }
+/* 노래: 앨범 그림 */
+.ps-card.song { flex-direction: row; align-items: center; gap: 10px; width: 240px; padding: 10px; }
+.ps-art { flex: none; width: 56px; height: 56px; border-radius: 8px; object-fit: cover; box-shadow: 0 2px 8px rgba(0, 0, 0, .12); }
+.ps-art.none { display: grid; place-items: center; background: #f3f3f5; color: #1d1d1f; }
+.ps-song { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ps-song b, .ps-song span, .ps-song small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps-song b { font-size: 13.5px; font-weight: 700; }
+.ps-song span { font-size: 12px; opacity: .7; }
+.ps-song small { font-size: 10.5px; opacity: .5; }
+.ps-play { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: #1d1d1f; color: #fff; cursor: pointer; }
+.ps-card.mine .ps-play { background: #fff; color: #1d1d1f; }
 @media (prefers-reduced-motion: reduce) { .ps, .ps-bg, .ps-view { transition: none !important; } }
 `;
     function css(doc) {
@@ -90,13 +131,65 @@
     // '(송금: 50,000원)' → { k: 'money', t: '50,000원' } (시온이 글자로 보내도 카드로)
     const RE = new RegExp('^\\s*\\(\\s*(' + Object.keys(KIND).join('|') + ')\\s*[:：]\\s*([^()]{1,80}?)\\s*\\)\\s*$');
     function of(text) { const m = RE.exec(String(text || '')); return m ? { k: KIND[m[1]], t: m[2] } : null; }
-    const text = c => `(${NAME[c.k]}: ${c.t})`;
+    // 시온이 읽는 글자
+    const text = c => c.k === 'music' ? `(노래: ${c.t}${c.a ? ' - ' + c.a : ''})` : c.k === 'link' ? `(링크: ${c.ti ? c.ti + ' ' : ''}${c.t})` : `(${NAME[c.k]}: ${c.t}${c.src ? ' — ' + c.src : ''})`;
+    const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
+    const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '';
+    const stop = 'event.stopPropagation()';
     function card(c, mine) {
         if (!c || !NAME[c.k]) return '';
+        const m = mine ? ' mine' : '';
+        if (c.k === 'text') {   // 다른 사람이 쓴 글: 몇 줄까지만 · 더보기
+            const long = c.t.length > 120 || (c.t.match(/\n/g) || []).length > 4;
+            return `<div class="ps-card text${m}${long ? ' long' : ''}"><div class="ps-txt">${esc(c.t)}</div>${c.src ? `<small class="ps-src">— ${esc(c.src)}</small>` : ''}`
+                + (long ? `<button type="button" class="ps-more" onclick="${stop};var x=this.closest('.ps-card');x.classList.toggle('open');this.textContent=x.classList.contains('open')?'접기':'더보기'">더보기</button>` : '') + '</div>';
+        }
+        if (c.k === 'link') {   // 링크 미리보기 (임베드처럼)
+            const u = safeUrl(c.t);
+            return `<div class="ps-card link${m}">${c.img ? `<img class="ps-lk-img" src="${esc(safeUrl(c.img))}" alt="" loading="lazy">` : ''}<span class="ps-lk"><b>${esc(c.ti || u)}</b>${c.de ? `<span>${esc(c.de)}</span>` : ''}<a href="${esc(u)}" target="_blank" rel="noopener" onclick="${stop}">${esc(c.site || host(u))} ↗</a></span></div>`;   // 두 번 누르기(메뉴)와 안 겹치게 열기는 아래 줄만
+        }
+        if (c.k === 'music') {   // 노래: 공식 앨범 그림 · 미리듣기
+            return `<div class="ps-card song${m}">${c.art ? `<img class="ps-art" src="${esc(safeUrl(c.art))}" alt="" loading="lazy">` : `<span class="ps-art none">${ICON.music}</span>`}<span class="ps-song"><b>${esc(c.t)}</b><span>${esc(c.a || '')}</span>${c.al ? `<small>${esc(c.al)}</small>` : ''}</span>`
+                + (c.pv ? `<button type="button" class="ps-play" data-pv="${esc(safeUrl(c.pv))}" aria-label="미리듣기" onclick="${stop};(window.PlusSheet||parent.PlusSheet).play(this)">${ICON.play}</button>` : '') + '</div>';
+        }
         const foot = { gift: mine ? '선물을 보냈어요' : '선물 받기', money: mine ? '보냈어요' : '받기', map: '지도에서 보기', music: '♪', cal: '캘린더' }[c.k];
         return `<div class="ps-card ${c.k}${mine ? ' mine' : ''}"><div class="ps-card-top"><span class="ps-ic">${ICON[c.k]}</span><div><small>${SUB[c.k]}</small><b>${esc(c.t)}</b></div></div><div class="ps-card-foot">${foot}</div></div>`;
     }
 
+    // 노래 찾기: iTunes 검색 (무료 · 키 없음 · JSONP 라 어디서든) → { k, t, a, al, art(공식 앨범 600px), pv(30초 미리듣기), url }
+    function songs(q) {
+        return new Promise((ok, no) => {
+            const cb = 'psSong' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), sc = document.createElement('script');
+            const end = () => { clearTimeout(tm); delete window[cb]; sc.remove(); };
+            const tm = setTimeout(() => { end(); no(new Error('timeout')); }, 9000);
+            window[cb] = d => { end(); ok((d.results || []).filter(r => r.trackName).slice(0, 12).map(r => ({ k: 'music', t: r.trackName, a: r.artistName || '', al: r.collectionName || '',
+                art: String(r.artworkUrl100 || '').replace(/\/\d+x\d+bb\./, '/600x600bb.'), pv: r.previewUrl || '', url: r.trackViewUrl || '' }))); };
+            sc.onerror = () => { end(); no(new Error('net')); };
+            sc.src = 'https://itunes.apple.com/search?media=music&entity=song&limit=12&country=KR&term=' + encodeURIComponent(q) + '&callback=' + cb;
+            document.head.appendChild(sc);
+        });
+    }
+    // 링크 미리보기: microlink (무료 · 키 없음) → 제목 · 설명 · 그림 · 사이트 (못 받으면 주소만)
+    async function linkMeta(u) {
+        try {
+            const r = await fetch('https://api.microlink.io/?url=' + encodeURIComponent(u)), j = await r.json(), d = (j && j.data) || {};
+            const out = { site: d.publisher || host(u) };
+            if (d.title) out.ti = String(d.title).slice(0, 120);
+            if (d.description) out.de = String(d.description).slice(0, 200);
+            const im = (d.image && d.image.url) || (d.logo && d.logo.url); if (im) out.img = im;
+            return out;
+        } catch (e) { return { site: host(u) }; }
+    }
+    let audio = null, playing = null;
+    function play(btn) {   // 미리듣기 (한 번에 하나)
+        const pv = btn.dataset.pv; if (!pv) return;
+        if (playing === btn && audio && !audio.paused) { audio.pause(); return; }
+        if (audio) audio.pause();
+        if (playing) playing.innerHTML = ICON.play;
+        audio = new Audio(pv); playing = btn; btn.innerHTML = ICON.pause;
+        audio.onpause = audio.onended = () => { if (playing === btn) btn.innerHTML = ICON.play; };
+        audio.play().catch(() => { btn.innerHTML = ICON.play; });
+    }
     function open(o) {
         o = o || {};
         const doc = o.doc || document, win = doc.defaultView || window;
@@ -108,10 +201,11 @@
         const dark = o.dark != null ? o.dark : doc.documentElement.classList.contains('theme-dark');
         const row = x => `<button type="button" class="ps-row" data-k="${x[0]}"><span class="ps-ic">${ICON[x[0]]}</span><span>${x[1]}</span></button>`;
         const menu = `<div class="ps-view"><div class="ps-tiles"><button type="button" class="ps-tile ink" data-k="camera">${ICON.camera}<span>카메라</span></button><button type="button" class="ps-tile" data-k="photo">${ICON.photo}<span>앨범</span></button></div>
-            ${[1, 2].map(s => items.filter(x => x[4] === s)).filter(l => l.length).map(l => `<div class="ps-sec">${l.map(row).join('')}</div>`).join('')}</div>`;
+            ${[1, 2, 3].map(s => items.filter(x => x[4] === s)).filter(l => l.length).map(l => `<div class="ps-sec">${l.map(row).join('')}</div>`).join('')}</div>`;
         bg.innerHTML = `<div class="ps${dark ? ' dark' : ''}" role="dialog" aria-label="더보기"><span class="ps-grab"></span>${menu}</div>`;
         doc.body.appendChild(bg);
         const sheet = bg.querySelector('.ps');
+        if (o.font) sheet.style.fontFamily = o.font;   // 채팅방 글꼴 그대로
         void bg.offsetWidth; bg.classList.add('on');
         let done = false;
         const close = then => {
@@ -129,25 +223,47 @@
             const v0 = sheet.querySelector('.ps-view'), h0 = sheet.offsetHeight;
             v0.classList.add('hide');
             setTimeout(() => {
-                const money = x[0] === 'money';
-                v0.outerHTML = `<div class="ps-view ps-ask from"><div class="ps-head"><button type="button" data-back aria-label="뒤로">${ICON.back}</button>${x[1]}</div>
-                    <label class="ps-field"><input ${money ? 'inputmode="numeric" ' : ''}enterkeyhint="send" autocomplete="off" maxlength="${money ? 13 : 60}" placeholder="${esc(x[3])}">${money ? '<b>원</b>' : ''}</label>
+                const k = x[0], money = k === 'money', music = k === 'music', txt = k === 'text';
+                const field = txt ? `<label class="ps-field area"><textarea rows="6" maxlength="3000" placeholder="${esc(x[3])}"></textarea></label><label class="ps-field small"><input class="ps-src-in" autocomplete="off" maxlength="40" placeholder="누가 쓴 글? (선택)"></label>`
+                    : `<label class="ps-field"><input ${money ? 'inputmode="numeric" ' : k === 'link' ? 'type="url" inputmode="url" ' : music ? 'type="search" ' : ''}enterkeyhint="${music ? 'search' : 'send'}" autocomplete="off" maxlength="${money ? 13 : k === 'link' ? 500 : 60}" placeholder="${esc(x[3])}">${money ? '<b>원</b>' : ''}</label>`;
+                v0.outerHTML = `<div class="ps-view ps-ask from"><div class="ps-head"><button type="button" data-back aria-label="뒤로">${ICON.back}</button>${x[1]}</div>${field}
                     ${money ? '<div class="ps-chips">' + [10000, 50000, 100000, 1000000].map(n => `<button type="button" data-add="${n}">+${n >= 10000 ? n / 10000 + '만' : n}</button>`).join('') + '</div>' : ''}
-                    <button type="button" class="ps-send" disabled>보내기</button></div>`;
-                const v = sheet.querySelector('.ps-view'), inp = v.querySelector('input'), send = v.querySelector('.ps-send');
+                    ${music ? '<div class="ps-res"><p class="ps-hint">제목이나 가수를 치면 찾아요</p></div>' : '<button type="button" class="ps-send" disabled>보내기</button>'}</div>`;
+                const v = sheet.querySelector('.ps-view'), inp = v.querySelector('textarea, input'), send = v.querySelector('.ps-send') || { disabled: true, addEventListener() {} };
                 // 높이도 부드럽게
                 const h1 = sheet.offsetHeight; sheet.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: 300, easing: 'cubic-bezier(.32,.72,0,1)' });
                 requestAnimationFrame(() => v.classList.remove('from'));
-                const val = () => money ? won(inp.value) : inp.value.trim();
-                const sync = () => { if (money) { const n = inp.value.replace(/[^\d]/g, ''); inp.value = n ? Number(n).toLocaleString('ko-KR') : ''; } send.disabled = !val(); };
+                const val = () => money ? won(inp.value) : k === 'link' ? safeUrl(inp.value.trim()) || (/^[\w-]+(\.[\w-]+)+/.test(inp.value.trim()) ? 'https://' + inp.value.trim() : '') : inp.value.trim();
+                const sync = () => { if (money) { const n = inp.value.replace(/[^\d]/g, ''); inp.value = n ? Number(n).toLocaleString('ko-KR') : ''; } send.disabled = !val(); if (music) find(); };
                 inp.addEventListener('input', sync);
-                inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && val()) { e.preventDefault(); go(); } });
+                inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && !txt && val()) { e.preventDefault(); if (music) find(true); else go(); } });
+                // 노래 찾기 (iTunes 검색 · 키 필요 없음) → 누르면 그 노래 카드
+                let ft = null, fq = '', found = [];
+                const res = v.querySelector('.ps-res');
+                function find(now) {
+                    clearTimeout(ft); const q = val();
+                    if (!q) { res.innerHTML = '<p class="ps-hint">제목이나 가수를 치면 찾아요</p>'; return; }
+                    ft = setTimeout(async () => {
+                        if (q === fq) return; fq = q; res.innerHTML = '<p class="ps-hint">찾는 중…</p>';
+                        try { found = await songs(q); } catch (e) { found = null; }
+                        if (q !== fq) return;
+                        res.innerHTML = found === null ? '<p class="ps-hint">찾지 못했어요. 잠시 뒤 다시 해 주세요</p>' : !found.length ? '<p class="ps-hint">노래가 없어요</p>'
+                            : found.map((s, i) => `<button type="button" class="ps-hit" data-hit="${i}"><img src="${esc(s.art)}" alt="" loading="lazy"><span><b>${esc(s.t)}</b><small>${esc(s.a)} · ${esc(s.al || '')}</small></span></button>`).join('');
+                    }, now ? 0 : 380);
+                }
+                if (res) res.addEventListener('click', e => { const h = e.target.closest('[data-hit]'); if (h) { const c = found[+h.dataset.hit]; close(() => o.onPick && o.onPick('music', c)); } });
                 v.addEventListener('click', e => {
                     const a = e.target.closest('[data-add]');
                     if (a) { inp.value = String(Number(inp.value.replace(/[^\d]/g, '') || 0) + Number(a.dataset.add)); sync(); inp.focus(); }
                     if (e.target.closest('[data-back]')) { const keep = o; close(() => open(keep)); }
                 });
-                const go = () => { const t = val(); if (!t) return; const c = { k: x[0], t }; close(() => o.onPick && o.onPick(x[0], c)); };
+                const go = async () => {
+                    const t = val(); if (!t || send.busy) return;
+                    const c = { k, t };
+                    if (txt) { const sv = v.querySelector('.ps-src-in').value.trim(); if (sv) c.src = sv; }
+                    if (k === 'link') { send.busy = true; send.disabled = true; send.textContent = '미리보기 만드는 중…'; Object.assign(c, await linkMeta(t)); }
+                    close(() => o.onPick && o.onPick(k, c));
+                };
                 send.addEventListener('click', go);
                 setTimeout(() => inp.focus(), 60);
             }, 180);
@@ -161,7 +277,7 @@
         });
         // 손잡이 · 위쪽을 끌어내리면 닫기
         let y0 = null, dy = 0;
-        sheet.addEventListener('touchstart', e => { if (e.target.closest('input, .ps-chips')) return; y0 = e.touches[0].clientY; dy = 0; }, { passive: true });
+        sheet.addEventListener('touchstart', e => { if (e.target.closest('input, textarea, .ps-chips, .ps-res')) return; y0 = e.touches[0].clientY; dy = 0; }, { passive: true });
         sheet.addEventListener('touchmove', e => { if (y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0); if (dy > 4) { sheet.classList.add('drag'); sheet.style.transform = `translateY(${dy}px)`; } }, { passive: true });
         sheet.addEventListener('touchend', () => {
             if (y0 == null) return; y0 = null; sheet.classList.remove('drag');
@@ -170,5 +286,5 @@
         win.addEventListener('keydown', function k(e) { if (e.key === 'Escape') { win.removeEventListener('keydown', k); close(); } });
         return { close };
     }
-    window.PlusSheet = { open, card, of, text, css, ICON };
+    window.PlusSheet = { open, card, of, text, css, play, ICON };
 })();

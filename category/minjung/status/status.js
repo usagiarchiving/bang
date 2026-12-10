@@ -2217,7 +2217,8 @@
   const PS = () => { try { return parent.PlusSheet || null; } catch (e) { return null; } };
   function talkPlus() {
     const ps = PS(); if (!ps) return talkPhoto();
-    ps.open({ doc: document, hide: ['call'], onPick: (k, c) => k === 'camera' ? talkPhoto(true) : k === 'photo' ? talkPhoto() : talkCard(c) });
+    const ta = SHEETS.talk && SHEETS.talk.querySelector('textarea');
+    ps.open({ doc: document, hide: ['call'], font: ta ? getComputedStyle(ta).fontFamily : '', onPick: (k, c) => k === 'camera' ? talkPhoto(true) : k === 'photo' ? talkPhoto() : talkCard(c) });
   }
   function talkCard(c) {
     const ps = PS(); if (!c || !ps) return;
