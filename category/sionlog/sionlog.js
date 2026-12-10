@@ -9,7 +9,8 @@ import { esc, noOoc, KDOW } from '../common.js?v=1';
 const WX = { '맑음': '☀︎', '구름 조금': '⛅︎', '흐림': '☁︎', '안개': '≋', '이슬비': '☂︎', '비': '☂︎', '눈': '❄︎', '소나기': '☔︎', '뇌우': 'ϟ' };
 const KIND = { chat: '메시지', talk: '옆에서', call: '통화', letter: '편지', insta: '인스타' };
 const D = { days: {}, keys: [], notes: {}, ready: false };
-let st = { day: null, q: '' };
+let st = { day: null, q: '', fold: new Set(), y: 0 };
+try { st.fold = new Set(JSON.parse(localStorage.getItem('sl_fold') || '[]')); } catch (e) {}
 let root, main;
 
 /* ---------------- 날짜 ---------------- */
@@ -50,9 +51,9 @@ async function load() {
     };
     const chatRow = r => {
         if (r.kind === 'call') return add('call', r, { text: r.status === 'missed' ? '부재중 전화' : (r.text || '전화'), note: true });
-        say('chat', r, noOoc(r.text), { img: !!r.img });
+        say('chat', r, noOoc(r.text), { img: r.img || '', stk: !!r.stk });
     };
-    const talkRow = r => r.kind === 'act' ? add('talk', r, { text: noOoc(r.text).replace(/^\*+|\*+$/g, ''), act: true }) : say('talk', r, noOoc(r.text), { line: r.kind === 'line' });
+    const talkRow = r => r.kind === 'act' ? add('talk', r, { text: noOoc(r.text).replace(/^\*+|\*+$/g, ''), act: true }) : say('talk', r, noOoc(r.text), { line: r.kind === 'line', img: r.img || '', stk: !!r.stk });
     const callRows = c => (c.lines || []).forEach((x, i) => x.text && add('call', Object.assign({ id: (c.id || c.at) + '.' + i, at: x.at || c.at }, x), { text: x.text }));
     const digest = (k, v) => { if (v && v.text && !day(k).digest) day(k).digest = v.text; };
     // 요즘 것 먼저 (같은 id 면 요즘 것이 이김)
@@ -71,7 +72,7 @@ async function load() {
     Object.entries(L.letters || {}).forEach(([k, lt]) => { if (lt && lt.body) day(k).letter = lt; });
     (I.posts || []).forEach(p => {
         if (p.fr) return;
-        if (p.by === 'sion' || p.by === 'minjung') add('insta', p, { from: p.by === 'sion' ? 'ai' : 'me', text: noOoc(p.text) || '(사진)', post: true });
+        if (p.by === 'sion' || p.by === 'minjung') add('insta', p, { from: p.by === 'sion' ? 'ai' : 'me', text: noOoc(p.text), img: p.img || p.fimg || '', post: true });
         (p.comments || []).forEach(c => { if (c.by === 'sion' || c.by === 'minjung') add('insta', c, { from: c.by === 'sion' ? 'ai' : 'me', text: noOoc(c.text) }); });
     });
     Object.values(days).forEach(d => d.rows.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)));
@@ -89,7 +90,8 @@ function listView() {
     if (!D.keys.length) return '<p class="sl-empty">아직 기록이 없어요</p>';
     let html = '', mon = '';
     D.keys.forEach(k => {
-        if (k.slice(0, 7) !== mon) { mon = k.slice(0, 7); html += `<div class="sl-mon">${mon.replace('-', '.')}</div>`; }
+        if (k.slice(0, 7) !== mon) { mon = k.slice(0, 7); html += `<button class="sl-mon${st.fold.has(mon) ? ' fold' : ''}" data-mon="${mon}" aria-expanded="${!st.fold.has(mon)}">${mon.replace('-', '.')}</button>`; }
+        if (st.fold.has(mon)) return;
         const d = D.days[k], pv = note(k) || (d.digest || '').split('\n').find(l => l.trim() && !/^\[/.test(l)) || '';
         html += `<button class="sl-day" data-k="${k}"><span class="d">${short(k)}<small>${dow(k)}</small></span>${pv ? `<span class="pv">${esc(pv)}</span>` : ''}</button>`;
     });
@@ -97,7 +99,8 @@ function listView() {
 }
 
 function dailyHtml(b, k) {
-    if (!b) return '';
+    const n = note(k), nh = n ? `<p class="sl-note">${esc(n)}</p>` : '';
+    if (!b) return nh ? `<section class="sl-card sl-daily"><div class="sl-part">${nh}</div></section>` : '';
     const w = b.weather, f = b.fortune, items = (b.sion || []).map(sItem).filter(x => x.text);
     const card = (t, h) => `<div class="sl-part"><div class="sl-t">${t}</div><div class="sl-pc">${h}</div></div>`;
     const todos = done => (b.todos || []).map(t => typeof t === 'string' ? { text: t } : t).filter(t => !!t.done === done)
@@ -108,7 +111,7 @@ function dailyHtml(b, k) {
         ${f ? card('Fortune', `<div class="sl-fo"><span class="rk"><b>${f.rank}</b>위</span><div><span class="sg">${esc(f.sign)} · おは朝</span>
             ${(f.ko && f.ko.length ? f.ko : f.jp || []).map((t, i, a) => `<p${i === a.length - 1 && a.length > 1 ? ' class="lucky"' : ''}>${i === a.length - 1 && a.length > 1 ? '♡ ' : ''}${esc(t)}</p>`).join('')}</div></div>`) : ''}
         ${card('Today', (b.schedule || []).map(e => `<p class="sl-row"><span>${esc(e.time)}</span>${esc(e.title)}</p>`).join('') + todos(false) +
-            (b.ddays || []).map(d => `<p class="sl-row"><span>D-${d.left || 'DAY'}</span>${esc(d.title)}</p>`).join('') + todos(true) || '<p class="sl-none">일정이 없었어요</p>')}</section>`;
+            (b.ddays || []).map(d => `<p class="sl-row"><span>D-${d.left || 'DAY'}</span>${esc(d.title)}</p>`).join('') + todos(true) || '<p class="sl-none">일정이 없었어요</p>')}${nh}</section>`;
 }
 
 // 대화처럼: 시온 왼쪽 · 민정 오른쪽 말풍선 · 종류(메시지/옆에서/통화/인스타)가 바뀌면 가운데 작은 머리 · 행동·전화 기록은 가운데 회색 줄
@@ -117,19 +120,19 @@ function rowsHtml(rows) {
     rows.forEach((r, i) => {
         const nx = rows[i + 1], me = r.from !== 'ai' || r.line;
         if (r.kind !== kind) { kind = r.kind; out += `<div class="sl-k"><span>${KIND[r.kind]} · ${hm(r.at)}</span></div>`; }
-        const text = r.img ? '(사진) ' + (r.text || '') : r.text;
+        const text = r.text;
         if (r.act || r.note) { out += `<p class="sl-act">${r.act && !/^[🐰🐱]/u.test(text || '') ? `<b>${me ? '🐰' : '🐱'}</b>` : ''}${hl(text)}<span class="tm">${hm(r.at)}</span></p>`; return; }
         const last = !nx || nx.kind !== r.kind || (nx.from !== 'ai' || nx.line) !== me || nx.act || nx.note || hm(nx.at) !== hm(r.at);
-        out += `<div class="sl-b ${me ? 'me' : 'ai'}${last ? ' last' : ''}"><p>${r.post ? '<i>게시물</i>' : ''}${hl(text)}</p>${last ? `<span class="tm">${hm(r.at)}</span>` : ''}</div>`;
+        const pic = r.img ? `<img class="sl-pic${r.stk ? ' stk' : ''}" src="${esc(r.img)}" alt="" loading="lazy">` : '';
+        out += `<div class="sl-b ${me ? 'me' : 'ai'}${last ? ' last' : ''}${pic ? ' has-pic' : ''}"><div class="sl-bw">${pic}${text || r.post ? `<p>${r.post ? '<i>게시물</i>' : ''}${hl(text)}</p>` : ''}</div>${last ? `<span class="tm">${hm(r.at)}</span>` : ''}</div>`;
     });
     return out;
 }
 
 function dayView(k) {
     const d = D.days[k]; if (!d) return listView();
-    const n = note(k), lt = d.letter;
+    const lt = d.letter;
     return `<div class="sl-head"><button class="sl-back" data-act="back" aria-label="목록">‹</button><b>${kDate(k)}</b></div>
-        ${n ? `<p class="sl-note">${esc(n)}</p>` : ''}
         ${dailyHtml(d.brief, k)}
         ${d.rows.length ? `<div class="sl-sec">시온이랑</div><div class="sl-rows">${rowsHtml(d.rows)}</div>` : ''}
         ${lt ? `<div class="sl-sec">편지</div><section class="sl-card sl-letter"><p class="body">${hl(lt.body)}</p>
@@ -167,18 +170,55 @@ function render() {
     main.innerHTML = st.day ? dayView(st.day) : st.q ? searchView() : listView();
 }
 
+// 이 화면을 굴리는 상자 (사이트 모양에 따라 창 또는 바깥 상자)
+function scroller() {
+    for (let el = root && root.parentElement; el && el !== document.body; el = el.parentElement) {
+        const o = getComputedStyle(el).overflowY;
+        if ((o === 'auto' || o === 'scroll') && el.scrollHeight > el.clientHeight) return el;
+    }
+    return document.scrollingElement || document.documentElement;
+}
+function openDay(k) {
+    st.y = scroller().scrollTop;   // 목록에서 있던 자리 (‹ 누르면 그대로)
+    st.day = k; render(); scroller().scrollTop = 0;
+}
+function back() {
+    st.day = null; render();
+    const y = st.y; requestAnimationFrame(() => { scroller().scrollTop = y; });
+}
+
 export async function init() {
     root = document.getElementById('sl'); main = document.getElementById('sl-main');
     if (!root) return;
     render();
     main.addEventListener('click', e => {
+        const m = e.target.closest('[data-mon]');
+        if (m) {
+            const v = m.dataset.mon; st.fold.has(v) ? st.fold.delete(v) : st.fold.add(v);
+            try { localStorage.setItem('sl_fold', JSON.stringify([...st.fold])); } catch (er) {}
+            render(); return;
+        }
         const a = e.target.closest('[data-k]');
-        if (a) { st.day = a.dataset.k; render(); window.scrollTo(0, 0); return; }
-        if (e.target.closest('[data-act="back"]')) { st.day = null; render(); }
+        if (a) { openDay(a.dataset.k); return; }
+        if (e.target.closest('[data-act="back"]')) back();
     });
-    const q = document.getElementById('sl-q');
+    // 찾기: 작은 돋보기 → 칸이 열림 · 다시 누르면 닫히고 지워짐
+    const q = document.getElementById('sl-q'), qbox = document.getElementById('sl-qbox'), qbtn = document.getElementById('sl-qbtn');
     let t;
+    qbtn.addEventListener('click', () => {
+        const open = qbox.hidden;
+        qbox.hidden = !open; qbtn.setAttribute('aria-expanded', open);
+        if (open) q.focus();
+        else if (q.value) { q.value = ''; st.q = ''; st.day = null; render(); }
+    });
     q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { st.q = q.value.trim(); st.day = null; render(); }, 180); });
+    // 날짜로 가기: 그날 (없으면 그 전 가장 가까운 날)
+    const dt = document.getElementById('sl-date');
+    dt.addEventListener('change', () => {
+        const v = dt.value; if (!v || !D.ready) return;
+        const k = D.keys.find(x => x <= v) || D.keys[D.keys.length - 1];
+        if (k) { st.fold.delete(k.slice(0, 7)); openDay(k); }
+    });
     try { await load(); } catch (e) { main.innerHTML = `<p class="sl-empty">불러오지 못했어요<br><small>${esc(e.message || e)}</small></p>`; return; }
     render();
 }
