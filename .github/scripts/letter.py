@@ -730,6 +730,16 @@ PHOTO_RULE = ('- 아주 가끔(대화 몇 번에 한 번 정도) 사진을 보�
               '괄호는 사진에만 써.')
 
 
+# 시온이 카톡 그림 이모티콘 보내기: BANG → AI '이모티콘 보내기' % (답장마다 이번엔 보내도 되는 기회 · 0 = 안 보냄)
+EMO_USE = ('- 이번 답장엔 카톡 그림 이모티콘을 하나 곁들여도 돼. 지금 말·기분·상황에 딱 어울릴 때만 (장난칠 때 · 달래 줄 때 · 애정 표현 · 인사 등). '
+           '시온 성격대로 담백하게 — 한 번에 하나만, 말 대신 이모티콘만 보내거나 연달아 보내지 말고, 어울리는 게 없으면 안 보내도 돼.')
+
+
+def emo_go(cfg):
+    import random
+    return random.random() < num(AI(cfg, 'emo_chance'), 20) / 100
+
+
 def emoticons(cfg):
     return [e for e in (cfg.get('emoticons') or []) if isinstance(e, dict) and e.get('name') and e.get('img')]
 
@@ -851,9 +861,8 @@ def photo_rule(cfg, proactive=False):
         out += '\n- 이번 메시지에는 지금 시온이 있는 곳 · 보고 있는 것 · 셀카 같은 사진 한 장을 꼭 같이 보내 (말풍선 하나를 통째로 (사진: …)).'
     out += '\n' + CARD_RULE
     em = emoticons(cfg)
-    if em:
-        out += ('\n- 카톡 이모티콘을 보낼 수 있어: 가끔, 그리고 보내고 싶을 때는 언제든 (기분 좋을 때 · 장난칠 때 · 달래 줄 때 등). 그때는 말풍선 하나를 통째로 (이모티콘: 이름) 으로 써. '
-                '지금 기분·상황이 키워드와 맞는 것만 골라. 고를 수 있는 것 (이름: 키워드 / 모양):\n'
+    if em and emo_go(cfg):
+        out += ('\n' + EMO_USE + ' 보낼 때는 말풍선 하나를 통째로 (이모티콘: 이름) 으로 써. 고를 수 있는 것 (이름: 키워드 / 모양):\n'
                 + '\n'.join(emo_line(e) for e in em[:40]))
     if random.random() < num(AI(cfg, 'bio_chance'), 8) / 100:
         out += (f"\n- 카톡 프사 밑 한줄소개를 바꾸고 싶으면 (지금: {BIO[0] or '없음'}) 맨 끝 줄에 [한줄: 새 한줄소개] 라고 써. "
@@ -2422,6 +2431,7 @@ def make_status(store, cfg):
             said = None   # 대화창에서 민정이 방금 한 말 (아직 대답 안 함)
     can_react = bool(said and said.get('id') and said.get('kind') in (None, 'line') and not said.get('src')) and react_ok(talk)   # 민정이 대화창에서 한 말·한 줄에만 공감
     typed = bool(said and said.get('kind') is None and not said.get('src'))   # 민정이 대화창에 직접 말 걸었으면 그 자리에서 대답
+    emo_on = bool(emoticons(cfg)) and emo_go(cfg)   # 이번 답에 이모티콘 기회 (BANG → AI 이모티콘 보내기 %)
     by_msg = apart and not typed   # 떨어져 있을 때 (기록·상태 바뀜 등) 시온이 먼저 하는 말은 메시지로
     prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. " + (('시온과 민정은 장거리 부부야. ' if apart else '시온과 민정은 장거리 부부야 (지금은 만나서 같이 있는 시간). ') if is_au(cfg) else '시온과 민정은 부부로 같이 살고 있어. ')
               + ("지금은 둘이 떨어져 있어. 시온이 할 말은 민정에게 보내는 문자(메시지)야.\n\n" if by_msg else "지금은 둘의 평범한 생활 속 한 장면이고, 시온이 할 말은 옆에서 실제로 하는 말이야 (문자가 아님).\n\n")
@@ -2449,12 +2459,12 @@ def make_status(store, cfg):
                  '그리고 시온이 지금 있는 곳을 "spot"에 하나: barracks=숙소(생활관·쉬기·자기·씻기·식사), field=훈련장(훈련·체력단련·작업), office=사무실(서류·회의·당직).\n' if au and ctx.get('si', 'home') != 'home' and ctx.get('mode') != 'together' else '')
               + '둘이 집에 같이 있으면 지금 있을 방도 하나 골라 (민정·시온이 하는 일, 메모, 방금 한 말을 보고 판단): living=거실(기본·쉬기·놀기), kitchen=부엌(요리·밥·저녁 준비·간식), study=서재(공부·작업·독서·과제), bedroom=침실(잘 자·자러 감·누워 쉬기·숙면). 애매하면 living.\n'
               + (f"{react_rule(cfg)} 달 거면 \"react\"에 이모티콘 하나, 아니면 빈 글자.\n" if can_react else '')
-              + (('카톡 이모티콘(그림)은 가끔, 그리고 보내고 싶을 때는 언제든 "emo"에 이름 하나를 써 (말 뒤에 그림 하나가 같이 감). 평소엔 빈 글자. 고를 수 있는 것 (이름: 키워드 / 모양):\n'
-                  + '\n'.join(emo_line(e) for e in emoticons(cfg)[:40]) + '\n') if emoticons(cfg) else '')
+              + ((EMO_USE + ' 보낼 거면 "emo"에 이름 하나를 써 (말 뒤에 그림 하나가 같이 감). 아니면 빈 글자. 고를 수 있는 것 (이름: 키워드 / 모양):\n'
+                  + '\n'.join(emo_line(e) for e in emoticons(cfg)[:40]) + '\n') if emo_on else '')
               + '아래 JSON만 출력: {"act": "시온이 지금 하는 일 (20자 안팎, 예: 소파에서 책 읽는 중)", "line": "민정에게 하는 말 (괄호·행동 묘사 없이, 위 말풍선 나누기대로 줄바꿈으로 나눠서)", "mood": "기분 이름 하나", "mj_kao": "민정 카오모지", "room": "living|kitchen|study|bedroom 중 하나"'
               + (', "spot": "barracks|field|office 중 하나"' if au else '')
               + (', "react": "민정의 방금 말에 달 공감 이모티콘 (안 달면 빈 글자)"' if can_react else '')
-              + (', "emo": "보낼 이모티콘 이름 (안 보내면 빈 글자)"' if emoticons(cfg) else '')
+              + (', "emo": "보낼 이모티콘 이름 (안 보내면 빈 글자)"' if emo_on else '')
               + ', "card": "카톡 + 카드를 보내고 싶을 때만 아래 형식 하나 (안 보내면 빈 글자)"}\n' + CARD_RULE)
     # Status: 3번 키부터 (BANG → AI 의 status_key 로 바꿀 수 있음), 막히면 기다리지 않고 바로 다른 모델로
     kn = str(AI(cfg, 'status_key', '3'))
