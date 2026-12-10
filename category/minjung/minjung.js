@@ -3105,12 +3105,56 @@ export function init() {
         draw(); requestAnimationFrame(() => el.classList.add('on'));
         emoAuto();
     }
+    /* 이모티콘 올리기 · AI 분류 진행 막대: 가는 선 하나 + 선 위를 따라가는 아주 작은 % · 꾹 눌러 끌면 자리 옮김 (기억) */
+    const EB = { el: null, p: 0, to: 0, t: 0 };
+    function ebShow() {
+        if (EB.el) return;
+        const el = EB.el = document.createElement('div'); el.className = 'emo-pbar';
+        el.innerHTML = '<div class="trk"><span class="pct">0%</span><i class="ln"><b></b></i></div>';
+        try { const q = JSON.parse(localStorage.getItem('emo_pbar_pos') || 'null'); if (q) { el.style.left = q.x + 'px'; el.style.top = q.y + 'px'; el.style.transform = 'none'; } } catch (e) {}
+        document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('on'));
+        let lp = 0, dr = null;
+        el.addEventListener('pointerdown', e => {
+            const r = el.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
+            lp = setTimeout(() => { dr = { dx: x0 - r.left, dy: y0 - r.top }; el.classList.add('drag'); try { navigator.vibrate && navigator.vibrate(10); } catch (er) {} }, 380);
+            const mv = ev => {
+                if (!dr) { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) { clearTimeout(lp); off(); } return; }
+                ev.preventDefault();
+                const x = Math.max(4, Math.min(innerWidth - el.offsetWidth - 4, ev.clientX - dr.dx)), y = Math.max(4, Math.min(innerHeight - el.offsetHeight - 4, ev.clientY - dr.dy));
+                el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.transform = 'none';
+            };
+            const up = () => { clearTimeout(lp); off(); if (dr) { dr = null; el.classList.remove('drag'); try { localStorage.setItem('emo_pbar_pos', JSON.stringify({ x: parseFloat(el.style.left), y: parseFloat(el.style.top) })); } catch (er) {} } };
+            const off = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); };
+            addEventListener('pointermove', mv, { passive: false }); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+        });
+        el.addEventListener('touchmove', e => { if (el.classList.contains('drag')) e.preventDefault(); }, { passive: false });
+        el.addEventListener('contextmenu', e => e.preventDefault());
+        clearInterval(EB.t); EB.p = EB.to = 0;
+        EB.t = setInterval(() => {   // 목표까지 부드럽게 · 목표가 멀면 천천히 다가감
+            if (!EB.el) return clearInterval(EB.t);
+            if (EB.creep && EB.to < EB.creep.cap) EB.to = Math.min(EB.creep.cap, EB.to + EB.creep.step);
+            EB.p += (EB.to - EB.p) * 0.18; if (Math.abs(EB.to - EB.p) < 0.002) EB.p = EB.to;
+            ebDraw();
+        }, 120);
+    }
+    function ebDraw() {
+        if (!EB.el) return;
+        const v = Math.max(0, Math.min(1, EB.p)), pc = Math.round(v * 100);
+        EB.el.querySelector('.ln b').style.width = (v * 100) + '%';
+        const t = EB.el.querySelector('.pct'); t.textContent = pc + '%'; t.style.left = (v * 100) + '%';
+    }
+    const ebSet = v => { ebShow(); EB.creep = null; EB.to = Math.max(EB.to, Math.min(1, v)); };
+    const ebCreep = (cap, ms) => { ebShow(); EB.creep = { cap: Math.min(0.97, cap), step: Math.max(0, cap - EB.to) / Math.max(1, ms / 120) }; };   // ms 동안 cap 까지 (어림)
+    function ebDone() {
+        if (!EB.el) return; EB.creep = null; EB.to = 1;
+        const el = EB.el; setTimeout(() => { el.classList.remove('on'); setTimeout(() => { el.remove(); if (EB.el === el) { EB.el = null; clearInterval(EB.t); } }, 300); }, 900);
+    }
     function emoAdd() {   // 여러 장 한 번에 · 이름은 안 물어봄 (AI가 이름 · 키워드 · 모양까지 정함 → 편집에서 고치기)
         if (sionNeedToken() || !sion.cfg) return;
         pickFile(async fs => {
             fs = fs.slice(0, 12);
             const add = [], files = {}, names = new Set(emoList().map(e => e.name));
-            toast(fs.length > 1 ? `이모티콘 ${fs.length}개 올리는 중…` : '올리는 중…');
+            ebShow(); ebSet(0.02); let k = 0;   // 올리기 0~20% · AI 분류 20~100%
             for (const f of fs) {
                 try {
                     const up = await uploadImage(f, 'emoticons', 400, 'image/png');
@@ -3118,36 +3162,43 @@ export function init() {
                     const name = '이모티콘' + n; names.add(name);
                     files[up.path] = up.sha; add.push({ name, img: up.path, auto: true });
                 } catch (e) { mjAlert('올리지 못했어요.\n' + (e.message || e)); }
+                ebSet(0.2 * (++k) / fs.length);
             }
-            if (!add.length) return;
+            if (!add.length) return ebDone();
             try {
                 await bangPromptSave({}, files, c => { c.emoticons = (c.emoticons || []).concat(add); });
                 if (wins.sion) renderWin('sion');
                 if (emoSt) emoSt.draw();
-                emoTag('');   // 키워드 없는 것 전부 한 번에
-            } catch (e) { mjAlert('저장하지 못했어요.\n' + (e.message || e)); }
+                emoTag('', false, true);   // 키워드 없는 것 전부 한 번에 (진행 막대 이어서)
+            } catch (e) { ebDone(); mjAlert('저장하지 못했어요.\n' + (e.message || e)); }
         }, '', true);
     }
     // AI가 이모티콘 키워드·모양을 정함 (올릴 때 한 번 · 편집 → 다시 정하기) → letter.py emotag · BANG → AI → 이모티콘 (기본: 무료 키)
     // 아직 안 된 것: 키워드 없음 · 묶음 없음 (내가 옮긴 것 · AI가 기타로 둔 건 빼고)
     const emoPending = () => emoList().filter(e => !(e.kw && e.kw.length) || !e.look || (!String(e.grp || '').trim() && !e.grp_me && !e.grp_x));
     let emoBusy = false;
-    async function emoTag(img, quiet) {   // 될 때까지 자동으로 다시 (3번) → 끝나면 '등록 완료' 팝업
-        if (emoBusy) return; emoBusy = true;
-        if (!quiet) toast(img ? 'AI가 키워드 정하는 중… (1분쯤)' : 'AI가 이름 · 키워드 · 묶음 정하는 중… (1~2분)');
+    async function emoTag(img, quiet, bar) {   // 될 때까지 자동으로 다시 (3번) → 끝나면 '등록 완료' 팝업 · bar: 진행 막대 (20%부터)
+        if (emoBusy) { if (bar) ebDone(); return; } emoBusy = true;
+        const showBar = bar || !quiet, base = bar ? 0.2 : 0, n0 = Math.max(1, img ? 1 : emoPending().length);
+        if (showBar) { ebShow(); ebSet(base + 0.02); }
+        const ebReal = () => { if (showBar) ebSet(base + (1 - base) * (img ? 1 : Math.max(0, n0 - emoPending().length) / n0)); };
         try {
             for (let k = 0; k < (img ? 1 : 3); k++) {
+                const left0 = img ? 1 : Math.min(30, emoPending().length);   // 한 번에 30개까지 · 시작 40초 + 하나에 8초쯤 (어림)
+                if (showBar) { const now = EB.to, room = (1 - base) * (img ? 1 : left0 / n0); ebCreep(now + room * 0.92, 40000 + left0 * 8000); }
                 await sionRun('emotag', '', '', img);
                 await loadSion(false, true).catch(() => {});
+                ebReal();
                 if (wins.sion) renderWin('sion'); if (emoSt) emoSt.draw();
                 if (img || !emoPending().length) break;
                 await new Promise(r => setTimeout(r, 20000));   // 잠깐 쉬고 남은 것 다시
             }
             try { localStorage.setItem('emo_try_at', String(Date.now())); } catch (e) {}
+            if (showBar) ebDone();
             const left = img ? [] : emoPending();
             if (left.length) mjAlert(`이모티콘 ${left.length}개는 아직 못 정했어요.\n조금 뒤 다시 열면 자동으로 또 해요.`);
             else if (!quiet || !img) mjAlert('이모티콘 등록 완료 ✓\n' + emoGroups().map(([g, v]) => `· ${g} ${v.length}`).join('\n'));
-        } finally { emoBusy = false; }
+        } finally { emoBusy = false; if (showBar && EB.el && EB.to < 1) ebDone(); }
     }
     function emoAuto() {   // 안 된 게 남아 있으면 열 때 조용히 다시 (10분에 한 번)
         if (emoBusy || !sion.cfg || !emoPending().length || !window.ghdb.hasToken()) return;

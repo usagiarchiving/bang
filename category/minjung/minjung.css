@@ -1513,3 +1513,12 @@ button.kk-smile.on { background: rgba(127, 127, 127, .32); color: inherit; }
 .es-ghost i { display: none; }
 /* 이모티콘 칸: 그림이 적어도 늘 같은 높이 (입력칸이 오르내리지 않게) */
 .sn-emo { height: 42vh; max-height: 42vh; }
+/* 이모티콘 올리기 · AI 분류 진행 막대 (꾹 눌러 끌면 자리 옮김) */
+.emo-pbar { position: fixed; z-index: 3500; left: 50%; top: calc(env(safe-area-inset-top) + 58px); transform: translateX(-50%); width: 150px; padding: 13px 10px 8px; box-sizing: border-box;
+    opacity: 0; transition: opacity .3s ease; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: grab; }
+.emo-pbar.on { opacity: 1; }
+.emo-pbar.drag { cursor: grabbing; }
+.emo-pbar .ln { position: relative; display: block; height: 2px; border-radius: 1px; background: rgba(0, 0, 0, .1); overflow: hidden; }
+.emo-pbar .ln b { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 1px; background: #111; }
+.emo-pbar .trk { position: relative; }
+.emo-pbar .pct { position: absolute; bottom: 6px; left: 0; transform: translateX(-50%); font: 500 8.5px/1 'Pretendard Variable', Pretendard, -apple-system, sans-serif; letter-spacing: .02em; color: #555; font-variant-numeric: tabular-nums; white-space: nowrap; transition: left .12s linear; }
