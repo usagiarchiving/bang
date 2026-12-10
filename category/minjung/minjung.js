@@ -3049,7 +3049,7 @@ export function init() {
     }
     // AI가 이모티콘 키워드·모양을 정함 (올릴 때 한 번 · 편집 → 다시 정하기) → letter.py emotag · BANG → AI → 이모티콘 (기본: 무료 키)
     // 아직 안 된 것: 키워드 없음 · 묶음 없음 (내가 옮긴 것 · AI가 기타로 둔 건 빼고)
-    const emoPending = () => emoList().filter(e => !(e.kw && e.kw.length) || (!String(e.grp || '').trim() && !e.grp_me && !e.grp_x));
+    const emoPending = () => emoList().filter(e => !(e.kw && e.kw.length) || !e.look || (!String(e.grp || '').trim() && !e.grp_me && !e.grp_x));
     let emoBusy = false;
     async function emoTag(img, quiet) {   // 될 때까지 자동으로 다시 (3번) → 끝나면 '등록 완료' 팝업
         if (emoBusy) return; emoBusy = true;

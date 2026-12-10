@@ -674,7 +674,7 @@ def make_emotag(cfg, img=''):
         todo = [e for e in allE if not e.get('grp_me')]
         todo = sorted(todo, key=lambda e: (bool(fixed) and str(e.get('grp') or '') in fixed, bool(e.get('grp'))))[:30]
     else:   # 올릴 때 · 자동 다시: 키워드 없거나 아직 묶음 없는 것 (내가 옮긴 것 · AI가 기타로 둔 건 빼고)
-        todo = [e for e in allE if (e['img'] == img if img else (not e.get('kw') or (not e.get('grp') and not e.get('grp_me') and not e.get('grp_x'))))][:30]
+        todo = [e for e in allE if (e['img'] == img if img else (not e.get('kw') or not e.get('look') or (not e.get('grp') and not e.get('grp_me') and not e.get('grp_x'))))][:30]
     groups = list(dict.fromkeys(fixed + [str(e.get('grp')).strip() for e in allE if str(e.get('grp') or '').strip()] if free else fixed))
     out = []
     for e in todo:
@@ -705,7 +705,7 @@ def make_emotag(cfg, img=''):
                 v = parse_json(text, dict) or {}
             except Exception as er:
                 text, v = str(er), {}
-            if v.get('kw') and (v.get('grp') or not grouping):
+            if v.get('kw') and v.get('look') and (v.get('grp') or not grouping):
                 break
             time.sleep(4 * (tr + 1))
         kw = [clip(str(k).strip(), 12) for k in (v.get('kw') or []) if str(k).strip()][:6]
@@ -756,8 +756,6 @@ def apply_emotag(patch):
                 else:
                     e['grp'] = t['grp']
                     e.pop('grp_x', None)
-            else:
-                e.pop('look', None)
     write(CONFIG, cfg)
 
 
