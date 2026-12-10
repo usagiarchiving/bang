@@ -720,3 +720,7 @@ html.theme-dark #page-veil:not(.pink) .bun-row svg .e { fill: #e8e8e8; }
 @media (prefers-reduced-motion: reduce) { .bgm-ed .ec { transition-duration: .01s; } }
 .tool-btn.bgm-btn.playing { color: var(--color-primary); }
 .noti-pop, .noti-pop * { font-family: var(--font) !important; }
+
+/* 브금 편집 카드: 꾹 눌러 끌어서 순서 바꾸기 */
+.bgm-ed .es[data-drag] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; transition: transform .22s cubic-bezier(.32, .72, 0, 1); }
+.bgm-ed .el.dragging .es.lift { position: relative; z-index: 2; transition: none; background: rgba(255, 255, 255, .96); border-radius: 12px; box-shadow: 0 10px 26px rgba(0, 0, 0, .16); }
