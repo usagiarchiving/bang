@@ -700,15 +700,17 @@ export function init() {
         return widget('이달의 목표',
             '<div class="dy-add"><input class="dy-in" data-enter="goal-add"><button class="dy-rb round" data-a="goal-add" title="추가">' + ic('plus') + '</button></div>' + listItems(items, 'goal'));
     }
+    // D-day 순서: 꾹 눌러서 옮긴 순서(o) → 없으면 날짜순
+    const ddList = () => db.ddays.slice().sort((a, b) => (a.o ?? 1e9) - (b.o ?? 1e9) || (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
     function ddayW() {
-        const list = db.ddays.slice().sort((a, b) => a.date < b.date ? -1 : 1);
+        const list = ddList();
         if (!list.length) return widget('D-day', '<div class="dy-dday"><div class="dd">D-?</div><button class="dy-rb round" style="margin-top:6px" data-a="dday-add" title="추가">' + ic('plus') + '</button></div>');
         V.dd = ((V.dd % list.length) + list.length) % list.length;
         const d = list[V.dd];
         return widget('D-day',
             '<div class="dy-dday" data-id="' + esc(d.id) + '"><div class="nav"><button data-a="dday-prev">' + ic('left') + '</button><span class="tt" data-a="dday-edit">' + esc(d.title) + '</span><button data-a="dday-next">' + ic('right') + '</button></div>' +
             '<div class="dd">' + ddayText(d.date) + '</div><div class="dt">' + d.date.replace(/-/g, '. ') + '.</div>' +
-            '<div style="display:flex;gap:4px;justify-content:center;margin-top:6px"><button class="dy-rb round" data-a="dday-add" title="추가">' + ic('plus') + '</button><button class="dy-rb round" data-a="dday-del" title="지우기">' + ic('x') + '</button></div></div>');
+            '<div style="display:flex;gap:4px;justify-content:center;margin-top:6px"><button class="dy-rb round" data-a="dday-add" title="추가">' + ic('plus') + '</button></div></div>');
     }
     /* YouTube: 김민정 Library(YouTube)와 같은 기록 — 위젯은 오늘 본 영상만 (하루마다 새로), 추가한 날짜·시간 그대로 */
     const YT = { i: 0, on: null, day: todayKey(), rep: false, player: null, ready: false };
@@ -2090,7 +2092,7 @@ export function init() {
                 const f = await askForm('D-day', [{ k: 'title', label: '무슨 날', need: true }, { k: 'date', label: '날짜', type: 'date', value: todayKey(), need: true }], '추가'); if (!f) return;
                 const title = f.title, date = f.date;
                 const it = { id: uid(), title: title.trim(), date: date.trim() };
-                const sorted = db.ddays.concat([it]).sort((a, b) => a.date < b.date ? -1 : 1);
+                const all = db.ddays.concat([it]), sorted = all.slice().sort((a, b) => (a.o ?? 1e9) - (b.o ?? 1e9) || (a.date < b.date ? -1 : 1));
                 V.dd = sorted.findIndex(x => x.id === it.id);
                 return save('D-day 추가', d => d.ddays.push(Object.assign({}, it)));
             }
@@ -2099,6 +2101,28 @@ export function init() {
                 const f = await askForm('D-day 고치기', [{ k: 'title', label: '무슨 날', value: it.title, need: true }, { k: 'date', label: '날짜', type: 'date', value: it.date, need: true }]); if (!f) return;
                 const title = f.title, date = f.date;
                 return save('D-day 고치기', d => { const x = d.ddays.find(y => y.id === id); if (x) { x.title = title.trim() || x.title; x.date = date.trim(); } });
+            }
+            case 'dday-menu': {   // 꾹: 고치기 · 앞으로 · 뒤로 · 지우기
+                const id = rowId(t), list = ddList(), i = list.findIndex(x => x.id === id); if (i < 0) return;
+                const v = await new Promise(res => {
+                    const el = askBox('<div class="t">' + esc(list[i].title) + '</div><div class="dy-ddm">' +
+                        '<button class="dy-rb" data-v="edit">고치기</button>' +
+                        (i > 0 ? '<button class="dy-rb" data-v="up">' + ic('left') + ' 앞으로</button>' : '') +
+                        (i < list.length - 1 ? '<button class="dy-rb" data-v="down">뒤로 ' + ic('right') + '</button>' : '') +
+                        '<button class="dy-rb danger" data-v="del">지우기</button></div><div class="foot"><button class="dy-rb" data-v="">취소</button></div>');
+                    const done = x => { el.remove(); res(x); };
+                    el.onclick = e => { const b = e.target.closest('[data-v]'); if (b) done(b.dataset.v); else if (e.target === el) done(''); };
+                    el.dy = { esc: () => done(''), enter: () => done('') };
+                });
+                if (v === 'edit') return act(win, 'dday-edit', t, e);
+                if (v === 'del') return act(win, 'dday-del', t, e);
+                if (v === 'up' || v === 'down') {
+                    const j = v === 'up' ? i - 1 : i + 1, ids = list.map(x => x.id);
+                    [ids[i], ids[j]] = [ids[j], ids[i]];
+                    V.dd = j;
+                    return save('D-day 순서', d => { d.ddays.forEach(x => { x.o = ids.indexOf(x.id); }); });
+                }
+                return;
             }
             case 'dday-del': {
                 const id = rowId(t); if (!id || !(await ask('이 D-day를 지울까요?', '지우기', true))) return;
@@ -2597,6 +2621,18 @@ export function init() {
     });
     on(wrap, 'pointermove', e => { if (pressT && Math.abs(e.clientX - px) + Math.abs(e.clientY - py) > 8) clearTimeout(pressT); });
     ['pointerup', 'pointercancel'].forEach(ev => on(wrap, ev, () => clearTimeout(pressT)));
+    // D-day 카드: 꾹 누르면(PC는 오른쪽 클릭도) 고치기 · 위치 바꾸기 · 지우기
+    let ddT = null, ddPressed = false, ddx = 0, ddy = 0;
+    const ddOpen = (card, e) => { const w = card.closest('.dy-win'); act(w ? w.dataset.win : 'diary', 'dday-menu', card, e); };
+    on(wrap, 'pointerdown', e => {
+        const c = e.target.closest('.dy-dday[data-id]'); if (!c || e.target.closest('button')) return;
+        ddPressed = false; clearTimeout(ddT); ddx = e.clientX; ddy = e.clientY;
+        ddT = setTimeout(() => { ddPressed = true; ddOpen(c, e); }, 500);
+    });
+    on(wrap, 'pointermove', e => { if (ddT && Math.abs(e.clientX - ddx) + Math.abs(e.clientY - ddy) > 8) clearTimeout(ddT); });
+    ['pointerup', 'pointercancel'].forEach(ev => on(wrap, ev, () => clearTimeout(ddT)));
+    on(wrap, 'contextmenu', e => { const c = e.target.closest('.dy-dday[data-id]'); if (c) { e.preventDefault(); clearTimeout(ddT); ddPressed = true; ddOpen(c, e); } });
+    on(wrap, 'click', e => { if (ddPressed && e.target.closest('.dy-dday')) { ddPressed = false; e.stopPropagation(); e.preventDefault(); } }, true);
     on(wrap, 'contextmenu', e => { const b = e.target.closest(APP_SEL); if (b) { e.preventDefault(); clearTimeout(pressT); pressed = true; closeMenu(); openAppCard(b.dataset.open); } });
     on(wrap, 'click', e => {
         const b = e.target.closest(APP_SEL); if (!b) return;

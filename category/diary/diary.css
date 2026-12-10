@@ -1127,3 +1127,7 @@ textarea.dy-in { font-size: 11px; }
 
 .dy-menu .head[data-open-side] { cursor: pointer; border-radius: 12px; }
 .dy-menu .head[data-open-side]:hover { background: var(--dy-head); }
+/* D-day 꾹 메뉴 */
+.dy-ddm { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.dy-ddm .dy-rb { width: 100%; justify-content: center; display: inline-flex; align-items: center; gap: 4px; }
+.dy-dday { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
