@@ -669,6 +669,89 @@ def sb_push(patch):
         print(f'[피드 서버에 못 올림] {type(e).__name__}')
 
 
+# ---------------------------------------------------------------- 외국어 글 · 댓글 번역 (원문 말투 그대로 · 무료 키) → insta.json tr {열쇠: 번역}
+#   열쇠는 사이트(insta-kit.js trKey)와 같은 계산: 글자(UTF-16) 해시 + 길이 · 새 글이 보이면 바로 (30분 확인 · 사이트가 부름)
+def trkey(s):
+    b = str(s).encode('utf-16-le')
+    h = 0
+    for i in range(0, len(b), 2):
+        h = (h * 31 + (b[i] | (b[i + 1] << 8))) & 0xffffffff
+    d, n = '0123456789abcdefghijklmnopqrstuvwxyz', h
+    out = ''
+    while True:
+        out = d[n % 36] + out
+        n //= 36
+        if not n:
+            break
+    return 't' + out + str(len(b) // 2)
+
+
+def tr_need(s):
+    import unicodedata
+    s = re.sub(r'@[\w.]+', '', re.sub(r'https?://\S+', '', str(s or '')))
+    ko = sum(1 for c in s if '가' <= c <= '힣' or 'ㄱ' <= c <= 'ㆎ')
+    fo = sum(1 for c in s if not c.isspace() and not c.isdigit() and not ('가' <= c <= '힣' or 'ㄱ' <= c <= 'ㆎ')
+             and unicodedata.category(c)[0] not in 'PS')
+    return fo >= 4 and fo > ko * 2
+
+
+def tr_todo(feed, extra=None):
+    """아직 번역 안 한 외국어 글 {열쇠: 글}"""
+    have, out, cut = feed.get('tr') or {}, {}, time.time() - 3 * 86400
+    texts = []
+    for p in feed['posts']:
+        if ts(p.get('at')) > cut or any(ts(c.get('at')) > cut for c in p.get('comments') or []):
+            texts += [p.get('text')] + [c.get('text') for c in p.get('comments') or []]
+    st = _SB.get('st') if 'st' in _SB else (sb_state(feed) if sb_cfg(feed).get('bot') else None)
+    for p in (st or {}).get('posts') or []:
+        texts += [p.get('text')] + [c.get('text') for c in p.get('comments') or [] if not c.get('mine')]
+    for k, t in (extra or {}).items():
+        if isinstance(t, str) and t.strip() and k not in have:
+            out[str(k)[:40]] = t[:1500]
+    for t in texts:
+        if t and tr_need(t):
+            k = trkey(t)
+            if k not in have:
+                out[k] = t[:1500]
+    return dict(list(out.items())[:40])
+
+
+def translate(cfg, todo):
+    if not todo:
+        return {}
+    items = '\n'.join(json.dumps({'k': k, 'text': t}, ensure_ascii=False) for k, t in todo.items())
+    prompt = ('인스타그램 글 · 댓글을 한국어로 옮겨. 번역기 같은 직역 말고, 한국 사람이 인스타에 진짜 그렇게 쓴 것처럼.\n'
+              '- 원문 말투 · 온도 · 성격을 그대로 살려: 반말/존댓말 느낌, 장난 · 능글 · 시크 · 다정, 짧고 툭 던지는 말은 짧게.\n'
+              '- 애칭(love, babe, darling 등)은 한국어로 자연스럽게 (자기야 · 여보 등 문맥에 맞게) · 감탄사 · 슬랭도 우리말 느낌으로.\n'
+              '- @아이디 · 이모지 · 해시태그 · 주소는 그대로 두고, 설명 · 괄호 덧붙이지 마.\n'
+              '- 이미 한국어면 빈 글자.\n\n'
+              f'# 옮길 글 (한 줄에 하나)\n{items}\n\n'
+              '# 답하는 법\nJSON 하나만: {"열쇠": "번역", ...}')
+    try:
+        text, model = L.gemini(L.EMO_MODELS, '너는 인스타그램 글을 원문 말투 그대로 자연스러운 한국어로 옮기는 번역가야.', prompt,
+                               max_tokens=4096, temperature=0.4, json_mode=True, cat='tr', cfg=cfg)
+    except (SystemExit, Exception) as e:
+        print(f'[번역 못 함] {type(e).__name__}')
+        return {}
+    v = L.parse_json(text, dict) or {}
+    print(f'[번역 {model}] {len(v)}개')
+    return {k: one_line(v[k], 1500) if v.get(k) else '' for k in todo if k in v}
+
+
+def tr_op(feed, cfg, extra=None):
+    m = translate(cfg, tr_todo(feed, extra))
+    return [{'t': 'tr', 'map': m}] if m else []
+
+
+def make_tr(feed, store, cfg, text):
+    try:
+        extra = json.loads(text or '{}')
+    except ValueError:
+        extra = {}
+    ops = tr_op(feed, cfg, extra if isinstance(extra, dict) else {})
+    return {'ops': ops} if ops else None
+
+
 def make_tick(feed, store, cfg):
     """사이트에서 시온을 못 불렀을 때(토큰 없는 기기 등) 놓친 게시물에 반응 + 가끔 시온이 먼저 올림"""
     ops, cut = [], (L.now() - timedelta(days=2)).strftime('%Y-%m-%d %H:%M')
@@ -684,6 +767,10 @@ def make_tick(feed, store, cfg):
         ops += sb_social(feed, store, cfg)
     except Exception as e:
         print(f'[혼자 반응 못 함] {type(e).__name__}: {e}')
+    try:
+        ops += tr_op(feed, cfg)
+    except Exception as e:
+        print(f'[번역 못 함] {type(e).__name__}: {e}')
     t = L.now()
     if not (t.hour in TICK_H and t.minute < 30) and not must_post(feed, cfg):   # 서버 일로만 깨운 거면 게시물은 정해 둔 시각에만
         return {'ops': ops} if ops else None
@@ -696,6 +783,12 @@ def make_tick(feed, store, cfg):
 
 def apply(feed, patch):
     for op in patch.get('ops') or []:
+        if op['t'] == 'tr':
+            tr = feed.setdefault('tr', {})
+            tr.update(op.get('map') or {})
+            if len(tr) > 2000:
+                feed['tr'] = dict(list(tr.items())[-1500:])
+            continue
         if op['t'] in ('fact', 'done'):
             ff = feed.setdefault('ff', {})
             if op['t'] == 'done':
@@ -743,7 +836,7 @@ def apply(feed, patch):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('mode', choices=['post', 'comment', 'ask', 'tick', 'apply', 'reroll', 'fcomment', 'due', 'sbpush'])
+    ap.add_argument('mode', choices=['post', 'comment', 'ask', 'tick', 'apply', 'reroll', 'fcomment', 'due', 'sbpush', 'tr'])
     ap.add_argument('patch', nargs='?')
     ap.add_argument('--id', default='')
     ap.add_argument('--cid', default='')
@@ -774,7 +867,7 @@ def main():
         due = tick_due(feed, cfg)
         if not due:
             try:
-                due = sb_due(feed)
+                due = sb_due(feed) or bool(tr_todo(feed))
             except Exception as e:
                 print(f'[혼자 반응 확인 못 함] {type(e).__name__}')
         print('인스타 확인: ' + ('지금' if due else '아직'))
@@ -789,6 +882,8 @@ def main():
         patch = make_reroll(feed, store, cfg, a.id)
     elif a.mode == 'fcomment':
         patch = make_fcomment(feed, store, cfg, a.id, a.cid, a.text, a.who)
+    elif a.mode == 'tr':
+        patch = make_tr(feed, store, cfg, a.text)
     elif a.mode == 'ask':
         patch = make_ask(feed, store, cfg)
     else:

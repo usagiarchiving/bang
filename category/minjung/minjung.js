@@ -3569,7 +3569,7 @@ export function init() {
     const AI_CATS = [['chat', '메시지', '답장 · 전화 끝난 뒤 메시지', 'light'], ['proactive', '선톡', '점심·저녁·밤·새벽 · 오늘의 알림 · 일정 알림', 'light'],
         ['letter', '편지', '밤 편지', 'letter'], ['reply', '편지 답글', '', 'light'], ['call', '전화', '', 'both'],
         ['status', 'Status', '같이 있을 때 말 걸기 포함', 'both'], ['etc', '기타', '기억 정리 · 운세 번역 · 영수증', 'light'], ['insta', '인스타', '좋아요 · 댓글 · 답글 · 게시물', 'light'],
-        ['emo', '이모티콘', '그림 올릴 때 키워드·모양 정하기 (한 번)', 'emo']];
+        ['emo', '이모티콘', '그림 올릴 때 키워드·모양 정하기 (한 번)', 'emo'], ['tr', '번역', '인스타 외국어 글 · 댓글 → 원문 말투 그대로', 'emo']];
     // 고를 수 있는 Gemini 모델 (확인된 이름만 · 그 밖은 '직접 입력…') · Vertex = Vertex AI(크레딧)에서 됨 (2026-12-04 확인), 무료 = AI Studio 무료 키만
     const GEMINI_MODELS = [
         ['gemini-4-argon', 'Gemini 4 Argon · Vertex'], ['gemini-4-neon', 'Gemini 4 Neon · Vertex'], ['gemini-4-carbon', 'Gemini 4 Carbon · Vertex'], ['gemini-4-hydrogen', 'Gemini 4 Hydrogen · Vertex'],
@@ -3587,7 +3587,7 @@ export function init() {
     const KEY_OPTS = [['', '자동 · Vertex 먼저'], ['free', '무료 키만 (Vertex 안 씀)'], ['vertex', 'Vertex (크레딧)'], ['paid', 'Vertex → 유료 키'], ['1', 'Vertex → 1번'], ['2', 'Vertex → 2번'], ['3', 'Vertex → 3번'], ['4', 'Vertex → 4번']];
     const AI_DEF = { think_chat: 'high', think_proactive: 'high', think_letter: 'high', think_reply: '', think_call: 'medium', call_key: '4', think_status: 'medium', status_key: '3', think_etc: 'medium', think_insta: 'medium',
         insta_memory: 'off', insta_chat: 'on', insta_auto: 'on', insta_post_chance: '30', insta_photo_chance: '50', insta_daily_min: '0', insta_daily_max: '2', insta_friend_reply: '100', insta_selfie_chance: '30', insta_img: 'on', insta_photo_ref: 'on',
-        ...Object.fromEntries(AI_CATS.map(([k]) => ['key_' + k, ''])), key_emo: 'free', think_emo: 'low',
+        ...Object.fromEntries(AI_CATS.map(([k]) => ['key_' + k, ''])), key_emo: 'free', think_emo: 'low', key_tr: 'free', think_tr: 'low',
         slot_lunch: 'on', slot_evening: 'on', slot_night: 'on', slot_dawn: 'on', slot_trip: 'on', slot_remind: 'on', dawn_chance: '25', remind_min: '5',
         slot_miss: 'on', miss_chance: '20', miss_gap: '2', miss_max: '3', miss_quiet: '',
         msg_img: 'on', msg_photo_chance: '15', bio_chance: '8', gen_temp: '', gen_top_p: '', gen_top_k: '', gen_max: '', lore_depth: '10', lore_budget: '4000' };

@@ -11,11 +11,11 @@ on:
   workflow_dispatch:
     inputs:
       task:
-        description: 'post = 내 게시물에 반응 · comment = 내 댓글에 답글 · ask = 시온 새 게시물 · tick = 놓친 것 + 가끔 먼저 · reroll = 시온 사진 다시 · fcomment = 친구 댓글에 답글'
+        description: 'post = 내 게시물에 반응 · comment = 내 댓글에 답글 · ask = 시온 새 게시물 · tick = 놓친 것 + 가끔 먼저 · reroll = 시온 사진 다시 · fcomment = 친구 댓글에 답글 · tr = 번역'
         required: true
         default: tick
         type: choice
-        options: [post, comment, ask, tick, reroll, fcomment]
+        options: [post, comment, ask, tick, reroll, fcomment, tr]
       id:
         description: '게시물 id'
         required: false
@@ -25,7 +25,7 @@ on:
         required: false
         default: ''
       text:
-        description: 'fcomment 일 때: 친구 댓글 글'
+        description: 'fcomment 일 때: 친구 댓글 글 · tr 일 때: {열쇠: 글} JSON'
         required: false
         default: ''
       who:

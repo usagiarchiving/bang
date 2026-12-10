@@ -268,14 +268,14 @@ def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=
     if cat and cfg is not None:   # 카테고리별 키·모델·생각 단계·유저 노트 (BANG → AI)
         models = MODELS(cfg, cat, models)
         think = TH(cfg, cat)
-        if cat not in ('etc', 'emo'):
+        if cat not in ('etc', 'emo', 'tr'):
             note_of = lambda m: NOTE(cfg, m)
         key_first, paid_first = KEY_OF(cfg, cat, key_first)
         keys = api_keys(key_first, paid_first)
     else:
         keys = api_keys(key_first)
     gen = {}
-    if cat and cat not in ('etc', 'emo') and cfg is not None:   # BANG → AI → 생성 옵션 (비우면 기본값)
+    if cat and cat not in ('etc', 'emo', 'tr') and cfg is not None:   # BANG → AI → 생성 옵션 (비우면 기본값)
         t, tp, tk, mx = AI(cfg, 'gen_temp'), AI(cfg, 'gen_top_p'), AI(cfg, 'gen_top_k'), AI(cfg, 'gen_max')
         if t is not None and not json_mode:
             temperature = max(0.0, min(2.0, num(t, temperature)))
@@ -413,7 +413,7 @@ def usage_reason(code, msg):
 
 
 # BANG → AI 칸에서 고치는 설정 (minjung/sion.json 의 ai)
-THINK_DEFAULT = {'chat': 'high', 'proactive': 'high', 'letter': 'high', 'reply': 'high', 'call': 'medium', 'status': 'medium', 'etc': 'medium', 'insta': 'medium', 'emo': 'low'}
+THINK_DEFAULT = {'chat': 'high', 'proactive': 'high', 'letter': 'high', 'reply': 'high', 'call': 'medium', 'status': 'medium', 'etc': 'medium', 'insta': 'medium', 'emo': 'low', 'tr': 'low'}
 THINK_LEVELS = ('low', 'medium', 'high')
 THINK_BUDGET = {'low': 1024, 'medium': 8192, 'high': 24576}   # gemini-2.x 용
 
@@ -455,13 +455,14 @@ def slot_on(cfg, slot):
 # 카테고리별 메인 키·모델 (BANG → AI → 카테고리별). 사이트 minjung.js 의 AI_CATS 와 같은 이름
 #   chat 메시지 답장·전화 뒤 메시지 · proactive 선톡·아침 알림·일정 알림 · letter 편지 · reply 편지 답글
 #   call 전화 · status Status(같이 있을 때 말 걸기 포함) · etc 기억 정리·운세 번역·영수증 · insta 인스타(insta.py)
-AI_CATS = ['chat', 'proactive', 'letter', 'reply', 'call', 'status', 'etc', 'insta', 'emo']   # emo 이모티콘 키워드 (기본: 무료 키만)
+AI_CATS = ['chat', 'proactive', 'letter', 'reply', 'call', 'status', 'etc', 'insta', 'emo', 'tr']   # tr 인스타 번역 (기본: 무료 키만)
+# emo 이모티콘 키워드 (기본: 무료 키만)
 LEGACY_KEY = {'call': ('call_key', '4'), 'status': ('status_key', '3')}   # 예전 '몇 번 키부터' 설정
 
 
 def KEY_OF(cfg, cat, fallback=None):
     """(먼저 쓸 키 이름, 유료 키를 맨 앞에 둘지). sion.json ai.key_<cat>: '' 자동(유료 → 1~4) · paid · 1~4"""
-    v = str(AI(cfg, 'key_' + cat, 'free' if cat == 'emo' else '') or '').strip().lower()
+    v = str(AI(cfg, 'key_' + cat, 'free' if cat in ('emo', 'tr') else '') or '').strip().lower()
     if v == 'free':   # 무료 키만 (Vertex · 유료 키 안 씀)
         return 'FREE', False
     if v == 'vertex':

@@ -70,11 +70,19 @@
                     .then(function (j) { var t = j && j.responseData && j.responseData.translatedText; return t && !/MYMEMORY WARNING/i.test(t) ? t : null; });
             });
     }
-    function trHtml(s) {
+    var trHook = null;   // 사이트가 저장해 둔 번역 (AI · 원문 말투): {t: 번역} · {none: 1} · {wait: 1} · null 이면 무료 번역기
+    function trHtml(s, cut) {
         if (!trNeed(s)) return '';
+        var cls = 'ik-tr' + (cut ? ' cut' : '');
+        if (trHook) {
+            var r = null; try { r = trHook(String(s), trKey(String(s))); } catch (e) {}
+            if (r && r.t) return '<p class="' + cls + '">' + mention(esc(r.t)) + '</p>';
+            if (r && r.none) return '';
+            if (r && r.wait) return '<p class="ik-tr wait">번역 중…</p>';
+        }
         var k = trKey(String(s)), v = TR[k];
         if (v === '') return '';
-        if (v) return '<p class="ik-tr">' + mention(esc(v)) + '</p>';
+        if (v) return '<p class="' + cls + '">' + mention(esc(v)) + '</p>';
         if (!trQ[k]) {
             trQ[k] = 1;
             trGet(s).then(function (t) {
@@ -612,7 +620,7 @@
             var meta = [cm.length ? '<button type="button" data-cm="' + esc(p.id) + '">답글 ' + cm.length + '개</button>' : '', lk.length ? '<span>좋아요 ' + lk.length + '개</span>' : ''].filter(Boolean).join('<i>·</i>');
             return '<article class="ik-post ik-th" data-pid="' + esc(p.id) + '"><div class="ik-th-side">' + ring(p.by, 'sm', true) + '</div><div class="ik-th-main">' +
                 '<header><b data-prof="' + esc(p.by) + '">' + esc(handle(p.by)) + '</b><time>' + short(p.at) + '</time><button type="button" class="ik-more" data-more="' + esc(p.id) + '" aria-label="더 보기">' + fi('more') + '</button></header>' +
-                '<p class="ik-th-tx' + (long && !open ? ' cut' : '') + '" data-like="' + esc(p.id) + '">' + linkify(p.text) + '</p>' + (long && !open ? '<button type="button" class="ik-moretx" data-moretx="' + esc(p.id) + '">더 보기</button>' : '') +
+                '<p class="ik-th-tx' + (long && !open ? ' cut' : '') + '" data-like="' + esc(p.id) + '">' + linkify(p.text) + '</p>' + trHtml(p.text, long && !open) + (long && !open ? '<button type="button" class="ik-moretx" data-moretx="' + esc(p.id) + '">더 보기</button>' : '') +
                 '<div class="ik-act"><button type="button" class="ik-heart' + (on ? ' on' : '') + '" data-heart="' + esc(p.id) + '" aria-label="좋아요">' + fi('heart') + '</button>' +
                 '<button type="button" data-cm="' + esc(p.id) + '" aria-label="답글">' + fi('comment') + '</button>' +
                 '<button type="button" data-sendp="' + esc(p.id) + '" aria-label="공유">' + fi('send') + '</button>' +
@@ -632,7 +640,7 @@
             var cap = '';
             if (p.text) {
                 var long = p.text.length > 90 || (p.text.match(/\n/g) || []).length > 1, open = more[p.id];
-                cap = '<p class="ik-cap' + (long && !open ? ' cut' : '') + '"><b data-prof="' + esc(p.by) + '">' + esc(handle(p.by)) + '</b> ' + linkify(p.text) + '</p>' + (long && !open ? '<button type="button" class="ik-moretx" data-moretx="' + esc(p.id) + '">더 보기</button>' : '') + (!long || open ? trHtml(p.text) : '');
+                cap = '<p class="ik-cap' + (long && !open ? ' cut' : '') + '"><b data-prof="' + esc(p.by) + '">' + esc(handle(p.by)) + '</b> ' + linkify(p.text) + '</p>' + (long && !open ? '<button type="button" class="ik-moretx" data-moretx="' + esc(p.id) + '">더 보기</button>' : '') + trHtml(p.text, long && !open);
             }
             return '<article class="ik-post" data-pid="' + esc(p.id) + '">' +
                 '<header>' + ring(p.by, 'sm', true) + '<b data-prof="' + esc(p.by) + '">' + esc(handle(p.by)) + '</b><button type="button" class="ik-more" data-more="' + esc(p.id) + '" aria-label="더 보기">' + fi('more') + '</button></header>' + pic +
@@ -641,13 +649,14 @@
                 '<button type="button" data-sendp="' + esc(p.id) + '" aria-label="공유">' + fi('send') + '</button>' +
                 '<button type="button" class="ik-save' + ((p.saved || []).indexOf(ME) >= 0 ? ' on' : '') + '" data-save="' + esc(p.id) + '" aria-label="저장">' + fi('save') + '</button></div>' +
                 who + cap + (cm.length > 2 ? '<button type="button" class="ik-allc" data-cm="' + esc(p.id) + '">댓글 ' + cm.length + '개 모두 보기</button>' : '') +
-                cm.slice(-2).map(function (c) { return '<p class="ik-cprev" data-cm="' + esc(p.id) + '"><b data-prof="' + esc(c.by) + '">' + esc(handle(c.by)) + '</b> ' + linkify(c.text) + '</p>'; }).join('') +
+                cm.slice(-2).map(function (c) { return '<p class="ik-cprev" data-cm="' + esc(p.id) + '"><b data-prof="' + esc(c.by) + '">' + esc(handle(c.by)) + '</b> ' + linkify(c.text) + '</p>' + trHtml(c.text, true); }).join('') +
                 '<button type="button" class="ik-addc" data-cm="' + esc(p.id) + '">' + av(ME, 'xs') + '<span>댓글 달기…</span></button><p class="ik-time">' + when(p.at) + '</p></article>';
         }
 
         // ---------- 댓글 창
         function refreshComments() { if (cmPid && layer.querySelector('.ik-sheet:not(.out)')) comments(cmPid, true); }
         trCb.push(function () { if (!root.isConnected) return; render(); refreshComments(); });
+        if (opt.translate) trHook = function (t, k) { return opt.translate(t, k, (data && data.tr) || {}); };
         function comments(pid, keep) {
             var p = post(pid); if (!p) return;
             var ta0 = layer.querySelector('#ikCmIn'); if (keep && ta0) draft = ta0.value;

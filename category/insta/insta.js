@@ -155,6 +155,37 @@
             toast(e.status === 403 || e.status === 404 ? '토큰에 Actions 읽기·쓰기 권한을 켜 주세요' : '시온을 부르지 못했어요');
         }
     }
+    // 외국어 글 · 댓글 번역: 저장해 둔 AI 번역(원문 말투) → 없으면 바로 Actions 에 부탁 (insta.yml tr) · 토큰 없거나 실패하면 무료 번역기
+    var trAsked = {}, trFail = {}, trQ = {}, trT = 0, trBusy = false;
+    function translate(s, k, tr) {
+        if (tr[k] != null) return tr[k] ? { t: tr[k] } : { none: 1 };
+        if (trFail[k] || !window.ghdb.hasToken()) return null;
+        if (!trAsked[k]) { trAsked[k] = 1; trQ[k] = s; clearTimeout(trT); trT = setTimeout(runTr, 1200); }
+        return { wait: 1 };
+    }
+    async function runTr() {
+        if (trBusy) { clearTimeout(trT); trT = setTimeout(runTr, 4000); return; }
+        var ks = Object.keys(trQ).slice(0, 30); if (!ks.length) return;
+        var m = {}, n = 0; ks.forEach(function (k) { if (n < 15000) { m[k] = String(trQ[k]).slice(0, 1500); n += m[k].length; } delete trQ[k]; });
+        var give = function () { var d = kit && kit.data(); Object.keys(m).forEach(function (k) { if (!(d && d.tr && d.tr[k] != null)) trFail[k] = 1; }); if (kit) kit.render(); };
+        trBusy = true;
+        try {
+            await repo.queue;
+            var since = Date.now() - 5000;
+            await repo.api(WF + '/dispatches', { method: 'POST', body: { ref: 'main', inputs: { task: 'tr', text: JSON.stringify(m) } } });
+            for (var i = 0; i < 60; i++) {
+                await new Promise(function (r) { setTimeout(r, 4000); });
+                if (!root.isConnected) return;
+                var run = null;
+                try { var j = await repo.api(WF + '/runs?event=workflow_dispatch&per_page=5'); run = (j.workflow_runs || []).filter(function (x) { return new Date(x.created_at).getTime() >= since; })[0]; } catch (e) {}
+                if (!run || run.status !== 'completed') continue;
+                var d = await fresh(); remember(d); kit.setData(d);
+                break;
+            }
+        } catch (e) { console.error(e); }
+        trBusy = false; give();
+        if (Object.keys(trQ).length) runTr();
+    }
     function forSion(post, c) {               // 시온 게시물 · 시온 댓글에 단 답글 · 시온을 부른 댓글만
         if (post.by === 'sion') return true;
         var to = c.to && (post.comments || []).filter(function (x) { return x.id === c.to; })[0];
@@ -172,6 +203,7 @@
         onImgError: onImgError,
         onExit: function () { if (window.goBackCat) window.goBackCat(); },   // 뒤로 = 들어오기 전 화면
         canExit: function () { return !!(window.catCanBack && window.catCanBack()); },
+        translate: translate,
         onDM: function () { if (window.loadPageByHash) window.loadPageByHash('message'); },
         onDMEmbed: function (host, close) {   // 아래 종이비행기 = 시온 메시지를 이 안에 (처음 한 번만 불러 두고 다음엔 바로)
             window.__mjEmbedClose = close;
@@ -179,7 +211,7 @@
             host.dataset.loaded = '1';
             try { var c = ((JSON.parse(localStorage.getItem('mj_kk_theme') || 'null') || {}).colors || {}).bg; if (c) host.style.setProperty('--ik-dm-bg', c); } catch (e) {}
             window.__mjOnly = 'sion'; window.__mjCat = 'insta';
-            $(host).load('category/minjung/index.html?v=156');
+            $(host).load('category/minjung/index.html?v=157');
         },
         logoMenu: function () {          // 왼쪽 위 이름 = 토끼굴 메뉴 (위 틀을 없애서 여기로)
             var cats = typeof CATEGORIES !== 'undefined' ? CATEGORIES : [];
