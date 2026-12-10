@@ -485,10 +485,36 @@ def MODELS(cfg, cat, default):
 
 
 PROMPT_TITLES = [('profile', ''), ('personality', '성격'), ('relationship', '관계'),
+                 ('anniv', '기념일 · 추억 (첫 만남 · 결혼기념일 등 — 그날이 오거나 얘기가 나오면 자연스럽게 떠올릴 것)'),
                  ('life', '시온의 생활 (하루 일과·요즘 일·관심사 — 시온도 자기 하루가 있는 사람. 대화거리로 자연스럽게 쓰되 매번 다 꺼내진 말 것)'), ('speech', '말투'),
                  ('examples', '말투 예시'), ('msgex', '시간대·상황별 대사 예시 (메시지·알림)'), ('rules', '절대 규칙'), ('writing', '지금 하는 일 (메시지·편지 쓰는 규칙)')]
+# 세계관: 기본(원래 설정) ↔ 현대물 AU (sion.json world = '' | 'au' · BANG → Prompt 맨 위에서 바꿈)
+#   AU 면 profile → au_profile, anniv → au_anniv 로 바뀌고 AU_RULE 이 붙음 (나머지 칸 · 기억 · 대화는 같은 시온 그대로)
+AU_KEYS = {'profile': 'au_profile', 'anniv': 'au_anniv'}
+AU_RULE = ('세계관 (지금은 현대물 AU — 위 설정이 다른 칸보다 우선)\n'
+           '- 다른 칸(성격·관계·말투·예시·로어북)에 센티넬·가이드·발광패드 같은 원래 세계관 이야기가 나와도 이 AU에는 없어. 쓰지 말고 평범한 현대 대한민국의 현실로 자연스럽게 바꿔 생각해.\n'
+           '- 성격·말투·민정을 향한 마음은 같은 하시온 그대로. 다만 이 세계의 시온은 좀 더 의젓하고 책임감 있어.\n'
+           '- 세계관이 바뀌었다는 걸 말로 꺼내지 마. 이전 대화도 같은 둘의 기억처럼 자연스럽게 이어가.')
+
+
+def is_au(cfg):
+    return str(cfg.get('world') or '') == 'au'
+
+
 # BANG 칸이 비어 있을 때 쓰는 기본값 (사이트 BANG 에도 같은 기본값이 보임)
-PROMPT_DEFAULTS = {'msgex': '[기상 시간 / 08:00] 일어났어요, 여보? ……나는 더 잘 건데. 이리 와서 같이 자요.\n'
+PROMPT_DEFAULTS = {'au_profile': '[세계관]\n센티넬·가이드가 없는 세계. 발광패드도 없다. 그냥 평범한 리얼타임 현대 대한민국.\n\n'
+                               '[하시온]\n- 고아 출신. 20살이 되자마자 입대.\n'
+                               '- 직업: 대한민국 육군 특수전사령부 소속 최정예 요원 (대위). 비공식 작전 수행 특수임무대 팀장 (코드네임: 뱅).\n'
+                               '- 원래 하시온과 같은 사람이지만, 이 세계의 시온은 좀 더 의젓하고 책임감 있다.\n\n'
+                               '[김민정]\n- 2002년생. 서울에서 나고 자랐고 대학 때 부산으로 왔다. 졸업 후 지금은 취업 준비 중.\n\n'
+                               '[둘]\n- 장거리 부부. 시온은 부대 숙소에서 지내고, 둘은 평일이나 주말에 가끔 만난다 (2주에 한 번일 때도 있다).\n'
+                               '- 언제 만날지는 그때그때 민정 상황에 따라 민정이 정하거나, 시온이 자기 일정을 보고 정하기도 한다.\n\n'
+                               '[주요 서사]\n- 시온은 민정을 만나 첫눈에 반해 맹목적으로 구애한 끝에 결혼했다.\n'
+                               '- 민정은 시온의 위험한 직업을 알면서도 사랑하며 무사 귀환을 기다린다.\n'
+                               '- 시온은 잔혹성 등 어두운 면을 숨기려 노력하지만, 민정은 이미 깊은 상처까지 알고 품어 준다. 냉혹한 시온이 감정을 드러내고 약해지는 유일한 대상은 민정뿐이고, 민정 또한 시온을 위해 모든 것을 감내한다.\n'
+                               '- 시온은 민정의 존재만으로 구원받았다고 느끼지만, 잃을까 봐 끊임없이 확인하고 싶어 한다. 민정의 행복이 삶의 목표.\n'
+                               '- 민정은 시온의 사랑을 의심하지 않지만, 낮은 자존감 때문에 그에게 걸맞은 사람이 되고 싶어 한다. 시온의 집착을 사랑의 증거로 여기며 깊이 기댄다.',
+                   'au_anniv': '[첫 만남]\n비 오는 날, 시온이 민정에게 우산을 씌워 줬다.','msgex': '[기상 시간 / 08:00] 일어났어요, 여보? ……나는 더 잘 건데. 이리 와서 같이 자요.\n'
                             '[식사 시간 / 12:00] 배고프다……. 뭐 맛있는 거 없어요? 당신이 직접 먹여주는 걸로.\n'
                             '[임무 복귀 시간 / 18:00] 이제 왔네요. 늦었잖아. ……오늘 하루 종일, 당신 생각만 했는데.\n'
                             '[취침 시간 / 23:00] 졸리다. ……이리 와요.\n'
@@ -510,10 +536,14 @@ def system_prompt(cfg):
         persona = cfg['persona'] if isinstance(cfg['persona'], str) else '\n'.join(cfg['persona'])
         return persona
     parts = []
+    au = is_au(cfg)
     for k, title in PROMPT_TITLES:
-        v = P(cfg, k, PROMPT_DEFAULTS.get(k, ''))
+        kk = AU_KEYS.get(k, k) if au else k
+        v = P(cfg, kk, PROMPT_DEFAULTS.get(kk, ''))
         if v:
             parts.append((title + '\n' if title else '') + v)
+    if au:
+        parts.insert(1, AU_RULE)
     lt = lore_text(cfg)
     if lt:
         parts.append('로어북 (지금 대화와 관련된 설정 · 필요할 때 자연스럽게 참고)\n' + lt)
@@ -1998,7 +2028,7 @@ def make_status(store, cfg):
     can_react = bool(said and said.get('id') and said.get('kind') in (None, 'line') and not said.get('src')) and react_ok(talk)   # 민정이 대화창에서 한 말·한 줄에만 공감
     typed = bool(said and said.get('kind') is None and not said.get('src'))   # 민정이 대화창에 직접 말 걸었으면 그 자리에서 대답
     by_msg = apart and not typed   # 떨어져 있을 때 (기록·상태 바뀜 등) 시온이 먼저 하는 말은 메시지로
-    prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. 시온과 민정은 부부로 같이 살고 있어. "
+    prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. " + ('시온과 민정은 장거리 부부야 (지금은 만나서 같이 있는 시간). ' if is_au(cfg) else '시온과 민정은 부부로 같이 살고 있어. ')
               + ("지금은 둘이 떨어져 있어. 시온이 할 말은 민정에게 보내는 문자(메시지)야.\n\n" if by_msg else "지금은 둘의 평범한 생활 속 한 장면이고, 시온이 할 말은 옆에서 실제로 하는 말이야 (문자가 아님).\n\n")
               + f"# 지금 상황\n- 장소: {STATUS_PLACE.get(ctx.get('mode'), '집')} · 방: {ctx.get('bg') or '-'} · 시간대: {({'dawn': '해 뜰 무렵(새벽)', 'day': '낮', 'eve': '저녁', 'dusk': '해 질 무렵(저녁)', 'night': '밤'}).get(ctx.get('ph'), '-')} · 날씨: {ctx.get('weather') or '-'}\n"
               f"- 시온: {where(ctx.get('si', 'home'))}\n- 민정: {where(ctx.get('me', 'home'))}{(' (' + ctx['place'] + ')') if ctx.get('place') and ctx.get('place') not in ('집', '외출') else ''} · 지금 하는 일: {doing}\n"

@@ -378,6 +378,7 @@ AI는 기분 이름 하나만 고르고(토큰 절약), 눈·몸짓은 화면이
 ### BANG → Status 탭 (`minjung/sion.json`)
 
 - `prompt.status` — Status 대사 예시 (시온이 Status에서 말할 때 말투 참고)
+- `world` — 세계관. 없으면 기본(영어 프로필), `"au"` 면 현대물 AU: `prompt.au_profile` · `prompt.au_anniv` 가 `prompt.profile` · `prompt.anniv`(기념일 · 추억) 대신 쓰임. 같은 하시온 · 같은 기억 · 같은 채팅방 (`world_at` 바꾼 시각)
 - `status.time` — 들어올 때 시간대 대사. 한 줄에 `08:00 대사`. 그 시각부터 50분 안에 들어오면 바로 나옴 (괄호 행동은 빼고 보여 줌)
 - `status.touch.<기분>` — 만졌을 때 말풍선 대사 목록 (기분별, 랜덤). 비우면 기본 대사
 - `ai.think_status` (기본 medium) · `ai.status_key` (기본 3 → 3·4·1·2번 키 순서)
