@@ -4,7 +4,7 @@
  *   기록: minjung/insta.json (잠금) · 사진: minjung/images/insta/ (잠금)
  *   시온 반응: .github/workflows/insta.yml (메시지와 같은 캐릭터 · 키) — 토큰에 Actions 읽기·쓰기 권한 필요
  *   다른 기기 · 시온이 바꾸면 실시간으로 다시 그림 (ghdb.live)
- *   친구: 위 막대 사람+ 버튼 → 친구 코드(FEED1.…) 주고받기 · 요청 링크는 #ffreq=… 로 열리면 여기로 (script.js)
+ *   친구: 내 프로필 '프로필 편집 · 프로필 공유' 옆 사람+ 버튼 → 친구 코드(FEED1.…) 주고받기 · 요청 링크는 #ffreq=… 로 열리면 여기로 (script.js)
  */
 (function () {
     'use strict';
@@ -164,7 +164,8 @@
     kit = window.InstaKit.mount(root, {
         me: 'minjung',
         accounts: ACCOUNTS,
-        title: 'sion.gram',
+        title: 'Instagram',
+        logoImg: 'category/insta/ig-logo.png',   // 가운데 로고 (글자색을 따라감)
         storage: storage,
         uploadImage: uploadImage,
         src: src,

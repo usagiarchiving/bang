@@ -37,11 +37,20 @@
         reels: '<rect x="3.6" y="3.6" width="16.8" height="16.8" rx="5"/><path d="M10.2 8.9v6.2l5-3.1z"/>',
         search: '<circle cx="10.8" cy="10.8" r="6.6"/><path d="m15.8 15.8 4.6 4.6"/>',
         down: '<path d="m7.5 10 4.5 4.5 4.5-4.5"/>',
-        addp: '<circle cx="9.5" cy="8" r="3.8"/><path d="M2.8 20a6.7 6.7 0 0 1 13.4 0M19 8v6M16 11h6"/>'
+        addp: '<circle cx="9.5" cy="8" r="3.8"/><path d="M2.8 20a6.7 6.7 0 0 1 13.4 0M19 8v6M16 11h6"/>',
+        add: '<path d="M12 4.5v15M4.5 12h15"/>',
+        menu: '<path d="M4 6.5h16M4 12h16M4 17.5h16"/>',
+        addpf: '<circle cx="14.2" cy="8.2" r="3.7" fill="currentColor" stroke="none"/><path d="M7.4 20.2a6.8 6.8 0 0 1 13.6 0z" fill="currentColor" stroke="none"/><path d="M5 9.6v5M2.5 12.1h5"/>'
     };
     function fi(n) { return '<svg viewBox="0 0 24 24" class="ik-i" aria-hidden="true">' + FI[n] + '</svg>'; }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-    function linkify(s) { return esc(s).replace(/https?:\/\/[^\s<]+[^\s<.,!?)\]'"]/g, function (u) { return '<a href="' + u + '" target="_blank" rel="noopener">' + u + '</a>'; }); }
+    // 글: 주소는 링크로, @아이디는 언급(파란 글씨 · 누르면 그 프로필)
+    function mention(t) { return t.replace(/(^|[^\w.@])@([A-Za-z0-9._]{0,29}[A-Za-z0-9_])/g, function (m, pre, h) { return pre + '<a class="ik-at" data-at="' + h.toLowerCase() + '">@' + h + '</a>'; }); }
+    function linkify(s) {
+        var re = /https?:\/\/[^\s<]+[^\s<.,!?)\]'"]/g, out = '', last = 0, m; s = String(s == null ? '' : s);
+        while ((m = re.exec(s))) { out += mention(esc(s.slice(last, m.index))) + '<a href="' + esc(m[0]) + '" target="_blank" rel="noopener">' + esc(m[0]) + '</a>'; last = re.lastIndex; }
+        return out + mention(esc(s.slice(last)));
+    }
     function clip(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n) + '…' : s; }
     function uid(p) { return (p || 'x') + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
     function stamp() { return new Date().toISOString(); }
@@ -387,7 +396,7 @@
                     '<button type="button" class="ik-save' + ((p.saved || []).indexOf(ME) >= 0 ? ' on' : '') + '" data-save="' + id + '" aria-label="저장">' + fi('save') + '</button>' +
                     '<button type="button" data-more="' + id + '" aria-label="더 보기">' + fi('more') + '</button></div>' +
                     '<div class="ik-reel-cap"><p class="ik-reel-who">' + ring(p.by, 'sm', true) + '<b data-prof="' + esc(p.by) + '">' + esc(handle(p.by)) + '</b><time>' + short(p.at) + '</time></p>' +
-                    (p.text ? '<p class="ik-reel-tx">' + esc(p.text) + '</p>' : '') + '</div></section>';
+                    (p.text ? '<p class="ik-reel-tx">' + linkify(p.text) + '</p>' : '') + '</div></section>';
             }).join('');
         }
         function searchHTML() {
@@ -428,9 +437,11 @@
             var exit = opt.onExit && (!opt.canExit || opt.canExit()) ? hb('exit', 'back', '뒤로') : '';
             var bk = stack.length ? '<button type="button" class="ik-hb" data-top="back" aria-label="뒤로">' + fi('back') + '</button>' : (tabKey === 'home' && exit) || '<span class="ik-hb"></span>';
             if (!page) {
-                top.innerHTML = exit + (opt.logoMenu ? '<button type="button" class="ik-logo" data-top="logo">' + esc(opt.title) + fi('down') + '</button>' : '<b class="ik-logo">' + esc(opt.title) + '</b>') +
-                    hb('new', 'plus', '새 게시물') + (opt.ai.onAskPost ? hb('ask', 'spark', opt.ai.askLabel || '게시물 올려 달라고 하기') : '') +
-                    collect('topButtons').map(function (b) { return hb('pl:' + b.id, b.icon, b.label); }).join('') + hb('act', 'heart', '알림', actNew());
+                // 인스타처럼: 왼쪽 ＋ · 가운데 로고 · 오른쪽 알림 (친구 추가는 내 프로필 버튼 줄로)
+                var mark = opt.logoImg ? '<i class="ik-mark" style="--ik-mark:url(\'' + esc(new URL(opt.logoImg, document.baseURI).href) + '\')" role="img" aria-label="' + esc(opt.title) + '"></i>' : esc(opt.title);
+                top.innerHTML = '<span class="ik-side">' + exit + hb('new', 'add', '새 게시물') + '</span>' +
+                    (opt.logoMenu ? '<button type="button" class="ik-logo ik-logo-c" data-top="logo">' + mark + '</button>' : '<b class="ik-logo ik-logo-c">' + mark + '</b>') +
+                    '<span class="ik-side r">' + (opt.ai.onAskPost ? hb('ask', 'spark', opt.ai.askLabel || '게시물 올려 달라고 하기') : '') + hb('act', 'heart', '알림', actNew()) + '</span>';
                 var ps = views().slice().reverse();
                 list.innerHTML = '<div class="ik-stories">' + [ME].concat(keys().filter(function (k) { return k !== ME; }), fkeys()).map(function (k) {
                     return '<button type="button" class="ik-story" data-prof="' + esc(k) + '">' + ring(k, 'big', !recent(k)) + (k === ME ? '<i class="ik-add" data-new="1">+</i><span>내 프로필</span>' : '<span>' + esc(handle(k)) + '</span>') + '</button>';
@@ -447,13 +458,16 @@
                 var pics = mine.filter(isPhoto), texts = mine.filter(function (p) { return !isPhoto(p); });
                 var tab = page.tab || (pics.length || !texts.length ? 'grid' : 'th');
                 var show = tab === 'tag' ? tagged : tab === 'th' ? texts : pics;
-                top.innerHTML = bk + '<b class="ik-title">' + esc(handle(k)) + '</b>' + hb('pmenu', 'more', '더 보기');
+                top.innerHTML = k === ME && !stack.length   // 내 프로필: ＋ · 아이디 ⌄ · ☰
+                    ? '<span class="ik-side">' + hb('new', 'add', '새 게시물') + '</span>' + (opt.logoMenu ? '<button type="button" class="ik-title ik-me" data-top="logo">' + esc(handle(k)) + fi('down') + '</button>' : '<b class="ik-title">' + esc(handle(k)) + '</b>') + '<span class="ik-side r">' + hb('pmenu', 'menu', '메뉴') + '</span>'
+                    : bk + '<b class="ik-title">' + esc(handle(k)) + '</b>' + hb('pmenu', 'more', '더 보기');
                 list.innerHTML = '<div class="ik-prof"><div class="ik-prof-head">' + ring(k, 'huge', false) +
                     '<div class="ik-stats"><span><b>' + mine.length + '</b>게시물</span>' +
                     stat('followers', 0, '팔로워') + stat('following', 1, '팔로잉') + '</div></div>' +
-                    '<b class="ik-name">' + esc(name(k)) + '</b>' + (a.category ? '<p class="ik-cat">' + esc(a.category) + '</p>' : '') + (a.bio ? '<p class="ik-bio">' + esc(a.bio) + '</p>' : '') + (pp.by || '') +
+                    '<b class="ik-name">' + esc(name(k)) + '</b>' + (a.category ? '<p class="ik-cat">' + esc(a.category) + '</p>' : '') + (a.bio ? '<p class="ik-bio">' + linkify(a.bio) + '</p>' : '') + (pp.by || '') +
                     (ls.length ? '<button type="button" class="ik-link" data-links="' + esc(k) + '">' + fi('link') + '<span><b>' + esc(ls[0].short) + '</b>' + (ls.length > 1 ? ' 외 링크 ' + (ls.length - 1) + '개' : '') + '</span></button>' : '') +
-                    '<div class="ik-btns">' + (pp.buttons ? pp.buttons : !fo ? '<button type="button" data-share="' + esc(k) + '">프로필 공유</button>' : k === ME ? '<button type="button" data-edit="' + esc(k) + '">프로필 편집</button><button type="button" data-share="' + esc(k) + '">프로필 공유</button>'
+                    '<div class="ik-btns">' + (pp.buttons ? pp.buttons : !fo ? '<button type="button" data-share="' + esc(k) + '">프로필 공유</button>' : k === ME ? '<button type="button" data-edit="' + esc(k) + '">프로필 편집</button><button type="button" data-share="' + esc(k) + '">프로필 공유</button>' +
+                        collect('topButtons').map(function (b) { return '<button type="button" class="ik-sq" data-pl="' + esc(b.id) + '" aria-label="' + esc(b.label) + '">' + fi(b.icon === 'addp' ? 'addpf' : b.icon) + '</button>'; }).join('')
                         : '<button type="button" data-edit="' + esc(k) + '">프로필 편집</button>' + (opt.onMessage ? '<button type="button" data-dm="' + esc(k) + '">메시지</button>' : '<button type="button" data-share="' + esc(k) + '">프로필 공유</button>')) + '</div></div>' + (pp.extra || '') +
                     '<div class="ik-tabs"><button type="button" data-ptab="grid" class="' + (tab === 'grid' ? 'on' : '') + '" aria-label="사진">' + fi('grid') + '</button>' +
                     '<button type="button" data-ptab="th" class="' + (tab === 'th' ? 'on' : '') + '" aria-label="글">' + fi('text') + '</button><button type="button" data-ptab="tag" class="' + (tab === 'tag' ? 'on' : '') + '" aria-label="댓글 단 게시물">' + fi('tag') + '</button></div>' +
@@ -524,7 +538,7 @@
                 '<button type="button" data-sendp="' + esc(p.id) + '" aria-label="공유">' + fi('send') + '</button>' +
                 '<button type="button" class="ik-save' + ((p.saved || []).indexOf(ME) >= 0 ? ' on' : '') + '" data-save="' + esc(p.id) + '" aria-label="저장">' + fi('save') + '</button></div>' +
                 who + cap + (cm.length > 2 ? '<button type="button" class="ik-allc" data-cm="' + esc(p.id) + '">댓글 ' + cm.length + '개 모두 보기</button>' : '') +
-                cm.slice(-2).map(function (c) { return '<p class="ik-cprev" data-cm="' + esc(p.id) + '"><b data-prof="' + esc(c.by) + '">' + esc(handle(c.by)) + '</b> ' + esc(c.text) + '</p>'; }).join('') +
+                cm.slice(-2).map(function (c) { return '<p class="ik-cprev" data-cm="' + esc(p.id) + '"><b data-prof="' + esc(c.by) + '">' + esc(handle(c.by)) + '</b> ' + linkify(c.text) + '</p>'; }).join('') +
                 '<button type="button" class="ik-addc" data-cm="' + esc(p.id) + '">' + av(ME, 'xs') + '<span>댓글 달기…</span></button><p class="ik-time">' + when(p.at) + '</p></article>';
         }
 
@@ -538,7 +552,7 @@
             var rootOf = function (c) { var n = 0; while (c.to && byId[c.to] && n++ < 50) c = byId[c.to]; return c; };     // 답글의 답글도 맨 위 댓글 밑에
             var one = function (c, sub) {
                 return '<div class="ik-c' + (sub ? ' sub' : '') + (cOpen[c.id] ? ' x' : '') + '" data-cid="' + esc(c.id) + '">' + av(c.by, 'sm') + '<div class="ik-c-b"><p class="ik-c-h"><b data-prof="' + esc(c.by) + '">' + esc(handle(c.by)) + '</b><span>' + when(c.at) + '</span></p>' +
-                    '<p class="ik-c-t">' + (sub && c.to && byId[c.to] && byId[c.to].by !== c.by ? '<em>@' + esc(handle(byId[c.to].by)) + '</em> ' : '') + esc(c.text) + '</p>' +
+                    '<p class="ik-c-t">' + (sub && c.to && byId[c.to] && byId[c.to].by !== c.by ? '<a class="ik-at" data-at="' + esc(String(handle(byId[c.to].by)).toLowerCase()) + '">@' + esc(handle(byId[c.to].by)) + '</a> ' : '') + linkify(c.text) + '</p>' +
                     '<button type="button" data-rep="' + esc(c.id) + '">답글 달기</button>' +
                     (own(c.by) && (!p.fr || c.by === ME) ? '<span class="ik-c-x"><button type="button" data-cedit="' + esc(c.id) + '">수정</button><button type="button" data-cdel="' + esc(c.id) + '">삭제</button></span>' : '') + '</div></div>';
             };
@@ -566,6 +580,10 @@
                 var b;
                 if (e.target.closest('[data-cgo]')) return addMyComment(pid, ta.value);
                 if (e.target.closest('[data-unrep]')) { reply = null; return comments(pid, true); }
+                if ((b = e.target.closest('[data-at]'))) {   // @아이디 → 댓글 닫고 그 프로필
+                    var h1 = b.dataset.at, k1 = keys().concat(fkeys()).filter(function (k) { return String(handle(k)).toLowerCase() === h1; })[0];
+                    if (k1) { closeSheet(true); go({ p: 'prof', who: k1 }); } return;
+                }
                 if ((b = e.target.closest('[data-rep]'))) { reply = b.dataset.rep; comments(pid, true); return body.querySelector('#ikCmIn').focus(); }
                 if ((b = e.target.closest('[data-cedit]'))) {          // 댓글 고치기 (두 번 눌러야 보임)
                     var eid = b.dataset.cedit, ec = (p.comments || []).filter(function (z) { return z.id === eid; })[0]; if (!ec) return;
@@ -728,6 +746,11 @@
         list.addEventListener('click', function (e) {
             var t = e.target, x;
             if (P.some(function (pl) { try { return pl.onClick && pl.onClick(t); } catch (er) { console.error(er); return false; } })) return;
+            if ((x = t.closest('[data-pl]'))) { var pid0 = x.dataset.pl; P.some(function (pl) { return pl.onTop && pl.onTop(pid0); }); return; }   // 프로필 줄의 친구 추가 등
+            if ((x = t.closest('[data-at]'))) {   // @아이디 → 그 프로필 (아는 계정만)
+                var h0 = x.dataset.at, hit = keys().concat(fkeys()).filter(function (k) { return String(handle(k)).toLowerCase() === h0; })[0];
+                if (hit) go({ p: 'prof', who: hit }); return;
+            }
             if ((x = t.closest('[data-new]'))) { e.stopPropagation(); return newPost(); }
             if ((x = t.closest('[data-heart]'))) { var p = post(x.dataset.heart); if (p) likeIt(p, likes(p).indexOf(ME) < 0); return; }
             if ((x = t.closest('[data-like]'))) {               // 사진 두 번 누르면 좋아요
