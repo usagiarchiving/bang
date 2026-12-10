@@ -1258,9 +1258,9 @@ export function init() {
         const tabs = tabsOf(id), canList = id === 'library' || id === 'daily' || id === 'food' || id === 'state';
         if (id === 'sion') w.el.classList.toggle('kk-themed', !!KT.theme);
         w.el.innerHTML = id === 'sion' ? (st.view === 'call' || st.view === 'ring' ? `<div class="mj-win-body kk-callbody">${VIEW[id](st)}</div>` : `
-            <div class="mj-win-head sn-head kk-head" data-drag>
+            <div class="mj-win-head sn-head kk-head" data-drag${CAT && (!st.view || st.view === 'chat') ? ' data-act="sn-cat"' : ''}>
                 <button class="kk-pill kk-back" data-act="sn-back" aria-label="뒤로">${KK.back}${!st.view || st.view === 'chat' ? `<span class="n">${(sion.data && sion.data.chat || []).length}</span>` : ''}</button>
-                ${!st.view || st.view === 'chat' ? `<b class="kk-name" data-act="sn-prof">${esc(contact())}</b>`
+                ${!st.view || st.view === 'chat' ? `<b class="kk-name"${CAT ? '' : ' data-act="sn-prof"'}>${esc(contact())}</b>`
                     : `<b class="kk-name">${esc(st.view === 'kset' ? '채팅방 설정' : st.view === 'cedit' ? '프로필 편집' : '')}</b>`}
                 ${!st.view || st.view === 'chat' ? `<span class="kk-pill kk-r"><button data-act="sn-search" aria-label="검색">${KK.search}</button><button data-act="sn-contact" aria-label="전화">${KK.phone}</button><button data-act="sn-menu" aria-label="메뉴">${KK.menu}</button></span>`
                     : st.view === 'contact' ? '<span class="kk-pill kk-r kk-txt"><button data-act="call-edit">편집</button></span>' : '<span class="kk-r"></span>'}
@@ -1390,6 +1390,7 @@ export function init() {
                 // 시온 메시지·편지
                 case 'sn-photo': sionPlus(st); break;
                 case 'sn-prof': sionProfile(); break;
+                case 'sn-cat': if (window.openSide) window.openSide(); break;   // 메시지 화면: 위 머리줄 = 카테고리 메뉴 (프로필은 프사)
                 case 'sn-emo': st.emo = !st.emo; st.emoEdit = false; st.stick = true; fresh(); break;
                 case 'emo-add': emoAdd(); break;
                 case 'emo-edit': st.emoEdit = !st.emoEdit; fresh(); break;
@@ -3084,7 +3085,7 @@ export function init() {
         if (!filtered && waiting) {   // ••• 도 시온 말풍선처럼: 새 묶음이면 프사·이름
             const last = c[c.length - 1], prof = KT.opt.showPic || KT.opt.showName;
             const first = !last || last.from === 'me' || last.kind === 'call' || Date.now() - t(last) > 3600000;
-            html += `<div class="sn-row you tail${first ? ' first' : ''}${prof ? ' kk-p' + (KT.opt.showPic ? ' pic' : '') : ''}">${prof && first && KT.opt.showPic ? `<span class="kk-av">${kkAvatar()}</span>` : ''}${prof && first && KT.opt.showName ? `<span class="kk-nm">${esc(contact())}</span>` : ''}<div class="sn-b sn-typing"><i></i><i></i><i></i></div></div>`;
+            html += `<div class="sn-row you tail${first ? ' first' : ''}${prof ? ' kk-p' + (KT.opt.showPic ? ' pic' : '') : ''}">${prof && first && KT.opt.showPic ? `<span class="kk-av" data-act="sn-prof">${kkAvatar()}</span>` : ''}${prof && first && KT.opt.showName ? `<span class="kk-nm">${esc(contact())}</span>` : ''}<div class="sn-b sn-typing"><i></i><i></i><i></i></div></div>`;
         }
         if (!filtered && !q && !st.favs) html += withChip();
         if (!c.length && !sion.wait.chat) html += empty(st.favs ? '하트를 누른 메시지가 없어요.<br>말풍선을 꾹 누르면 하트를 줄 수 있어요.' : q ? '찾는 메시지가 없어요.' : `아침 · 점심 · 저녁에 ${esc(contact())}한테서 메시지가 와요`);

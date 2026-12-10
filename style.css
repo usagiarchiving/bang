@@ -497,8 +497,8 @@ html.theme-dark #page-veil:not(.pink) .bun-row svg .e { fill: #e8e8e8; }
     position: relative; z-index: 1; padding: 28px 16px 14px; border-radius: 18px;
     background: var(--color-bg); box-shadow: 0 2px 14px rgba(0, 0, 0, .06); border: 1px solid var(--color-border, rgba(0, 0, 0, .05));
 }
-.profile-bub .profile-title { font-size: 12.5px; font-weight: 800; line-height: 1.4; color: var(--color-primary); opacity: .75; letter-spacing: .01em; }
-.profile-bub .profile-desc { margin-top: 6px !important; font-size: 13px; line-height: 1.55; color: var(--color-font-sub); }
+.profile-bub .profile-title { font-size: var(--fs); font-weight: var(--w-bold); line-height: var(--line-h-s); color: var(--color-font); }
+.profile-bub .profile-desc { margin-top: 4px !important; font-size: var(--fs-s); line-height: var(--line-h-s); color: var(--color-font-sub); }
 .sb-profile .sb-tools { display: flex; justify-content: flex-end; gap: 8px; margin: 10px 0 0 !important; }
 .sb-profile .tool-btn { width: 36px; height: 36px; border: 0; border-radius: 11px; background: var(--color-bg); box-shadow: 0 1px 8px rgba(0, 0, 0, .07); }
 .sb-profile .tool-btn svg { width: 15px; height: 15px; }

@@ -1262,22 +1262,23 @@ button.kk-smile.on { background: rgba(127, 127, 127, .32); color: inherit; }
 .sn-emo.edit .sn-emo-grid button:not(.add) { outline: 2px dashed #e0708f; outline-offset: -2px; }
 .sn-emo-none { font-size: 12px; opacity: .7; margin: 8px 2px 0; }
 /* 카톡 프로필 */
-.kk-prof { position: fixed; inset: 0; z-index: 3000; background: #6c7a89; color: #fff; display: flex; flex-direction: column; opacity: 0; transform: translateY(16px); transition: opacity .22s, transform .22s; font-family: inherit; }
+.kk-prof { position: fixed; inset: 0; z-index: 3000; background: #6c7a89; color: #fff; display: flex; flex-direction: column; opacity: 0; transform: translateY(16px); transition: opacity .22s, transform .22s; font-family: var(--chat-font, "Pretendard Variable", Pretendard, -apple-system, sans-serif); font-size: 14px; line-height: 1.4; letter-spacing: -.01em; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; }
 .kk-prof.on { opacity: 1; transform: none; }
 @media (min-width: 760px) { .kk-prof { left: max(0px, calc(50% - 280px)); right: max(0px, calc(50% - 280px)); } }
 .kp-bg { position: absolute; inset: 0; overflow: hidden; }
 .kp-bg img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .kp-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .25), rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, .1) 55%, rgba(0, 0, 0, .55)); }
 .kp-top { position: relative; display: flex; align-items: center; justify-content: space-between; padding: calc(env(safe-area-inset-top) + 12px) 16px 0; }
-.kp-top button { border: 0; background: none; color: #fff; font: inherit; font-size: 16px; cursor: pointer; padding: 6px; }
+.kp-top button { border: 0; background: none; color: #fff; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; padding: 6px; }
 .kp-main { position: relative; margin-top: auto; display: flex; flex-direction: column; align-items: center; padding: 0 24px 26px; text-align: center; }
-.kp-av { width: 96px; height: 96px; border-radius: 36%; overflow: hidden; background: rgba(255, 255, 255, .2); display: flex; align-items: center; justify-content: center; font-size: 44px; }
+.kp-av { width: 92px; height: 92px; border-radius: 38%; overflow: hidden; background: rgba(255, 255, 255, .2); display: flex; align-items: center; justify-content: center; font-size: 44px; }
 .kp-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.kp-name { margin-top: 12px; font-size: 19px; font-weight: 700; }
-.kp-bio { margin: 6px 0 0; font-size: 14px; opacity: .85; line-height: 1.4; word-break: keep-all; }
+.kp-name { margin-top: 12px; font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
+.kp-bio { margin: 5px 0 0; max-width: 260px; font-size: 13px; font-weight: 400; opacity: .82; line-height: 1.45; word-break: keep-all; }
 .kp-btns { position: relative; display: flex; justify-content: center; gap: 44px; padding: 18px 0 calc(env(safe-area-inset-bottom) + 30px); border-top: 1px solid rgba(255, 255, 255, .2); }
-.kp-btns button { border: 0; background: none; color: #fff; font: inherit; font-size: 12px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.kp-btns svg { width: 26px; height: 26px; }
+.kp-btns button { border: 0; background: none; color: #fff; font: inherit; font-size: 11.5px; font-weight: 400; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.kp-btns svg { width: 24px; height: 24px; }
+.sn-row.kk-p .kk-av[data-act] { cursor: pointer; }
 
 /* BANG → Prompt: 캐릭터 카드 */
 .bg-card { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0 2px; }
