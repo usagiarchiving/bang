@@ -2154,7 +2154,12 @@
       if (text) add.push({ id: 'm' + t0.toString(36), from: 'me', text, at: new Date(t0 + 1).toISOString() });
       st.talk = (st.talk || []).concat(add).slice(-3000);
     }).catch(er => { console.warn(er); say('', '저장하지 못했어요. 잠시 뒤 다시 보내 주세요.', -1); });
-    if (openSheet === 'talk') drawTalk(true);
+    if (openSheet === 'talk') {
+      drawTalk(true);
+      // 보낸 말이 입력칸에서 '슉' 올라오게 (메시지와 같은 모션 · minjung.js swoosh)
+      let sw = null; try { sw = parent.__chSwoosh; } catch (er) {}
+      if (sw && SHEETS.talk) try { sw(SHEETS.talk.querySelector('.st-talk-list'), ['a' + t0.toString(36), 'm' + t0.toString(36)]); } catch (er) {}
+    }
     if (act) setTimeout(apply, 50);
     talkReplyLater();
   }

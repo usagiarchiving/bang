@@ -718,7 +718,7 @@ export function init() {
         // 불러오는 동안 까맣게 안 보이게: Status 로딩 화면 색 · 대화로 바로면 대화 테마 색
         let th = null; if (talk === true) try { th = JSON.parse(localStorage.getItem('st-talk-theme') || 'null'); } catch (e) {}
         box.style.background = talk === true ? ((th && th.colors && th.colors.bg) || '#fff') : '';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re39' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re40' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)
@@ -1391,6 +1391,8 @@ export function init() {
                 case 'lr-del': case 'rx-del': mjConfirm('지울까요?', '삭제').then(ok => { if (ok) { (act === 'lr-del' ? loreList(st) : rxList(st)).splice(+v, 1); bangLoreDirty(w); fresh(); } }); break;
                 case 'bg-photo': bangPhoto(st); break;
                 case 'bg-photo-del': bangPhoto(st, true); break;
+                case 'bg-iref': bangIref(st); break;
+                case 'bg-iref-del': bangIref(st, v); break;
                 case 'bg-reset': st.mdraft = null; fresh(); break;
                 // 하루 결산: 만들기·다시 만들기 (그 날짜로 GitHub Actions) · 복사
                 case 'bg-dg': if (!sion.wait.digest) sionRun('digest', v, null, null, true).then(() => { if (wins.bang) renderWin('bang'); }); if (wins.bang) setTimeout(() => renderWin('bang'), 50); break;
@@ -1764,7 +1766,7 @@ export function init() {
     root.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.mj-dedit img')) e.preventDefault(); });
 
     function pickFile(cb) {
-        fileIn.value = '';
+        fileIn.value = ''; fileIn.multiple = false;
         fileIn.onchange = () => { const f = fileIn.files && fileIn.files[0]; if (f) cb(f); };
         fileIn.click();
     }
@@ -2693,6 +2695,25 @@ export function init() {
         const t = w.el.querySelector('[data-sn=msg]');
         if (t && t.value) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 110) + 'px'; }
     }
+    // 보낸 말풍선이 입력칸에서 '슉' 올라오게: 화면에 보이는 앞 말풍선들은 새 말풍선 높이만큼 아래에서 같이 밀려 올라가고,
+    // 새 말풍선은 오른쪽 아래(입력칸 쪽)에서 살짝 작게 시작해 제자리로 — 다시 그린 뒤 맨 아래로 스크롤한 상태에서 부름 (대화 iframe 도 같이 씀)
+    function swoosh(c, ids) {
+        if (!c || !ids || !ids.length || !c.animate) return;
+        const win = c.ownerDocument.defaultView || window;
+        if (win.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const kids = [...c.children], idOf = el => el.dataset && (el.dataset.mid || el.dataset.tid);
+        const first = kids.findIndex(el => ids.includes(idOf(el))); if (first < 0) return;
+        const cb = c.getBoundingClientRect(), top = kids[first].getBoundingClientRect().top, bottom = kids[kids.length - 1].getBoundingClientRect().bottom;
+        // 앞 말풍선이 실제로 밀려 올라간 만큼 (짧은 대화라 스크롤이 없으면 0) · 새 말풍선은 그보다 조금 더 아래에서
+        const H = Math.max(0, bottom - top), shift = Math.min(H, c.scrollTop), from = Math.min(shift + 28, cb.height);
+        const ease = 'cubic-bezier(.23, 1, .32, 1)';
+        kids.forEach((el, i) => {
+            const r = el.getBoundingClientRect(); if (r.bottom < cb.top - shift || r.top > cb.bottom + 4) return;
+            if (i < first) { if (shift >= 2) el.animate([{ transform: `translateY(${shift}px)` }, { transform: 'none' }], { duration: 320, easing: ease }); }
+            else el.animate([{ transform: `translateY(${from}px) scale(.9)`, opacity: 0, transformOrigin: '100% 100%' }, { opacity: 1, offset: .4 }, { transform: 'none', opacity: 1, transformOrigin: '100% 100%' }], { duration: 360, easing: ease });
+        });
+    }
+    window.__chSwoosh = swoosh;
     // 꾹 누르기 (0.55초) — 날씨 위치 다시 정하기 같은 메뉴
     function onLongPress(el, sel, fn) {
         let t = null, sx = 0, sy = 0;
@@ -3419,8 +3440,11 @@ export function init() {
             <div class="bg-pf bg-ai">
                 ${row('사진 만들기', sel('insta_img', [['on', '진짜 사진'], ['off', '사진 카드만 (설명)']]))}
                 ${row('사진 모델', `<select data-qm="by_insta_img">${optHtml(IMG_MODELS.concat(first(mval(st, 'by_insta_img')) && !IMG_MODELS.some(m => m[0] === first(mval(st, 'by_insta_img'))) ? [[first(mval(st, 'by_insta_img')), first(mval(st, 'by_insta_img')) + ' (직접)']] : []).concat([['__custom', '직접 입력…']]), first(mval(st, 'by_insta_img')) || IMG_MODELS[0][0])}</select>`, '막히면 다른 나노바나나로')}
-                ${row('셀카 때 시온 사진 참고', sel('insta_photo_ref', [['on', 'BANG 프로필 사진'], ['off', '안 씀']]))}
+                ${row('셀카 때 시온 사진 참고', sel('insta_photo_ref', [['on', '아래 참고 사진 (없으면 프로필)'], ['off', '안 씀']]))}
             </div>
+            <div class="mj-sec">시온 참고 사진 (셀카 · 최대 ${IREF_MAX}장)</div>
+            <p class="bg-info">셀카를 만들 때 같은 사람으로 보이게 같이 보내는 사진이에요. 얼굴이 잘 보이는 사진 · 전신 · 옆모습처럼 여러 각도면 더 잘 닮아요. 프로필 사진과 따로예요 (비워 두면 프로필 사진을 써요).</p>
+            <div class="bg-irefs">${irefs().map((p, i) => `<figure class="bg-iref">${imgTag(p, '')}<button class="bg-iref-x" data-act="bg-iref-del" data-v="${i}" aria-label="${i + 1}번 사진 빼기">${X_SVG}</button></figure>`).join('')}${irefs().length < IREF_MAX ? `<button class="bg-iref bg-iref-add" data-act="bg-iref" aria-label="참고 사진 넣기">${PLUS_SVG}<span>사진 넣기</span></button>` : ''}</div>
             <div class="bg-group">메시지 사진 · 프사</div>
             <p class="bg-info">메시지에서 시온이 (사진: …) 을 보내면 위 사진 설정 그대로 진짜 사진을 만들어 붙여요. 시온 사진을 꾹 누르면 다시 만들기 · 빼기.</p>
             <div class="bg-pf bg-ai">
@@ -3790,6 +3814,79 @@ export function init() {
         return repo.commit('김민정: 시온 설정', files || {}, { [SION_CFG]: { fallback: {}, mutate: apply } })
             .then(() => toast('저장했어요'), e => { mjAlert('저장하지 못했어요.\n' + (e.message || e)); loadSion(true); });
     }
+    // 인스타 · 메시지 셀카 참고 사진 (sion.json insta_refs · 프로필 사진과 따로) — insta.py sion_ref
+    const IREF_MAX = 6;
+    const irefs = () => (sion.cfg && Array.isArray(sion.cfg.insta_refs) ? sion.cfg.insta_refs : []).filter(Boolean);
+    async function bangIref(st, del) {
+        if (sionNeedToken()) return;
+        if (del != null) {
+            const p = irefs()[+del]; if (!p || !await mjConfirm('이 참고 사진을 뺄까요?', '빼기')) return;
+            const files = {}; if (p.startsWith(IMG_DIR)) files[p] = null;
+            return bangPromptSave(st, files, c => { c.insta_refs = (c.insta_refs || []).filter(x => x !== p); if (!c.insta_refs.length) delete c.insta_refs; });
+        }
+        fileIn.multiple = true;
+        fileIn.value = '';
+        fileIn.onchange = async () => {
+            fileIn.multiple = false;
+            const fs = [...(fileIn.files || [])].slice(0, IREF_MAX - irefs().length); if (!fs.length) return;
+            try {
+                toast('uploading…');
+                const files = {}, paths = [];
+                for (const f of fs) { const { path, sha } = await uploadImage(f, 'sion', 1024, 'image/jpeg'); files[path] = sha; paths.push(path); }
+                bangPromptSave(st, files, c => { c.insta_refs = (c.insta_refs || []).concat(paths).slice(0, IREF_MAX); });
+            } catch (e) { mjAlert('사진을 올리지 못했어요.\n' + (e.message || e)); }
+        };
+        fileIn.click();
+    }
+    // AI 카테고리 검색 (Prompt 탭): BANG 탭마다 칸 이름 · 내용에서 찾기 → 누르면 그 탭 · 그 칸으로
+    const FIND_SEL = 'textarea, input:not([type=checkbox]):not([type=hidden]):not([type=file]), select, .bg-log, .bg-info';
+    function bangFields(tab) {
+        const box = document.createElement('div');
+        box.innerHTML = bangView(Object.assign({}, wins.bang.st, { tab }));
+        return [...box.querySelectorAll(FIND_SEL)].map((el, i) => {
+            let label = '', val = '';
+            const head = from => { let p = from.previousElementSibling; while (p && !p.matches('.mj-sec, .bg-group')) p = p.previousElementSibling; return p ? p.textContent : ''; };
+            if (el.matches('.bg-log, .bg-info')) { val = el.textContent; label = el.matches('.bg-info') ? head(el) || '안내' : (el.querySelector('.d') || {}).textContent || ''; }
+            else {
+                const lb = el.closest('label'), sp = lb && lb.querySelector('span');
+                if (sp) label = sp.textContent;
+                else label = head(el.closest('.mj-form') || el);
+                const det = el.closest('details'); if (det) label = (det.querySelector('summary') || {}).textContent + (label ? ' · ' + label : '');
+                val = el.tagName === 'SELECT' ? (el.selectedOptions[0] || {}).textContent || '' : el.tagName === 'TEXTAREA' ? el.value : el.getAttribute('value') || '';
+            }
+            return { tab, i, label: label.trim(), val: val.replace(/\s+/g, ' ').trim() };
+        });
+    }
+    window.__bangFind = q => {
+        q = String(q || '').trim().toLowerCase(); if (!q || !wins.bang || !sion.data || !sion.cfg) return null;
+        const out = [];
+        WIN.bang.tabs.forEach(tab => bangFields(tab).forEach(f => {
+            const inL = f.label.toLowerCase().indexOf(q), inV = f.val.toLowerCase().indexOf(q);
+            if (inL < 0 && inV < 0) return;
+            const at = inV >= 0 ? inV : 0, from = Math.max(0, at - 24);
+            out.push(Object.assign(f, { snip: (from ? '…' : '') + f.val.slice(from, at + q.length + 60) + (f.val.length > at + q.length + 60 ? '…' : ''), hitLabel: inL >= 0 }));
+        }));
+        return out;
+    };
+    window.__bangGo = (r, q) => {
+        const w = wins.bang; if (!w) return;
+        if (w.st.tab !== r.tab) { w.st.tab = r.tab; renderWin('bang'); }
+        const body = w.el.querySelector('.mj-win-body'), el = body && body.querySelectorAll(FIND_SEL)[r.i]; if (!el) return;
+        const det = el.closest('details'); if (det) det.open = true;
+        const box = el.closest('.mj-form, label, .bg-log, .bg-info') || el;
+        box.classList.remove('bg-hit'); void box.offsetWidth; box.classList.add('bg-hit');
+        setTimeout(() => box.classList.remove('bg-hit'), 2600);
+        box.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        // 긴 칸: 찾은 글자가 보이게 칸 안도 내림 (같은 폭 · 글꼴로 앞부분 높이를 재서)
+        if (el.tagName === 'TEXTAREA' && q) {
+            const at = el.value.toLowerCase().indexOf(String(q).toLowerCase()); if (at < 0) return;
+            const cs = getComputedStyle(el), m = document.createElement('div');
+            ['font', 'lineHeight', 'letterSpacing', 'padding', 'border', 'boxSizing', 'wordBreak', 'overflowWrap'].forEach(k => { m.style[k] = cs[k]; });
+            Object.assign(m.style, { position: 'absolute', visibility: 'hidden', whiteSpace: 'pre-wrap', width: el.clientWidth + 'px', left: '-9999px', top: '0' });
+            m.textContent = el.value.slice(0, at) || ' '; document.body.appendChild(m);
+            el.scrollTop = Math.max(0, m.scrollHeight - el.clientHeight / 2); m.remove();
+        }
+    };
     async function bangPhoto(st, del) {
         if (sionNeedToken()) return;
         const old = sion.cfg.photo;
@@ -4584,7 +4681,7 @@ export function init() {
         const at = stamp();
         const m = { id: uid('m'), from: 'me', text, at };
         if (!noOoc(text)) {   // 지시사항만: 저장만 하고 답장은 안 받음
-            sion.data.chat.push(m); st.draft = ''; renderWin('sion');
+            sion.data.chat.push(m); st.draft = ''; st.stick = true; renderWin('sion'); swoosh(wins.sion && wins.sion.el.querySelector('.sn-chat'), [m.id]);
             sionCommit('시온 OOC', cur => { if (!cur.chat.some(x => x.id === m.id)) cur.chat.push(m); })
                 .then(() => toast('OOC 저장 · 다음 답부터 반영돼요'), e => { sion.data.chat = sion.data.chat.filter(x => x.id !== m.id); mjAlert('저장하지 못했어요.\n' + (e.message || e)); });
             return;
@@ -4594,6 +4691,7 @@ export function init() {
         // 여러 개를 이어 보내면 마지막 걸 보내고 잠깐 기다렸다가 한 번에 답장 받기
         sionReplyLater();
         renderWin('sion');
+        swoosh(wins.sion && wins.sion.el.querySelector('.sn-chat'), [m.id]);
         const t = wins.sion && wins.sion.el.querySelector('[data-sn=msg]'); if (t) t.focus();
         sionCommit('시온에게 메시지', cur => { if (!cur.chat.some(x => x.id === m.id)) cur.chat.push(m); }).catch(e => {
             sionReplyCancel();
@@ -4616,6 +4714,7 @@ export function init() {
             st.stick = true; st.favs = false; st.searching = false; st.q = '';
             sionReplyLater();
             renderWin('sion');
+            swoosh(wins.sion && wins.sion.el.querySelector('.sn-chat'), [m.id]);
             sionCommit('시온에게 사진', cur => { if (!cur.chat.some(x => x.id === m.id)) cur.chat.push(m); }, { [up.path]: up.sha }).catch(e => {
                 sionReplyCancel();
                 sion.data.chat = sion.data.chat.filter(x => x.id !== m.id); renderWin('sion');

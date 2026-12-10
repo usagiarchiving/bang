@@ -319,16 +319,20 @@ def put_file(f):
 
 
 def sion_ref(cfg):
-    """셀카일 때 같은 사람으로 보이게: BANG 프로필 사진 (저장소 사진만)"""
-    ph = cfg.get('photo') or cfg.get('call_photo') or ''
-    if not ph or re.match(r'^(https?:|data:)', ph):
-        return None
-    try:
-        data = vault.read_bytes(L.path(ph))
-        return {'inlineData': {'mimeType': 'image/png' if ph.lower().endswith('.png') else 'image/jpeg', 'data': base64.b64encode(data).decode()}}
-    except OSError as e:
-        print(f'[시온 사진 못 읽음] {ph}: {e}')
-        return None
+    """셀카일 때 같은 사람으로 보이게: BANG → Insta 의 시온 참고 사진들 (insta_refs · 최대 6장), 없으면 BANG 프로필 사진 (저장소 사진만)"""
+    refs = [p for p in (cfg.get('insta_refs') or []) if isinstance(p, str) and p]
+    if not refs:
+        refs = [cfg.get('photo') or cfg.get('call_photo') or '']
+    out = []
+    for ph in refs[:6]:
+        if not ph or re.match(r'^(https?:|data:)', ph):
+            continue
+        try:
+            data = vault.read_bytes(L.path(ph))
+            out.append({'inlineData': {'mimeType': 'image/png' if ph.lower().endswith('.png') else 'image/jpeg', 'data': base64.b64encode(data).decode()}})
+        except OSError as e:
+            print(f'[시온 사진 못 읽음] {ph}: {e}')
+    return out
 
 
 def make_photo(cfg, desc, selfie, outfit=''):
@@ -341,14 +345,13 @@ def make_photo(cfg, desc, selfie, outfit=''):
     keys = L.api_keys(first, paid)
     style = L.P(cfg, 'insta_photo', PHOTO_STYLE)
     text = (f"인스타 게시물 사진 한 장을 만들어 줘.\n장면: {desc}\n스타일: {style}\n"
-            + ("시온이 나오는 셀카야. 첨부한 사진이 있으면 그 사람과 같은 얼굴 · 분위기로.\n"
+            + ("시온이 나오는 셀카야. 첨부한 사진(여러 장이면 모두 같은 사람 · 시온)이 있으면 그 사람과 같은 얼굴 · 머리 · 분위기로. 첨부 사진의 구도 · 옷 · 배경은 따라 하지 말고 위 장면대로.\n"
                + (f"시온 외형 (꼭 지켜. 태그 앞뒤 숫자::…:: 는 강조 정도, 음수는 그 특징을 빼라는 뜻): {look(cfg)}\n" if look(cfg) else '')
                + (f"오늘 옷: {outfit}\n" if outfit else "옷: 장면 · 시간 · 날씨에 어울리는 시온다운 옷.\n")
                if selfie else "시온이 직접 찍은 사진이라 시온은 안 나와 (시온이 본 장면).\n"))
     parts = [{'text': text}]
-    ref = sion_ref(cfg) if selfie and str(L.AI(cfg, 'insta_photo_ref', 'on')) != 'off' else None
-    if ref:
-        parts.append(ref)
+    if selfie and str(L.AI(cfg, 'insta_photo_ref', 'on')) != 'off':
+        parts.extend(sion_ref(cfg))
     body = {'contents': [{'role': 'user', 'parts': parts}],
             'generationConfig': {'responseModalities': ['TEXT', 'IMAGE'], 'imageConfig': {'aspectRatio': '4:5'}},
             'safetySettings': L.SAFETY}

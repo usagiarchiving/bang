@@ -12,18 +12,19 @@
 
     /* ---------------- 탭 ---------------- */
     const TAB_KEY = 'ai_tab';
-    let bangLoaded = false;
+    let bangLoaded = false, curTab = 'usage';
     function setTab(t) {
         page.querySelectorAll('[data-ai-tab]').forEach(b => { const on = b.dataset.aiTab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
         page.querySelectorAll('[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== t; });
         try { sessionStorage.setItem(TAB_KEY, t); } catch (e) {}
+        curTab = t; if (typeof runFind === 'function') runFind();
         if (t === 'bang' && !bangLoaded) {
             bangLoaded = true;
             window.__mjOnly = 'bang';
             window.__mjCat = 'ai';
             window.__mjEmbedClose = null;
             $b.innerHTML = '<div class="ai-empty">불러오는 중…</div>';
-            $($b).load('category/minjung/index.html?v=139');
+            $($b).load('category/minjung/index.html?v=140');
         }
     }
     page.addEventListener('click', e => { const b = e.target.closest('[data-ai-tab]'); if (b) setTab(b.dataset.aiTab); });
@@ -184,6 +185,8 @@
         // 최근 기록
         let items = (usage.items || []).slice().reverse();
         if (ui.month !== 'all') items = items.filter(r => (r.at || '').startsWith(ui.month));
+        const q = (ui.q || '').trim().toLowerCase();
+        if (q) items = items.filter(r => [when(r.at), shortModel(r.model), catName(r.cat), r.cat, r.key, r.ok ? '성공' : '실패', r.err, r.text].join(' ').toLowerCase().includes(q));
         const failN = items.filter(r => !r.ok).length;
         if (ui.only === 'fail') items = items.filter(r => !r.ok);
         const rows = items.slice(0, ui.shown).map(r => {
@@ -205,8 +208,46 @@
             ${rows ? '<p class="ai-mini">기록을 누르면 (꾹 눌러도) 그 호출로 쓴 글 · 사진이 보여요.</p>' : ''}
             ${(usage.items || []).length >= 3000 ? '<p class="ai-mini">최근 3,000번만 하나하나 남겨요. 위 합계는 처음부터 전부예요.</p>' : ''}`;
 
+        if (q) { $u.innerHTML = head + `<p class="ai-note">'${esc(ui.q.trim())}' 기록 ${num(items.length)}개 · 모델 · 기능 · 키 · 실패 이유 · 쓴 글에서 찾았어요</p>` + log; return; }
         $u.innerHTML = head + sum + `<div class="ai-sec-head"><h2>모델별</h2></div>` + list + log + priceView(Object.keys(usage.months || {}).length ? allModels() : models);
     }
+    /* ---------------- 검색 ---------------- */
+    // 사용량: 최근 기록을 모델 · 기능 · 키 · 실패 이유 · 쓴 글로 거르기 / Prompt: BANG 탭 전부에서 칸 이름 · 내용 찾기 → 누르면 그 칸으로
+    const $fb = document.getElementById('ai-find-btn'), $f = document.getElementById('ai-find'), $q = document.getElementById('ai-q'), $fr = document.getElementById('ai-find-res');
+    const hl = (t, q) => { const i = t.toLowerCase().indexOf(q.toLowerCase()); return i < 0 ? esc(t) : esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + q.length)) + '</mark>' + esc(t.slice(i + q.length)); };
+    let found = [], findT = 0;
+    function runFind() {
+        if (!$f) return;
+        const q = $f.hidden ? '' : $q.value.trim();
+        $q.placeholder = curTab === 'bang' ? 'Prompt 칸 이름 · 내용 찾기' : '기록 찾기 (모델 · 기능 · 키 · 실패 이유 · 글)';
+        if (curTab !== 'bang') { $fr.hidden = true; if ((ui.q || '') !== q) { ui.q = q; ui.shown = 40; if (usage) draw(); } return; }
+        if (ui.q) { ui.q = ''; if (usage) draw(); }
+        if (!q) { $fr.hidden = true; $fr.innerHTML = ''; return; }
+        const r = window.__bangFind ? window.__bangFind(q) : null;
+        found = r || [];
+        $fr.hidden = false;
+        $fr.innerHTML = r == null ? '<p class="ai-find-none">불러오는 중이에요…</p>' : !found.length ? '<p class="ai-find-none">찾는 게 없어요.</p>'
+            : `<p class="ai-find-n">${num(found.length)}개</p><ul>${found.slice(0, 60).map((x, i) => `<li><button type="button" data-fi="${i}"><span class="t">${esc(x.tab)}</span><span class="b"><b>${x.label ? hl(x.label, q) : '안내'}</b>${x.snip ? `<span class="s">${hl(x.snip, q)}</span>` : ''}</span></button></li>`).join('')}</ul>`;
+    }
+    function openFind(on) {
+        $f.hidden = !on; $fb.setAttribute('aria-expanded', on); $fb.classList.toggle('on', on);
+        if (on) { $q.focus(); $q.select(); } else { $q.value = ''; }
+        runFind();
+    }
+    if ($fb) {
+        $fb.addEventListener('click', () => openFind($f.hidden));
+        document.getElementById('ai-find-x').addEventListener('click', () => openFind(false));
+        $q.addEventListener('input', () => { clearTimeout(findT); findT = setTimeout(runFind, 140); });
+        $q.addEventListener('keydown', e => { if (e.key === 'Escape') openFind(false); else if (e.key === 'Enter') { e.preventDefault(); const b = $fr.querySelector('[data-fi]'); if (b && !$fr.hidden) b.click(); else $q.blur(); } });
+        $fr.addEventListener('click', e => {
+            const b = e.target.closest('[data-fi]'); if (!b) return;
+            const r = found[+b.dataset.fi]; if (!r || !window.__bangGo) return;
+            $fr.hidden = true; $q.blur();
+            window.__bangGo(r, $q.value.trim());
+        });
+        $q.addEventListener('focus', () => { if (curTab === 'bang' && $q.value.trim()) runFind(); });
+    }
+
     /* ---------------- 크레딧 (Vertex) ---------------- */
     // 쓴 돈 ÷ 그때까지 Vertex 호출 수 = 한 번에 대략 얼마 → 적은 뒤 호출 수만큼 빼서 지금쯤 남은 것 · 최근 7일 속도로 며칠 남았는지
     function creditView() {

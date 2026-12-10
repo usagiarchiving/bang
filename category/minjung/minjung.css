@@ -1308,3 +1308,19 @@ button.kk-smile.on { background: rgba(127, 127, 127, .32); color: inherit; }
 /* BANG → Prompt: 캐릭터 카드 */
 .bg-card { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0 2px; }
 .bg-card span { font-size: 11px; opacity: .7; margin-right: auto; }
+
+/* BANG → Insta: 시온 참고 사진 (셀카) */
+.bg-irefs { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; margin: 4px 0 10px; }
+.bg-iref { position: relative; margin: 0; aspect-ratio: 4 / 5; border: 1px solid var(--mj-line); border-radius: 6px; overflow: hidden; background: var(--mj-card); }
+.bg-iref img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bg-iref-x { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(20, 18, 24, .55); color: #fff; cursor: pointer; transition: transform .16s cubic-bezier(.23, 1, .32, 1); }
+.bg-iref-x svg { width: 12px; height: 12px; }
+.bg-iref-add { padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-style: dashed; color: var(--mj-sub); font-size: 10px; cursor: pointer; transition: transform .16s cubic-bezier(.23, 1, .32, 1), color .2s ease; }
+.bg-iref-add svg { width: 20px; height: 20px; }
+.bg-iref-add:active, .bg-iref-x:active { transform: scale(.95); }
+@media (hover: hover) and (pointer: fine) { .bg-iref-add:hover { color: var(--mj-ink); } }
+
+/* AI 카테고리 검색 → 찾은 칸 잠깐 표시 */
+.bg-hit { border-radius: 6px; animation: bgHit 1.8s ease; }
+@keyframes bgHit { 0%, 55% { box-shadow: 0 0 0 3px var(--mj-pink); background-color: color-mix(in srgb, var(--mj-pink) 10%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .bg-hit { animation-duration: 2.4s; } }
