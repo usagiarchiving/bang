@@ -1051,9 +1051,19 @@ img.emo { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: 
 .st-emo .emo-tabs img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .st-emo .emo-ic { flex: none; width: 36px; height: 40px; padding: 10px 8px; color: rgba(0, 0, 0, .55); }
 .st-emo .emo-ic svg { width: 100%; height: 100%; display: block; }
-.st-emo .emo-grid { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 2px 10px 12px; }
-.st-emo .emo-grid button { aspect-ratio: 1; padding: 6px; border-radius: 14px; }
-.st-emo .emo-grid img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.st-emo .emo-grid { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; overscroll-behavior: contain; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 2px 10px 12px; }
+.st-emo .emo-grid button { min-width: 0; aspect-ratio: 1; padding: 6px; border-radius: 14px; }
+.st-emo .emo-grid button.pv { background: rgba(0, 0, 0, .06); }
+.st-emo .emo-grid img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; -webkit-touch-callout: none; }
+/* 카톡처럼 보내기 전 미리보기 (입력칸 바로 위) */
+.st-emo-pvw { position: relative; height: 0; z-index: 3; flex: none; }
+.st-emo-pvw .emo-pv { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); width: min(260px, 72%); aspect-ratio: 4 / 3; border-radius: 24px; background: rgba(60, 60, 64, .55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); animation: stEmoPv .22s cubic-bezier(.23, 1, .32, 1) both; }
+@keyframes stEmoPv { from { opacity: 0; transform: translateX(-50%) scale(.94); } }
+.st-emo-pvw button { appearance: none; border: 0; margin: 0; padding: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.st-emo-pvw .emo-pv-img { position: absolute; inset: 14px 22%; }
+.st-emo-pvw .emo-pv-img img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+.st-emo-pvw .emo-pv-x { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; padding: 5px; color: #fff; }
+.st-emo-pvw svg { width: 100%; height: 100%; display: block; }
 .st-emo-none { margin: 6px; font-size: 12px; opacity: .6; text-align: center; }
 /* 사진 · 이모티콘 말풍선 */
 .st-talk-pic { max-width: 62%; line-height: 0; }

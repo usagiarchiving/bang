@@ -1254,6 +1254,7 @@ export function init() {
         const body = w.el.querySelector('.mj-win-body');
         const top = body ? body.scrollTop : 0;
         const tabsEl = w.el.querySelector('.mj-tabs'), tabsLeft = tabsEl ? tabsEl.scrollLeft : 0;
+        const eg = w.el.querySelector('.emo-grid'), egTop = eg ? eg.scrollTop : 0, et = w.el.querySelector('.emo-tabs'), etLeft = et ? et.scrollLeft : 0;   // 이모티콘 칸: 다시 그려도 보던 자리
         const oldChat = w.el.querySelector('.sn-chat');   // 대화창: 아래에서 얼마나 떨어져 있었는지 기억 (다시 그려도 그 자리)
         st.chatFromBottom = oldChat ? oldChat.scrollHeight - oldChat.scrollTop - oldChat.clientHeight : null;
         const tabs = tabsOf(id), canList = id === 'library' || id === 'daily' || id === 'food' || id === 'state';
@@ -1278,6 +1279,7 @@ export function init() {
             <div class="mj-win-body">${st.listedit ? listEditView(id) : VIEW[id](st)}</div>`;
         w.el.querySelector('.mj-win-body').scrollTop = top;
         const nt = w.el.querySelector('.mj-tabs'); if (nt) nt.scrollLeft = tabsLeft;
+        const ng = w.el.querySelector('.emo-grid'); if (ng) ng.scrollTop = egTop; const nt2 = w.el.querySelector('.emo-tabs'); if (nt2) nt2.scrollLeft = etLeft;
         if (id === 'sion') sionAfterRender(w);
         if (kb) kbBack(w.el.querySelector('[data-sn=msg]'));
     }
@@ -1392,12 +1394,14 @@ export function init() {
                 case 'sn-photo': sionPlus(st); break;
                 case 'sn-prof': sionProfile(); break;
                 case 'sn-cat': if (window.openSide) window.openSide(); break;   // 메시지 화면: 위 머리줄 = 카테고리 메뉴 (프로필은 프사)
-                case 'sn-emo': st.emo = !st.emo; st.stick = true; fresh(); break;
+                case 'sn-emo': st.emo = !st.emo; st.emoPv = null; st.stick = true; fresh(); break;
                 case 'emo-add': emoAdd(); break;
                 case 'emo-tab': st.emoG = v; fresh(); break;
                 case 'emo-set': emoStudio(); break;
-                case 'emo-send': emoSend(st, v); break;
-                case 'sn-send': if ((st.draft || '').trim()) sionSendChat(st); else { st.searching = true; st.q = ''; fresh(); const q = el.querySelector('[data-sn=q]'); if (q) q.focus(); } break;
+                case 'emo-send': if (st.emoPv === v) { st.emoPv = null; emoSend(st, v); } else { st.emoPv = v; fresh(); } break;   // 카톡처럼: 누르면 미리보기 → 미리보기 · 보내기 · 한 번 더 누르면 보냄
+                case 'emo-pv-send': { const i = st.emoPv; st.emoPv = null; if (i != null) emoSend(st, i); break; }
+                case 'emo-pv-x': st.emoPv = null; fresh(); break;
+                case 'sn-send': if (st.emoPv != null) { const i = st.emoPv; st.emoPv = null; emoSend(st, i); if ((st.draft || '').trim()) sionSendChat(st); } else if ((st.draft || '').trim()) sionSendChat(st); else { st.searching = true; st.q = ''; fresh(); const q = el.querySelector('[data-sn=q]'); if (q) q.focus(); } break;
                 case 'sn-letter': sionRun('letter', st.ldate); break;
                 case 'sn-lsend': sionSendLetterReply(st); break;
                 case 'sn-retry': sionRun(v, st.ldate); break;
@@ -2885,7 +2889,7 @@ export function init() {
         const cur = (gs.find(([g]) => g === st.emoG) || [, []])[1];
         return `<div class="sn-emo"><div class="emo-bar"><div class="emo-tabs">${gs.map(([g, ids]) => `<button data-act="emo-tab" data-v="${esc(g)}" class="${g === st.emoG ? 'on' : ''}" title="${esc(g)}" aria-label="${esc(g)}">${imgTag(l[ids[0]].img, '')}</button>`).join('')}</div>
             <button class="emo-ic" data-act="emo-add" aria-label="이모티콘 추가">${EI.plus}</button><button class="emo-ic" data-act="emo-set" aria-label="이모티콘 편집">${EI.gear}</button></div>
-            <div class="emo-grid">${cur.map(i => `<button data-act="emo-send" data-v="${i}" title="${esc(l[i].name)}">${imgTag(l[i].img, '')}</button>`).join('')}</div>
+            <div class="emo-grid">${cur.map(i => `<button data-act="emo-send" data-v="${i}"${String(i) === String(st.emoPv) ? ' class="pv"' : ''} title="${esc(l[i].name)}">${imgTag(l[i].img, '')}</button>`).join('')}</div>
             ${l.length ? '' : `<button class="emo-first" data-act="emo-add">${EI.plus}</button>`}</div>`;
     }
     /* 이모티콘 편집 화면: 위 묶음 칩 → 그림 눌러 고르기 (하나면 아래에서 이름 · 키워드 · 묶음, 여러 개면 한 번에 옮기기 · 지우기) */
@@ -3290,13 +3294,14 @@ export function init() {
             : st.msel ? `<div class="kk-search kk-fav kk-msel"><button data-act="sn-msel-x">취소</button><span>${st.msel.size ? st.msel.size + '개 골랐어요' : '지울 메시지를 눌러요'}</span><button data-act="sn-msel-all">전체</button><button class="del" data-act="sn-msel-del"${st.msel.size ? '' : ' disabled'}>삭제</button></div>` : '';
         return top + `<div class="sn-chat sn-results${st.msel ? ' selecting' : ''}">${sionBubbles(st)}</div>
             ${st.reply ? `<div class="kk-rebar"><div><b>${esc(quoteWho(st.reply))}에게 답장</b><span>${esc(st.reply.t)}</span></div><button data-act="sn-re-x" aria-label="답장 취소">✕</button></div>` : ''}
+            ${st.emo && st.emoPv != null && emoList()[+st.emoPv] ? `<div class="emo-pvw"><div class="emo-pv"><button class="emo-pv-img" data-act="emo-pv-send" aria-label="이모티콘 보내기">${imgTag(emoList()[+st.emoPv].img, '')}</button><button class="emo-pv-x" data-act="emo-pv-x" aria-label="미리보기 닫기">${EI.x}</button></div></div>` : ''}
             <div class="sn-bar kk-bar">
                 <button class="kk-plus" data-act="sn-photo" aria-label="사진 보내기">+</button>
                 <div class="sn-field">
                     <textarea data-sn="msg" rows="1" maxlength="${SION_MAX}" placeholder="메시지 입력">${esc(st.draft || '')}</textarea>
                     <button class="kk-smile${st.emo ? ' on' : ''}" data-act="sn-emo" aria-label="이모티콘">${KK.smile}</button>
                 </div>
-                <button class="sn-send kk-send${(st.draft || '').trim() ? ' on' : ''}" data-act="sn-send" aria-label="보내기"><span class="i-up">${KK.up}</span><span class="i-hash">${KK.hash}</span></button>
+                <button class="sn-send kk-send${(st.draft || '').trim() || (st.emo && st.emoPv != null) ? ' on' : ''}" data-act="sn-send" aria-label="보내기"><span class="i-up">${KK.up}</span><span class="i-hash">${KK.hash}</span></button>
             </div>${st.emo ? emoPanel(st) : ''}`;
     }
     function sionDays() {

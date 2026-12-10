@@ -1949,6 +1949,7 @@
       <div class="st-talk-find" hidden><input type="search" placeholder="대화 검색" enterkeyhint="search" autocomplete="off"><button type="button" class="st-btn ghost" data-find-x>닫기</button></div>
       <div class="st-talk-list"></div>
       <div class="st-talk-rebar" hidden></div>
+      <div class="st-emo-pvw"></div>
       <form class="st-talk-in"><button type="button" class="st-act-btn st-plus" data-tplus aria-label="사진 보내기">+</button><textarea rows="1" maxlength="600" enterkeyhint="send">${esc(talkDraft)}</textarea><button type="button" class="st-smile" data-temo aria-label="이모티콘"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><circle cx="9" cy="10" r=".6" fill="currentColor"/><circle cx="15" cy="10" r=".6" fill="currentColor"/></svg></button><button type="button" class="st-btn main st-send" aria-label="보내기 (꾹 누르면 행동으로)" title="꾹 누르면 행동으로"${thinking ? ' disabled' : ''}><svg class="i-send" viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M2.6 9.1 16.5 2.9c.7-.3 1.4.4 1.1 1.1l-6.2 13.9c-.3.7-1.3.7-1.5-.1l-1.4-5.2a1 1 0 0 0-.7-.7L2.7 10.6c-.8-.2-.8-1.2-.1-1.5z"/></svg><svg class="i-act" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14"/><path d="M5.94 8.5l12.12 7"/><path d="M18.06 8.5l-12.12 7"/></g></svg></button></form>
       <div class="st-emo" hidden></div>`;
     box.querySelector('[data-close]').addEventListener('click', () => { talkSel = null; if (TALK_ONLY) close(); else closeSheets(); });   // 대화 전용: 뒤로 = 대화 화면 나가기
@@ -1991,7 +1992,8 @@
     box.querySelector('[data-tplus]').addEventListener('click', talkPlus);
     box.querySelector('[data-temo]').addEventListener('mousedown', e => e.preventDefault());
     box.querySelector('[data-temo]').addEventListener('click', () => talkEmoToggle());
-    box.querySelector('.st-emo').addEventListener('click', e => { const b = e.target.closest('[data-ei]'); if (b) return talkEmoSend(+b.dataset.ei); const g = e.target.closest('[data-eg]'); if (g) { talkEmoG = g.dataset.eg; talkEmoToggle(true); return; } if (e.target.closest('[data-eadd]')) P.emoAdd(); else if (e.target.closest('[data-eset]')) P.emoSet(); });
+    box.querySelector('.st-emo-pvw').addEventListener('click', e => { if (e.target.closest('[data-epvx]')) return talkEmoPvSet(null); if (e.target.closest('[data-epv]') && talkEmoPv != null) { const i = talkEmoPv; talkEmoPvSet(null); talkEmoSend(i); } });
+    box.querySelector('.st-emo').addEventListener('click', e => { const b = e.target.closest('[data-ei]'); if (b) { const i = +b.dataset.ei; if (talkEmoPv === i) { talkEmoPvSet(null); talkEmoSend(i); } else talkEmoPvSet(i); return; } const g = e.target.closest('[data-eg]'); if (g) { talkEmoG = g.dataset.eg; talkEmoToggle(true); return; } if (e.target.closest('[data-eadd]')) P.emoAdd(); else if (e.target.closest('[data-eset]')) P.emoSet(); });
     box.querySelector('.st-talk-rebar').addEventListener('click', e => { if (e.target.closest('[data-rex]')) { talkReply = null; drawRebar(); } });
     // 김민정 메시지처럼: 두 번 누르기 → 수정 · 하트 · 삭제 (OOC 는 수정에서만 보임)
     let lastTap = null, dblAt = 0, lbTimer = 0;
@@ -2174,6 +2176,7 @@
     });
   }
   function sendTalk(asAct) {
+    if (talkEmoPv != null) { const i = talkEmoPv; talkEmoPvSet(null); talkEmoSend(i); }   // 미리보기 이모티콘 먼저
     let text = talkDraft.trim();
     if (!text) return;   // 시온이 생각 중이어도 보낼 수 있음 (다음 답에 같이)
     if (!P || !P.ai || !P.ai.hasToken()) { say('', 'GitHub 토큰이 있어야 시온이랑 대화할 수 있어요.', -1); return; }
@@ -2264,10 +2267,21 @@
     };
     fi.click();
   }
-  let talkEmoG = '';
+  let talkEmoG = '', talkEmoPv = null;
+  // 카톡처럼: 이모티콘 누르면 입력칸 위에 미리보기 → 미리보기 누르기 · 보내기 · 같은 걸 한 번 더 누르면 보냄
+  function talkEmoPvSet(i) {
+    talkEmoPv = i;
+    const box = SHEETS.talk; if (!box) return;
+    const w = box.querySelector('.st-emo-pvw'), e = i == null ? null : (P && P.emo ? P.emo() : [])[i];
+    if (w) w.innerHTML = e ? `<div class="emo-pv"><button type="button" class="emo-pv-img" data-epv aria-label="이모티콘 보내기"><img data-tpic="${esc(e.img)}"${TPIC[e.img] ? ` src="${TPIC[e.img]}"` : ''} alt=""></button><button type="button" class="emo-pv-x" data-epvx aria-label="미리보기 닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>` : '';
+    if (w) w.querySelectorAll('img[data-tpic]:not([src])').forEach(im => talkPic(im.dataset.tpic).then(u => { if (u) im.src = u; }));
+    box.querySelectorAll('.st-emo [data-ei]').forEach(b => b.classList.toggle('pv', +b.dataset.ei === i));
+    box.classList.toggle('emo-ready', i != null);
+  }
   function talkEmoToggle(force) {
     const el = SHEETS.talk && SHEETS.talk.querySelector('.st-emo'); if (!el) return;
     el.hidden = force != null ? !force : !el.hidden;
+    if (el.hidden && talkEmoPv != null) talkEmoPvSet(null);
     SHEETS.talk.querySelector('[data-temo]').classList.toggle('on', !el.hidden);
     if (el.hidden) return;
     // 메시지 이모티콘 칸과 같은 모양: 위 묶음 탭 + (추가 · 편집) / 아래 4칸 그림
@@ -2279,7 +2293,7 @@
     const GE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>';
     el.innerHTML = `<div class="emo-bar"><div class="emo-tabs">${[...gs].map(([g, ids]) => `<button type="button" data-eg="${esc(g)}" class="${g === talkEmoG ? 'on' : ''}" aria-label="${esc(g)}">${pic(l[ids[0]].img)}</button>`).join('')}</div>`
       + (P && P.emoAdd ? `<button type="button" class="emo-ic" data-eadd aria-label="이모티콘 추가">${PL}</button><button type="button" class="emo-ic" data-eset aria-label="이모티콘 편집">${GE}</button>` : '') + '</div>'
-      + (l.length ? `<div class="emo-grid">${(gs.get(talkEmoG) || []).map(i => `<button type="button" data-ei="${i}" title="${esc(l[i].name)}">${pic(l[i].img)}</button>`).join('')}</div>`
+      + (l.length ? `<div class="emo-grid">${(gs.get(talkEmoG) || []).map(i => `<button type="button" data-ei="${i}"${i === talkEmoPv ? ' class="pv"' : ''} title="${esc(l[i].name)}">${pic(l[i].img)}</button>`).join('')}</div>`
         : '<p class="st-emo-none">+ 로 이모티콘 그림을 넣어요</p>');
     el.querySelectorAll('img[data-tpic]:not([src])').forEach(im => talkPic(im.dataset.tpic).then(u => { if (u) im.src = u; }));
   }

@@ -8,7 +8,7 @@
    ========================================================================== */
 (function () {
     var GROUPS = '[data-lb-group], .mj-dedit, .mj-outfit-form, .mj-cimgs, .mj-diary, .mj-lib, .mj-libform, .mm-body, .dy-rte, .mj-bglist';
-    var SKIP = '.mj-outfits, .mj-nav, .mj-icons, .mj-badge, .mj-ico, .mj-file, .mj-stickers, .mj-char, .mj-bgs, .mj-pick, .mj-dlg-bg, .lb-root, [data-nolb], .ik, button.dy-icon, button.dy-app, .dy-menu, #dy-menu';
+    var SKIP = '.sn-emo, .sn-stk, .st-emo, .emo-st, .emo-pv, .mj-outfits, .mj-nav, .mj-icons, .mj-badge, .mj-ico, .mj-file, .mj-stickers, .mj-char, .mj-bgs, .mj-pick, .mj-dlg-bg, .lb-root, [data-nolb], .ik, button.dy-icon, button.dy-app, .dy-menu, #dy-menu';
 
     var el, imgEl, countEl, delBtn, list = [], idx = 0, opts = {};
 
