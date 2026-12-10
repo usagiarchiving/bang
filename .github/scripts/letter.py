@@ -228,7 +228,7 @@ SAFETY = [{'category': c, 'threshold': 'BLOCK_ONLY_HIGH'} for c in (
 # 무료 키로도 쓸 수 있는 모델 → 유료 키(크레딧) 안 씀: Flash · Flash Lite 전부 (이름에 'flash' 가 들어가면)
 FREE_ONLY = ('flash',)
 PAID_KEY = 'GEMINI_API_KEY_PAID'   # 유료(크레딧) 키: 있으면 언제나 맨 먼저 씀. 한도가 차거나 막히면 아래 기존 키로 넘어감
-KEY_NAMES = ['GEMINI_API_KEY', 'GEMINI_API_KEY_2', 'GEMINI_API_KEY_3', 'GEMINI_API_KEY_4']
+KEY_NAMES = ['GEMINI_API_KEY'] + [f'GEMINI_API_KEY_{i}' for i in range(2, 21)]   # 서브 키 2~20번 (넣은 것만 씀)
 VERTEX_KEY = 'VERTEX_API_KEY'   # Vertex AI 키 (Google Cloud 무료 체험 크레딧으로 결제됨): 있으면 언제나 맨 먼저 씀. 막히면 아래 AI Studio 키들로 넘어감
 
 
@@ -250,7 +250,7 @@ SLEPT = []   # 이번 실행에서 한도 때문에 이미 기다렸음
 def api_keys(first=None, paid_first=True):
     """넣은 키만 순서대로. first: 그 키부터 차례로 (예: 3번 → 3, 4, 1, 2)
     paid_first: 유료 키(GEMINI_API_KEY_PAID)를 맨 앞에 (False면 고른 키 바로 다음에)"""
-    if first == 'FREE':   # 무료 키만: AI Studio 1~4번 (Vertex · 유료 키 빼고)
+    if first == 'FREE':   # 무료 키만: AI Studio 1~20번 (Vertex · 유료 키 빼고) · 모델마다 모든 키를 다 써 본 뒤 다음 모델로
         return [(n, os.environ[n].strip()) for n in KEY_NAMES if os.environ.get(n, '').strip()]
     out = []
     order = KEY_NAMES[KEY_NAMES.index(first):] + KEY_NAMES[:KEY_NAMES.index(first)] if first in KEY_NAMES else list(KEY_NAMES)
