@@ -2833,6 +2833,7 @@ export function init() {
         x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg>',
         check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 12.5 4 4 8-9"/></svg>',
         pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3z"/></svg>',
+        back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6-6 6 6 6"/></svg>',
         spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>'
     };
     function emoPanel(st) {
@@ -2848,12 +2849,28 @@ export function init() {
     var emoSt = null;   // var: loadSion 이 먼저 불려도 괜찮게
     function emoStudio() {
         if (document.getElementById('emo-st')) return;
-        const S = { g: (wins.sion && wins.sion.st.emoG) || '', sel: new Set() };
+        const S = { g: (wins.sion && wins.sion.st.emoG) || '', sel: new Set(), view: '', scope: 'new' };
         const el = document.createElement('div'); el.id = 'emo-st'; el.className = 'emo-st';
         document.body.appendChild(el); emoSt = { el, S, draw };
         const L = () => emoList(), byImg = img => L().find(e => e.img === img);
         const save = (imgs, fn, msg) => bangPromptSave({}, {}, c => { (c.emoticons || []).forEach(x => { if (x && imgs.has(x.img)) fn(x); }); }).then(() => { draw(); if (wins.sion) renderWin('sion'); });
+        const AIc = () => Object.assign({ groups: [], free: true }, (sion.cfg && sion.cfg.emo_ai) || {});
+        const saveAI = fn => bangPromptSave({}, {}, c => { const a = Object.assign({ groups: [], free: true }, c.emo_ai || {}); fn(a); c.emo_ai = a; }).then(draw);
+        function drawAI() {   // AI 묶기 설정: 캐릭터 모음 (AI가 이 중에서 고름) · 없으면 새로 만들지 · 범위
+            const a = AIc(), have = emoGroups().map(([g]) => g).filter(g => g !== EMO_ETC && !a.groups.includes(g));
+            el.innerHTML = `<div class="es-card">
+                <header><button type="button" class="es-ic" data-e="aiback" aria-label="뒤로">${EI.back}</button><b>AI 묶기</b><span class="es-ic"></span></header>
+                <div class="es-aip">
+                    <section><h4>캐릭터 모음</h4><div class="es-gs">${a.groups.map((g, j) => `<button type="button" class="on x" data-e="aidel" data-v="${j}">${esc(g)}${EI.x}</button>`).join('')}<input class="es-ain" maxlength="16" placeholder="+ 캐릭터" aria-label="캐릭터 추가"></div>
+                        ${have.length ? `<div class="es-gs sub">${have.map(g => `<button type="button" data-e="aiput" data-v="${esc(g)}">+ ${esc(g)}</button>`).join('')}</div>` : ''}</section>
+                    <section><button type="button" class="es-tg${a.free ? ' on' : ''}" data-e="aifree" role="switch" aria-checked="${a.free}"><span>모음에 없으면 새로 만들기</span><i></i></button></section>
+                    <section><h4>범위</h4><div class="es-seg"><button type="button" data-e="aiscope" data-v="new" class="${S.scope === 'new' ? 'on' : ''}">묶음 없는 것</button><button type="button" data-e="aiscope" data-v="all" class="${S.scope === 'all' ? 'on' : ''}">전부 다시</button></div></section>
+                </div>
+                <div class="es-acts"><button type="button" data-e="airun" class="ink">${EI.spark}지금 묶기</button></div>
+            </div>`;
+        }
         function draw() {
+            if (S.view === 'ai') return drawAI();
             const l = L(), gs = emoGroups(); if (!gs.some(([g]) => g === S.g)) S.g = gs.length ? gs[0][0] : '';
             [...S.sel].forEach(i => { if (!byImg(i)) S.sel.delete(i); });
             const ids = (gs.find(([g]) => g === S.g) || [, []])[1], one = S.sel.size === 1 ? byImg([...S.sel][0]) : null;
@@ -2894,7 +2911,13 @@ export function init() {
             if (k === 'pick') { S.sel.has(v) ? S.sel.delete(v) : S.sel.add(v); return draw(); }
             if (k === 'none') { S.sel.clear(); return draw(); }
             if (k === 'add') return emoAdd();
-            if (k === 'ai') { if (sionNeedToken()) return; toast('AI가 캐릭터별로 묶는 중… (몇 분)'); return sionRun('emotag', '', '', '*grp'); }
+            if (k === 'ai') { S.view = 'ai'; return draw(); }
+            if (k === 'aiback') { S.view = ''; return draw(); }
+            if (k === 'aidel') return saveAI(a => { a.groups = a.groups.filter((_, j) => j !== +v); });
+            if (k === 'aiput') return saveAI(a => { if (!a.groups.includes(v)) a.groups.push(v); });
+            if (k === 'aifree') return saveAI(a => { a.free = !a.free; });
+            if (k === 'aiscope') { S.scope = v; return draw(); }
+            if (k === 'airun') { if (sionNeedToken()) return; toast('AI가 캐릭터별로 묶는 중… (몇 분)'); S.view = ''; draw(); return sionRun('emotag', '', '', S.scope === 'all' ? '*grpall' : '*grp'); }
             if (k === 'mv') { const imgs = new Set(S.sel); S.g = v; S.sel.clear(); return save(imgs, x => { if (v === EMO_ETC) delete x.grp; else x.grp = v; x.grp_me = 1; }); }
             if (k === 'kwdel') { const e = byImg([...S.sel][0]); if (!e) return; const kw = (e.kw || []).filter((_, j) => j !== +v); return save(new Set([e.img]), x => { if (kw.length) x.kw = kw; else delete x.kw; }); }
             if (k === 'retag') { if (!sionNeedToken()) emoTag([...S.sel][0]); return; }
@@ -2914,6 +2937,7 @@ export function init() {
             if (ev.key !== 'Enter' || ev.isComposing) return;
             const t = ev.target, v = t.value.trim(); if (!v) return;
             if (t.matches('.es-kwin')) { ev.preventDefault(); const e = byImg([...S.sel][0]); if (!e) return; const kw = [...new Set((e.kw || []).concat(v.slice(0, 12)))].slice(0, 8); save(new Set([e.img]), x => { x.kw = kw; }); }
+            if (t.matches('.es-ain')) { ev.preventDefault(); const n = v.slice(0, 16); return saveAI(a => { if (!a.groups.includes(n)) a.groups.push(n); }); }
             if (t.matches('.es-gin')) { ev.preventDefault(); const imgs = new Set(S.sel), n = v.slice(0, 16); S.g = n; S.sel.clear(); save(imgs, x => { x.grp = n; x.grp_me = 1; }); }
         });
         draw(); requestAnimationFrame(() => el.classList.add('on'));

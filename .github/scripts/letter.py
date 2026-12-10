@@ -664,11 +664,18 @@ def make_emotag(cfg, img=''):
     img 를 주면 그것만 다시, 아니면 아직 안 정한 것 전부 (한 번에 8개까지)"""
     import base64
     allE = emoticons(cfg)
+    ea = cfg.get('emo_ai') if isinstance(cfg.get('emo_ai'), dict) else {}
+    fixed = [clip(str(g).strip(), 16) for g in ea.get('groups') or [] if str(g).strip()]   # 편집 → AI 묶기 → 캐릭터 모음 (AI가 이 중에서 고름)
+    free = ea.get('free', True) is not False or not fixed                                  # 모음에 없으면 새로 만들어도 되는지
+    grouping = img in ('*grp', '*grpall')
     if img == '*grp':   # 편집 → AI 묶기: 아직 묶음 없는 것 (내가 직접 옮긴 건 그대로)
-        todo = [e for e in allE if not e.get('grp') and not e.get('grp_me')][:30]
+        todo = [e for e in allE if not e.get('grp') and not e.get('grp_me') and not e.get('grp_x')][:30]
+    elif img == '*grpall':   # 전부 다시: 모음에 없는 묶음부터 (내가 옮긴 건 그대로)
+        todo = [e for e in allE if not e.get('grp_me')]
+        todo = sorted(todo, key=lambda e: (bool(fixed) and str(e.get('grp') or '') in fixed, bool(e.get('grp'))))[:30]
     else:
         todo = [e for e in allE if (e['img'] == img if img else not e.get('kw'))][:12]
-    groups = list(dict.fromkeys(str(e.get('grp')).strip() for e in allE if str(e.get('grp') or '').strip()))
+    groups = list(dict.fromkeys(fixed + [str(e.get('grp')).strip() for e in allE if str(e.get('grp') or '').strip()] if free else fixed))
     out = []
     for e in todo:
         try:
@@ -681,7 +688,8 @@ def make_emotag(cfg, img=''):
         auto = bool(e.get('auto'))   # 이름 안 적고 올림 → 이름도 AI가
         grp_rule = ('- grp: 그림 속 캐릭터가 나오는 작품·시리즈 이름 하나 (같은 작품의 다른 캐릭터도 한 묶음. 예: 치이카와 · 하치와레 · 우사기 → 치이카와). '
                     'JSON 키 이름은 grp. 모르는 캐릭터면 생김새로 짧게 (예: 흰 토끼). '
-                    + (f"이미 있는 묶음: {', '.join(groups[:40])} — 같은 작품이면 이 이름을 그대로 써.\n" if groups else '\n'))
+                    + ((f"이미 있는 묶음: {', '.join(groups[:40])} — 같은 작품이면 이 이름을 그대로 써.\n" if groups else '\n') if free else
+                       f"반드시 이 중 하나만: {', '.join(fixed)} — 어디에도 안 맞으면 \"기타\".\n"))
         prompt = (("이 그림은 카톡 이모티콘이야. 채팅에서 언제 보내면 어울리는지 정해.\n"
                    '- name: 이모티콘 이름. 한국어 2~6자, 보내는 뜻이 바로 보이게 (예: 신나, 고마워, 잘자, 삐짐)\n') if auto else
                   f"이 그림은 카톡 이모티콘이야 (이름: {e['name']}). 채팅에서 언제 보내면 어울리는지 정해.\n") + (
@@ -693,13 +701,15 @@ def make_emotag(cfg, img=''):
                              json_mode=True, images=[(mime, base64.b64encode(data).decode())], cat='emo', cfg=cfg)
         v = parse_json(text, dict) or {}
         kw = [clip(str(k).strip(), 12) for k in (v.get('kw') or []) if str(k).strip()][:6]
-        if img == '*grp' and e.get('kw'):   # 묶기만: 키워드 · 모양은 그대로
+        if grouping and e.get('kw'):   # 묶기만: 키워드 · 모양은 그대로
             kw, v['look'] = e['kw'], e.get('look') or v.get('look')
         if not kw:
             print(f'[키워드 못 정함] {e["name"]}: {text[:200]}')
             continue
         out.append({'img': e['img'], 'kw': kw, 'look': clip(str(v.get('look') or '').strip(), 30)})
         g = clip(str(v.get('grp') or '').strip(), 16)
+        if not free and g not in fixed:   # 모음 밖 → 기타 (묶음 없음)
+            g = '-'
         if g and not e.get('grp_me'):
             out[-1]['grp'] = g
             if g not in groups:
@@ -731,8 +741,13 @@ def apply_emotag(patch):
             e['kw'] = t['kw']
             if t.get('look'):
                 e['look'] = t['look']
-            if t.get('grp') and not e.get('grp_me'):   # 캐릭터별 묶음 (내가 옮긴 건 안 건드림)
-                e['grp'] = t['grp']
+            if t.get('grp') and not e.get('grp_me'):   # 캐릭터별 묶음 (내가 옮긴 건 안 건드림 · '-' = 기타)
+                if t['grp'] == '-':
+                    e.pop('grp', None)
+                    e['grp_x'] = 1   # AI가 봤는데 모음에 없음 → '묶음 없는 것' 다시 돌릴 때 건너뜀
+                else:
+                    e['grp'] = t['grp']
+                    e.pop('grp_x', None)
             else:
                 e.pop('look', None)
     write(CONFIG, cfg)
