@@ -435,7 +435,7 @@ def usage_reason(code, msg):
 
 
 # BANG → AI 칸에서 고치는 설정 (minjung/sion.json 의 ai)
-THINK_DEFAULT = {'chat': 'high', 'proactive': 'high', 'letter': 'high', 'reply': 'high', 'call': 'medium', 'status': 'medium', 'etc': 'medium', 'insta': 'medium', 'emo': 'low', 'tr': 'low'}
+THINK_DEFAULT = {'chat': 'high', 'proactive': 'high', 'letter': 'high', 'reply': 'high', 'call': 'medium', 'status': 'medium', 'etc': 'medium', 'insta': 'medium', 'emo': 'low', 'tr': 'low', 'digest': 'medium'}
 THINK_LEVELS = ('low', 'medium', 'high')
 THINK_BUDGET = {'low': 1024, 'medium': 8192, 'high': 24576}   # gemini-2.x 용
 
@@ -477,14 +477,17 @@ def slot_on(cfg, slot):
 # 카테고리별 메인 키·모델 (BANG → AI → 카테고리별). 사이트 minjung.js 의 AI_CATS 와 같은 이름
 #   chat 메시지 답장·전화 뒤 메시지 · proactive 선톡·아침 알림·일정 알림 · letter 편지 · reply 편지 답글
 #   call 전화 · status Status(같이 있을 때 말 걸기 포함) · etc 기억 정리·운세 번역·영수증 · insta 인스타(insta.py)
-AI_CATS = ['chat', 'proactive', 'letter', 'reply', 'call', 'status', 'etc', 'insta', 'emo', 'tr']   # tr 인스타 번역 (기본: 무료 키만)
+AI_CATS = ['chat', 'proactive', 'letter', 'reply', 'call', 'status', 'etc', 'insta', 'emo', 'tr', 'digest']   # digest 하루 결산 (기본: 무료 키만)   # tr 인스타 번역 (기본: 무료 키만)
 # emo 이모티콘 키워드 (기본: 무료 키만)
 LEGACY_KEY = {'call': ('call_key', '4'), 'status': ('status_key', '3')}   # 예전 '몇 번 키부터' 설정
 
 
+FREE_CATS = ('emo', 'tr', 'digest')   # 기본이 무료 키만인 기능
+
+
 def KEY_OF(cfg, cat, fallback=None):
     """(먼저 쓸 키 이름, 유료 키를 맨 앞에 둘지). sion.json ai.key_<cat>: '' 자동(유료 → 1~4) · paid · 1~4"""
-    v = str(AI(cfg, 'key_' + cat, 'free' if cat in ('emo', 'tr') else '') or '').strip().lower()
+    v = str(AI(cfg, 'key_' + cat, 'free' if cat in FREE_CATS else '') or '').strip().lower()
     if v == 'free':   # 무료 키만 (Vertex · 유료 키 안 씀)
         return 'FREE', False
     if v == 'vertex':
@@ -504,10 +507,10 @@ def MODELS(cfg, cat, default):
     """고른 모델(models.by_<cat>) → 예비 모델(models.backup) → 예전에 쓰던 모델 순서로 (겹치면 한 번만)"""
     m = cfg.get('models') or {}
     as_list = lambda v: [x.strip() for x in v.splitlines() if x.strip()] if isinstance(v, str) else list(v or [])
-    if cat in ('emo', 'tr'):   # 무료 키 기능 (이모티콘 정리 · 번역): Vertex 전용 모델(gemini-4-*)·예비 모델은 빼고, 무료 키로 되는 가장 좋은 모델부터
+    if cat in FREE_CATS:   # 무료 키 기능 (이모티콘 정리 · 번역): Vertex 전용 모델(gemini-4-*)·예비 모델은 빼고, 무료 키로 되는 가장 좋은 모델부터
         free = str(AI(cfg, 'key_' + cat, 'free') or 'free').strip().lower() == 'free'
         own = [x for x in as_list(m.get('by_' + cat)) if not (free and x.startswith('gemini-4-'))]
-        return list(dict.fromkeys(own + list(default or [])))
+        return list(dict.fromkeys(own + [x for x in (default or []) if not (free and x.startswith('gemini-4-'))] + (EMO_MODELS if free else [])))   # 무료 키로 되는 모델로 채움
     return list(dict.fromkeys(as_list(m.get('by_' + cat)) + as_list(m.get('backup')) + list(default or [])))
 
 
@@ -1459,13 +1462,17 @@ def kst_of(at):
         return None
 
 
-def day_talk(store, day):
-    """그날(한국 시간) 메시지 · Status 옆에서 한 말·행동 · 전화를 시간순으로"""
+def day_talk(store, day, start=None, end=None):
+    """그날(한국 시간) 메시지 · Status 옆에서 한 말·행동 · 전화를 시간순으로 · start/end(KST datetime)를 주면 그 사이 (잠들기 전까지 하루)"""
     rows = []
+    if start is not None:
+        _in = lambda t: bool(t) and start <= t < end
+    else:
+        _in = lambda t: bool(t) and t.strftime('%Y-%m-%d') == day
     who = lambda r: '시온' if r.get('from') == 'ai' else '민정'
     for r in store.get('chat') or []:
         t = kst_of(r.get('at'))
-        if not t or t.strftime('%Y-%m-%d') != day:
+        if not _in(t):
             continue
         if r.get('kind') == 'call':
             rows.append((t, f"(전화) {'부재중' if r.get('status') == 'missed' else r.get('text') or '통화'}"))
@@ -1475,7 +1482,7 @@ def day_talk(store, day):
             rows.append((t, f"(메시지) {who(r)}: {clip(re.sub(r'[ \t]{2,}', ' ', OOC_RE.sub(' ', r['text'])).strip(), 400)}"))
     for r in (store.get('status') or {}).get('talk') or []:
         t = kst_of(r.get('at'))
-        if not t or t.strftime('%Y-%m-%d') != day:
+        if not _in(t):
             continue
         txt = clip(re.sub(r'[ \t]{2,}', ' ', OOC_RE.sub(' ', str(r.get('text') or ''))).strip(), 300)
         if not txt:
@@ -1489,10 +1496,47 @@ def day_talk(store, day):
     for c in store.get('calls') or []:
         for x in c.get('lines') or []:
             t = kst_of(x.get('at') or c.get('at'))
-            if t and t.strftime('%Y-%m-%d') == day and x.get('text'):
+            if _in(t) and x.get('text'):
                 rows.append((t, f"(통화) {who(x)}: {clip(x['text'], 300)}"))
     rows.sort(key=lambda x: x[0])
     return '\n'.join(f"[{t.strftime('%H:%M')}] {line}" for t, line in rows)
+
+
+def day_span(store, cfg, day):
+    """하루 결산 범위: 지난 결산이 끝난 때(없으면 그날 새벽 5시) ~ 민정이 잠든 때 (AI가 기록을 보고 판단 · 무료 키)
+    돌려줌: (시작, 끝, 잠든 시각 'HH:MM' 또는 '')"""
+    d0 = datetime.strptime(day, '%Y-%m-%d').replace(tzinfo=KST)
+    start = d0.replace(hour=5)
+    prev = (store.get('days') or {}).get((d0 - timedelta(days=1)).strftime('%Y-%m-%d')) or {}
+    pe = kst_of(prev.get('end')) if prev.get('end') else None
+    if pe and d0 <= pe < d0 + timedelta(hours=14):   # 어제 결산이 오늘 새벽까지 갔으면 거기서부터
+        start = pe
+    late = min(now().astimezone(KST), d0 + timedelta(days=1, hours=14))   # 늦어도 다음 날 낮 2시까지 중에서
+    fallback = d0 + timedelta(days=1, hours=5)
+    rows = day_talk(store, day, d0 + timedelta(hours=18), late)   # 저녁 6시부터 지금까지 (잠든 때 찾기)
+    if not rows.strip():
+        return start, min(fallback, late) if late > start else fallback, ''
+    prompt = (f"아래는 {date_label(day)} 저녁부터 다음 날까지 민정과 하시온이 주고받은 기록이야 (시각은 한국 시간, 날짜가 바뀌면 다음 날).\n"
+              "민정이 이 날 밤 잠든 시각을 판단해: 잘 자 인사 · 자러 간다는 말 · 숙면 · 대화가 오래 끊긴 곳 등을 보고. "
+              "잠든 뒤 다음 날 아침에 다시 시작된 대화는 다음 날 일이야. 밤새 안 잤으면 아침에 대화가 끝난 때.\n"
+              '모르면 빈 글자. JSON {"slept": "HH:MM", "next_day": true|false} 만 출력 (next_day: 자정을 넘겨 다음 날이면 true).\n\n'
+              f"# 기록\n{clip(rows, 9000)}")
+    slept = ''
+    try:
+        out, _ = gemini(cfg['models']['light'], '너는 대화 기록에서 잠든 시각을 찾는 비서야.', prompt, max_tokens=512, temperature=0.1, json_mode=True, think='low', cat='digest', cfg=cfg)
+        j = parse_json(out, dict) or {}
+        m = re.match(r'^(\d{1,2}):(\d{2})$', str(j.get('slept') or '').strip())
+        if m:
+            hh, mm = int(m.group(1)), int(m.group(2))
+            base = d0 + timedelta(days=1) if (j.get('next_day') or hh < 12) else d0
+            end = base.replace(hour=hh % 24, minute=mm) + timedelta(minutes=1)
+            if start < end <= late + timedelta(minutes=1):
+                slept = f'{hh:02d}:{mm:02d}'
+                print(f'[하루 결산] {day} 잠든 때 {slept}')
+                return start, end, slept
+    except SystemExit as e:
+        print(f'[잠든 때 판단 실패] {e}')
+    return start, min(fallback, late) if late > start else fallback, slept
 
 
 def make_digest(store, cfg, day, force):
@@ -1500,20 +1544,24 @@ def make_digest(store, cfg, day, force):
     if day in days and not force:
         print(f'{day} 하루 결산은 이미 있어요.')
         return None
-    convo, rec = day_talk(store, day), gather(day)
+    start, end, slept = day_span(store, cfg, day)
+    convo, rec = day_talk(store, day, start, end), gather(day)
     if not convo.strip():
         print(f'{day} 은 메시지·대화가 없어서 결산 안 함')
         return None
     prompt = (f"아래는 {date_label(day)} 하루 동안 민정과 하시온(민정의 남편)이 주고받은 메시지 · 같은 집에서 옆에서 나눈 대화와 행동 · 전화 기록이야. "
-              "AI 채팅 장기기억에 넣을 하루 결산을 만들어. 사건을 시간순으로 정리·요약해.\n\n"
+              f"(민정이 일어난 뒤부터 잠들기 전까지: {start.strftime('%m/%d %H:%M')} ~ {end.strftime('%m/%d %H:%M')}) "
+              "AI 채팅 장기기억에 넣을 하루 결산을 만들어. 사건을 시간순으로 정리·요약해. 자정을 넘긴 일도 잠들기 전이면 이 날 일이야.\n\n"
               f"# 형식 (그대로 지킬 것)\n{DIGEST_RULE}\n\n# 대화·행동 기록\n{clip(convo, 14000)}\n\n"
               f"# 민정이 남긴 하루 기록 (참고 · 중요한 것만)\n{clip(rec, 2500) or '(없음)'}\n\n"
               f"첫 줄은 [{day.replace('-', '.')}]. 결산 본문만 출력.")
-    text, model = gemini(cfg['models']['light'], '너는 대화 기록을 시간순으로 압축 요약하는 비서야.', prompt, max_tokens=4096, temperature=0.3, cat='etc', cfg=cfg)
+    text, model = gemini(cfg['models']['light'], '너는 대화 기록을 시간순으로 압축 요약하는 비서야.', prompt, max_tokens=4096, temperature=0.3, think=TH(cfg, 'digest'), cat='digest', cfg=cfg)
     text = '\n'.join(x for x in (re.sub(r'[ \t]{2,}', ' ', l.replace('*', '').replace('#', '')).strip() for l in text.strip().split('\n')) if x)   # 별표·샵·빈 줄·겹친 공백 빼기
     if not text:
         return None
-    patch = {'digest': {'date': day, 'text': text, 'at': stamp(), 'model': model}}
+    patch = {'digest': {'date': day, 'text': text, 'at': stamp(), 'model': model, 'from': stamp(start), 'end': stamp(end)}}
+    if slept:
+        patch['digest']['slept'] = slept
     tl = make_timeline(cfg, day, text)   # 사건 연표 0~3줄 + 찾기 키워드
     if tl:
         patch['timeline'] = tl
@@ -1855,8 +1903,8 @@ def make_tick(store, cfg):
                 patch.update(r)
         except Exception as e:
             print(f'[영수증 코멘트 실패] {e}')
-    # 새벽 4시~낮 12시: 어제 하루 결산(장기기억)이 아직 없으면 만듦
-    if 4 <= h < 12:
+    # 새벽 3시~낮 2시: 어제 하루 결산 · 민정이 잠든 뒤에 (최근 90분 동안 말이 없거나, 아침 9시 넘음 — 잠든 때는 AI가 판단)
+    if 3 <= h < 14 and (mins_since(store) >= 90 or h >= 9):
         yday = (t - timedelta(days=1)).strftime('%Y-%m-%d')
         if yday not in (store.get('days') or {}):
             try:
