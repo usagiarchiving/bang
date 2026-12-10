@@ -404,7 +404,7 @@ Prompt 탭에는 `prompt.msgex` '시간대·상황별 대사 예시 (메시지·
 
 `bgm.lists` — 사이트 브금 창(`site-bgm.js`)에서 만든 플레이리스트. `[{ "id": "pl…", "name": "이름", "ids": ["library 의 id", …] }]` (순서 = 재생 순서). '전체'는 저장하지 않고 `library` 의 YouTube 전부(다이어리와 연동).
 
-유튜브 플레이리스트 링크(`playlist?list=…`)도 library 에 한 칸으로 들어감: `{ type: "youtube", url, playlist: true, thumb }` → 재생하면 그 목록 전체를 차례로 (다음/이전 = 목록 안 영상, 끝나면 다음 칸)
+유튜브 플레이리스트 링크(`playlist?list=…`)를 넣으면: 새 플레이리스트(이름 = 유튜브 목록 이름)가 생기고 안의 노래가 하나하나 library 에 들어감 (이미 있는 곡은 그대로 씀 · 최대 200곡). 예전에 한 칸으로 들어간 `playlist: true` 는 그대로 재생됨
 
 ## 기록 보관함 (`category/sionlog/`)
 - 날짜별로 시온이랑 주고받은 것 다시 보기 · 찾기 (읽기만). 목록 미리보기 = `diary/receipt.json notes[날짜]`

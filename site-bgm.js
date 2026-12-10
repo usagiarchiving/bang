@@ -75,10 +75,63 @@
         return us.reduce(function (p, u) { return p.then(function (r) { return r || fetch(u + encodeURIComponent(url)).then(function (x) { return x.ok ? x.json() : null; }).then(function (j) { return j && j.title ? { title: j.title, author: j.author_name || '', thumb: j.thumbnail_url || '' } : null; }).catch(function () { return null; }); }); }, Promise.resolve(null));
     }
     function stamp() { var d = new Date(), o = -d.getTimezoneOffset(), p = function (n) { return String(n).padStart(2, '0'); }; return new Date(d.getTime() + o * 60000).toISOString().slice(0, 19) + (o >= 0 ? '+' : '-') + p(Math.floor(Math.abs(o) / 60)) + ':' + p(Math.abs(o) % 60); }
-    function addLink(url, inf, plId) {   // 김민정 Library 에 YouTube 로 저장 (다이어리 → YouTube 와 같은 곳) · 고른 플레이리스트에도 · 바로 재생
+    // 유튜브 플레이리스트 안 영상 id 목록: 화면 밖 임시 플레이어에 목록을 걸어 두고 읽음 (API 키 없이 · 최대 200곡)
+    function plVideos(listId) {
+        return api().then(function () {
+            return new Promise(function (res) {
+                var host = document.createElement('div'); host.className = 'bgm-yt-tmp'; host.setAttribute('aria-hidden', 'true');
+                host.style.cssText = 'position:fixed;left:-9999px;top:0;width:200px;height:200px;opacity:0;pointer-events:none';
+                var el = document.createElement('div'); host.appendChild(el); document.body.appendChild(host);
+                var done = false, p = null, tries = 0;
+                var end = function (ids) { if (done) return; done = true; try { p && p.destroy(); } catch (e) {} host.remove(); res(ids || []); };
+                var poll = function () { var ids = []; try { ids = p.getPlaylist() || []; } catch (e) {} if (ids.length || ++tries > 40) end(ids); else setTimeout(poll, 250); };
+                p = new window.YT.Player(el, { width: 200, height: 200, host: 'https://www.youtube-nocookie.com',
+                    playerVars: { listType: 'playlist', list: listId, autoplay: 0, playsinline: 1, mute: 1 },
+                    events: { onReady: function () { try { p.cuePlaylist({ list: listId, listType: 'playlist', index: 0 }); } catch (e) {} poll(); }, onError: function () { poll(); } } });
+                setTimeout(function () { end([]); }, 15000);
+            });
+        });
+    }
+    // 플레이리스트 링크 → 새 플레이리스트 (이름 = 유튜브 목록 이름) + 노래 하나하나 Library 에 (이미 있는 곡은 그대로 씀)
+    function addPlaylist(url, inf, note) {
+        note = note || function () {};
+        note('플레이리스트 노래 불러오는 중…');
+        return plVideos(ytPl(url)).then(function (vids) {
+            if (!vids.length) throw new Error('목록을 못 읽었어요 (비공개 · 없는 목록일 수 있어요)');
+            note(vids.length + '곡 정보 가져오는 중…');
+            var have = {}; lib.forEach(function (x) { var v = ytId(x.url); if (v && !have[v]) have[v] = x; });
+            var rows = [], ids = [], i = 0;
+            var next = function () {   // 4개씩 차례로 제목 · 채널
+                if (i >= vids.length) return Promise.resolve();
+                var part = vids.slice(i, i + 4); i += 4;
+                return Promise.all(part.map(function (v) {
+                    if (have[v]) return Promise.resolve(have[v]);
+                    var u = 'https://youtu.be/' + v;
+                    return ytInfo(u).then(function (f) {
+                        var t = stamp(), r = { id: 'lb' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type: 'youtube', title: (f && f.title) || 'YouTube', url: u, status: 'done', date: t.slice(0, 10), time: t.slice(11, 16), at: t };
+                        if (f && f.author) r.creator = f.author;
+                        have[v] = r; rows.push(r); return r;
+                    });
+                })).then(function (got) { got.forEach(function (r) { if (ids.indexOf(r.id) < 0) ids.push(r.id); }); note(Math.min(i, vids.length) + ' / ' + vids.length + '곡'); return next(); });
+            };
+            return next().then(function () {
+                var l = { id: 'pl' + Date.now().toString(36), name: String((inf && inf.title) || 'YouTube 플레이리스트').slice(0, 30), ids: ids };
+                lists.push(l);
+                var v = JSON.parse(JSON.stringify(lists));
+                return commitMj('브금: 플레이리스트 가져오기', function (d) { d.library = (d.library || []).concat(rows); d.bgm = Object.assign({}, d.bgm, { lists: v }); })
+                    .then(function () {
+                        lib = rows.slice().reverse().concat(lib);
+                        S.pl = l.id; S.id = ids[0]; save(); rebuild(); force = true; playIdx(0, true);
+                        if (pick && !pick.hidden) drawPick(); if (ed) { edAt = l.id; edDraw(); }
+                        return l;
+                    }, function (e) { lists = lists.filter(function (x) { return x !== l; }); throw e; });
+            });
+        });
+    }
+    function addLink(url, inf, plId, note) {   // 김민정 Library 에 YouTube 로 저장 (다이어리 → YouTube 와 같은 곳) · 고른 플레이리스트에도 · 바로 재생
+        if (ytPl(url)) return addPlaylist(url, inf, note);
         var t = stamp(), row = { id: 'lb' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type: 'youtube', title: (inf && inf.title) || 'YouTube', url: url, status: 'done', date: t.slice(0, 10), time: t.slice(11, 16), at: t };
         if (inf && inf.author) row.creator = inf.author;
-        if (ytPl(url)) { row.playlist = true; if (inf && inf.thumb) row.thumb = inf.thumb; }
         var l = plOf(plId);
         if (l) { l.ids = (l.ids || []).concat(row.id); }
         var v = JSON.parse(JSON.stringify(lists));
@@ -227,8 +280,8 @@
         lk.addEventListener('submit', function (e) {
             e.preventDefault(); var url = inp.value.trim(); if (!okUrl(url) || addB.disabled) return;
             addB.disabled = true; lk.querySelector('.mt small').textContent = '저장 중…';
-            addLink(url, info, S.pl).then(function () {
-                lk.classList.add('done'); lk.querySelector('.mt small').textContent = '추가했어요 · 지금 재생';
+            addLink(url, info, S.pl, function (m) { lk.querySelector('.mt small').textContent = m; }).then(function (r) {
+                lk.classList.add('done'); lk.querySelector('.mt small').textContent = r && r.ids ? '새 플레이리스트 · ' + r.ids.length + '곡 · 지금 재생' : '추가했어요 · 지금 재생';
                 if (!edit) editOn(); inp.blur();   // 추가해도 설정창은 그대로 열려 있게
                 setTimeout(function () { inp.value = ''; lk.classList.remove('has', 'done'); }, 1400);
             }, function (er) { addB.disabled = false; lk.querySelector('.mt small').textContent = '저장 못 했어요 · ' + ((er && er.message) || er); });
