@@ -770,6 +770,29 @@ def make_emotag(cfg, img=''):
     else:   # 올릴 때 · 자동 다시: 키워드 없거나 아직 묶음 없는 것 (내가 옮긴 것 · AI가 기타로 둔 건 빼고)
         todo = [e for e in allE if (e['img'] == img if img else (not e.get('kw') or not e.get('look') or (not e.get('grp') and not e.get('grp_me') and not e.get('grp_x'))))][:30]
     groups = list(dict.fromkeys(fixed + [str(e.get('grp')).strip() for e in allE if str(e.get('grp') or '').strip()] if free else fixed))
+    # 참고: 이미 정한 이모티콘 (내가 옮기거나 고친 것 먼저) — 같은 캐릭터는 같은 묶음 · 같은 호칭으로
+    def mime_of(p):
+        return {'png': 'image/png', 'webp': 'image/webp', 'gif': 'image/gif'}.get(p.lower().rsplit('.', 1)[-1], 'image/jpeg')
+    todo_imgs = {e['img'] for e in todo}
+    done = [x for x in allE if x['img'] not in todo_imgs and str(x.get('grp') or '').strip() and x.get('look')]
+    done.sort(key=lambda x: (not x.get('grp_me'), bool(x.get('auto'))))   # 내가 묶은 것 · 내가 이름 붙인 것 먼저
+    by_g = {}
+    for x in done:
+        by_g.setdefault(str(x['grp']).strip(), []).append(x)
+    ref_txt, ref_img = [], []
+    for g, xs in list(by_g.items())[:12]:
+        mine = any(x.get('grp_me') for x in xs)
+        ref_txt.append(f"  · 묶음 '{g}'{' (민정이 정함)' if mine else ''}: " + ' / '.join(f"{x['name']}={x['look']}" for x in xs[:3]))
+        if len(ref_img) < 8:
+            try:
+                ref_img.append((g, (mime_of(xs[0]['img']), base64.b64encode(vault.read_bytes(path(xs[0]['img']))).decode())))
+            except Exception:
+                pass
+    ref_rule = ''
+    if ref_txt:
+        ref_rule = ('\n# 이미 정한 이모티콘 (참고 · 민정이 고친 걸 가장 믿을 것)\n' + '\n'.join(ref_txt) + '\n'
+                    + (f"첫 번째 그림이 지금 정할 이모티콘이고, 그 뒤 그림은 참고용 대표 그림이야: " + ', '.join(f"{i + 2}번째={g}" for i, (g, _) in enumerate(ref_img)) + '.\n' if ref_img else '')
+                    + '- 참고 그림과 같은 캐릭터면 grp 는 그 묶음 이름을 그대로 쓰고, look 에서도 그 캐릭터를 참고와 똑같은 호칭으로 불러 (새 별명·다른 동물 이름 만들지 말 것. 예: 참고에서 치이카와면 "흰 햄스터"라고 하지 말고 "치이카와").\n')
     out = []
     for e in todo:
         try:
@@ -789,13 +812,13 @@ def make_emotag(cfg, img=''):
                   f"이 그림은 카톡 이모티콘이야 (이름: {e['name']}). 채팅에서 언제 보내면 어울리는지 정해.\n") + (
                   '- kw: 어울리는 감정·상황 키워드 3~6개. 한국어 한두 단어씩 (예: 신남, 고마워, 졸림, 잘자, 삐짐, 응원)\n'
                   '- look: 그림 모양을 아주 짧게, 15자 안팎 (예: 하트 안은 흰 토끼)\n'
-                  + grp_rule
+                  + grp_rule + ref_rule
                   + ('JSON {"name": "...", "kw": [...], "look": "...", "grp": "..."} 만 출력.' if auto else 'JSON {"kw": [...], "look": "...", "grp": "..."} 만 출력.'))
         text, model, v = '', '', {}
         for tr in range(3):   # 안 되면 잠깐 쉬고 다시 (될 때까지 · 3번)
             try:
                 text, model = gemini(EMO_MODELS, '너는 카톡 이모티콘을 보고 쓰임새를 짧게 정리하는 도우미야.', prompt, max_tokens=512, temperature=0.3,
-                                     json_mode=True, images=[(mime, base64.b64encode(data).decode())], cat='emo', cfg=cfg)
+                                     json_mode=True, images=[(mime, base64.b64encode(data).decode())] + [im for _, im in ref_img], cat='emo', cfg=cfg)
                 v = parse_json(text, dict) or {}
             except Exception as er:
                 text, v = str(er), {}
