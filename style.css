@@ -467,7 +467,10 @@ html.editing .ed-hide-edit { display: none !important; }
 /* 화면 전환 막 가운데 토끼 줄 (Status 로딩과 같은 크기 · 같은 움직임) */
 #page-veil { display: flex; align-items: center; justify-content: center; transition: opacity .26s cubic-bezier(.4, 0, .2, 1), visibility 0s linear .26s; }
 #page-veil.on { transition: opacity .26s cubic-bezier(.4, 0, .2, 1), visibility 0s; }
-#page-veil.out { transition: opacity .6s cubic-bezier(.4, 0, .2, 1), visibility 0s linear .6s; }
+#page-veil.out { transition: opacity .7s cubic-bezier(.4, 0, .2, 1), visibility 0s linear .7s; }
+#page-veil.out .bun-row { opacity: 0; transform: translateY(-4px); transition: opacity .3s ease, transform .4s cubic-bezier(.23, 1, .32, 1); }
+#content-area.pv-enter { opacity: 0; }   /* opacity 만: transform 은 화면 속 fixed 칸(메시지 등)을 흔들어서 안 씀 */
+#content-area.pv-go { transition: opacity .8s cubic-bezier(.4, 0, .2, 1); }
 #page-veil .bun-row { display: flex; align-items: flex-end; gap: 7px; }
 #page-veil .bun-row svg { width: 34px; height: 32px; fill: var(--color-bg, #fff); stroke: #2b2b2b; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
 #page-veil .bun-row svg .e { fill: #2b2b2b; stroke: none; }
