@@ -19,6 +19,7 @@ import re
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -642,6 +643,38 @@ EMO = re.compile(r'\(\s*이모티콘\s*[:：]\s*([^()]+?)\s*\)')   # 시온 이�
 BIO_RE = re.compile(r'\[\s*한줄\s*(?:소개)?\s*[:：]\s*([^\]\n]{1,60}?)\s*\]')   # 프사 한줄소개 바꾸기
 BIO = ['']
 CHAT_IMG_DIR = 'minjung/images/chat/'
+# 시온도 카톡 + 기능처럼 카드를 보냄 (사이트 plus-sheet.js 가 같은 글자를 카드로 그림)
+CARD_RULE = ('- 카톡 + 기능도 쓸 수 있어 (어울릴 때만 · 가끔 · 쓰고 싶을 때). 말풍선 하나를 통째로 이 형식으로 써:\n'
+             '  (선물: 보낼 것) · (송금: 금액원, 예: 30,000원) · (노래: 제목 - 가수) · (영화: 제목) · (드라마: 제목) · (책: 제목 - 작가) · (위치: 장소 이름) · (일정: 언제 무엇)\n'
+             '  예: 민정이 힘들어하면 (선물: 딸기 케이크) · 같이 듣고 싶은 노래 (노래: 밤편지 - 아이유) · 약속 잡기 (일정: 토요일 7시 영화). 실제로 있는 노래 · 영화 · 책만.')
+CARD_RE = re.compile(r'\(\s*(선물|송금|노래|영화|드라마|책|위치|일정)\s*[:：]\s*([^()]{1,80}?)\s*\)')
+CARD_KIND = {'선물': 'gift', '송금': 'money', '노래': 'music', '영화': 'movie', '드라마': 'movie', '책': 'book', '위치': 'map', '일정': 'cal'}
+
+
+def card_of(t):
+    """시온 말풍선 '(노래: 제목 - 가수)' → 카드 (노래는 iTunes 에서 앨범 그림 · 미리듣기)"""
+    m = CARD_RE.fullmatch(t.strip())
+    if not m:
+        return None
+    k, v = CARD_KIND[m.group(1)], m.group(2).strip()
+    c = {'k': k, 't': v}
+    if k == 'movie' and m.group(1) == '드라마':
+        c['tv'] = 1
+    if k in ('music', 'book') and ' - ' in v:
+        c['t'], c['a'] = [x.strip() for x in v.split(' - ', 1)]
+    if k == 'music':
+        try:
+            q = urllib.parse.quote(f"{c['t']} {c.get('a', '')}".strip())
+            with urllib.request.urlopen(f'https://itunes.apple.com/search?term={q}&media=music&entity=song&limit=1&country=KR', timeout=15) as r:
+                hit = (json.loads(r.read().decode('utf-8')).get('results') or [None])[0]
+            if hit:
+                c.update({'t': hit.get('trackName') or c['t'], 'a': hit.get('artistName') or c.get('a', ''),
+                          'art': (hit.get('artworkUrl100') or '').replace('100x100', '300x300'), 'pv': hit.get('previewUrl') or ''})
+        except Exception as e:
+            print(f'[노래 찾기] {e}')
+    return c
+
+
 PHOTO_RULE = ('- 아주 가끔(대화 몇 번에 한 번 정도) 사진을 보낼 수 있어. 그때는 말풍선 하나를 통째로 (사진: 무엇을 찍은 사진인지 짧은 설명) 형식으로 써. '
               '괄호는 사진에만 써.')
 
@@ -765,6 +798,7 @@ def photo_rule(cfg, proactive=False):
     out = P(cfg, 'photo', PHOTO_RULE)
     if proactive and random.random() < num(AI(cfg, 'msg_photo_chance'), 15) / 100:
         out += '\n- 이번 메시지에는 지금 시온이 있는 곳 · 보고 있는 것 · 셀카 같은 사진 한 장을 꼭 같이 보내 (말풍선 하나를 통째로 (사진: …)).'
+    out += '\n' + CARD_RULE
     em = emoticons(cfg)
     if em:
         out += ('\n- 카톡 이모티콘을 보낼 수 있어: 가끔, 그리고 보내고 싶을 때는 언제든 (기분 좋을 때 · 장난칠 때 · 달래 줄 때 등). 그때는 말풍선 하나를 통째로 (이모티콘: 이름) 으로 써. '
@@ -2093,6 +2127,9 @@ def finish_chat(patch, cfg, store=None):
             if not img:
                 continue   # 없는 이모티콘 → 빼기
             r['img'], r['stk'] = img, e.group(1).strip()
+        cd = card_of(t)
+        if cd:   # 시온이 보낸 + 카드 (선물 · 노래 …)
+            r['card'] = cd
         ph = PHOTO.fullmatch(t.strip())
         if ph and not shot:
             got = chat_photo(cfg, ph.group(1))
@@ -2336,7 +2373,8 @@ def make_status(store, cfg):
                   + '\n'.join(emo_line(e) for e in emoticons(cfg)[:40]) + '\n') if emoticons(cfg) else '')
               + '아래 JSON만 출력: {"act": "시온이 지금 하는 일 (20자 안팎, 예: 소파에서 책 읽는 중)", "line": "민정에게 하는 말 (괄호·행동 묘사 없이, 위 말풍선 나누기대로 줄바꿈으로 나눠서)", "mood": "기분 이름 하나", "mj_kao": "민정 카오모지", "room": "living|kitchen|study|bedroom 중 하나"'
               + (', "react": "민정의 방금 말에 달 공감 이모티콘 (안 달면 빈 글자)"' if can_react else '')
-              + (', "emo": "보낼 이모티콘 이름 (안 보내면 빈 글자)"' if emoticons(cfg) else '') + '}')
+              + (', "emo": "보낼 이모티콘 이름 (안 보내면 빈 글자)"' if emoticons(cfg) else '')
+              + ', "card": "카톡 + 카드를 보내고 싶을 때만 아래 형식 하나 (안 보내면 빈 글자)"}\n' + CARD_RULE)
     # Status: 3번 키부터 (BANG → AI 의 status_key 로 바꿀 수 있음), 막히면 기다리지 않고 바로 다른 모델로
     kn = str(AI(cfg, 'status_key', '3'))
     models = list(dict.fromkeys(cfg['models']['light'] + cfg['models']['letter']))
@@ -2388,6 +2426,14 @@ def make_status(store, cfg):
         else:
             rows.append(dict(er, id=new_id('t'), **({'re': said.get('id')} if said else {})))
         print(f'[이모티콘] {en}')
+    cd = card_of(str(j.get('card') or ''))
+    if cd and (parts or chat):   # 시온이 보낸 + 카드 (선물 · 노래 …)
+        cr = {'from': 'ai', 'text': clean(str(j.get('card'))).strip(), 'card': cd, 'at': out['at'], 'model': model}
+        if chat:
+            chat.append(dict(cr, id=new_id('s'), slot='status'))
+        else:
+            rows.append(dict(cr, id=new_id('t'), **({'re': said.get('id')} if said else {})))
+        print(f"[카드] {cr['text']}")
     res = {'status': out, 'status_talk': rows} if rows else {'status': out}
     if chat:
         res['chat'] = chat

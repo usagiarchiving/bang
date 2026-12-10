@@ -431,9 +431,11 @@
                     close(() => o.onPick && o.onPick(k, c));
                 };
                 send.addEventListener('click', go);
+                if (o.q && o.start === k) { inp.value = o.q; o.q = ''; sync(); if (music) find(true); }   // /노래 제목 → 바로 찾기
                 setTimeout(() => inp.focus(), 60);
             }, 180);
         }
+        if (o.start) { const x0 = items.find(i => i[0] === o.start); if (x0 && x0[3]) setTimeout(() => ask(x0), 30); }   // /키워드 → 그 양식으로 바로
         bg.addEventListener('click', e => {
             if (e.target === bg) return close();
             const b = e.target.closest('[data-k]'); if (!b || !bg.contains(b)) return;
@@ -457,5 +459,31 @@
         win.addEventListener('keydown', function k(e) { if (e.key === 'Escape') { win.removeEventListener('keydown', k); close(); } });
         return { close };
     }
-    window.PlusSheet = { open, card, of, text, css, play, ICON, config: o => Object.assign(CFG, o || {}) };
+    // 채팅에서 바로: '/노래 제목' · '/선물하기 케이크' · 링크만 · 아주 긴 글 → 그 양식 { k, q }
+    const SLASH = { 노래: 'music', 음악: 'music', 뮤직: 'music', music: 'music', 선물: 'gift', 선물하기: 'gift', gift: 'gift', 송금: 'money', 돈: 'money', 이체: 'money',
+        글: 'text', 링크: 'link', link: 'link', 영화: 'movie', 드라마: 'movie', 책: 'book', 위치: 'map', 지도: 'map', 장소: 'map', 일정: 'cal', 약속: 'cal', 투표: 'vote', 통화: 'call', 전화: 'call',
+        사진: 'photo', 앨범: 'photo', 카메라: 'camera' };
+    const LONG = 280;
+    function slash(t) {
+        t = String(t || '').trim(); if (!t) return null;
+        const m = /^\/(\S+)\s*([\s\S]*)$/.exec(t);
+        if (m && SLASH[m[1].toLowerCase()]) return { k: SLASH[m[1].toLowerCase()], q: m[2].trim() };
+        if (/^https?:\/\/\S+$/i.test(t)) return { k: 'link', q: t };
+        if (t.length >= LONG) return { k: 'text', q: t };
+        return null;
+    }
+    // 바로 카드로 보낼 수 있으면 카드 (글 · 링크 · 선물 · 송금 · 일정), 아니면 null → 시트를 그 양식으로 열기
+    async function quick(k, q) {
+        if (!q) return null;
+        if (k === 'text' || k === 'gift' || k === 'cal') return { k, t: q.slice(0, 3000) };
+        if (k === 'money') {   // 5만 · 3천 · 1만 5천원 · 50000
+            let n = 0, r = q.replace(/,/g, '');
+            r = r.replace(/(\d+(?:\.\d+)?)\s*만/, (m, a) => { n += Math.round(parseFloat(a) * 10000); return ' '; }).replace(/(\d+(?:\.\d+)?)\s*천/, (m, a) => { n += Math.round(parseFloat(a) * 1000); return ' '; });
+            const rest = (r.match(/\d+/) || [''])[0]; if (rest) n += Number(rest);
+            const t = won(n); return t ? { k, t } : null;
+        }
+        if (k === 'link') { const u = safeUrl(q) || (/^[\w-]+(\.[\w-]+)+/.test(q) ? 'https://' + q : ''); if (!u) return null; const c = { k, t: u }; try { Object.assign(c, await linkMeta(u)); } catch (e) {} return c; }
+        return null;
+    }
+    window.PlusSheet = { open, card, of, text, css, play, ICON, slash, quick, config: o => Object.assign(CFG, o || {}) };
 })();

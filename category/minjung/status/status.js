@@ -1960,7 +1960,7 @@
       <div class="st-talk-list"></div>
       <div class="st-talk-rebar" hidden></div>
       <div class="st-emo-pvw"></div>
-      <form class="st-talk-in"><button type="button" class="st-act-btn st-plus" data-tplus aria-label="사진 보내기">+</button><textarea rows="1" maxlength="600" enterkeyhint="send">${esc(talkDraft)}</textarea><button type="button" class="st-smile" data-temo aria-label="이모티콘"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><circle cx="9" cy="10" r=".6" fill="currentColor"/><circle cx="15" cy="10" r=".6" fill="currentColor"/></svg></button><button type="button" class="st-btn main st-send" aria-label="보내기 (꾹 누르면 행동으로)" title="꾹 누르면 행동으로"${thinking ? ' disabled' : ''}><svg class="i-send" viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M2.6 9.1 16.5 2.9c.7-.3 1.4.4 1.1 1.1l-6.2 13.9c-.3.7-1.3.7-1.5-.1l-1.4-5.2a1 1 0 0 0-.7-.7L2.7 10.6c-.8-.2-.8-1.2-.1-1.5z"/></svg><svg class="i-act" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14"/><path d="M5.94 8.5l12.12 7"/><path d="M18.06 8.5l-12.12 7"/></g></svg></button></form>
+      <form class="st-talk-in"><button type="button" class="st-act-btn st-plus" data-tplus aria-label="사진 보내기">+</button><textarea rows="1" maxlength="3000" enterkeyhint="send">${esc(talkDraft)}</textarea><button type="button" class="st-smile" data-temo aria-label="이모티콘"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><circle cx="9" cy="10" r=".6" fill="currentColor"/><circle cx="15" cy="10" r=".6" fill="currentColor"/></svg></button><button type="button" class="st-btn main st-send" aria-label="보내기 (꾹 누르면 행동으로)" title="꾹 누르면 행동으로"${thinking ? ' disabled' : ''}><svg class="i-send" viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M2.6 9.1 16.5 2.9c.7-.3 1.4.4 1.1 1.1l-6.2 13.9c-.3.7-1.3.7-1.5-.1l-1.4-5.2a1 1 0 0 0-.7-.7L2.7 10.6c-.8-.2-.8-1.2-.1-1.5z"/></svg><svg class="i-act" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14"/><path d="M5.94 8.5l12.12 7"/><path d="M18.06 8.5l-12.12 7"/></g></svg></button></form>
       <div class="st-emo" hidden></div>`;
     box.querySelector('[data-close]').addEventListener('click', () => { talkSel = null; if (TALK_ONLY) close(); else closeSheets(); });   // 대화 전용: 뒤로 = 대화 화면 나가기
     box.querySelector('.st-talk-menu').addEventListener('click', e => talkHeadMenu(e.currentTarget));
@@ -2190,6 +2190,13 @@
     let text = talkDraft.trim();
     if (!text) return;   // 시온이 생각 중이어도 보낼 수 있음 (다음 답에 같이)
     if (!P || !P.ai || !P.ai.hasToken()) { say('', 'GitHub 토큰이 있어야 시온이랑 대화할 수 있어요.', -1); return; }
+    const ps = PS(), sl = !asAct && ps && ps.slash ? ps.slash(text) : null;
+    if (sl && sl.k !== 'call') {   // '/노래 제목' · '/선물하기 …' · 링크만 · 아주 긴 글 → 그 양식으로
+      talkDraft = ''; const t1 = SHEETS.talk && SHEETS.talk.querySelector('textarea'); if (t1) t1.value = '';
+      if (sl.k === 'camera' || sl.k === 'photo') return talkPhoto(sl.k === 'camera');
+      ps.quick(sl.k, sl.q).then(c => c ? talkCard(c) : talkPlus(sl.k, sl.q));
+      return;
+    }
     talkDraft = '';
     const ta0 = SHEETS.talk && SHEETS.talk.querySelector('textarea'); if (ta0) ta0.value = '';
     const oocs = text.match(OOC_RE) || [];
@@ -2250,10 +2257,10 @@
   }
   // + → 시트 (메시지와 같은 plus-sheet.js · 대화는 옆에 있으니 통화 빼고)
   const PS = () => { try { return parent.PlusSheet || null; } catch (e) { return null; } };
-  function talkPlus() {
+  function talkPlus(start, q) {
     const ps = PS(); if (!ps) return talkPhoto();
     const ta = SHEETS.talk && SHEETS.talk.querySelector('textarea');
-    ps.open({ doc: document, hide: ['call'], font: ta ? getComputedStyle(ta).fontFamily : '', onPick: (k, c) => k === 'camera' ? talkPhoto(true) : k === 'photo' ? talkPhoto() : talkCard(c) });
+    ps.open({ doc: document, hide: ['call'], start: typeof start === 'string' ? start : '', q, font: ta ? getComputedStyle(ta).fontFamily : '', onPick: (k, c) => k === 'camera' ? talkPhoto(true) : k === 'photo' ? talkPhoto() : talkCard(c) });
   }
   function talkCard(c) {
     const ps = PS(); if (!c || !ps) return;

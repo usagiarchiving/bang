@@ -216,7 +216,7 @@ function shrink(file, max, type, q) {
 // + 시트 (메시지 · 대화 공통 · plus-sheet.js): 미리 불러 둠 (카드 말풍선도 이걸로 그림)
 function plusLoad() {
     if (window.PlusSheet || document.getElementById('ps-js')) return;
-    const sc = document.createElement('script'); sc.id = 'ps-js'; sc.src = 'category/minjung/plus-sheet.js?v=6';
+    const sc = document.createElement('script'); sc.id = 'ps-js'; sc.src = 'category/minjung/plus-sheet.js?v=7';
     sc.onload = () => { window.PlusSheet.css(document); window.PlusSheet.config({ tmdb: TMDB_KEY }); window.dispatchEvent(new Event('plussheet')); };
     document.head.appendChild(sc);
 }
@@ -3356,7 +3356,7 @@ export function init() {
             <div class="sn-bar kk-bar">
                 <button class="kk-plus" data-act="sn-photo" aria-label="사진 보내기">+</button>
                 <div class="sn-field">
-                    <textarea data-sn="msg" rows="1" maxlength="${SION_MAX}" placeholder="메시지 입력">${esc(st.draft || '')}</textarea>
+                    <textarea data-sn="msg" rows="1" maxlength="3000" placeholder="메시지 입력">${esc(st.draft || '')}</textarea>
                     <button class="kk-smile${st.emo ? ' on' : ''}" data-act="sn-emo" aria-label="이모티콘">${KK.smile}</button>
                 </div>
                 <button class="sn-send kk-send${(st.draft || '').trim() || (st.emo && st.emoPv != null) ? ' on' : ''}" data-act="sn-send" aria-label="보내기"><span class="i-up">${KK.up}</span><span class="i-hash">${KK.hash}</span></button>
@@ -4979,7 +4979,17 @@ export function init() {
         if (!last || last.from !== 'me') { sionReplyCancel(); return; }   // 그 사이 답이 왔음
         sion.timer = setTimeout(sionReplyNow, Math.max(0, REPLY_WAIT - (Date.now() - t)));
     }
+    // 채팅에서 바로 양식: '/노래 제목' · '/선물하기 케이크' · 링크만 · 아주 긴 글 (plus-sheet.js slash)
+    async function sionSlash(st, sl) {
+        st.draft = ''; renderWin('sion');
+        if (sl.k === 'camera' || sl.k === 'photo') return sionSendPhoto(st, sl.k === 'camera');
+        if (sl.k === 'call') return startCall();
+        const c = await window.PlusSheet.quick(sl.k, sl.q);
+        if (c) sionSendCard(st, c); else sionPlus(st, sl.k, sl.q);
+    }
     function sionSendChat(st) {
+        const sl = window.PlusSheet && window.PlusSheet.slash(st.draft);
+        if (sl && sion.data && !sionNeedToken()) return sionSlash(st, sl);
         const text = (st.draft || '').trim().slice(0, SION_MAX);
         if (!text || !sion.data || sionNeedToken()) return;
         const at = stamp();
@@ -5007,10 +5017,10 @@ export function init() {
     }
     // + → 사진 보내기: 저장소(minjung/images/chat/)에 올리고, 시온은 그 사진을 직접 보고 답함
     // + → 시트: 카메라 · 앨범 · 통화 · 선물 · 송금 · 위치 · 뮤직 · 일정 (plus-sheet.js)
-    function sionPlus(st) {
+    function sionPlus(st, start, q) {
         if (!window.PlusSheet) return sionSendPhoto(st);
         const ta = wins.sion && wins.sion.el.querySelector('[data-sn=msg]');
-        window.PlusSheet.open({ doc: document, font: ta ? getComputedStyle(ta).fontFamily : '', onPick: (k, c) => k === 'camera' ? sionSendPhoto(st, true) : k === 'photo' ? sionSendPhoto(st) : k === 'call' ? startCall() : sionSendCard(st, c) });
+        window.PlusSheet.open({ doc: document, start, q, font: ta ? getComputedStyle(ta).fontFamily : '', onPick: (k, c) => k === 'camera' ? sionSendPhoto(st, true) : k === 'photo' ? sionSendPhoto(st) : k === 'call' ? startCall() : sionSendCard(st, c) });
     }
     // 카드 말풍선: 글자는 '(송금: 5만원)' 처럼 (시온이 그대로 읽음) · card = { k, t }
     function sionSendCard(st, c) {
