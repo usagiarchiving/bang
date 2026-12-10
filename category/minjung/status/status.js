@@ -2327,6 +2327,7 @@
     // 메시지 이모티콘 칸과 같은 모양: 위 묶음 탭 + (추가 · 편집) / 아래 4칸 그림
     const l = P && P.emo ? P.emo() : [], gs = new Map();
     l.forEach((e, i) => { const g = e.grp || '기타'; if (!gs.has(g)) gs.set(g, []); gs.get(g).push(i); });
+    { const ord = P && P.emoG ? P.emoG() : []; if (ord.length) { const ent = [...gs], r = g => { const i = ord.indexOf(g); return i < 0 ? 1e6 : i; }; ent.sort((a, b) => r(a[0]) - r(b[0])); gs.clear(); ent.forEach(([g, v]) => gs.set(g, v)); } }   // 묶음 순서: 편집에서 바꾼 대로
     if (!gs.has(talkEmoG)) talkEmoG = gs.size ? [...gs.keys()][0] : '';
     const pic = src => `<img data-tpic="${esc(src)}"${TPIC[src] ? ` src="${TPIC[src]}"` : ''} alt="">`;
     const PL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';

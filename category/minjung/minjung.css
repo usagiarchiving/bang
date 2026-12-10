@@ -1501,3 +1501,15 @@ button.kk-smile.on { background: rgba(127, 127, 127, .32); color: inherit; }
 .kk-foot .mj-btn:disabled { opacity: .4; }
 
 .emo-st .es-look { font-weight: 400; font-size: 12.5px; }
+/* 이모티콘 편집: 꾹 눌러 끌기 (순서 바꾸기) */
+.emo-st .es-chips button { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.emo-st .es-hole { opacity: .25; }
+.es-ghost { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px; border: 0; border-radius: 16px; background: #fff; color: #111;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, .2), 0 0 0 1px rgba(0, 0, 0, .05); transform: scale(1.08); font: 11px/1.2 'Pretendard Variable', Pretendard, -apple-system, sans-serif; }
+.es-ghost img { width: 100%; height: 100%; min-height: 0; object-fit: contain; display: block; }
+.es-ghost .t { width: 34px; height: 34px; display: block; }
+.es-ghost .t img { width: 100%; height: 100%; }
+.es-ghost .n { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.es-ghost i { display: none; }
+/* 이모티콘 칸: 그림이 적어도 늘 같은 높이 (입력칸이 오르내리지 않게) */
+.sn-emo { height: 42vh; max-height: 42vh; }

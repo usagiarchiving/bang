@@ -634,6 +634,7 @@ export function init() {
         msgTheme: () => KT.data && KT.data.bubbles ? JSON.parse(JSON.stringify(KT.data)) : null,
         inputColors: c => ktInputColors(c),
         // 대화 입력칸도 메시지처럼: 이모티콘 목록(같은 것) · + 사진 올리기 (minjung/images/chat/)
+        emoG: () => emoGroups().map(([g]) => g),   // 묶음 순서 (편집에서 바꾼 대로)
         emo: () => emoList().map(e => ({ name: e.name, img: e.img, grp: String(e.grp || '').trim() || EMO_ETC })),
         emoAdd: () => emoAdd(), emoSet: () => emoStudio(), stkW: () => stkW(), stkSet: v => { if (sion.cfg) sion.cfg.stk_w = v; try { localStorage.setItem('stk_w', v); } catch (e) {} stkApply(); if (wins.sion) renderWin('sion'); bangPromptSave({}, {}, c => { c.stk_w = v; }).catch(() => {}); },   // 대화 이모티콘 칸도 메시지와 같은 + · 편집
         upPhoto: f => uploadImage(f, 'chat', 1280, 'image/jpeg'),
@@ -2898,7 +2899,9 @@ export function init() {
         const m = new Map();
         emoList().forEach((e, i) => { const g = String(e.grp || '').trim() || EMO_ETC; if (!m.has(g)) m.set(g, []); m.get(g).push(i); });
         if (m.has(EMO_ETC)) { const v = m.get(EMO_ETC); m.delete(EMO_ETC); m.set(EMO_ETC, v); }
-        return [...m];
+        const base = [...m], ord = (sion.cfg && Array.isArray(sion.cfg.emo_gorder)) ? sion.cfg.emo_gorder : [];   // 편집에서 꾹 눌러 바꾼 묶음 순서
+        const rank = g => { const i = ord.indexOf(g); return i < 0 ? 1e6 + base.findIndex(x => x[0] === g) : i; };
+        return base.sort((a, b) => rank(a[0]) - rank(b[0]));
     }
     const EI = {
         plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
@@ -2978,7 +2981,7 @@ export function init() {
             const b = ev.target.closest('[data-e]'); if (!b) return;
             const k = b.dataset.e, v = b.dataset.v;
             if (k === 'x') return close();
-            if (k === 'g') { if (ev.target.closest('[data-e="gname"]')) return; S.g = v; S.sel.clear(); S.multi = false; return draw(); }
+            if (k === 'g') { if (S.lp) { S.lp = false; return; } if (ev.target.closest('[data-e="gname"]')) return; S.g = v; S.sel.clear(); S.multi = false; return draw(); }
             if (k === 'gname') {   // 묶음 이름 바꾸기 (그 묶음 전부)
                 const n = ((await mjPrompt('묶음 이름', S.g)) ?? '').trim().slice(0, 16); if (!n || n === S.g) return;
                 const old = S.g, gOf = e => String(e.grp || '').trim() || EMO_ETC, imgs = new Set(L().filter(e => gOf(e) === old).map(e => e.img)); S.g = n;
@@ -2994,6 +2997,7 @@ export function init() {
                 if (sim.has(n) || L().some(e => gOf(e) === n)) L().forEach(e => { if (gOf(e) === n) imgs.add(e.img); });
                 return bangPromptSave({}, {}, c => {
                     (c.emoticons || []).forEach(x => { if (x && imgs.has(x.img)) { x.grp = n; x.grp_me = 1; delete x.grp_x; } });
+                    if (Array.isArray(c.emo_gorder)) c.emo_gorder = c.emo_gorder.map(g => g === old ? n : g).filter((g, j, l) => l.indexOf(g) === j);
                     const a = c.emo_ai; if (a && Array.isArray(a.groups)) { a.groups = a.groups.map(g => g === old ? n : g).filter((g, j, l) => l.indexOf(g) === j); }   // AI 묶기 모음도 새 이름으로
                 }).then(() => { draw(); if (wins.sion) renderWin('sion'); });
             }
@@ -3023,15 +3027,56 @@ export function init() {
                 return bangPromptSave({}, files, c => { c.emoticons = (c.emoticons || []).filter(x => !set.has(x.img)); }).then(() => { draw(); if (wins.sion) renderWin('sion'); });
             }
         });
-        let lpT = 0;
+        // 꾹 누르기: 하나 = 끌어서 순서 바꾸기 (그림 · 위 묶음 탭) · 이미 하나 고른 뒤 다른 걸 꾹 = 여러 개 고르기
+        let lpT = 0, drag = null;
+        const SEL = { g: '[data-e="g"]', pick: '[data-e="pick"]' };
+        function dragStart(b, kind, x, y) {
+            const r = b.getBoundingClientRect(), gh = b.cloneNode(true);
+            gh.classList.add('es-ghost'); gh.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;z-index:3200;pointer-events:none`;
+            document.body.appendChild(gh); b.classList.add('es-hole');
+            drag = { b, box: b.parentNode, kind, gh, dx: x - r.left, dy: y - r.top, x, y };
+            try { navigator.vibrate && navigator.vibrate(10); } catch (er) {}
+            const tick = () => { if (!drag) return; const d = drag, br = d.box.getBoundingClientRect();   // 끝에 가면 저절로 넘어감
+                if (d.kind === 'pick') { if (d.y < br.top + 36) d.box.scrollTop -= 6; else if (d.y > br.bottom - 36) d.box.scrollTop += 6; }
+                else { if (d.x < br.left + 36) d.box.scrollLeft -= 6; else if (d.x > br.right - 36) d.box.scrollLeft += 6; }
+                requestAnimationFrame(tick); };
+            requestAnimationFrame(tick);
+        }
+        function dragMove(x, y) {
+            const d = drag; d.x = x; d.y = y; d.gh.style.left = (x - d.dx) + 'px'; d.gh.style.top = (y - d.dy) + 'px';
+            const t = document.elementFromPoint(x, y), o = t && t.closest(SEL[d.kind]);
+            if (!o || o === d.b || o.parentNode !== d.box) return;
+            const kids = [...d.box.querySelectorAll(':scope > ' + SEL[d.kind])];
+            d.box.insertBefore(d.b, kids.indexOf(o) > kids.indexOf(d.b) ? o.nextSibling : o);
+        }
+        function dragEnd() {
+            const d = drag; drag = null; d.gh.remove(); d.b.classList.remove('es-hole');
+            S.lp = true; setTimeout(() => { S.lp = false; }, 120);
+            const order = [...d.box.querySelectorAll(':scope > ' + SEL[d.kind])].map(x => x.dataset.v);
+            const done = () => { draw(); if (wins.sion) renderWin('sion'); };
+            if (d.kind === 'g') return bangPromptSave({}, {}, c => { c.emo_gorder = order; }).then(done);
+            bangPromptSave({}, {}, c => {   // 이 묶음 그림들이 있던 자리 안에서만 순서를 바꿈 (다른 묶음 자리는 그대로)
+                const all = c.emoticons || [], set = new Set(order), pos = [];
+                all.forEach((x, i) => { if (x && set.has(x.img)) pos.push(i); });
+                const items = order.map(img => all.find(x => x && x.img === img)).filter(Boolean);
+                if (items.length === pos.length) pos.forEach((p2, j) => { all[p2] = items[j]; });
+            }).then(done);
+        }
+        el.addEventListener('touchmove', e => { if (drag) e.preventDefault(); }, { passive: false });   // 끄는 동안 화면이 안 밀리게
         el.addEventListener('pointerdown', ev => {
-            const b = ev.target.closest('.es-grid [data-e="pick"]'); if (!b) return;
-            const x0 = ev.clientX, y0 = ev.clientY; clearTimeout(lpT);
-            lpT = setTimeout(() => { S.lp = true; S.multi = true; S.sel.add(b.dataset.v); try { navigator.vibrate && navigator.vibrate(10); } catch (er) {} draw(); }, 420);
-            const stop = e2 => { if (e2.type === 'pointermove' && Math.hypot(e2.clientX - x0, e2.clientY - y0) < 8) return; clearTimeout(lpT); if (S.lp && e2.type !== 'pointermove') setTimeout(() => { S.lp = false; }, 60); removeEventListener('pointermove', stop); removeEventListener('pointerup', stop); removeEventListener('pointercancel', stop); };
-            addEventListener('pointermove', stop); addEventListener('pointerup', stop); addEventListener('pointercancel', stop);
+            const b = ev.target.closest('.es-grid [data-e="pick"], .es-chips [data-e="g"]'); if (!b) return;
+            const isG = b.dataset.e === 'g', x0 = ev.clientX, y0 = ev.clientY; let lx = x0, ly = y0; clearTimeout(lpT);
+            lpT = setTimeout(() => {
+                S.lp = true;
+                if (!isG && (S.multi || (S.sel.size && !S.sel.has(b.dataset.v)))) { S.multi = true; S.sel.add(b.dataset.v); try { navigator.vibrate && navigator.vibrate(10); } catch (er) {} return draw(); }
+                dragStart(b, isG ? 'g' : 'pick', lx, ly);
+            }, 420);
+            const off = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); };
+            const mv = e2 => { lx = e2.clientX; ly = e2.clientY; if (drag) return dragMove(lx, ly); if (Math.hypot(lx - x0, ly - y0) >= 8) { clearTimeout(lpT); off(); } };
+            const up = () => { clearTimeout(lpT); off(); if (drag) dragEnd(); else if (S.lp) setTimeout(() => { S.lp = false; }, 60); };
+            addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
         });
-        el.addEventListener('contextmenu', ev => { if (ev.target.closest('.es-grid')) ev.preventDefault(); });
+        el.addEventListener('contextmenu', ev => { if (ev.target.closest('.es-grid, .es-chips')) ev.preventDefault(); });
         el.addEventListener('change', ev => {
             const e = byImg([...S.sel][0]), t = ev.target;
             if (t.matches('.es-look') && e) { const n = t.value.trim().slice(0, 30); if (n !== (e.look || '')) save(new Set([e.img]), x => { if (n) x.look = n; else delete x.look; }); return; }
