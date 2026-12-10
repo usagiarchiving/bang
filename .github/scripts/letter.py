@@ -1317,7 +1317,7 @@ def make_message(store, cfg, slot):
         prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. 민정이랑 {'같은 집에' if w == 'home' else '같이 외출해서'} 옆에 있어. "
                   f"{SLOTS[slot]} 무렵이라 문자 대신 옆에서 먼저 말을 걸어.\n"
                   f"{P(cfg, slot, '')}\n\n# 기억\n{memory(store)}\n\n# 최근 대화\n{chat_history(store, 10, days=0.5) or '(없음)'}\n\n"
-                  f"# 오늘 지금까지 민정의 기록\n{clip(gather(day, upto=t.strftime('%H:%M')), 1200) or '(아직 없음)'}\n\n"
+                  f"# 오늘 지금까지 민정의 기록\n{REC_RULE}{clip(gather(day, upto=t.strftime('%H:%M')), 1200) or '(아직 없음)'}\n\n"
                   f"{('# Status 대사 예시' + chr(10) + clip(P(cfg, 'status'), 800) + chr(10) + chr(10)) if P(cfg, 'status') else ''}"
                   f"# 말풍선 나누기\n{P(cfg, 'status_bubble', PROMPT_DEFAULTS['status_bubble'])}\n"
                   f"- 줄(말풍선)은 꼭 {status_max(cfg)}개 이하. 넘는 줄은 잘려서 민정에게 안 보여.\n\n"
@@ -1343,7 +1343,7 @@ def make_message(store, cfg, slot):
               f"# 오늘 주고받은 메시지 (참고만. 이어서 답하는 게 아니라 새로 먼저 보내는 메시지야)\n{chat_history(store, 8, days=0.5) or '(없음)'}\n\n"
               f"# 오늘의 알림 (날씨·운세·일정)\n{brief_text((store.get('briefs') or {}).get(day) or {}) or '(없음)'}\n\n"
               f"# 다가오는 일정\n{upcoming(day) or '(없음)'}\n\n"
-              f"# 오늘 지금까지 민정의 기록\n{gather(day, upto=t.strftime('%H:%M')) or '(아직 없음)'}\n\n"
+              f"# 오늘 지금까지 민정의 기록\n{REC_RULE}{gather(day, upto=t.strftime('%H:%M')) or '(아직 없음)'}\n\n"
               + (f"# 최근 인스타 (참고 · 얘기 꺼내도 됨)\n{insta_recent(cfg)}\n\n" if insta_recent(cfg) else '')
               + f"# 쓰는 법\n- 말풍선마다 줄을 바꿔. 메시지 본문만.\n{photo_rule(cfg, True)}")
     text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, think=TH(cfg, 'proactive'), cat='proactive', cfg=cfg)
@@ -1553,7 +1553,7 @@ def make_miss(store, cfg, t):
               f"{trip_note(cfg, day)}"
               f"# 기억\n{memory(store)}\n\n"
               f"# 오늘 주고받은 메시지 (참고만. 이어서 답하는 게 아니라 새로 먼저 보내는 메시지야)\n{chat_history(store, 8, days=0.5) or '(없음)'}\n\n"
-              f"# 오늘 지금까지 민정의 기록\n{gather(day, upto=t.strftime('%H:%M')) or '(아직 없음)'}\n\n"
+              f"# 오늘 지금까지 민정의 기록\n{REC_RULE}{gather(day, upto=t.strftime('%H:%M')) or '(아직 없음)'}\n\n"
               + (f"# 최근 인스타 (참고 · 얘기 꺼내도 됨)\n{insta_recent(cfg)}\n\n" if insta_recent(cfg) else '')
               + f"# 쓰는 법\n- 말풍선마다 줄을 바꿔. 메시지 본문만.\n{photo_rule(cfg, True)}")
     text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, think=TH(cfg, 'proactive'), cat='proactive', cfg=cfg)
@@ -1738,7 +1738,7 @@ def make_chat(store, cfg):
               f"{together_note()}"
               f"{trip_note(cfg, day)}"
               f"# 기억\n{memory(store)}\n\n"
-              f"# 오늘 민정의 기록 (참고)\n{clip(gather(day, upto=t.strftime('%H:%M')), 2500) or '(아직 없음)'}\n\n"
+              f"# 오늘 민정의 기록 (참고)\n{REC_RULE}{clip(gather(day, upto=t.strftime('%H:%M')), 2500) or '(아직 없음)'}\n\n"
               f"# 오늘의 알림·다가오는 일정\n{brief_text((store.get('briefs') or {}).get(day) or {})}\n{upcoming(day)}\n\n"
               + (f"# 최근 인스타 (참고 · 얘기 나오면 자연스럽게)\n{insta_recent(cfg)}\n\n" if insta_recent(cfg) else '')
               + f"# 대화 (마지막이 방금 온 메시지)\n{chat_history(store, 16)}\n\n"
@@ -1844,6 +1844,11 @@ def finish_chat(patch, cfg, store=None):
     return patch
 
 
+# 민정이 대화에서 나온 이야기를 다른 기록(일기 · 메모 · 할 일 등)에 옮겨 적은 걸 시온이 처음 듣는 것처럼 다시 꺼내지 않게
+REC_RULE = ('(민정이 메시지 · 대화 · 인스타에서 이미 나온 이야기를 기록에 옮겨 적었을 수 있어. 아래 대화에 이미 나온 이야기면 처음 듣는 것처럼 다시 꺼내거나 '
+            '같은 반응 · 같은 질문을 반복하지 말고 이미 아는 걸로 넘어가 (뒷북 금지). 기록에만 있는 새 정보는 자연스럽게 써도 돼)\n')
+
+
 def insta_recent(cfg, days=2, n=4):
     """최근 인스타 (민정 · 시온 게시물과 댓글) → 메시지에서도 자연스럽게 이어 말하게. BANG → Insta '오늘 나눈 메시지'와 같은 스위치"""
     if str(AI(cfg, 'insta_chat', 'on')) == 'off':
@@ -1932,7 +1937,7 @@ def make_call(store, cfg, call_id):
               f"{trip_note(cfg, day)}"
               f"# 기억\n{memory(store)}\n\n"
               f"# 오늘의 알림·다가오는 일정\n{brief_text((store.get('briefs') or {}).get(day) or {})}\n{upcoming(day)}\n\n"
-              f"# 오늘 민정의 기록 (참고)\n{clip(gather(day, upto=t.strftime('%H:%M')), 1500) or '(아직 없음)'}\n\n"
+              f"# 오늘 민정의 기록 (참고)\n{REC_RULE}{clip(gather(day, upto=t.strftime('%H:%M')), 1500) or '(아직 없음)'}\n\n"
               f"# 최근 메시지\n{chat_history(store, 8, days=1) or '(없음)'}\n\n"
               f"# 지금까지 통화\n{talk or '(방금 연결됨)'}\n\n"
               f"# 말하는 법\n{P(cfg, 'call', '전화로 말하는 대사만. 한두 문장. 숨소리나 행동 묘사, 괄호 금지.')}\n- 시온이 지금 할 말만 출력.")
@@ -2050,8 +2055,9 @@ def make_status(store, cfg):
               f"# 시온에게 주는 지시사항\n{(st.get('sion_note') or '').strip() or '(없음 — 알아서)'}\n\n"
               f"{trip_note(cfg, day)}"
               f"# 기억\n{memory(store)}\n\n"
-              f"# 오늘 민정의 기록 (참고)\n{clip(gather(day, upto=t.strftime('%H:%M')), 1200) or '(아직 없음)'}\n\n"
+              f"# 오늘 민정의 기록 (참고)\n{REC_RULE}{clip(gather(day, upto=t.strftime('%H:%M')), 1200) or '(아직 없음)'}\n\n"
               f"# 최근 메시지·대화 ('(옆에서)'가 붙은 건 실제로 옆에서 한 말, 나머지는 문자로 주고받은 것)\n{chat_history(store, 8, days=1) or '(없음)'}\n\n"
+              + (f"# 최근 인스타 (참고 · 얘기 나오면 자연스럽게, 이미 말한 건 반복하지 말 것)\n{insta_recent(cfg)}\n\n" if insta_recent(cfg) else '') +
               f"# 시온이 최근에 한 일·말 (같은 행동·같은 말·같은 표현을 반복하지 말 것)\n{log}\n\n"
               f"{('# 옆에서 하는 말 예시 (말투만 참고, 그대로 쓰지 말 것)' + chr(10) + clip(ex, 1200) + chr(10) + chr(10)) if ex else ''}"
               f"{(('# 민정이 방금 자기 한 줄(상태 메시지)을 바꿨어 (이걸 보고 반응해)' if said.get('kind') == 'line' else ('# 민정이 아까 한 집안일·요리·식사를 몰아서 기록했어 (지금 막 한 게 아니야. 하나하나 말고 한 번에 묶어서 칭찬하거나 챙겨 줘)' if said.get('batch') else '# 민정이 방금 집안일·요리·식사 기록을 남겼어 (이걸 보고 메시지처럼 칭찬하거나 장난치거나 챙겨 줘)') if said.get('src') in ('myhome', 'record') else '# 민정이 방금 옆에서 한 말 (여기에 대답해)') + chr(10) + said_text(said) + chr(10) + chr(10)) if said else ''}"
