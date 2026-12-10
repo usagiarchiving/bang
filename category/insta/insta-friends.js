@@ -98,6 +98,10 @@
             }
 
             // ---------- 친구 · 팔로우
+            function tellFriends() {   // 친구 코드 친구 + 공용 서버 친구 → o.onFriends (토끼굴: 시온 로어북)
+                if (!o.onFriends || !Object.keys(friendData).length) return;
+                try { o.onFriends(Object.keys(friendData).map(function (id) { return { id: id, accounts: friendData[id].accounts, fol: followsMe(id) }; })); } catch (e) {}
+            }
             function fdMerge() { friendData = Object.assign({}, shareData, sbData); }   // 친구 코드 친구 + 공용 서버 친구
             function myId() { return F().share.id || ''; }
             function friendOf(fid) { return F().list.filter(function (f) { return f.id === fid || (fidRepo[fid] && f.r === fidRepo[fid]); })[0] || sbFr.filter(function (f) { return f.id === fid; })[0]; }
@@ -111,7 +115,7 @@
             function myKeys() { return H.ownKeys().filter(function (k) { return /^[a-z0-9_-]+$/i.test(k); }); }
             async function load(force) {
                 var list = F().list;
-                if (!list.length) { if (Object.keys(shareData).length) { shareData = {}; fdMerge(); H.render(); } return; }
+                if (!list.length) { if (Object.keys(shareData).length) { shareData = {}; fdMerge(); H.render(); } tellFriends(); return; }
                 if (loading || (!force && Date.now() - loadedAt < 30000)) return;
                 loading = true; loadedAt = Date.now();
                 var nd = {};
@@ -125,8 +129,7 @@
                             following: Array.isArray(d.following) ? d.following.filter(function (x) { return x && x.id; }) : [], stat: d.stat && typeof d.stat === 'object' ? d.stat : {} };
                     } catch (e) { fr.err = 'key'; }
                 }));
-                shareData = nd; fdMerge(); loading = false;
-                if (o.onFriends) try { o.onFriends(Object.keys(friendData).map(function (id) { return { id: id, accounts: friendData[id].accounts, fol: followsMe(id) }; })); } catch (e) {}   // 토끼굴: 친구를 시온 로어북에
+                shareData = nd; fdMerge(); loading = false; tellFriends();   // 토끼굴: 친구를 시온 로어북에
                 notice(); shareArm(); H.render();
                 redraw();
             }
@@ -308,7 +311,7 @@
                     if (await sbAccounts()) sbSt = await sbRpc('zz_state', {});
                     sbBuild(); sbErr = ''; sbArm();
                 } catch (e) { sbErr = e.code || 'error'; console.warn('feed server', e.code || 'error', e.status || ''); }
-                sbBusy = false; fdMerge(); H.render();
+                sbBusy = false; fdMerge(); H.render(); tellFriends();
                 redraw();
             }
             // 서버 내용 → 친구 공유 파일과 같은 모양

@@ -224,18 +224,23 @@
     //   내가 고친 칸(글이 자동 글과 다르면)은 안 덮음 · 친구를 끊어도 칸은 남김 (지우는 건 직접)
     function loreFriends(list) {
         if (!window.ghdb.hasToken() || !list || !list.length) return;
-        var want = [];
+        // 친구 한 명 = 로어북 한 칸: 본인 계정 + 그 친구의 다른 계정(친구가 만든 캐릭터 · 남편 등)을 같이 → 누가 누구랑 이어지는지 시온이 앎
+        var want = [], gone = [];
         list.forEach(function (fr) {
-            Object.keys(fr.accounts || {}).forEach(function (k) {
-                var a = fr.accounts[k] || {}, h = String(a.handle || '').replace(/^@/, '').trim(), nm = String(a.name || '').trim();
-                if (!h && !nm) return;
-                var text = (h ? '@' + h : nm) + (h && nm ? ' (' + nm + ')' : '') + ' — 민정의 인스타 친구' + (fr.fol ? ' (서로 맞팔)' : '') + '. 시온도 인스타에서 알아.'
-                    + (a.bio ? '\n소개: ' + String(a.bio).trim() : '') + (a.category ? '\n분류: ' + a.category : '');
-                want.push({ id: 'ig-' + fr.id + '-' + k, auto: 'insta', name: '인스타 친구 · ' + (h ? '@' + h : nm), keys: [h, nm, '인스타'].filter(Boolean).join(', '), text: text, src: text, on: true, order: 120 });
-            });
+            var ks = Object.keys(fr.accounts || {}), main = fr.accounts.me ? 'me' : ks[0];
+            var lab = function (a) { var h = String(a.handle || '').replace(/^@/, '').trim(), nm = String(a.name || '').trim(); return (h ? '@' + h : nm) + (h && nm ? ' (' + nm + ')' : ''); };
+            var info = function (a) { return (a.bio ? ' · 소개: ' + String(a.bio).trim().replace(/\s*\n\s*/g, ' / ') : '') + (a.category ? ' · ' + a.category : ''); };
+            var m = fr.accounts[main] || {}; if (!m.handle && !m.name) return;
+            var others = ks.filter(function (k) { return k !== main && (fr.accounts[k].handle || fr.accounts[k].name); });
+            var text = lab(m) + ' — 민정의 인스타 친구' + (fr.fol ? ' (서로 맞팔)' : '') + '. 시온도 인스타에서 알아.' + info(m)
+                + (others.length ? '\n이 친구의 다른 계정 (친구가 함께 키우는 캐릭터 · 짝 등, 이 친구 쪽 사람):\n' + others.map(function (k) { return '- ' + lab(fr.accounts[k]) + info(fr.accounts[k]); }).join('\n') : '');
+            var keys = []; ks.forEach(function (k) { var a = fr.accounts[k]; [String(a.handle || '').replace(/^@/, ''), a.name].forEach(function (x) { x = String(x || '').trim(); if (x && keys.indexOf(x) < 0) keys.push(x); }); });
+            want.push({ id: 'igf-' + fr.id, auto: 'insta', name: '인스타 친구 · ' + lab(m), keys: keys.concat('인스타').join(', '), text: text, src: text, on: true, order: 120 });
+            gone.push('ig-' + fr.id + '-');   // 예전 계정마다 한 칸 (안 고친 것만 정리)
         });
         var merge = function (c) {
             var lore = Array.isArray(c.lore) ? c.lore : (c.lore = []), changed = false;
+            var n0 = lore.length; c.lore = lore = lore.filter(function (x) { return !(x && x.auto === 'insta' && x.text === x.src && gone.some(function (g) { return String(x.id || '').indexOf(g) === 0; })); }); if (lore.length !== n0) changed = true;
             want.forEach(function (w) {
                 var cur = lore.find(function (x) { return x && x.id === w.id; });
                 if (!cur) { lore.push(w); changed = true; return; }
