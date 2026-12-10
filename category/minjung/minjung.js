@@ -2970,7 +2970,7 @@ export function init() {
             const groupChips = (on, act) => gs.map(([g]) => `<button type="button" data-e="${act}" data-v="${esc(g)}" class="${g === on ? 'on' : ''}">${esc(g)}</button>`).join('');
             el.innerHTML = `<div class="es-card">
                 <div class="es-top"><nav class="es-chips">${gs.map(([g, v]) => `<button type="button" data-e="g" data-v="${esc(g)}" class="${g === S.g ? 'on' : ''}"><span class="t">${imgTag(l[v[0]].img, '')}</span><span class="n">${esc(g)}</span></button>`).join('')}</nav>
-                    <button type="button" class="es-ic" data-e="ai" aria-label="AI로 캐릭터별 묶기" title="AI 묶기">${EI.spark}</button><button type="button" class="es-ic" data-e="x" aria-label="닫기">${EI.x}</button></div>
+                    <button type="button" class="es-ic es-star${emoPending().length ? ' has' : ''}" data-e="ai" aria-label="AI로 안 된 것 한 번에 분류 (꾹: 묶기 설정)" title="AI 분류 (꾹: 설정)">${EI.spark}</button><button type="button" class="es-ic" data-e="x" aria-label="닫기">${EI.x}</button></div>
                 ${S.g ? `<div class="es-gh"><b>${esc(S.g)}</b><small>${ids.length}</small>${S.g !== EMO_ETC ? `<button type="button" class="pen" data-e="gname" aria-label="묶음 이름 바꾸기">${EI.pen}</button>` : ''}</div>` : ''}
                 <div class="es-grid${S.multi ? ' multi' : ''}">${ids.map(i => { const e = l[i], on = S.sel.has(e.img); return `<button type="button" data-e="pick" data-v="${esc(e.img)}" class="${on ? 'on' : ''}" aria-pressed="${on}">${imgTag(e.img, '')}<i>${EI.check}</i></button>`; }).join('')}
                     <button type="button" class="add" data-e="add" aria-label="이모티콘 추가">${EI.plus}</button></div>
@@ -3025,7 +3025,13 @@ export function init() {
             }
             if (k === 'none') { S.sel.clear(); S.multi = false; return draw(); }
             if (k === 'add') return emoAdd();
-            if (k === 'ai') { S.view = 'ai'; return draw(); }
+            if (k === 'ai') {   // 별: 분류 안 된 것 전부 한 번에 (진행 막대) · 꾹 누르면 묶기 설정
+                if (S.lp) { S.lp = false; return; }
+                if (sionNeedToken()) return;
+                if (!emoPending().length) return toast('분류 안 된 이모티콘이 없어요');
+                if (emoBusy) return toast('지금 분류하는 중이에요');
+                return emoTag('', false, true);
+            }
             if (k === 'aiback') { S.view = ''; return draw(); }
             if (k === 'aidel') return saveAI(a => { a.groups = a.groups.filter((_, j) => j !== +v); });
             if (k === 'aiput') return saveAI(a => { if (!a.groups.includes(v)) a.groups.push(v); });
@@ -3080,6 +3086,10 @@ export function init() {
         }
         el.addEventListener('touchmove', e => { if (drag) e.preventDefault(); }, { passive: false });   // 끄는 동안 화면이 안 밀리게
         el.addEventListener('pointerdown', ev => {
+            const st = ev.target.closest('.es-star');
+            if (st) { const x0 = ev.clientX, y0 = ev.clientY; clearTimeout(lpT); lpT = setTimeout(() => { S.lp = true; S.view = 'ai'; try { navigator.vibrate && navigator.vibrate(10); } catch (er) {} draw(); }, 480);
+                const off = () => { removeEventListener('pointerup', off); removeEventListener('pointercancel', off); removeEventListener('pointermove', mv0); clearTimeout(lpT); }, mv0 = e2 => { if (Math.hypot(e2.clientX - x0, e2.clientY - y0) > 8) off(); };
+                addEventListener('pointerup', off); addEventListener('pointercancel', off); addEventListener('pointermove', mv0); return; }
             const b = ev.target.closest('.es-grid [data-e="pick"], .es-chips [data-e="g"]'); if (!b) return;
             const isG = b.dataset.e === 'g', x0 = ev.clientX, y0 = ev.clientY; let lx = x0, ly = y0; clearTimeout(lpT);
             lpT = setTimeout(() => {
@@ -3092,7 +3102,7 @@ export function init() {
             const up = () => { clearTimeout(lpT); off(); if (drag) dragEnd(); else if (S.lp) setTimeout(() => { S.lp = false; }, 60); };
             addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
         });
-        el.addEventListener('contextmenu', ev => { if (ev.target.closest('.es-grid, .es-chips')) ev.preventDefault(); });
+        el.addEventListener('contextmenu', ev => { if (ev.target.closest('.es-grid, .es-chips, .es-star')) ev.preventDefault(); });
         el.addEventListener('change', ev => {
             const e = byImg([...S.sel][0]), t = ev.target;
             if (t.matches('.es-look') && e) { const n = t.value.trim().slice(0, 30); if (n !== (e.look || '')) save(new Set([e.img]), x => { if (n) x.look = n; else delete x.look; }); return; }
