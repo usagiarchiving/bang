@@ -1437,9 +1437,12 @@ export function init() {
                     break;
                 }
                 case 'tl-mdel': {
-                    if (sionNeedToken() || !await mjConfirm(v.replace('-', '.') + ' 접은 기억을 지울까요?', '삭제')) break;
-                    const fn = c => { if (c.months) delete c.months[v]; };
-                    fn(sion.data); fresh(); sionCommit('지난달 기억 지우기', fn).catch(e => { mjAlert('저장하지 못했어요.\n' + (e.message || e)); loadSion(true); });
+                    if (sionNeedToken()) break;
+                    mjConfirm(v.replace('-', '.') + ' 접은 기억을 지울까요?', '삭제').then(ok => {
+                        if (!ok) return;
+                        const fn = c => { if (c.months) delete c.months[v]; };
+                        fn(sion.data); fresh(); sionCommit('지난달 기억 지우기', fn).catch(e => { mjAlert('저장하지 못했어요.\n' + (e.message || e)); loadSion(true); });
+                    });
                     break;
                 }
                 case 'bg-dgcp': { const d = (sion.data.days || {})[v]; if (d) navigator.clipboard.writeText(d.text || '').then(() => toast('복사했어요'), () => mjAlert('복사하지 못했어요')); break; }
