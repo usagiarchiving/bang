@@ -1489,3 +1489,5 @@ button.kk-smile.on { background: rgba(127, 127, 127, .32); color: inherit; }
 .kk-foot { position: sticky; bottom: 0; z-index: 3; display: flex; justify-content: flex-end; gap: 8px; padding: 10px 2px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--mj-card, #fff) 30%); }
 .kk-foot .mj-btn { min-width: 72px; }
 .kk-foot .mj-btn:disabled { opacity: .4; }
+
+.emo-st .es-look { font-weight: 400; font-size: 12.5px; }

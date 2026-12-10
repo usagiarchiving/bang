@@ -2934,6 +2934,7 @@ export function init() {
                 <div class="es-sheet${S.sel.size ? ' on' : ''}">${S.sel.size ? `<button type="button" class="es-sx" data-e="none" aria-label="닫기">${EI.x}</button>` : ''}${one ? `
                     <div class="es-one"><span class="pv">${imgTag(one.img, '')}</span><div class="f">
                         <label class="es-lab">이름</label><input class="es-name" value="${esc(one.name)}" maxlength="20" aria-label="이름" enterkeyhint="done">
+                        <label class="es-lab">한줄 설명</label><input class="es-name es-look" value="${esc(one.look || '')}" maxlength="30" placeholder="그림 모양 (예: 하트 안은 흰 토끼)" aria-label="한줄 설명" enterkeyhint="done">
                         <label class="es-lab">태그</label>
                         <div class="es-kw">${(one.kw || []).map((k, j) => `<button type="button" data-e="kwdel" data-v="${j}">${esc(k)}${EI.x}</button>`).join('')}<input class="es-kwin" maxlength="12" placeholder="+ 태그" aria-label="태그 추가"></div>
                     </div></div>
@@ -3009,6 +3010,7 @@ export function init() {
         el.addEventListener('contextmenu', ev => { if (ev.target.closest('.es-grid')) ev.preventDefault(); });
         el.addEventListener('change', ev => {
             const e = byImg([...S.sel][0]), t = ev.target;
+            if (t.matches('.es-look') && e) { const n = t.value.trim().slice(0, 30); if (n !== (e.look || '')) save(new Set([e.img]), x => { if (n) x.look = n; else delete x.look; }); return; }
             if (t.matches('.es-name') && e) { const n = t.value.trim().slice(0, 20); if (n && n !== e.name) save(new Set([e.img]), x => { x.name = n; delete x.auto; }); }
         });
         el.addEventListener('keydown', ev => {
