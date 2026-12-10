@@ -593,7 +593,7 @@ html.theme-dark #page-veil:not(.pink) .bun-row svg .e { fill: #e8e8e8; }
 /* 꾹 눌렀을 때: 유리 팝오버 — 브금 창 자리에서 둥글게 펼쳐져(살짝 넘쳤다) 자리 잡고, 완료하면 다시 접혀 들어감 */
 .bgm-pick {
     --gp-ease: cubic-bezier(.32, .72, 0, 1); --gp-ink: #111; --gp-sub: rgba(17, 17, 17, .5); --gp-fill: rgba(255, 255, 255, .55); --gp-line: rgba(0, 0, 0, .06);
-    position: fixed; z-index: 99991; width: 268px; box-sizing: border-box; padding: 12px; border-radius: 26px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+    position: fixed; z-index: 99991; width: 288px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 12px; border-radius: 26px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
     display: flex; flex-direction: column; gap: 10px; color: var(--gp-ink);
     background: rgba(250, 250, 252, .72); backdrop-filter: blur(24px) saturate(1.8); -webkit-backdrop-filter: blur(24px) saturate(1.8);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), inset 0 0 0 1px rgba(255, 255, 255, .45), 0 0 0 1px rgba(0, 0, 0, .05), 0 18px 44px -12px rgba(0, 0, 0, .25);
@@ -672,6 +672,35 @@ html.theme-dark #page-veil:not(.pink) .bun-row svg .e { fill: #e8e8e8; }
 .bgm-pick .acts button { flex: 1; height: 32px; border-radius: 12px; background: var(--gp-fill); box-shadow: inset 0 0 0 1px var(--gp-line); font-weight: 400; }
 .bgm-pick .acts button[hidden] { display: none; }
 .bgm-pick .acts .warn { color: #d9475a; }
+/* 아이콘 한 줄: 떠 있기/메뉴 안 · 제자리 · 끄기 */
+.bgm-pick .ir { display: flex; align-items: center; gap: 6px; }
+.bgm-pick .ir .seg { flex: 1; }
+.bgm-pick .ir .seg button { height: 30px; padding: 6px 0; }
+.bgm-pick .ir svg { width: 18px; height: 18px; display: block; margin: 0 auto; }
+.bgm-pick .ir .ic { flex: none; width: 36px; height: 36px; padding: 0; border-radius: 50%; background: var(--gp-fill); box-shadow: inset 0 0 0 1px var(--gp-line); color: var(--gp-ink); }
+.bgm-pick .ir .ic[hidden] { display: none; }
+.bgm-pick .ir .ic.warn { color: #d9475a; }
+/* 노래 목록: 카드 안에서 스크롤 · 누르면 재생 · 꾹 눌러 순서 */
+.bgm-pick > .sg { flex: 1 1 auto; min-height: 96px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; gap: 2px; margin: -2px -6px 0; padding: 6px 6px 2px; border-top: 1px solid var(--gp-line); }
+.bgm-pick .sg::-webkit-scrollbar { display: none; }
+.bgm-pick .sr { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 5px 8px 5px 5px; border-radius: 12px; cursor: pointer; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; transition: transform .22s cubic-bezier(.32, .72, 0, 1), background-color .15s ease; }
+.bgm-pick .sr:active { background: var(--gp-fill); }
+.bgm-pick .sr.on { background: var(--gp-fill); box-shadow: inset 0 0 0 1px var(--gp-line); }
+.bgm-pick .sr .th { flex: none; width: 54px; height: 32px; border-radius: 7px; overflow: hidden; background: var(--gp-line); }
+.bgm-pick .sr .th img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.bgm-pick .sr .mt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.bgm-pick .sr b { font-size: 12.5px; font-weight: 500; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bgm-pick .sr.on b { font-weight: 700; }
+.bgm-pick .sr small { font-size: 10.5px; line-height: 1.3; color: var(--gp-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bgm-pick .sr .eq { flex: none; display: flex; align-items: flex-end; gap: 2px; width: 12px; height: 12px; }
+.bgm-pick .sr .eq em { flex: 1; height: 40%; border-radius: 1px; background: var(--gp-ink); }
+.bgm-pick .sr .eq.go em { animation: bgmEq .9s ease-in-out infinite alternate; }
+.bgm-pick .sr .eq.go em:nth-child(2) { animation-delay: -.3s; }
+.bgm-pick .sr .eq.go em:nth-child(3) { animation-delay: -.6s; }
+@keyframes bgmEq { from { height: 25%; } to { height: 100%; } }
+.bgm-pick .sg.dragging .sr.lift { position: relative; z-index: 2; transition: none; background: rgba(255, 255, 255, .96); box-shadow: 0 10px 26px rgba(0, 0, 0, .16); }
+.theme-dark .bgm-pick .sg.dragging .sr.lift { background: rgba(60, 60, 66, .96); }
+.bgm-pick .sg .emp { margin: 0; padding: 18px 8px; text-align: center; font-size: 11.5px; color: var(--gp-sub); }
 /* 플레이리스트 편집 카드 */
 .bgm-ed { position: fixed; inset: 0; z-index: 99992; display: flex; align-items: center; justify-content: center; padding: 20px; }
 .bgm-ed .eb { position: absolute; inset: 0; background: rgba(0, 0, 0, .18); opacity: 0; transition: opacity .25s ease; }

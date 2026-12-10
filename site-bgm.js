@@ -1,7 +1,7 @@
 /* site-bgm.js — 사이트 어디서나 듣는 브금 (다이어리 → YouTube 와 같은 목록: 김민정 Library 의 YouTube)
    - 왼쪽 메뉴 아이콘 줄의 ♪ 로 켜기 · 다시 누르면 최소화 ↔ 펼치기
    - 떠 있기(끌어서 옮기기) 또는 메뉴 안(프로필과 카테고리 사이)에 붙이기 — 둘 다 소리는 안 끊김 (유튜브는 화면에 안 보이는 칸에서 따로 재생)
-   - 꾹 누르면(PC는 오른쪽 클릭도): 모양 · 자리(떠 있기/메뉴 안) · 최소화 · 닫기 · 제자리 · 완료 (같이 하기 타이머와 같은 방식)
+   - 꾹 누르면(PC는 오른쪽 클릭도): 링크 · 모양 · 아이콘 한 줄(떠 있기/메뉴 안 · 제자리 · 끄기) · 아래 노래 목록(누르면 재생 · 꾹 눌러 순서) · 완료 (같이 하기 타이머와 같은 방식)
    - 설정은 이 기기에만 (localStorage site_bgm) */
 (function () {
     'use strict';
@@ -36,6 +36,10 @@
         down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 10 5 5 5-5"/></svg>',
         minus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 12h10"/></svg>',
         x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg>',
+        float: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><rect x="11.5" y="11.5" width="6.5" height="5" rx="1.4" fill="currentColor" stroke="none"/></svg>',
+        dock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15"/><path d="M5.8 8.5h1.6M5.8 11.5h1.6" stroke-linecap="round"/></svg>',
+        reset: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v3.7h3.7"/></svg>',
+        power: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 4v7"/><path d="M7.2 7.2a7 7 0 1 0 9.6 0"/></svg>',
         min: '<svg viewBox="0 0 24 24"><path d="M6 12h12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>'
     };
 
@@ -57,7 +61,7 @@
         return window.ghdb.repo().readJSON('minjung/minjung.json', {}).then(function (d) {
             lib = ((d && d.library) || []).filter(function (x) { return x && x.type === 'youtube' && okUrl(x.url); }).sort(byNew);
             lists = (((d && d.bgm) || {}).lists || []).filter(function (l) { return l && l.id; });
-            rebuild(); draw(); if (ed) edDraw();
+            rebuild(); draw(); if (edit) drawSongs(); if (ed) edDraw();
         }).catch(function () {});
     }
     function commitMj(msg, fn) {
@@ -164,6 +168,7 @@
                     onReady: function () { ready = true; if (wantPlay) { try { player.playVideo(); } catch (e) {} } },
                     onStateChange: function (e) {
                         playing = e.data === 1; if (e.data === 1) wantPlay = false;
+                        var q = pick && pick.querySelector('.sg .eq'); if (q) q.classList.toggle('go', playing);
                         if (e.data === 1 || (e.data === 2 && !document.hidden)) wasOn = e.data === 1;   // 백그라운드에서 멈춘 건 내가 멈춘 게 아님
                         if (e.data === 1 && list[cur] && ytPl(list[cur].url)) { try { var t = (player.getVideoData() || {}).title || ''; if (t !== vTitle) { vTitle = t; if (!edit) draw(); media(); } } catch (er) {} }
                         if (e.data === 0) { if (!plStep(1)) step(1, true); }
@@ -183,7 +188,7 @@
         var v = ytId(list[cur].url), pl = ytPl(list[cur].url);
         if (player && ready) { try { if (pl) go ? player.loadPlaylist({ list: pl, listType: 'playlist', index: 0 }) : player.cuePlaylist({ list: pl, listType: 'playlist', index: 0 }); else go ? player.loadVideoById(v) : player.cueVideoById(v); } catch (e) {} }
         else if (go) { wantPlay = true; ensurePlayer(); }
-        draw();
+        draw(); if (edit) drawSongs();
     }
     function toggle() {
         if (!list.length) return;
@@ -235,9 +240,12 @@
             '<form class="lk"><span class="li" aria-hidden="true">' + I.link + '</span><input type="url" inputmode="url" enterkeyhint="done" aria-label="유튜브 링크" autocomplete="off"><button type="button" class="pst" tabindex="-1">붙여넣기</button><button type="submit" class="add" aria-label="추가" disabled>' + I.plus + '</button>' +
             '<div class="lkp"><div class="in"><span class="th"></span><span class="mt"><b></b><small></small></span></div></div></form>' +
             '<div class="sw">' + LOOKS.map(function (l) { return '<button type="button" data-p="look" data-v="' + l[0] + '" aria-label="' + l[1] + '" title="' + l[1] + '"><i></i></button>'; }).join('') + '</div>' +
-            '<div class="grp"><div class="seg"><button type="button" data-p="float">떠 있기</button><button type="button" data-p="dock">메뉴 안</button></div></div>' +
-            '<div class="acts"><button type="button" data-p="reset">제자리로</button><button type="button" data-p="close" class="warn">브금 끄기</button></div>';
+            '<div class="ir"><div class="seg"><button type="button" data-p="float" aria-label="떠 있기" title="떠 있기">' + I.float + '</button><button type="button" data-p="dock" aria-label="메뉴 안" title="메뉴 안">' + I.dock + '</button></div>' +
+            '<button type="button" class="ic" data-p="reset" aria-label="제자리로" title="제자리로">' + I.reset + '</button><button type="button" class="ic warn" data-p="close" aria-label="브금 끄기" title="브금 끄기">' + I.power + '</button></div>' +
+            '<div class="sg" role="list" aria-label="노래 목록"></div>';
         pick.addEventListener('click', function (e) {
+            var sr = e.target.closest('.sg [data-i]');
+            if (sr) { if (!dragJust) playIdx(+sr.dataset.i, true); return; }   // 노래 누르면 그 노래 재생
             var b = e.target.closest('button[data-p]'); if (!b) return;
             var a = b.dataset.p;
             if (a === 'look') { draft = Object.assign(ui(), { look: b.dataset.v }); place(); }
@@ -250,6 +258,12 @@
             else if (a === 'pled') { pick.classList.remove('plo'); edOpen(b); return; }
             drawPick();
         });
+        pick.addEventListener('pointerdown', function (e) {   // 내 플레이리스트 노래: 꾹 눌러 자리 바꾸기
+            var it = e.target.closest('.sg [data-drag]'); if (!it) return;
+            holdDrag(e, it, function (from, to) { var l = plOf(S.pl); if (!l) return; var ids = l.ids || []; ids.splice(to, 0, ids.splice(from, 1)[0]); saveLists(); rebuild(); draw(); drawSongs(); });
+        });
+        pick.addEventListener('contextmenu', function (e) { if (e.target.closest('.sg [data-i]')) e.preventDefault(); });
+        pick.addEventListener('touchmove', function (e) { if (dragNow) e.preventDefault(); }, { passive: false });
         // 링크 추가: 붙여넣으면 아래로 자라며 영상 미리보기 → 추가 (다이어리 → YouTube 목록에 같이 들어감)
         var lk = pick.querySelector('.lk'), inp = lk.querySelector('input'), addB = lk.querySelector('.add'), info = null, seq = 0;
         // 칸을 누르면 (비어 있을 때) '붙여넣기' 버튼 → 누르면 클립보드 글을 바로 넣음
@@ -314,7 +328,16 @@
             var on = (S.pl || 'all') === l.id;
             return '<button type="button" role="option" aria-selected="' + on + '" class="' + (on ? 'on' : '') + '" data-p="plset" data-v="' + esc(l.id) + '"><span>' + esc(l.name || '이름 없음') + '</span><small>' + songsOf(l.id).length + '</small>' + (on ? I.check : '') + '</button>';
         }).join('') + '<button type="button" class="pladd" data-p="pled" aria-label="플레이리스트 편집">' + I.plus + '</button>';
+        drawSongs(true);
         placePick();
+    }
+    function drawSongs(scroll) {   // 설정창 아래: 지금 플레이리스트 노래 (누르면 재생 · 내 목록은 꾹 눌러 순서 바꾸기)
+        if (!pick) return; var box = pick.querySelector('.sg'); if (!box) return;
+        var mine = !!plOf(S.pl);
+        box.innerHTML = list.length ? list.map(function (x, i) {
+            return '<div class="sr' + (i === cur ? ' on' : '') + '" role="listitem" data-i="' + i + '"' + (mine ? ' data-drag' : '') + '><span class="th"><img src="' + esc(tOf(x)) + '" alt="" loading="lazy"></span><span class="mt"><b>' + esc(x.title || 'YouTube') + '</b><small>' + esc(x.creator || '') + '</small></span>' + (i === cur ? '<i class="eq' + (playing ? ' go' : '') + '"><em></em><em></em><em></em></i>' : '') + '</div>';
+        }).join('') : '<p class="emp">아직 노래가 없어요 · 위에 유튜브 링크를 붙여넣어요</p>';
+        if (scroll) { var on = box.querySelector('.on'); if (on) box.scrollTop = on.offsetTop - box.clientHeight / 2 + on.offsetHeight / 2; }
     }
     function place() {
         if (!card) return;
@@ -339,10 +362,10 @@
         var L = Math.max(8, Math.min(innerWidth - pw - 8, r.left + r.width / 2 - pw / 2)), up = r.top - ph - 10 > 8 || r.top > innerHeight / 2, ox = r.left + r.width / 2 - L;
         pick.style.left = L + 'px';
         if (up) {   // 브금 창 위: 아래쪽을 붙여 둬서 목록이 펼쳐지면 위로 자람
-            pick.style.top = 'auto'; pick.style.bottom = (innerHeight - r.top + 10) + 'px'; pick.style.maxHeight = (r.top - 18) + 'px';
+            pick.style.top = 'auto'; pick.style.bottom = (innerHeight - r.top + 10) + 'px'; pick.style.maxHeight = Math.min(r.top - 18, 540) + 'px';
             pick.style.transformOrigin = ox + 'px calc(100% + ' + (10 + r.height / 2) + 'px)';
         } else {
-            pick.style.bottom = 'auto'; pick.style.top = (r.bottom + 10) + 'px'; pick.style.maxHeight = (innerHeight - r.bottom - 18) + 'px';
+            pick.style.bottom = 'auto'; pick.style.top = (r.bottom + 10) + 'px'; pick.style.maxHeight = Math.min(innerHeight - r.bottom - 18, 540) + 'px';
             pick.style.transformOrigin = ox + 'px ' + (-10 - r.height / 2) + 'px';
         }   // 브금 창 한가운데에서 펼쳐지고 접힘
     }
@@ -396,7 +419,35 @@
     function close() { S.on = false; save(); if (player && ready) { try { player.pauseVideo(); } catch (e) {} } draw(); }
 
     /* ---- 플레이리스트 편집 카드: 목록 만들기 · 이름 · 지우기 / 목록 안 노래 순서 · 빼기 · 라이브러리에서 넣기 ---- */
-    var ed = null, edAt = 'lists', dragNow = false;
+    var ed = null, edAt = 'lists', dragNow = false, dragJust = false;
+    // 꾹 누르면(0.38초) 들려서 위아래로 끌어 자리 바꾸기 → done(from, to) (같은 줄의 [data-drag] 끼리)
+    function holdDrag(e, it, done) {
+        var y0 = e.clientY, x0 = e.clientX, lift = null;
+        var hold = setTimeout(function () {
+            var box = it.parentNode, rows = Array.prototype.slice.call(box.children).filter(function (r) { return r.hasAttribute('data-drag'); });
+            var from = rows.indexOf(it), hgt = it.offsetHeight + 2, to = from;
+            lift = true; it.classList.add('lift'); box.classList.add('dragging'); try { navigator.vibrate && navigator.vibrate(10); } catch (er) {}
+            var move = function (ev) {
+                var dy = ev.clientY - y0; it.style.transform = 'translateY(' + dy + 'px) scale(1.02)';
+                to = Math.max(0, Math.min(rows.length - 1, from + Math.round(dy / hgt)));
+                rows.forEach(function (r, i) { if (r === it) return; var sh = (from < to && i > from && i <= to) ? -hgt : (from > to && i < from && i >= to) ? hgt : 0; r.style.transform = sh ? 'translateY(' + sh + 'px)' : ''; });
+                ev.preventDefault();
+            };
+            var end = function () {
+                removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
+                dragNow = false; dragJust = true; setTimeout(function () { dragJust = false; }, 60);   // 끝난 뒤 눌림(재생)으로 안 잡히게
+                box.classList.remove('dragging'); it.classList.remove('lift'); rows.forEach(function (r) { r.style.transform = ''; });
+                if (to !== from) done(from, to);
+            };
+            dragNow = true; addEventListener('pointermove', move, { passive: false }); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+        }, 380);
+        var cancel = function (ev) {
+            if (lift) return;
+            if (ev.type === 'pointermove' && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 8) return;
+            clearTimeout(hold); removeEventListener('pointermove', cancel); removeEventListener('pointerup', cancel); removeEventListener('pointercancel', cancel);
+        };
+        addEventListener('pointermove', cancel); addEventListener('pointerup', cancel); addEventListener('pointercancel', cancel);
+    }
     function edOpen(from) {
         if (ed) return;
         ed = document.createElement('div'); ed.className = 'bgm-ed'; ed.setAttribute('role', 'dialog'); ed.setAttribute('aria-label', '플레이리스트 편집');
@@ -409,32 +460,7 @@
         // 내 플레이리스트 노래: 꾹 누르면 들려서 위아래로 끌어 자리 바꾸기
         ed.addEventListener('pointerdown', function (e) {
             var it = e.target.closest('.es[data-drag]'); if (!it || e.target.closest('button')) return;
-            var y0 = e.clientY, x0 = e.clientX, lift = null;
-            var hold = setTimeout(function () {
-                var box = it.parentNode, rows = Array.prototype.slice.call(box.children).filter(function (r) { return r.classList.contains('es'); });
-                var from = rows.indexOf(it), hgt = it.offsetHeight + 4, to = from;
-                lift = { box: box, rows: rows, from: from };
-                it.classList.add('lift'); box.classList.add('dragging'); try { navigator.vibrate && navigator.vibrate(10); } catch (er) {}
-                lift.move = function (ev) {
-                    var dy = ev.clientY - y0; it.style.transform = 'translateY(' + dy + 'px) scale(1.02)';
-                    to = Math.max(0, Math.min(rows.length - 1, from + Math.round(dy / hgt)));
-                    rows.forEach(function (r, i) { if (r === it) return; var sh = (from < to && i > from && i <= to) ? -hgt : (from > to && i < from && i >= to) ? hgt : 0; r.style.transform = sh ? 'translateY(' + sh + 'px)' : ''; });
-                    ev.preventDefault();
-                };
-                lift.end = function () {
-                    removeEventListener('pointermove', lift.move); removeEventListener('pointerup', lift.end); removeEventListener('pointercancel', lift.end);
-                    dragNow = false; box.classList.remove('dragging'); it.classList.remove('lift'); rows.forEach(function (r) { r.style.transform = ''; });
-                    var l = plOf(edAt); if (l && to !== from) { var ids = l.ids || []; ids.splice(to, 0, ids.splice(from, 1)[0]); saveLists(); rebuild(); draw(); }
-                    edDraw();
-                };
-                dragNow = true; addEventListener('pointermove', lift.move, { passive: false }); addEventListener('pointerup', lift.end); addEventListener('pointercancel', lift.end);
-            }, 380);
-            var cancel = function (ev) {
-                if (lift) return;
-                if (ev.type === 'pointermove' && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 8) return;
-                clearTimeout(hold); removeEventListener('pointermove', cancel); removeEventListener('pointerup', cancel);
-            };
-            addEventListener('pointermove', cancel); addEventListener('pointerup', cancel);
+            holdDrag(e, it, function (from, to) { var l = plOf(edAt); if (l) { var ids = l.ids || []; ids.splice(to, 0, ids.splice(from, 1)[0]); saveLists(); rebuild(); draw(); drawSongs(); } edDraw(); });
         });
         ed.addEventListener('contextmenu', function (e) { if (e.target.closest('.es[data-drag]')) e.preventDefault(); });
         ed.addEventListener('touchmove', function (e) { if (dragNow) e.preventDefault(); }, { passive: false });   // 끄는 동안 화면이 같이 안 밀리게
