@@ -728,7 +728,7 @@ export function init() {
         // 불러오는 동안 까맣게 안 보이게: Status 로딩 화면 색 · 대화로 바로면 대화 테마 색
         let th = null; if (talk === true) try { th = JSON.parse(localStorage.getItem('st-talk-theme') || 'null'); } catch (e) {}
         box.style.background = talk === true ? ((th && th.colors && th.colors.bg) || '#fff') : '';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re47' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re48' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)
@@ -1774,10 +1774,10 @@ export function init() {
     window.addEventListener('touchmove', e => { if (pdrag && pdrag.on) e.preventDefault(); }, { passive: false });
     root.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.mj-dedit img')) e.preventDefault(); });
 
-    function pickFile(cb, cap) {
-        fileIn.value = ''; fileIn.multiple = false;
+    function pickFile(cb, cap, multi) {   // multi: 여러 장 → cb([파일…])
+        fileIn.value = ''; fileIn.multiple = !!multi && !cap;
         if (cap) fileIn.setAttribute('capture', cap); else fileIn.removeAttribute('capture');   // 카메라로 바로
-        fileIn.onchange = () => { const f = fileIn.files && fileIn.files[0]; if (f) cb(f); };
+        fileIn.onchange = () => { const fs = [...(fileIn.files || [])]; if (fs.length) cb(multi ? fs : fs[0]); };
         fileIn.click();
     }
     async function setIcon(id, file, title) {
@@ -2755,6 +2755,14 @@ export function init() {
         // 말풍선 두 번 누르기 → 수정 · 하트 · 삭제 (꾹 누르면 글자 선택해서 복사)
         onDoubleTap(el, '.sn-b[data-id], .sn-cardb[data-id]', sionBubbleMenu);
         onLongPress(el, '.sn-img[data-id], .sn-stk[data-id]', sionImgMenu);
+        // 사진 누르기 → 크게 (채팅방 사진 전부 좌우로 넘겨 보기)
+        let imgDown = 0; el.addEventListener('pointerdown', e => { if (e.target.closest('.sn-img')) imgDown = Date.now(); }, true);
+        el.addEventListener('click', e => {
+            const im = e.target.closest('.sn-img img'); if (!im || !window.lightbox || (w.st && w.st.msel) || Date.now() - imgDown > 500) return;   // 꾹(메뉴)은 빼고
+            e.preventDefault(); e.stopPropagation();
+            const all = [...el.querySelectorAll('.sn-img img')];
+            window.lightbox.open(all.map(x => x.currentSrc || x.src), all.indexOf(im));
+        }, true);
         onDoubleTap(el, '.sn-b[data-bi]', b => briefMenuFor(b.dataset.bk, Number(b.dataset.bi), b, sionRefresh));
         // 메시지 입력 중엔 보내 준 폰처럼 화면 전체를 고정 (아이폰이 위아래로 밀지 않게)
         el.addEventListener('focusin', e => { if (e.target.matches('[data-sn=msg], [data-call=in]')) { document.documentElement.classList.add('sn-lock'); window.scrollTo(0, 0); } });
@@ -3020,8 +3028,8 @@ export function init() {
                 return;
             }
             if (r.img) {   // 사진 (누르면 크게 · 시온 사진은 꾹 → 다시 만들기 · 빼기)
-                if (r.from !== 'me') { html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row you tail"><div class="sn-img${r.land ? ' land' : ''}" data-id="${esc(r.id)}" data-lb-group>${imgTag(r.img, 'sn-imgi').replace(' loading="lazy"', r.land == null ? ' onload="this.parentNode.classList.toggle(\'land\',this.naturalWidth>this.naturalHeight)"' : '')}</div>${tm}</div>${reRow(r, true, false)}`; return; }
-                html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row ${r.from === 'me' ? 'me' : 'you'} tail"><div class="sn-img${r.land ? ' land' : ''}" data-id="${esc(r.id)}" data-lb-group>${imgTag(r.img, 'sn-imgi').replace(' loading="lazy"', r.land == null ? ' onload="this.parentNode.classList.toggle(\'land\',this.naturalWidth>this.naturalHeight)"' : '')}</div>${tm}</div>${reRow(r, r.from !== 'me', false)}`;
+                if (r.from !== 'me') { html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row you tail"><div class="sn-img${r.land ? ' land' : ''}" data-id="${esc(r.id)}" data-nolb>${imgTag(r.img, 'sn-imgi').replace(' loading="lazy"', r.land == null ? ' onload="this.parentNode.classList.toggle(\'land\',this.naturalWidth>this.naturalHeight)"' : '')}</div>${tm}</div>${reRow(r, true, false)}`; return; }
+                html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row ${r.from === 'me' ? 'me' : 'you'} tail"><div class="sn-img${r.land ? ' land' : ''}" data-id="${esc(r.id)}" data-nolb>${imgTag(r.img, 'sn-imgi').replace(' loading="lazy"', r.land == null ? ' onload="this.parentNode.classList.toggle(\'land\',this.naturalWidth>this.naturalHeight)"' : '')}</div>${tm}</div>${reRow(r, r.from !== 'me', false)}`;
                 return;
             }
             const cd = r.card || (window.PlusSheet && window.PlusSheet.of(noOoc(r.text)));
@@ -4733,27 +4741,35 @@ export function init() {
             mjAlert('보내지 못했어요.\n' + (err.message || err));
         });
     }
-    function sionSendPhoto(st, cam) {
+    function sionSendPhoto(st, cam) {   // 앨범은 여러 장 (한 번에 최대 10장 · 커밋 한 번)
         if (!sion.data || sionNeedToken()) return;
-        pickFile(async f => {
-            let up;
-            try { toast('사진 올리는 중…'); up = await uploadImage(f, 'chat', 1280, 'image/jpeg'); }
-            catch (e) { return mjAlert('사진을 올리지 못했어요.\n' + (e.message || e)); }
-            // 가로 사진이면 4:3, 세로면 3:4 말풍선
-            const land = await new Promise(res => { const im = new Image(); im.onload = () => res(im.naturalWidth > im.naturalHeight); im.onerror = () => res(false); im.src = localImg[up.path] || ''; });
-            const m = { id: uid('m'), from: 'me', text: '', img: up.path, land, at: stamp() };
-            if (st.reply) { m.q = st.reply; st.reply = null; }
-            sion.data.chat.push(m);
+        pickFile(async fs => {
+            fs = [].concat(fs).slice(0, 10);
+            const ms = [], files = {}, t0 = Date.now();
+            toast(fs.length > 1 ? `사진 ${fs.length}장 올리는 중…` : '사진 올리는 중…');
+            for (const f of fs) {
+                let up;
+                try { up = await uploadImage(f, 'chat', 1280, 'image/jpeg'); }
+                catch (e) { mjAlert('사진을 올리지 못했어요.\n' + (e.message || e)); continue; }
+                // 가로 사진이면 4:3, 세로면 3:4 말풍선
+                const land = await new Promise(res => { const im = new Image(); im.onload = () => res(im.naturalWidth > im.naturalHeight); im.onerror = () => res(false); im.src = localImg[up.path] || ''; });
+                files[up.path] = up.sha;
+                ms.push({ id: uid('m'), from: 'me', text: '', img: up.path, land, at: new Date(t0 + ms.length).toISOString() });
+            }
+            if (!ms.length) return;
+            if (st.reply) { ms[0].q = st.reply; st.reply = null; }
+            sion.data.chat.push(...ms);
             st.stick = true; st.favs = false; st.searching = false; st.q = '';
             sionReplyLater();
             renderWin('sion');
-            swoosh(wins.sion && wins.sion.el.querySelector('.sn-chat'), [m.id]);
-            sionCommit('시온에게 사진', cur => { if (!cur.chat.some(x => x.id === m.id)) cur.chat.push(m); }, { [up.path]: up.sha }).catch(e => {
+            swoosh(wins.sion && wins.sion.el.querySelector('.sn-chat'), ms.map(m => m.id));
+            const ids = new Set(ms.map(m => m.id));
+            sionCommit(ms.length > 1 ? `시온에게 사진 ${ms.length}장` : '시온에게 사진', cur => { ms.forEach(m => { if (!cur.chat.some(x => x.id === m.id)) cur.chat.push(m); }); }, files).catch(e => {
                 sionReplyCancel();
-                sion.data.chat = sion.data.chat.filter(x => x.id !== m.id); renderWin('sion');
+                sion.data.chat = sion.data.chat.filter(x => !ids.has(x.id)); renderWin('sion');
                 mjAlert('사진을 보내지 못했어요.\n' + (e.message || e));
             });
-        }, cam ? 'environment' : '');
+        }, cam ? 'environment' : '', true);
     }
     function sionSendLetterReply(st) {
         const text = (st.ldraft || '').trim().slice(0, SION_MAX), k = st.ldate;

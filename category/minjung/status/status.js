@@ -1994,18 +1994,29 @@
     box.querySelector('.st-emo').addEventListener('click', e => { const b = e.target.closest('[data-ei]'); if (b) talkEmoSend(+b.dataset.ei); });
     box.querySelector('.st-talk-rebar').addEventListener('click', e => { if (e.target.closest('[data-rex]')) { talkReply = null; drawRebar(); } });
     // 김민정 메시지처럼: 두 번 누르기 → 수정 · 하트 · 삭제 (OOC 는 수정에서만 보임)
-    let lastTap = null;
+    let lastTap = null, dblAt = 0, lbTimer = 0;
     nl.addEventListener('pointerup', e => {
       const el = e.target.closest('[data-tid]'); if (!el) { lastTap = null; return; }
       if (talkSel) { const id = el.dataset.tid; if (talkSel.has(id)) talkSel.delete(id); else talkSel.add(id); drawTalk(); return; }   // 고르는 중: 누르면 고르기·빼기
       const now = Date.now();
       if (lastTap && lastTap.el === el && now - lastTap.t < 380 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 24) {
-        lastTap = null; try { const sl = getSelection(); if (sl) sl.removeAllRanges(); } catch (er) {}
+        lastTap = null; dblAt = now; clearTimeout(lbTimer); try { const sl = getSelection(); if (sl) sl.removeAllRanges(); } catch (er) {}
         talkMenu(el);
       } else lastTap = { el, t: now, x: e.clientX, y: e.clientY };
     });
     nl.addEventListener('dblclick', e => e.preventDefault());
     nl.addEventListener('click', e => {   // 이전 대화 보기: 위로 더 그리고 보던 자리 그대로
+      const pic = !talkSel && e.target.closest('.st-talk-pic:not(.stk) img[src]');
+      if (pic) {   // 사진 한 번 누르기 → 크게 (두 번 누르기는 메뉴라 잠깐 기다렸다가) · 대화 사진 전부 넘겨 보기
+        if (Date.now() - dblAt < 450) return;
+        clearTimeout(lbTimer);
+        lbTimer = setTimeout(() => {
+          const lb = (() => { try { return parent.lightbox; } catch (er) { return null; } })(); if (!lb) return;
+          const all = [...nl.querySelectorAll('.st-talk-pic:not(.stk) img[src]')];
+          lb.open(all.map(x => x.src), all.indexOf(pic));
+        }, 300);
+        return;
+      }
       const pv = e.target.closest('[data-act="ps-vote"]');
       if (pv) {   // 투표: 내 표 (다시 누르면 빼기)
         const id = (pv.closest('[data-tid]') || {}).dataset?.tid, i = +pv.dataset.v; if (!id) return;
@@ -2214,8 +2225,9 @@
   // 대화에 사진·이모티콘 보내기 (메시지와 같은 그림 폴더 · 같은 이모티콘 목록) → 시온은 사진을 직접 보고 대답
   function talkAdd(row, files, msg) {
     if (!P || !P.ai || !P.ai.hasToken()) { say('', 'GitHub 토큰이 있어야 시온이랑 대화할 수 있어요.', -1); return; }
-    if (talkReply) { row.q = talkReply; talkReply = null; drawRebar(); }
-    P.ai.write(msg, st => { st.talk = (st.talk || []).concat([row]).slice(-3000); }, files).catch(er => { console.warn(er); say('', '저장하지 못했어요. 잠시 뒤 다시 보내 주세요.', -1); });
+    const rows = [].concat(row);   // 사진 여러 장이면 한 번에
+    if (talkReply) { rows[0].q = talkReply; talkReply = null; drawRebar(); }
+    P.ai.write(msg, st => { st.talk = (st.talk || []).concat(rows).slice(-3000); }, files).catch(er => { console.warn(er); say('', '저장하지 못했어요. 잠시 뒤 다시 보내 주세요.', -1); });
     if (openSheet === 'talk') drawTalk(true);
     talkReplyLater();
   }
@@ -2233,13 +2245,18 @@
   }
   function talkPhoto(cam) {
     if (!P || !P.upPhoto) return;
-    const fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/*'; if (cam) fi.setAttribute('capture', 'environment');
+    const fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/*'; if (cam) fi.setAttribute('capture', 'environment'); else fi.multiple = true;   // 앨범: 여러 장
     fi.onchange = async () => {
-      const f = fi.files && fi.files[0]; if (!f) return;
-      let up; try { talkNote('사진 올리는 중…'); up = await P.upPhoto(f); } catch (er) { say('', '사진을 올리지 못했어요.', -1); return; }
-      try { TPIC[up.path] = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(f); }); } catch (er) {}   // 올리자마자 바로 보이게
-      const t0 = Date.now();
-      talkAdd({ id: 'm' + t0.toString(36), from: 'me', text: '', img: up.path, at: new Date(t0).toISOString() }, { [up.path]: up.sha }, 'Status: 대화 사진');
+      const fs = [...(fi.files || [])].slice(0, 10); if (!fs.length) return;
+      const rows = [], files = {}, t0 = Date.now();
+      talkNote(fs.length > 1 ? `사진 ${fs.length}장 올리는 중…` : '사진 올리는 중…');
+      for (const [i, f] of fs.entries()) {
+        let up; try { up = await P.upPhoto(f); } catch (er) { say('', '사진을 올리지 못했어요.', -1); continue; }
+        try { TPIC[up.path] = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(f); }); } catch (er) {}   // 올리자마자 바로 보이게
+        files[up.path] = up.sha;
+        rows.push({ id: 'm' + (t0 + i).toString(36), from: 'me', text: '', img: up.path, at: new Date(t0 + i).toISOString() });
+      }
+      if (rows.length) talkAdd(rows, files, rows.length > 1 ? `Status: 대화 사진 ${rows.length}장` : 'Status: 대화 사진');
     };
     fi.click();
   }
