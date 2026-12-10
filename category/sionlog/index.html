@@ -1,15 +1,17 @@
 <!-- 기록 보관함 — 날짜별로 시온이랑 주고받은 것 다시 보기 (읽기만)
      목록: 날짜 + 그날 영수증 한마디 · 본문: 그날 Daily 카드 + 메시지 · 옆에서 · 통화 · 편지 · 인스타 · 하루 결산
      데이터: minjung/letters.json · minjung/archive/ · diary/receipt.json · minjung/insta.json -->
-<link rel="stylesheet" href="category/sionlog/sionlog.css?v=4">
+<link rel="stylesheet" href="category/sionlog/sionlog.css?v=5">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 
 <div class="sl" id="sl">
     <header class="sl-top">
         <h1 class="sl-title">Log</h1>
         <div class="sl-tools">
-            <label class="sl-q" id="sl-qbox" hidden><input id="sl-q" type="search" autocomplete="off" enterkeyhint="search" aria-label="찾기"></label>
-            <button class="sl-ic" id="sl-qbtn" type="button" aria-label="찾기" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg></button>
+            <div class="sl-q" id="sl-qbox">
+                <button class="sl-ic" id="sl-qbtn" type="button" aria-label="찾기" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg></button>
+                <input id="sl-q" type="search" autocomplete="off" enterkeyhint="search" aria-label="찾기" tabindex="-1">
+            </div>
             <label class="sl-ic" aria-label="날짜로 가기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg><input id="sl-date" type="date" aria-label="날짜로 가기"></label>
         </div>
     </header>
@@ -17,6 +19,6 @@
 </div>
 
 <script type="module">
-    import { init } from './category/sionlog/sionlog.js?v=4';
+    import { init } from './category/sionlog/sionlog.js?v=5';
     init();
 </script>

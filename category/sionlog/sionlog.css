@@ -24,12 +24,16 @@
 .sl .sl-ic[aria-expanded="true"] { color: var(--pri); }
 @media (hover: hover) and (pointer: fine) { .sl .sl-ic:hover { color: var(--pri); } }
 .sl-ic input[type="date"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
-.sl-q { display: flex; align-items: center; height: 30px; width: 150px; padding: 0 10px; border: var(--border); border-radius: var(--round-s); animation: sl-in 200ms var(--ease-out, ease-out); transform-origin: right center; }
-.sl-q[hidden] { display: none; }
-.sl-q:focus-within { border-color: var(--pri); }
-.sl-q input { flex: 1; min-width: 0; border: 0; background: none; outline: none; color: var(--ink); font-size: 14px; }
+/* 찾기: 돋보기가 유리 알약처럼 왼쪽으로 늘어나며 칸이 됨 (다시 누르면 접힘) */
+.sl-q { display: flex; align-items: center; flex-direction: row-reverse; width: 30px; height: 32px; border-radius: 99px; border: 1px solid transparent; overflow: hidden;
+    transition: width 380ms cubic-bezier(.32, .72, 0, 1), background-color 240ms, border-color 240ms, box-shadow 240ms; }
+.sl-q.on { width: min(190px, 52vw); background: color-mix(in srgb, var(--color-bg) 72%, transparent); border-color: color-mix(in srgb, var(--line) 80%, transparent);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--ink) 7%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 55%, transparent); }
+.sl-q .sl-ic { border-radius: 99px; }
+.sl-q input { flex: 1; min-width: 0; width: 0; height: 100%; padding: 0 0 0 14px; border: 0; background: none; outline: none; color: var(--ink); font-size: 14px; opacity: 0; transition: opacity 160ms; }
+.sl-q.on input { opacity: 1; transition: opacity 220ms 120ms; }
 .sl-q input::-webkit-search-cancel-button { display: none; }
-@keyframes sl-in { from { opacity: 0; transform: scaleX(.85); } }
 
 /* 목록: 날짜 요일 / 한 줄 · 달 머리 누르면 접기 */
 .sl .sl-mon { display: block; width: 100%; padding: 24px 2px 6px; font-size: var(--fs-xs); font-weight: var(--w-bold); letter-spacing: .06em; color: var(--ink-3); font-variant-numeric: tabular-nums; border-bottom: 1px solid var(--line); }
@@ -99,8 +103,7 @@
 .sl-pic { display: block; max-width: min(62vw, 260px); max-height: 320px; border-radius: 14px; object-fit: cover; background: var(--fill); }
 .sl-pic.stk { max-width: 110px; max-height: 110px; background: none; border-radius: 0; object-fit: contain; }
 .sl-b p i { display: block; font-style: normal; font-size: var(--fs-xxs); color: var(--ink-3); margin-bottom: 2px; }
-.sl-act { margin: 6px auto 10px; max-width: 86%; text-align: center; font-size: var(--fs-xs); line-height: 1.55; color: var(--ink-2); white-space: pre-line; }
-.sl-act .tm { margin-left: 6px; }
+.sl-act { align-self: stretch; margin: 10px 0 18px; text-align: center; font-size: var(--fs-xs); line-height: 1.55; color: var(--ink-2); white-space: pre-line; }
 .sl-act b { margin-right: 5px; font-weight: var(--w-regular); }
 .sl-letter { padding: 22px 20px; }
 .sl-letter .body, .sl-dg { font-size: var(--fs-s); line-height: 1.85; white-space: pre-line; }

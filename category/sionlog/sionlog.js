@@ -121,7 +121,7 @@ function rowsHtml(rows) {
         const nx = rows[i + 1], me = r.from !== 'ai' || r.line;
         if (r.kind !== kind) { kind = r.kind; out += `<div class="sl-k"><span>${KIND[r.kind]} · ${hm(r.at)}</span></div>`; }
         const text = r.text;
-        if (r.act || r.note) { out += `<p class="sl-act">${r.act && !/^[🐰🐱]/u.test(text || '') ? `<b>${me ? '🐰' : '🐱'}</b>` : ''}${hl(text)}<span class="tm">${hm(r.at)}</span></p>`; return; }
+        if (r.act || r.note) { out += `<p class="sl-act">${r.act && !/^[🐰🐱]/u.test(text || '') ? `<b>${me ? '🐰' : '🐱'}</b>` : ''}${hl(text)}</p>`; return; }
         const last = !nx || nx.kind !== r.kind || (nx.from !== 'ai' || nx.line) !== me || nx.act || nx.note || hm(nx.at) !== hm(r.at);
         const pic = r.img ? `<img class="sl-pic${r.stk ? ' stk' : ''}" src="${esc(r.img)}" alt="" loading="lazy">` : '';
         out += `<div class="sl-b ${me ? 'me' : 'ai'}${last ? ' last' : ''}${pic ? ' has-pic' : ''}"><div class="sl-bw">${pic}${text || r.post ? `<p>${r.post ? '<i>게시물</i>' : ''}${hl(text)}</p>` : ''}</div>${last ? `<span class="tm">${hm(r.at)}</span>` : ''}</div>`;
@@ -205,12 +205,14 @@ export async function init() {
     // 찾기: 작은 돋보기 → 칸이 열림 · 다시 누르면 닫히고 지워짐
     const q = document.getElementById('sl-q'), qbox = document.getElementById('sl-qbox'), qbtn = document.getElementById('sl-qbtn');
     let t;
+    const qShut = () => { qbox.classList.remove('on'); qbtn.setAttribute('aria-expanded', 'false'); q.tabIndex = -1; };
     qbtn.addEventListener('click', () => {
-        const open = qbox.hidden;
-        qbox.hidden = !open; qbtn.setAttribute('aria-expanded', open);
-        if (open) q.focus();
-        else if (q.value) { q.value = ''; st.q = ''; st.day = null; render(); }
+        if (!qbox.classList.contains('on')) { qbox.classList.add('on'); qbtn.setAttribute('aria-expanded', 'true'); q.tabIndex = 0; q.focus(); return; }
+        qShut(); q.blur();
+        if (q.value) { q.value = ''; st.q = ''; st.day = null; render(); }
     });
+    q.addEventListener('blur', () => { if (!q.value) setTimeout(() => { if (document.activeElement !== q && !q.value) qShut(); }, 150); });
+    q.addEventListener('keydown', e => { if (e.key === 'Escape') { q.value = ''; st.q = ''; render(); qShut(); q.blur(); } });
     q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { st.q = q.value.trim(); st.day = null; render(); }, 180); });
     // 날짜로 가기: 그날 (없으면 그 전 가장 가까운 날)
     const dt = document.getElementById('sl-date');
