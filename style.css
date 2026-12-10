@@ -766,3 +766,10 @@ html.theme-dark #page-veil:not(.pink) .bun-row svg .e { fill: #e8e8e8; }
 .tapflash { box-shadow: inset 0 0 0 100vmax var(--tap, color-mix(in srgb, var(--point-color, #ec9cb4) 28%, transparent)) !important; transition: none !important; }
 .tapback { transition: box-shadow .3s ease !important; }
 .mj-root, .emo-st, .mj-dlg-bg { --tap: color-mix(in srgb, var(--mj-deep, #ec9cb4) 30%, transparent); }
+
+/* 브금 설정: 완료 옆 편집 아이콘 · 플레이리스트 편집 저장 버튼 */
+.bgm-pick .phr { display: inline-flex; align-items: center; gap: 4px; }
+.bgm-pick .edb { width: 28px; height: 28px; padding: 6px; border-radius: 50%; background: var(--gp-fill); box-shadow: inset 0 0 0 1px var(--gp-line); color: var(--gp-ink); }
+.bgm-pick .edb svg { width: 100%; height: 100%; display: block; }
+.bgm-ed .esave { flex: none; height: 28px; padding: 0 12px; border-radius: 999px; background: var(--gp-ink); color: var(--color-bg, #fff); font-size: 12px; font-weight: 600; }
+.bgm-ed .esave:disabled { background: var(--gp-fill); color: var(--gp-sub); box-shadow: inset 0 0 0 1px var(--gp-line); opacity: 1; }
