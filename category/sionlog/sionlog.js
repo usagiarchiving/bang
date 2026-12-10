@@ -41,11 +41,18 @@ async function load() {
         if (seen.has(id) || !r.at) return; seen.add(id);
         day(dayOf(r.at)).rows.push(Object.assign({ kind, at: r.at, from: r.from }, extra));
     };
+    // 말 속 *행동* 은 말풍선에서 빼서 가운데 행동 줄로 (대화창처럼)
+    const say = (kind, r, text, extra) => {
+        const acts = [];
+        const t = String(text || '').replace(/\*([^*\n]+)\*/g, (m, a) => { acts.push(a.trim()); return ' '; }).replace(/[ \t]{2,}/g, ' ').replace(/ *\n */g, '\n').trim();
+        if (acts.filter(Boolean).length) add(kind, Object.assign({}, r, { id: (r.id || r.at) + '.act' }), { text: acts.filter(Boolean).join(' '), act: true });
+        if (t || extra.img) add(kind, r, Object.assign({ text: t }, extra));
+    };
     const chatRow = r => {
         if (r.kind === 'call') return add('call', r, { text: r.status === 'missed' ? '부재중 전화' : (r.text || '전화'), note: true });
-        add('chat', r, { text: noOoc(r.text), img: !!r.img });
+        say('chat', r, noOoc(r.text), { img: !!r.img });
     };
-    const talkRow = r => add('talk', r, { text: noOoc(r.text), act: r.kind === 'act', line: r.kind === 'line' });
+    const talkRow = r => r.kind === 'act' ? add('talk', r, { text: noOoc(r.text).replace(/^\*+|\*+$/g, ''), act: true }) : say('talk', r, noOoc(r.text), { line: r.kind === 'line' });
     const callRows = c => (c.lines || []).forEach((x, i) => x.text && add('call', Object.assign({ id: (c.id || c.at) + '.' + i, at: x.at || c.at }, x), { text: x.text }));
     const digest = (k, v) => { if (v && v.text && !day(k).digest) day(k).digest = v.text; };
     // 요즘 것 먼저 (같은 id 면 요즘 것이 이김)
@@ -111,7 +118,7 @@ function rowsHtml(rows) {
         const nx = rows[i + 1], me = r.from !== 'ai' || r.line;
         if (r.kind !== kind) { kind = r.kind; out += `<div class="sl-k"><span>${KIND[r.kind]} · ${hm(r.at)}</span></div>`; }
         const text = r.img ? '(사진) ' + (r.text || '') : r.text;
-        if (r.act || r.note) { out += `<p class="sl-act">${hl(text)}<span class="tm">${hm(r.at)}</span></p>`; return; }
+        if (r.act || r.note) { out += `<p class="sl-act">${r.act && !/^[🐰🐱]/u.test(text || '') ? `<b>${me ? '🐰' : '🐱'}</b>` : ''}${hl(text)}<span class="tm">${hm(r.at)}</span></p>`; return; }
         const last = !nx || nx.kind !== r.kind || (nx.from !== 'ai' || nx.line) !== me || nx.act || nx.note || hm(nx.at) !== hm(r.at);
         out += `<div class="sl-b ${me ? 'me' : 'ai'}${last ? ' last' : ''}"><p>${r.post ? '<i>게시물</i>' : ''}${hl(text)}</p>${last ? `<span class="tm">${hm(r.at)}</span>` : ''}</div>`;
     });

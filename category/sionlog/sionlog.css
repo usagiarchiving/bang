@@ -88,6 +88,7 @@
 .sl-b p i { display: block; font-style: normal; font-size: var(--fs-xxs); color: var(--ink-3); margin-bottom: 2px; }
 .sl-act { margin: 6px auto 10px; max-width: 86%; text-align: center; font-size: var(--fs-xs); line-height: 1.55; color: var(--ink-2); white-space: pre-line; }
 .sl-act .tm { margin-left: 6px; }
+.sl-act b { margin-right: 5px; font-weight: var(--w-regular); }
 .sl-letter { padding: 22px 20px; }
 .sl-letter .body, .sl-dg { font-size: var(--fs-s); line-height: 1.85; white-space: pre-line; }
 .sl-letter + .sl-rows { margin-top: 12px; }
