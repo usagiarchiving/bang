@@ -1526,3 +1526,4 @@ button.kk-smile.on { background: rgba(127, 127, 127, .32); color: inherit; }
 .emo-st .es-star { position: relative; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .emo-st .es-star.has::after { content: ''; position: absolute; top: 7px; right: 7px; width: 5px; height: 5px; border-radius: 50%; background: #f08aa8; }
 .emo-st .es-ic[disabled] { opacity: .28; pointer-events: none; }
+.sn-emo { overflow: hidden; } .sn-emo .emo-grid { will-change: transform; }

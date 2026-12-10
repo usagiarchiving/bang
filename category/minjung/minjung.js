@@ -649,7 +649,8 @@ export function init() {
         msgTheme: () => KT.data && KT.data.bubbles ? JSON.parse(JSON.stringify(KT.data)) : null,
         inputColors: c => ktInputColors(c),
         // 대화 입력칸도 메시지처럼: 이모티콘 목록(같은 것) · + 사진 올리기 (minjung/images/chat/)
-        emoG: () => emoGroups().map(([g]) => g),   // 묶음 순서 (편집에서 바꾼 대로)
+        emoG: () => emoGroups().map(([g]) => g),
+        emoSwipe: (grid, o) => emoSwipe(grid, o),   // 대화 이모티콘 칸도 밀어서 묶음 넘기기   // 묶음 순서 (편집에서 바꾼 대로)
         emo: () => emoList().map(e => ({ name: e.name, img: e.img, grp: String(e.grp || '').trim() || EMO_ETC })),
         emoAdd: () => emoAdd(), emoSet: () => emoStudio(), stkW: () => stkW(), stkSet: v => { if (sion.cfg) sion.cfg.stk_w = v; try { localStorage.setItem('stk_w', v); } catch (e) {} stkApply(); if (wins.sion) renderWin('sion'); bangPromptSave({}, {}, c => { c.stk_w = v; }).catch(() => {}); },   // 대화 이모티콘 칸도 메시지와 같은 + · 편집
         upPhoto: f => uploadImage(f, 'chat', 1280, 'image/jpeg'),
@@ -2773,6 +2774,7 @@ export function init() {
             c.querySelectorAll('img').forEach(i => { if (!i.complete) i.addEventListener('load', () => { if (w.st.stick !== false && c.isConnected) c.scrollTop = c.scrollHeight; }, { once: true }); });
         }
         if (w.st.tab === 'Message' && sion.data && document.visibilityState === 'visible') sionMarkSeen();
+        emoSwipeSion(w);
         const t = w.el.querySelector('[data-sn=msg]');
         if (t && t.value) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 110) + 'px'; } else if (t) t.style.height = '';   // 보내고 비면 한 줄로
     }
@@ -2929,6 +2931,49 @@ export function init() {
         undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7 5 11l4 4"/><path d="M5 11h9.5a4.5 4.5 0 0 1 0 9H12"/></svg>',
         spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>'
     };
+    /* 이모티콘 칸 옆으로 밀기 → 이전 · 다음 묶음 (메시지 · 대화 같이 씀)
+       손가락을 그대로 따라옴 · 22% 넘게 밀거나 빠르게 튕기면 넘어감 · 양 끝 묶음에선 저항 (벽 대신 마찰)
+       나갈 땐 짧게(160ms), 새 묶음은 반대편에서 들어옴(280ms) · 둘 다 ease-out (처음이 빨라 바로 반응하는 느낌) */
+    const EMO_EASE = 'cubic-bezier(0.23, 1, 0.32, 1)';
+    function emoSwipe(grid, o) {
+        if (!grid || grid.__sw) return; grid.__sw = 1;
+        let s = null;
+        const tabsOn = () => { const t = grid.parentNode && grid.parentNode.querySelector('.emo-tabs'), b = t && t.querySelector('.on'); if (b) t.scrollTo({ left: b.offsetLeft - (t.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); };
+        grid.addEventListener('pointerdown', e => { if (e.button) return; s = { x: e.clientX, y: e.clientY, t: performance.now(), lock: '', dx: 0, id: e.pointerId, vx: 0, lx: e.clientX, lt: performance.now() }; });
+        grid.addEventListener('pointermove', e => {
+            if (!s || e.pointerId !== s.id) return;
+            const dx = e.clientX - s.x, dy = e.clientY - s.y;
+            if (!s.lock) {
+                if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+                s.lock = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
+                if (s.lock === 'x') { try { grid.setPointerCapture(e.pointerId); } catch (er) {} grid.getAnimations && grid.getAnimations().forEach(a => a.cancel()); }
+            }
+            if (s.lock !== 'x') return;
+            const now = performance.now(); s.vx = (e.clientX - s.lx) / Math.max(1, now - s.lt); s.lx = e.clientX; s.lt = now;
+            s.dx = o.can(dx < 0 ? 1 : -1) ? dx : dx / (2.5 + Math.abs(dx) / 60);   // 끝: 갈수록 무거워짐
+            grid.style.transform = `translate3d(${s.dx}px,0,0)`;
+        });
+        const end = () => {
+            if (!s) return; const st = s; s = null;
+            if (st.lock !== 'x') return;
+            grid.__swAt = Date.now();
+            const w = grid.clientWidth || 300, dir = st.dx < 0 ? 1 : -1, fling = Math.abs(st.vx) > 0.11 && Math.sign(-st.vx) === dir && Math.abs(st.dx) > 24;
+            grid.style.transform = '';
+            if (o.can(dir) && (Math.abs(st.dx) > w * 0.22 || fling)) {
+                const a = grid.animate([{ transform: `translate3d(${st.dx}px,0,0)`, opacity: 1 }, { transform: `translate3d(${-dir * w * 0.55}px,0,0)`, opacity: 0 }], { duration: 160, easing: EMO_EASE, fill: 'forwards' });
+                a.onfinish = () => { const ng = o.go(dir); if (!ng) return; ng.scrollTop = 0; tabsOn();
+                    ng.animate([{ transform: `translate3d(${dir * w * 0.45}px,0,0)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: EMO_EASE }); };
+            } else grid.animate([{ transform: `translate3d(${st.dx}px,0,0)` }, { transform: 'none' }], { duration: 240, easing: EMO_EASE });
+        };
+        grid.addEventListener('pointerup', end); grid.addEventListener('pointercancel', end);
+        grid.addEventListener('click', ev => { if (Date.now() - (grid.__swAt || 0) < 350) { ev.stopPropagation(); ev.preventDefault(); } }, true);   // 밀고 뗀 손이 그림을 보내지 않게
+    }
+    function emoSwipeSion(w) {
+        const eg = w.el.querySelector('.emo-grid'); if (!eg) return;
+        const at = () => { const gs = emoGroups(); return [gs, gs.findIndex(([g]) => g === w.st.emoG)]; };
+        emoSwipe(eg, { can: d => { const [gs, i] = at(); return i + d >= 0 && i + d < gs.length; },
+            go: d => { const [gs, i] = at(); if (!gs[i + d]) return null; w.st.emoG = gs[i + d][0]; renderWin('sion'); return w.el.querySelector('.emo-grid'); } });
+    }
     function emoPanel(st) {
         const l = emoList(), gs = emoGroups();
         if (!gs.some(([g]) => g === st.emoG)) st.emoG = gs.length ? gs[0][0] : '';

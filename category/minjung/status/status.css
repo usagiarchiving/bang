@@ -1111,3 +1111,4 @@ img.emo { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: 
 .st-pick.re .st-re-acts { flex-wrap: wrap; }
 /* 이모티콘 칸: 그림이 적어도 늘 같은 높이 (입력칸이 오르내리지 않게 · 메시지와 같게) */
 .st-emo { height: 42vh; max-height: 42vh; }
+.st-emo { overflow: hidden; } .st-emo .emo-grid { will-change: transform; }

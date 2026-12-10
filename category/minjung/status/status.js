@@ -2337,6 +2337,9 @@
       + (l.length ? `<div class="emo-grid">${(gs.get(talkEmoG) || []).map(i => `<button type="button" data-ei="${i}"${i === talkEmoPv ? ' class="pv"' : ''} title="${esc(l[i].name)}">${pic(l[i].img)}</button>`).join('')}</div>`
         : '<p class="st-emo-none">+ 로 이모티콘 그림을 넣어요</p>');
     el.querySelectorAll('img[data-tpic]:not([src])').forEach(im => talkPic(im.dataset.tpic).then(u => { if (u) im.src = u; }));
+    const keys = [...gs.keys()], gi = () => keys.indexOf(talkEmoG);   // 옆으로 밀면 이전 · 다음 묶음 (메시지와 같은 움직임)
+    if (P && P.emoSwipe) P.emoSwipe(el.querySelector('.emo-grid'), { can: d => gi() + d >= 0 && gi() + d < keys.length,
+      go: d => { const k = keys[gi() + d]; if (k == null) return null; talkEmoG = k; talkEmoToggle(true); return el.querySelector('.emo-grid'); } });
   }
   function talkEmoSend(i) {
     const e = (P && P.emo ? P.emo() : [])[i]; if (!e) return;
