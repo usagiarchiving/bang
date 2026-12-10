@@ -2929,7 +2929,7 @@ export function init() {
                 ${S.g ? `<div class="es-gh"><b>${esc(S.g)}</b><small>${ids.length}</small>${S.g !== EMO_ETC ? `<button type="button" class="pen" data-e="gname" aria-label="묶음 이름 바꾸기">${EI.pen}</button>` : ''}</div>` : ''}
                 <div class="es-grid">${ids.map(i => { const e = l[i], on = S.sel.has(e.img); return `<button type="button" data-e="pick" data-v="${esc(e.img)}" class="${on ? 'on' : ''}" aria-pressed="${on}">${imgTag(e.img, '')}<i>${EI.check}</i></button>`; }).join('')}
                     <button type="button" class="add" data-e="add" aria-label="이모티콘 추가">${EI.plus}</button></div>
-                <div class="es-sheet${S.sel.size ? ' on' : ''}">${one ? `
+                <div class="es-sheet${S.sel.size ? ' on' : ''}">${S.sel.size ? `<button type="button" class="es-sx" data-e="none" aria-label="닫기">${EI.x}</button>` : ''}${one ? `
                     <div class="es-one"><span class="pv">${imgTag(one.img, '')}</span><div class="f">
                         <label class="es-lab">이름</label><input class="es-name" value="${esc(one.name)}" maxlength="20" aria-label="이름" enterkeyhint="done">
                         <label class="es-lab">태그</label>
