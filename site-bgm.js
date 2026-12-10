@@ -189,25 +189,27 @@
         // 링크 추가: 붙여넣으면 아래로 자라며 영상 미리보기 → 추가 (다이어리 → YouTube 목록에 같이 들어감)
         var lk = pick.querySelector('.lk'), inp = lk.querySelector('input'), addB = lk.querySelector('.add'), info = null, seq = 0;
         // 칸을 누르면 (비어 있을 때) '붙여넣기' 버튼 → 누르면 클립보드 글을 바로 넣음
-        var pst = lk.querySelector('.pst');
+        var pst = lk.querySelector('.pst'), auto = false;   // 붙여넣은 링크가 맞으면 바로 저장
+        inp.addEventListener('paste', function () { auto = true; });
         var pstShow = function () { lk.classList.toggle('pst-on', document.activeElement === inp && !inp.value && !!(navigator.clipboard && navigator.clipboard.readText)); };
         inp.addEventListener('focus', pstShow); inp.addEventListener('blur', function () { setTimeout(pstShow, 120); });
         pst.addEventListener('pointerdown', function (e) { e.preventDefault(); });   // 칸에서 포커스 안 빠지게
         pst.addEventListener('click', function () {
             navigator.clipboard.readText().then(function (t) {
                 t = String(t || '').trim(); if (!t) return;
-                inp.value = t; inp.dispatchEvent(new Event('input', { bubbles: true })); pstShow();
+                auto = true; inp.value = t; inp.dispatchEvent(new Event('input', { bubbles: true })); pstShow();
             }, function () { lk.classList.remove('pst-on'); });
         });
         inp.addEventListener('input', function () {
             var v = ytId(inp.value.trim()), my = ++seq; info = null; pstShow();
             addB.disabled = !v; lk.classList.toggle('has', !!v); lk.classList.remove('done');
-            if (!v) return;
+            if (!v) { auto = false; return; }
             lk.querySelector('.th').innerHTML = '<img src="' + thumb(v) + '" alt="">';
             lk.querySelector('.mt b').textContent = '영상 정보 가져오는 중…'; lk.querySelector('.mt small').textContent = '';
             ytInfo(inp.value.trim()).then(function (r) {
                 if (my !== seq) return; info = r || { title: 'YouTube', author: '' };
                 lk.querySelector('.mt b').textContent = info.title; lk.querySelector('.mt small').textContent = info.author || '';
+                if (auto) { auto = false; if (lk.requestSubmit) lk.requestSubmit(); else lk.dispatchEvent(new Event('submit', { cancelable: true })); }
             });
         });
         lk.addEventListener('submit', function (e) {
