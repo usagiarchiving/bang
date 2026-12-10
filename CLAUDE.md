@@ -18,7 +18,7 @@ GitHub Pages 정적 사이트. 빌드·테스트 없음. 데이터는 화면에�
 6. 탐색용 서브에이전트(Explore 등) 쓰지 말고 직접 Grep.
 7. `.js`/`.css` 고치면 불러오는 HTML의 `?v=` 숫자 +1 (캐시).
 8. 답변은 짧게: 바꾼 것만 한두 줄. 코드 전문 붙여넣지 말 것.
-9. git: main merge는 push가 거절될 때만. `git log`/`git diff`는 `--stat`이나 `-n 5`로 짧게.
+9. git: **수정이 끝나면 묻지 말고 바로 main 에도 올림** (사용자 지시: "앞으로 메인 바로 올려 묻지 말고"). 작업 브랜치 커밋·push → `git fetch origin main && git merge --no-edit FETCH_HEAD` (사이트가 쌓은 데이터 커밋 합치기) → 브랜치 push → `git push origin <브랜치>:main`. 강제 push 금지. `git log`/`git diff`는 `--stat`이나 `-n 5`로 짧게.
 
 ## 기능 규칙
 - 새로 AI를 쓰는 기능을 만들면 **AI 설정 카테고리에 알아서 추가**: `minjung.js` `AI_CATS`(+ 필요하면 `AI_DEF`) ↔ `letter.py` `AI_CATS`·`THINK_DEFAULT`, 호출은 `gemini(..., cat='새이름', cfg=cfg)`.
