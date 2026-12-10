@@ -845,7 +845,11 @@ def chat_history(store, n=24, days=3):
     who = lambda r: '시온' if r['from'] == 'ai' else '민정'
 
     def line(r):
-        return quote_note(r, line0(r))
+        s = quote_note(r, line0(r))
+        c = r.get('card') if isinstance(r.get('card'), dict) else None
+        if s and c and c.get('k') == 'vote' and (c.get('me') is not None or c.get('si') is not None):
+            s += ' [고른 것: ' + ', '.join(f"{w} {c[k] + 1}번" for k, w in (('me', '민정'), ('si', '시온')) if c.get(k) is not None) + ']'
+        return s
 
     def line0(r):
         if r.get('_talk'):   # 같은 집에서 옆에서 직접 한 말 (Status)
@@ -1701,6 +1705,11 @@ def make_chat(store, cfg):
               + (f"{react_rule(cfg)}\n- 공감을 달 때만 맨 첫 줄에 [반응: ❤️] 처럼 그 줄 하나만 따로 써 (민정의 마지막 메시지에 달림). 안 달면 쓰지 마.\n" if can_react else ''))
     if imgs:
         prompt += '\n- 민정이 사진을 보냈어 (첨부). 사진을 직접 보고 그 내용에 맞게 반응해.'
+    vt = open_vote(chat)
+    if vt:   # + 시트 투표: 시온도 하나 고름 → [투표: 번호] (finish_chat 이 카드에 표시)
+        c = vt['card']
+        prompt += (f"\n- 민정이 투표를 올렸어: {c.get('t')} — " + ' / '.join(f'{i + 1}) {o}' for i, o in enumerate(c.get('o') or []))
+                   + "\n  시온도 하나 골라. 맨 첫 줄에 [투표: 번호] 만 따로 쓰고, 그다음 말풍선에서 평소 말투로 왜 골랐는지.")
     text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, think=TH(cfg, 'chat'), images=imgs, cat='chat', cfg=cfg)
     at = stamp(t)
     ring = bool(re.search(r'\[\s*전화\s*\]', text)) and not ringing
@@ -1748,6 +1757,16 @@ def finish_chat(patch, cfg, store=None):
             keep.append(r)
             continue
         t = r.get('text') or ''
+        vm = VOTE_RE.match(t)
+        if vm:   # [투표: 번호] → 그 투표 카드에 시온 표
+            vt = open_vote((store or {}).get('chat_all') or (store or {}).get('chat') or [])
+            n = int(vm.group(1)) - 1
+            if vt and 0 <= n < len(vt['card'].get('o') or []):
+                patch['vote_si'] = {'id': vt['id'], 'si': n}
+            t = t[vm.end():].strip()
+            if not t:
+                continue
+            r['text'] = t
         qm = QUOTE_RE.match(t)
         if qm:   # [답장: …] → 그 말에 인용
             q = find_quote((store or {}).get('chat_all') or (store or {}).get('chat') or [], qm.group(1))
@@ -1819,6 +1838,15 @@ def make_msgimg(store, cfg, mid):
 QUOTE_RULE = ('- 민정이 여러 말을 보냈는데 그중 예전 말 하나에 콕 집어 대답해야 헷갈리지 않을 때만, 아주 가끔 그 말풍선 맨 앞에 '
               '[답장: 민정 말 앞부분 몇 글자] 를 붙여 (카톡 답장처럼). 바로 앞 말에 대답할 땐 쓰지 마. 평소엔 안 써.')
 QUOTE_RE = re.compile(r'^\s*\[\s*답장\s*[:：]\s*([^\]\n]{1,60}?)\s*\]\s*')
+
+
+VOTE_RE = re.compile(r'^\s*\[\s*투표\s*[:：]\s*(\d+)\s*(?:번)?\s*\]\s*')
+
+
+def open_vote(rows):
+    """민정이 올린 투표 중 시온이 아직 안 고른 것 (최근 20개 안)"""
+    return next((r for r in reversed(rows[-20:]) if r.get('from') == 'me' and isinstance(r.get('card'), dict)
+                 and r['card'].get('k') == 'vote' and r['card'].get('si') is None), None)
 
 
 def find_quote(rows, snip):
@@ -2188,6 +2216,11 @@ def apply(store, patch):
                 fh.write(vault.seal_bin(raw) if vault.should_seal(path(f['path'])) else raw)
     if patch.get('profile_msg'):
         store['profile_msg'] = patch['profile_msg']
+    vs = patch.get('vote_si')
+    if vs:   # 시온 투표
+        for r in store['chat']:
+            if r.get('id') == vs['id'] and isinstance(r.get('card'), dict):
+                r['card']['si'] = vs['si']
     if patch.get('img_set'):   # 사진 다시 만들기: 새 사진으로 바꾸고 예전 사진(시온 사진)은 지움
         ims = patch['img_set']
         for r in store['chat']:

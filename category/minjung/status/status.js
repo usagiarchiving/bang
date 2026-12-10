@@ -2006,6 +2006,12 @@
     });
     nl.addEventListener('dblclick', e => e.preventDefault());
     nl.addEventListener('click', e => {   // 이전 대화 보기: 위로 더 그리고 보던 자리 그대로
+      const pv = e.target.closest('[data-act="ps-vote"]');
+      if (pv) {   // 투표: 내 표 (다시 누르면 빼기)
+        const id = (pv.closest('[data-tid]') || {}).dataset?.tid, i = +pv.dataset.v; if (!id) return;
+        talkFix(st => { (st.talk || []).forEach(r => { if (r.id !== id || !r.card) return; r.card = Object.assign({}, r.card); if (r.card.me === i) delete r.card.me; else r.card.me = i; r.edited = new Date().toISOString(); }); }, 'Status: 투표');
+        return;
+      }
       const qg = e.target.closest('[data-qgo]');
       if (qg) {   // 인용 누르면 원래 말로 (깜빡)
         const o = nl.querySelector(`[data-tid="${CSS.escape(qg.dataset.qgo)}"]`);

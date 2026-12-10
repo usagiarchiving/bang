@@ -19,17 +19,24 @@
         back: I('<path d="m15 5-7 7 7 7"/>'),
         text: I('<path d="M6 4h9l3 3v13H6z"/><path d="M9 10h6M9 13.5h6M9 17h4"/>'),
         link: I('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
+        movie: I('<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 9h17M8 5l-1.5 4M13 5l-1.5 4M18 5l-1.5 4"/>'),
+        book: I('<path d="M5 4.5h10.5A3.5 3.5 0 0 1 19 8v11.5H8.5A3.5 3.5 0 0 1 5 16z"/><path d="M5 16a3 3 0 0 1 3-3h11"/>'),
+        vote: I('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 2.5 2.5L16 9"/>'),
+        search: I('<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>'),
         play: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>',
         pause: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"/></svg>'
     };
     // [k, 이름, 글자 꼴 이름 (시온이 읽는 괄호 말), 입력칸 안내, 묶음]
     const ITEMS = [
         ['call', '통화', '', '', 1], ['gift', '선물하기', '선물', '무엇을 보낼까요? (예: 딸기 케이크)', 1], ['money', '송금', '송금', '얼마 보낼까요?', 1],
-        ['text', '글', '글', '다른 사람이 쓴 글을 붙여 넣어요', 2], ['link', '링크', '링크', '주소 (https://…)', 2], ['music', '노래', '노래', '노래 제목이나 가수로 찾기', 2],
-        ['map', '위치', '위치', '어디를 보낼까요? (예: 성수동 카페)', 3], ['cal', '일정', '일정', '어떤 일정? (예: 토요일 7시 영화)', 3]
+        ['text', '글', '글', '다른 사람이 쓴 글을 붙여 넣어요', 2], ['link', '링크', '링크', '주소 (https://…)', 2],
+        ['music', '노래', '노래', '노래 제목이나 가수', 3], ['movie', '영화 · 드라마', '영화', '영화나 드라마 제목', 3], ['book', '책', '책', '책 제목이나 작가', 3],
+        ['map', '위치', '위치', '장소 · 주소 (예: 성수동 카페)', 4], ['cal', '일정', '일정', '어떤 일정? (예: 토요일 7시 영화)', 4], ['vote', '투표', '투표', '무엇을 물어볼까요?', 4]
     ];
     const NAME = Object.fromEntries(ITEMS.filter(x => x[2]).map(x => [x[0], x[2]]));
-    const KIND = Object.fromEntries(ITEMS.filter(x => x[2]).map(x => [x[2], x[0]]));
+    const KIND = Object.assign(Object.fromEntries(ITEMS.filter(x => x[2]).map(x => [x[2], x[0]])), { 드라마: 'movie' });
+    const SEARCH = { music: 1, movie: 1, book: 1, map: 1 };   // 쳐서 찾고 골라서 보내는 것
+    const CFG = { tmdb: '' };
     const SUB = { gift: '선물이 도착했어요', money: '송금', map: '위치 공유', cal: '일정 공유' };
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const won = v => { const n = Number(String(v).replace(/[^\d]/g, '')); return n ? n.toLocaleString('ko-KR') + '원' : ''; };
@@ -37,35 +44,35 @@
     const CSS = `
 .ps-bg { position: fixed; inset: 0; z-index: 2147483000; background: rgba(20, 20, 22, 0); transition: background .32s ease; -webkit-tap-highlight-color: transparent; }
 .ps-bg.on { background: rgba(20, 20, 22, .32); }
-.ps { --ps-bg: #fff; --ps-ink: #1d1d1f; --ps-sub: #8b939b; --ps-line: #edeff3; --ps-soft: #f8f8f8;
+.ps { --ps-bg: #fff; --ps-panel: #f6f6f7; --ps-ink: #1d1d1f; --ps-sub: #8e8e93; --ps-line: rgba(0, 0, 0, .06); --ps-soft: #f2f2f4; --ps-sh: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 24px rgba(0, 0, 0, .05);
   position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 520px; box-sizing: border-box; padding: 8px 0 calc(14px + env(safe-area-inset-bottom));
-  background: var(--ps-bg); color: var(--ps-ink); border-radius: 18px 18px 0 0; box-shadow: 0 -10px 30px rgba(30, 28, 36, .08);
+  background: var(--ps-panel); color: var(--ps-ink); border-radius: 26px 26px 0 0; box-shadow: 0 -12px 40px rgba(0, 0, 0, .08);
   font-family: Inter, 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', sans-serif; letter-spacing: -.01em;
   transform: translateY(100%); transition: transform .42s cubic-bezier(.32, .72, 0, 1), bottom .25s ease; will-change: transform; touch-action: none; }
 .ps-bg.on .ps { transform: translateY(0); }
 .ps-bg.out .ps { transition-duration: .28s; transition-timing-function: cubic-bezier(.4, 0, 1, 1); }
 .ps.drag { transition: none; }
-.ps.dark { --ps-bg: #1d1d1f; --ps-ink: #f5f5f5; --ps-sub: #9a9a9a; --ps-line: #333; --ps-soft: #2a2a2a; }
-.ps-grab { display: block; width: 36px; height: 4px; margin: 2px auto 12px; border-radius: 99px; background: var(--ps-line); }
+.ps.dark { --ps-bg: #232325; --ps-panel: #161617; --ps-ink: #f5f5f5; --ps-sub: #9a9a9e; --ps-line: rgba(255, 255, 255, .08); --ps-soft: #2c2c2e; --ps-sh: none; }
+.ps-grab { display: block; width: 36px; height: 4px; margin: 2px auto 14px; border-radius: 99px; background: rgba(0, 0, 0, .12); }
 .ps-view { transition: opacity .22s ease, transform .3s cubic-bezier(.23, 1, .32, 1); }
 .ps-view.hide { opacity: 0; transform: translateX(-14px); }
 .ps-view.from { opacity: 0; transform: translateX(14px); }
 .ps-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 16px 12px; }
-.ps-tile { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 12px; height: 78px; padding: 12px; box-sizing: border-box; border: 1px solid var(--ps-line); border-radius: 12px; background: var(--ps-bg); color: var(--ps-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: transform .2s cubic-bezier(.23, 1, .32, 1), background .2s; }
+.ps-tile { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 12px; height: 78px; padding: 12px; box-sizing: border-box; border: 0; border-radius: 20px; box-shadow: var(--ps-sh); background: var(--ps-bg); color: var(--ps-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: transform .2s cubic-bezier(.23, 1, .32, 1), background .2s; }
 .ps-tile.ink { background: var(--ps-ink); color: var(--ps-bg); border-color: var(--ps-ink); }
-.ps-tile:active, .ps-row:active { transform: scale(.97); }
-.ps-sec { padding: 6px 0; border-top: 1px solid var(--ps-line); }
-.ps-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 7px 20px; border: 0; background: none; color: var(--ps-ink); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; transition: background .15s, transform .2s cubic-bezier(.23, 1, .32, 1); }
+.ps-tile:active, .ps-row:active, .ps-hit:active, .ps-opt:active, .ps-addo:active { transform: scale(.97); }
+.ps-sec { margin: 0 16px 10px; padding: 4px 0; border-radius: 20px; background: var(--ps-bg); box-shadow: var(--ps-sh); }
+.ps-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 14px; border: 0; background: none; color: var(--ps-ink); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; transition: background .15s, transform .2s cubic-bezier(.23, 1, .32, 1); }
 .ps-row:hover { background: var(--ps-soft); }
-.ps-ic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; border: 1px solid var(--ps-line); background: var(--ps-bg); color: var(--ps-ink); }
+.ps-ic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; border: 0; background: var(--ps-soft); color: var(--ps-ink); }
 .ps-row:active .ps-ic { background: var(--ps-ink); color: var(--ps-bg); border-color: var(--ps-ink); }
 .ps-ask { padding: 0 16px 4px; }
 .ps-head { display: flex; align-items: center; gap: 6px; margin: 0 0 12px -6px; font-size: 14.5px; font-weight: 700; }
 .ps-head button { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: var(--ps-ink); cursor: pointer; }
-.ps-field { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 14px; border: 1px solid var(--ps-line); border-radius: 12px; background: var(--ps-soft); transition: border-color .2s; }
+.ps-field { display: flex; align-items: center; gap: 8px; padding: 3px 6px 3px 18px; border: 1px solid var(--ps-line); border-radius: 999px; background: var(--ps-bg); box-shadow: var(--ps-sh); transition: border-color .2s; }
 .ps-field:focus-within { border-color: var(--ps-ink); }
 .ps-field input, .ps-field textarea { flex: 1; min-width: 0; height: 40px; border: 0; outline: 0; background: none; color: var(--ps-ink); font: inherit; font-size: 16px; }
-.ps-field.area { padding: 8px 10px 8px 12px; }
+.ps-field.area { padding: 10px 12px 10px 16px; border-radius: 22px; }
 .ps-field.area textarea { height: auto; min-height: 120px; max-height: 40vh; resize: none; line-height: 1.5; }
 .ps-field.small { margin-top: 8px; }
 .ps-res { max-height: 46vh; overflow-y: auto; margin: 8px -6px 0; -webkit-overflow-scrolling: touch; }
@@ -80,11 +87,11 @@
 .ps-field b { font-size: 15px; color: var(--ps-sub); font-weight: 500; }
 .ps-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
 .ps-chips button { padding: 6px 12px; border: 1px solid var(--ps-line); border-radius: 99px; background: var(--ps-bg); color: var(--ps-ink); font: inherit; font-size: 13px; cursor: pointer; }
-.ps-send { display: block; width: 100%; height: 44px; margin: 12px 0 0; font-size: 14px !important; border: 0; border-radius: 12px; background: var(--ps-ink); color: var(--ps-bg); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; transition: opacity .2s, transform .2s cubic-bezier(.23, 1, .32, 1); }
+.ps-send { display: block; width: 100%; height: 46px; margin: 14px 0 0; font-size: 14px !important; border: 0; border-radius: 999px; background: var(--ps-ink); color: var(--ps-bg); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; transition: opacity .2s, transform .2s cubic-bezier(.23, 1, .32, 1); }
 .ps-send:disabled { opacity: .25; }
 .ps-send:active { transform: scale(.98); }
 /* 카드 말풍선 (메시지 · 대화) */
-.ps-card { display: flex; flex-direction: column; width: 210px; max-width: 100%; overflow: hidden; border: 1px solid #e6e6e9; border-radius: 14px; background: #fff; color: #1d1d1f; text-align: left; line-height: 1.35; text-shadow: none;
+.ps-card { display: flex; flex-direction: column; width: 210px; max-width: 100%; overflow: hidden; border: 1px solid rgba(0, 0, 0, .05); border-radius: 20px; box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 6px 18px rgba(0, 0, 0, .05); background: #fff; color: #1d1d1f; text-align: left; line-height: 1.35; text-shadow: none;
   font-family: Inter, 'Pretendard Variable', Pretendard, -apple-system, sans-serif; letter-spacing: -.01em; }
 .ps-card-top { display: flex; align-items: center; gap: 10px; padding: 14px 14px 12px; }
 .ps-card-top .ps-ic { width: 34px; height: 34px; border: 0; border-radius: 50%; background: #1d1d1f; color: #fff; }
@@ -121,6 +128,61 @@
 .ps-song small { font-size: 10.5px; opacity: .5; }
 .ps-play { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: #1d1d1f; color: #fff; cursor: pointer; }
 .ps-card.mine .ps-play { background: #fff; color: #1d1d1f; }
+/* 찾기 · 결과 (차례로 살짝) */
+.ps-field.find { padding-right: 12px; }
+.ps-sic { display: grid; color: var(--ps-sub); }
+.ps-sic svg { width: 18px; height: 18px; }
+.ps-hit { opacity: 0; transform: translateY(4px); transition: opacity .22s cubic-bezier(.23, 1, .32, 1), transform .22s cubic-bezier(.23, 1, .32, 1), background .15s; }
+.ps-hit.in { opacity: 1; transform: none; }
+.ps-hit.movie img, .ps-hit.book img { width: 36px; height: 52px; border-radius: 5px; }
+.ps-hic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--ps-bg); box-shadow: var(--ps-sh); color: var(--ps-ink); }
+.ps-pick { padding: 4px 6px 0; animation: psIn .28s cubic-bezier(.23, 1, .32, 1); }
+.ps-pick .ps-map { width: 100% !important; border-radius: 22px; box-shadow: var(--ps-sh); }
+.ps-pick p { display: flex; flex-direction: column; margin: 12px 4px 0; }
+.ps-pick p b { font-size: 14px; } .ps-pick p small { font-size: 12px; color: var(--ps-sub); }
+@keyframes psIn { from { opacity: 0; transform: scale(.98); } }
+.ps-olist { display: flex; flex-direction: column; }
+.ps-olist .ps-field { transition: opacity .2s cubic-bezier(.23, 1, .32, 1), transform .2s cubic-bezier(.23, 1, .32, 1); }
+.ps-olist .ps-field.enter { opacity: 0; transform: translateY(-4px); }
+.ps-addo { display: block; margin: 10px auto 0; padding: 6px 14px; border: 0; border-radius: 999px; background: none; color: var(--ps-sub); font: inherit; font-size: 13px; cursor: pointer; transition: transform .16s cubic-bezier(.23, 1, .32, 1); }
+/* 실제 지도 */
+.ps-map { position: relative; display: block; overflow: hidden; background: #f2f2f0; }
+.ps-map img { position: absolute; width: 256px; height: 256px; max-width: none; pointer-events: none; filter: grayscale(.85) contrast(1.02); }
+.ps-pin { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 34px; height: 34px; margin: -34px 0 0 -17px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #1d1d1f; box-shadow: 0 4px 10px rgba(0, 0, 0, .3); color: #fff; }
+.ps-pin svg { width: 16px; height: 16px; transform: rotate(45deg); }
+.ps-card.place { width: 232px; }
+.ps-place { display: flex; align-items: center; gap: 10px; padding: 12px 14px 4px; }
+.ps-place > span:last-child { min-width: 0; display: flex; flex-direction: column; }
+.ps-place b { font-size: 13.5px; font-weight: 700; }
+.ps-place small { font-size: 11px; opacity: .55; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps-card .ps-place .ps-ic { width: 30px; height: 30px; border-radius: 50%; background: #f2f2f4; color: #1d1d1f; }
+.ps-card.mine .ps-place .ps-ic { background: #fff; }
+.ps-go { display: block; padding: 6px 14px 12px; font-size: 11px; color: inherit; opacity: .55; text-decoration: none; }
+/* 영화 · 드라마 · 책 */
+.ps-card.media { flex-direction: row; gap: 12px; width: 250px; padding: 10px; }
+.ps-cover { flex: none; width: 64px; height: 96px; border-radius: 10px; object-fit: cover; background: #f2f2f4; box-shadow: 0 2px 8px rgba(0, 0, 0, .14); }
+.ps-cover.none { display: grid; place-items: center; color: #1d1d1f; }
+.ps-media { min-width: 0; display: flex; flex-direction: column; gap: 1px; padding-top: 2px; }
+.ps-media small { font-size: 10.5px; opacity: .5; }
+.ps-media b { font-size: 14px; font-weight: 700; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ps-media span { font-size: 11.5px; opacity: .65; }
+.ps-media em { margin-top: 4px; font-style: normal; font-size: 11px; line-height: 1.45; opacity: .6; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+/* 투표 */
+.ps-card.vote { width: 240px; padding: 14px; gap: 10px; }
+.ps-vq { display: flex; align-items: center; gap: 10px; }
+.ps-vq b { font-size: 14px; font-weight: 700; line-height: 1.35; }
+.ps-card .ps-vq .ps-ic { width: 30px; height: 30px; border-radius: 50%; background: #1d1d1f; color: #fff; }
+.ps-card.mine .ps-vq .ps-ic { background: #fff; color: #1d1d1f; }
+.ps-opts { display: flex; flex-direction: column; gap: 6px; }
+.ps-opt { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 38px; padding: 8px 12px; overflow: hidden; border: 1px solid rgba(0, 0, 0, .08); border-radius: 999px; background: #f6f6f7; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; transition: transform .16s cubic-bezier(.23, 1, .32, 1), border-color .2s ease; }
+.ps-opt i { position: absolute; inset: 0 auto 0 0; background: rgba(0, 0, 0, .08); transition: width .4s cubic-bezier(.23, 1, .32, 1); }
+.ps-opt span { position: relative; flex: 1; }
+.ps-opt em { position: relative; font-style: normal; font-size: 11px; font-weight: 600; opacity: .7; }
+.ps-opt.me { border-color: #1d1d1f; }
+.ps-card.mine .ps-opt { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .16); }
+.ps-card.mine .ps-opt i { background: rgba(255, 255, 255, .16); }
+.ps-card.mine .ps-opt.me { border-color: #fff; }
+.ps-vfoot { font-size: 10.5px; opacity: .5; }
 @media (prefers-reduced-motion: reduce) { .ps, .ps-bg, .ps-view { transition: none !important; } }
 `;
     function css(doc) {
@@ -132,7 +194,23 @@
     const RE = new RegExp('^\\s*\\(\\s*(' + Object.keys(KIND).join('|') + ')\\s*[:：]\\s*([^()]{1,80}?)\\s*\\)\\s*$');
     function of(text) { const m = RE.exec(String(text || '')); return m ? { k: KIND[m[1]], t: m[2] } : null; }
     // 시온이 읽는 글자
-    const text = c => c.k === 'music' ? `(노래: ${c.t}${c.a ? ' - ' + c.a : ''})` : c.k === 'link' ? `(링크: ${c.ti ? c.ti + ' ' : ''}${c.t})` : `(${NAME[c.k]}: ${c.t}${c.src ? ' — ' + c.src : ''})`;
+    const text = c => c.k === 'music' ? `(노래: ${c.t}${c.a ? ' - ' + c.a : ''})` : c.k === 'link' ? `(링크: ${c.ti ? c.ti + ' ' : ''}${c.t})`
+        : c.k === 'movie' ? `(${c.tv ? '드라마' : '영화'}: ${c.t}${c.y ? ' (' + c.y + ')' : ''})` : c.k === 'book' ? `(책: ${c.t}${c.a ? ' - ' + c.a : ''})`
+        : c.k === 'vote' ? `(투표: ${c.t} — ${(c.o || []).map((x, i) => (i + 1) + ') ' + x).join(' / ')})` : c.k === 'map' ? `(위치: ${c.t}${c.ad ? ' · ' + c.ad : ''})`
+        : `(${NAME[c.k]}: ${c.t}${c.src ? ' — ' + c.src : ''})`;
+    // 실제 지도 (OpenStreetMap · CARTO 밝은 지도 · 키 없음): 가운데에 핀 · 타일을 붙여서 그림
+    function mapTiles(lat, lon, w, h, z) {
+        const n = 2 ** z, T = 256, r = lat * Math.PI / 180;
+        const px = (lon + 180) / 360 * n * T, py = (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n * T;
+        const L = px - w / 2, Tp = py - h / 2;
+        let out = '';
+        for (let tx = Math.floor(L / T); tx <= Math.floor((L + w) / T); tx++) for (let ty = Math.floor(Tp / T); ty <= Math.floor((Tp + h) / T); ty++) {
+            if (ty < 0 || ty >= n) continue;
+            out += `<img src="https://${'abcd'[(tx + ty) & 3]}.basemaps.cartocdn.com/light_all/${z}/${((tx % n) + n) % n}/${ty}@2x.png" alt="" loading="lazy" style="left:${Math.round(tx * T - L)}px;top:${Math.round(ty * T - Tp)}px">`;
+        }
+        return `<span class="ps-map" style="width:${w}px;height:${h}px">${out}<i class="ps-pin">${ICON.map}</i></span>`;
+    }
+    const naver = c => 'https://map.naver.com/p/search/' + encodeURIComponent(c.t + (c.ad && !c.ad.includes(c.t) ? ' ' + c.ad.split(',')[0] : ''));
     const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
     const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '';
     const stop = 'event.stopPropagation()';
@@ -147,6 +225,17 @@
         if (c.k === 'link') {   // 링크 미리보기 (임베드처럼)
             const u = safeUrl(c.t);
             return `<div class="ps-card link${m}">${c.img ? `<img class="ps-lk-img" src="${esc(safeUrl(c.img))}" alt="" loading="lazy">` : ''}<span class="ps-lk"><b>${esc(c.ti || u)}</b>${c.de ? `<span>${esc(c.de)}</span>` : ''}<a href="${esc(u)}" target="_blank" rel="noopener" onclick="${stop}">${esc(c.site || host(u))} ↗</a></span></div>`;   // 두 번 누르기(메뉴)와 안 겹치게 열기는 아래 줄만
+        }
+        if (c.k === 'map' && c.lat != null) {   // 위치: 실제 지도 · 네이버 지도로 열기
+            return `<div class="ps-card place${m}">${mapTiles(+c.lat, +c.lon, 232, 124, 16)}<span class="ps-place"><span class="ps-ic">${ICON.map}</span><span><b>${esc(c.t)}</b>${c.ad ? `<small>${esc(c.ad)}</small>` : ''}</span></span><a class="ps-go" href="${naver(c)}" target="_blank" rel="noopener" onclick="${stop}">네이버 지도에서 보기 ↗</a></div>`;
+        }
+        if (c.k === 'movie' || c.k === 'book') {   // 영화·드라마 포스터 · 책 표지
+            const meta = c.k === 'movie' ? [c.tv ? '드라마' : '영화', c.y].filter(Boolean).join(' · ') : [c.a, c.y].filter(Boolean).join(' · ');
+            return `<div class="ps-card media ${c.k}${m}">${c.img ? `<img class="ps-cover" src="${esc(safeUrl(c.img))}" alt="" loading="lazy">` : `<span class="ps-cover none">${ICON[c.k]}</span>`}<span class="ps-media"><small>${c.k === 'movie' ? (c.tv ? '드라마' : '영화') : '책'}</small><b>${esc(c.t)}</b><span>${esc(meta)}</span>${c.de ? `<em>${esc(c.de)}</em>` : ''}</span></div>`;
+        }
+        if (c.k === 'vote') {   // 투표: 누르면 내 표 · 시온도 가끔 골라 줌
+            const o = c.o || [], n = o.map((_, i) => (c.me === i ? 1 : 0) + (c.si === i ? 1 : 0)), tot = Math.max(1, n.reduce((a, b) => a + b, 0));
+            return `<div class="ps-card vote${m}"><span class="ps-vq"><span class="ps-ic">${ICON.vote}</span><b>${esc(c.t)}</b></span><span class="ps-opts">${o.map((x, i) => `<button type="button" class="ps-opt${c.me === i ? ' me' : ''}" data-act="ps-vote" data-v="${i}" onclick="${stop}"><i style="width:${Math.round(n[i] / tot * 100)}%"></i><span>${esc(x)}</span><em>${[c.me === i ? '나' : '', c.si === i ? '시온' : ''].filter(Boolean).join(' · ')}</em></button>`).join('')}</span><small class="ps-vfoot">${c.me == null ? '눌러서 골라요' : '다시 누르면 바꿔요'}</small></div>`;
         }
         if (c.k === 'music') {   // 노래: 공식 앨범 그림 · 미리듣기
             return `<div class="ps-card song${m}">${c.art ? `<img class="ps-art" src="${esc(safeUrl(c.art))}" alt="" loading="lazy">` : `<span class="ps-art none">${ICON.music}</span>`}<span class="ps-song"><b>${esc(c.t)}</b><span>${esc(c.a || '')}</span>${c.al ? `<small>${esc(c.al)}</small>` : ''}</span>`
@@ -169,6 +258,26 @@
             document.head.appendChild(sc);
         });
     }
+    const HINT = { music: '제목이나 가수를 치면 찾아요', movie: '영화 · 드라마 제목을 치면 찾아요', book: '책 제목이나 작가를 치면 찾아요', map: '장소나 주소를 치면 찾아요' };
+    // 영화 · 드라마: TMDB (사이트에 있는 키) → 포스터
+    async function movies(q) {
+        if (!CFG.tmdb) return [];
+        const j = await (await fetch(`https://api.themoviedb.org/3/search/multi?api_key=${CFG.tmdb}&language=ko-KR&include_adult=false&query=` + encodeURIComponent(q))).json();
+        return (j.results || []).filter(r => r.media_type === 'movie' || r.media_type === 'tv').slice(0, 12).map(r => ({ k: 'movie', tv: r.media_type === 'tv', t: r.title || r.name || '',
+            y: String(r.release_date || r.first_air_date || '').slice(0, 4), img: r.poster_path ? 'https://image.tmdb.org/t/p/w342' + r.poster_path : '', de: String(r.overview || '').slice(0, 140) }));
+    }
+    // 책: Google Books (무료 · 키 없음) → 표지
+    async function books(q) {
+        const j = await (await fetch('https://www.googleapis.com/books/v1/volumes?maxResults=12&printType=books&q=' + encodeURIComponent(q))).json();
+        return (j.items || []).map(x => x.volumeInfo || {}).filter(b => b.title).map(b => ({ k: 'book', t: b.title + (b.subtitle ? ': ' + b.subtitle : ''), a: (b.authors || []).join(', '),
+            y: String(b.publishedDate || '').slice(0, 4), img: String((b.imageLinks || {}).thumbnail || '').replace(/^http:/, 'https:').replace('&edge=curl', ''), de: String(b.description || '').slice(0, 140) }));
+    }
+    // 장소: OpenStreetMap Nominatim (무료 · 키 없음 · 한국어) → 이름 · 주소 · 좌표
+    async function places(q) {
+        const j = await (await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=0&limit=8&accept-language=ko&q=' + encodeURIComponent(q))).json();
+        return (j || []).map(p => { const parts = String(p.display_name || '').split(',').map(x => x.trim()); return { k: 'map', t: p.name || parts[0], ad: parts.slice(p.name ? 1 : 1, 4).reverse().join(' '), lat: +(+p.lat).toFixed(6), lon: +(+p.lon).toFixed(6) }; });
+    }
+    const FIND = { music: q => songs(q), movie: movies, book: books, map: places };
     // 링크 미리보기: microlink (무료 · 키 없음) → 제목 · 설명 · 그림 · 사이트 (못 받으면 주소만)
     async function linkMeta(u) {
         try {
@@ -201,7 +310,7 @@
         const dark = o.dark != null ? o.dark : doc.documentElement.classList.contains('theme-dark');
         const row = x => `<button type="button" class="ps-row" data-k="${x[0]}"><span class="ps-ic">${ICON[x[0]]}</span><span>${x[1]}</span></button>`;
         const menu = `<div class="ps-view"><div class="ps-tiles"><button type="button" class="ps-tile ink" data-k="camera">${ICON.camera}<span>카메라</span></button><button type="button" class="ps-tile" data-k="photo">${ICON.photo}<span>앨범</span></button></div>
-            ${[1, 2, 3].map(s => items.filter(x => x[4] === s)).filter(l => l.length).map(l => `<div class="ps-sec">${l.map(row).join('')}</div>`).join('')}</div>`;
+            ${[1, 2, 3, 4].map(s => items.filter(x => x[4] === s)).filter(l => l.length).map(l => `<div class="ps-sec">${l.map(row).join('')}</div>`).join('')}</div>`;
         bg.innerHTML = `<div class="ps${dark ? ' dark' : ''}" role="dialog" aria-label="더보기"><span class="ps-grab"></span>${menu}</div>`;
         doc.body.appendChild(bg);
         const sheet = bg.querySelector('.ps');
@@ -223,35 +332,55 @@
             const v0 = sheet.querySelector('.ps-view'), h0 = sheet.offsetHeight;
             v0.classList.add('hide');
             setTimeout(() => {
-                const k = x[0], money = k === 'money', music = k === 'music', txt = k === 'text';
+                const k = x[0], money = k === 'money', music = !!SEARCH[k], txt = k === 'text', vote = k === 'vote';
+                const opt = i => `<label class="ps-field small"><input class="ps-o" autocomplete="off" maxlength="30" placeholder="항목 ${i + 1}"></label>`;
                 const field = txt ? `<label class="ps-field area"><textarea rows="6" maxlength="3000" placeholder="${esc(x[3])}"></textarea></label><label class="ps-field small"><input class="ps-src-in" autocomplete="off" maxlength="40" placeholder="누가 쓴 글? (선택)"></label>`
-                    : `<label class="ps-field"><input ${money ? 'inputmode="numeric" ' : k === 'link' ? 'type="url" inputmode="url" ' : music ? 'type="search" ' : ''}enterkeyhint="${music ? 'search' : 'send'}" autocomplete="off" maxlength="${money ? 13 : k === 'link' ? 500 : 60}" placeholder="${esc(x[3])}">${money ? '<b>원</b>' : ''}</label>`;
+                    : vote ? `<label class="ps-field"><input autocomplete="off" maxlength="60" placeholder="${esc(x[3])}"></label><div class="ps-olist">${opt(0)}${opt(1)}</div><button type="button" class="ps-addo" data-addo>+ 항목 추가</button>`
+                    : `<label class="ps-field${music ? ' find' : ''}"><input ${money ? 'inputmode="numeric" ' : k === 'link' ? 'type="url" inputmode="url" ' : music ? 'type="search" ' : ''}enterkeyhint="${music ? 'search' : 'send'}" autocomplete="off" maxlength="${money ? 13 : k === 'link' ? 500 : 60}" placeholder="${esc(x[3])}">${money ? '<b>원</b>' : music ? `<span class="ps-sic">${ICON.search}</span>` : ''}</label>`;
                 v0.outerHTML = `<div class="ps-view ps-ask from"><div class="ps-head"><button type="button" data-back aria-label="뒤로">${ICON.back}</button>${x[1]}</div>${field}
                     ${money ? '<div class="ps-chips">' + [10000, 50000, 100000, 1000000].map(n => `<button type="button" data-add="${n}">+${n >= 10000 ? n / 10000 + '만' : n}</button>`).join('') + '</div>' : ''}
-                    ${music ? '<div class="ps-res"><p class="ps-hint">제목이나 가수를 치면 찾아요</p></div>' : '<button type="button" class="ps-send" disabled>보내기</button>'}</div>`;
+                    ${music ? `<div class="ps-res"><p class="ps-hint">${HINT[k]}</p></div>` : '<button type="button" class="ps-send" disabled>보내기</button>'}</div>`;
                 const v = sheet.querySelector('.ps-view'), inp = v.querySelector('textarea, input'), send = v.querySelector('.ps-send') || { disabled: true, addEventListener() {} };
                 // 높이도 부드럽게
                 const h1 = sheet.offsetHeight; sheet.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: 300, easing: 'cubic-bezier(.32,.72,0,1)' });
                 requestAnimationFrame(() => v.classList.remove('from'));
-                const val = () => money ? won(inp.value) : k === 'link' ? safeUrl(inp.value.trim()) || (/^[\w-]+(\.[\w-]+)+/.test(inp.value.trim()) ? 'https://' + inp.value.trim() : '') : inp.value.trim();
+                if (vote) v.addEventListener('input', () => { send.disabled = !voteVal(); });
+                const voteVal = () => { const o = [...v.querySelectorAll('.ps-o')].map(i => i.value.trim()).filter(Boolean); const q = inp.value.trim(); return q && o.length >= 2 ? { k, t: q, o } : null; };
+                const val = () => vote ? voteVal() : money ? won(inp.value) : k === 'link' ? safeUrl(inp.value.trim()) || (/^[\w-]+(\.[\w-]+)+/.test(inp.value.trim()) ? 'https://' + inp.value.trim() : '') : inp.value.trim();
                 const sync = () => { if (money) { const n = inp.value.replace(/[^\d]/g, ''); inp.value = n ? Number(n).toLocaleString('ko-KR') : ''; } send.disabled = !val(); if (music) find(); };
                 inp.addEventListener('input', sync);
-                inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && !txt && val()) { e.preventDefault(); if (music) find(true); else go(); } });
+                inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && !txt && !vote && val()) { e.preventDefault(); if (music) find(true); else go(); } });
                 // 노래 찾기 (iTunes 검색 · 키 필요 없음) → 누르면 그 노래 카드
                 let ft = null, fq = '', found = [];
                 const res = v.querySelector('.ps-res');
                 function find(now) {
                     clearTimeout(ft); const q = val();
-                    if (!q) { res.innerHTML = '<p class="ps-hint">제목이나 가수를 치면 찾아요</p>'; return; }
+                    if (!q) { res.innerHTML = `<p class="ps-hint">${HINT[k]}</p>`; return; }
                     ft = setTimeout(async () => {
                         if (q === fq) return; fq = q; res.innerHTML = '<p class="ps-hint">찾는 중…</p>';
-                        try { found = await songs(q); } catch (e) { found = null; }
+                        try { found = await FIND[k](q); } catch (e) { found = null; }
                         if (q !== fq) return;
-                        res.innerHTML = found === null ? '<p class="ps-hint">찾지 못했어요. 잠시 뒤 다시 해 주세요</p>' : !found.length ? '<p class="ps-hint">노래가 없어요</p>'
-                            : found.map((s, i) => `<button type="button" class="ps-hit" data-hit="${i}"><img src="${esc(s.art)}" alt="" loading="lazy"><span><b>${esc(s.t)}</b><small>${esc(s.a)} · ${esc(s.al || '')}</small></span></button>`).join('');
+                        res.innerHTML = found === null ? '<p class="ps-hint">찾지 못했어요. 잠시 뒤 다시 해 주세요</p>' : !found.length ? '<p class="ps-hint">찾는 게 없어요</p>'
+                            : found.map((s, i) => `<button type="button" class="ps-hit ${k}" data-hit="${i}">${k === 'map' ? `<span class="ps-hic">${ICON.map}</span>` : (s.art || s.img) ? `<img src="${esc(s.art || s.img)}" alt="" loading="lazy">` : `<span class="ps-hic">${ICON[k]}</span>`}<span><b>${esc(s.t)}</b><small>${esc(k === 'music' ? s.a + ' · ' + (s.al || '') : k === 'movie' ? [s.tv ? '드라마' : '영화', s.y].filter(Boolean).join(' · ') : k === 'book' ? [s.a, s.y].filter(Boolean).join(' · ') : s.ad || '')}</small></span></button>`).join('');
+                        res.querySelectorAll('.ps-hit').forEach((b, i) => { b.style.transitionDelay = Math.min(i, 8) * 18 + 'ms'; requestAnimationFrame(() => b.classList.add('in')); });   // 결과가 살짝 차례로
                     }, now ? 0 : 380);
                 }
-                if (res) res.addEventListener('click', e => { const h = e.target.closest('[data-hit]'); if (h) { const c = found[+h.dataset.hit]; close(() => o.onPick && o.onPick('music', c)); } });
+                if (res) res.addEventListener('click', e => {
+                    const h = e.target.closest('[data-hit]'); if (!h) return;
+                    const c = found[+h.dataset.hit];
+                    if (k !== 'map') return close(() => o.onPick && o.onPick(k, c));
+                    // 위치: 지도로 한 번 보고 보내기 (레퍼런스처럼 미리보기)
+                    const hh = sheet.offsetHeight;
+                    res.innerHTML = `<div class="ps-pick">${mapTiles(+c.lat, +c.lon, Math.min(res.clientWidth - 12, 420), 170, 16)}<p><b>${esc(c.t)}</b><small>${esc(c.ad || '')}</small></p><button type="button" class="ps-send" data-mapgo>이 위치 보내기</button></div>`;
+                    sheet.animate([{ height: hh + 'px' }, { height: sheet.offsetHeight + 'px' }], { duration: 280, easing: 'cubic-bezier(.32,.72,0,1)' });
+                    res.querySelector('[data-mapgo]').onclick = () => close(() => o.onPick && o.onPick(k, c));
+                });
+                v.addEventListener('click', e => {
+                    if (!e.target.closest('[data-addo]')) return;
+                    const l = v.querySelector('.ps-olist'), n = l.children.length; if (n >= 6) return;
+                    l.insertAdjacentHTML('beforeend', opt(n)); const ni = l.lastElementChild; ni.classList.add('enter'); requestAnimationFrame(() => ni.classList.remove('enter'));
+                    ni.querySelector('input').focus(); if (n + 1 >= 6) e.target.remove();
+                });
                 v.addEventListener('click', e => {
                     const a = e.target.closest('[data-add]');
                     if (a) { inp.value = String(Number(inp.value.replace(/[^\d]/g, '') || 0) + Number(a.dataset.add)); sync(); inp.focus(); }
@@ -259,6 +388,7 @@
                 });
                 const go = async () => {
                     const t = val(); if (!t || send.busy) return;
+                    if (vote) return close(() => o.onPick && o.onPick(k, t));
                     const c = { k, t };
                     if (txt) { const sv = v.querySelector('.ps-src-in').value.trim(); if (sv) c.src = sv; }
                     if (k === 'link') { send.busy = true; send.disabled = true; send.textContent = '미리보기 만드는 중…'; Object.assign(c, await linkMeta(t)); }
@@ -286,5 +416,5 @@
         win.addEventListener('keydown', function k(e) { if (e.key === 'Escape') { win.removeEventListener('keydown', k); close(); } });
         return { close };
     }
-    window.PlusSheet = { open, card, of, text, css, play, ICON };
+    window.PlusSheet = { open, card, of, text, css, play, ICON, config: o => Object.assign(CFG, o || {}) };
 })();
