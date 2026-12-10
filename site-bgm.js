@@ -85,7 +85,7 @@
     function slot() {   // 메뉴 안 자리: 프로필 바로 아래
         var s = document.getElementById('sb-bgm');
         if (!s) {
-            var prof = document.querySelector('#side .sb-profile'); if (!prof) return null;
+            var prof = document.querySelector('#side .sb-tools') || document.querySelector('#side .sb-profile'); if (!prof) return null;
             s = document.createElement('div'); s.id = 'sb-bgm'; s.className = 'sb-el sb-bgm'; prof.insertAdjacentElement('afterend', s);
         }
         return s;

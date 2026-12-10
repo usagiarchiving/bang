@@ -483,26 +483,7 @@ html.theme-dark #page-veil:not(.pink) .bun-row svg .e { fill: #e8e8e8; }
 @keyframes pvBun { 0% { opacity: 0; translate: 0 6px; scale: .7; } 10%, 78% { opacity: 1; translate: 0 0; scale: 1; } 90%, 100% { opacity: 0; translate: 0 0; scale: 1; } }
 @media (prefers-reduced-motion: reduce) { #page-veil.on .bun-row > * { animation: none; opacity: 1; } }
 
-/* ==========================================================================
-   왼쪽 메뉴 프로필: 동그란 사진이 말풍선 카드 위로 · 아래에 아이콘 줄 (알림 · 편집 · 디자인 · 카테고리)
-   ========================================================================== */
-.sb-profile { position: relative; display: block; gap: 0; }
-.sb-profile .profile-avatar {
-    position: relative; z-index: 2; width: 68px; height: 68px; margin: 0 0 -22px 2px; padding: 4px;
-    border: 0; border-radius: 50%; background: var(--color-bg); box-shadow: 0 2px 10px rgba(0, 0, 0, .07);
-}
-.sb-profile .profile-avatar img { border-radius: 50%; }
-@media (hover: hover) and (pointer: fine) { .sb-profile .profile-avatar:hover { box-shadow: 0 0 0 2px var(--color-primary); } }
-.profile-bub {
-    position: relative; z-index: 1; padding: 28px 16px 14px; border-radius: 18px;
-    background: var(--color-bg); box-shadow: 0 2px 14px rgba(0, 0, 0, .06); border: 1px solid var(--color-border, rgba(0, 0, 0, .05));
-}
-.profile-bub .profile-title { font-size: var(--fs); font-weight: var(--w-bold); line-height: var(--line-h-s); color: var(--color-font); }
-.profile-bub .profile-desc { margin-top: 4px !important; font-size: var(--fs-s); line-height: var(--line-h-s); color: var(--color-font-sub); }
-.sb-profile .sb-tools { display: flex; justify-content: flex-end; gap: 8px; margin: 10px 0 0 !important; }
-.sb-profile .tool-btn { width: 36px; height: 36px; border: 0; border-radius: 11px; background: var(--color-bg); box-shadow: 0 1px 8px rgba(0, 0, 0, .07); }
-.sb-profile .tool-btn svg { width: 15px; height: 15px; }
-.sb-profile .tool-btn.on { background: var(--color-primary); color: var(--color-icon); }
+/* 왼쪽 메뉴 아이콘 줄: 알림 점 */
 .noti-btn { position: relative; }
 .noti-btn .nb-dot { position: absolute; top: 7px; right: 8px; width: 6px; height: 6px; border-radius: 50%; background: #f28aa8; box-shadow: 0 0 0 2px var(--color-bg); }
 
