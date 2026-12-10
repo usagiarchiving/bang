@@ -1311,12 +1311,14 @@ button.kk-smile.on { background: rgba(127, 127, 127, .32); color: inherit; }
 .emo-st .es-grid button { position: relative; min-width: 0; aspect-ratio: 1; padding: 8px; border-radius: 16px; background: #f6f6f7; }
 .es-grid button img { width: 100%; height: 100%; min-width: 0; object-fit: contain; display: block; pointer-events: none; -webkit-touch-callout: none; }
 /* 지금 묶음: 이름 · 개수 · 이름 바꾸기 (늘 보이게) */
-.es-gh { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 14px 8px; }
+.es-gh { flex: none; display: flex; align-items: center; gap: 6px; padding: 0 10px 6px 14px; }
 .es-gh b { min-width: 0; font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .es-gh small { flex: none; font-size: 11px; color: rgba(0, 0, 0, .4); }
 .es-gh .sp { flex: 1; }
-.emo-st .es-gh button { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border-radius: 999px; background: #f2f2f3; font-size: 11.5px; }
-.es-gh button svg { width: 12px; height: 12px; }
+.emo-st .es-gh .pen { flex: none; width: 28px; height: 28px; padding: 7px; border-radius: 50%; color: rgba(0, 0, 0, .45); }
+.emo-st .es-gh .pen:active { background: rgba(0, 0, 0, .06); }
+.es-gh .pen svg { width: 100%; height: 100%; display: block; }
+.mj-dlg-bg.mj-root.mj-dlg-top { position: fixed; inset: 0; width: auto; height: auto; min-height: 0; margin: 0; z-index: 200000; -webkit-font-smoothing: antialiased; }
 .es-hint { flex: none; margin: 0; padding: 0 14px 8px; font-size: 11px; color: rgba(0, 0, 0, .4); }
 .es-grid button i { position: absolute; top: 6px; right: 6px; width: 18px; height: 18px; padding: 3px; border-radius: 50%; background: #fff; color: transparent; box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, .18); transition: background-color .15s ease, color .15s ease; }
 .es-grid button.on { background: #ececee; box-shadow: inset 0 0 0 1.5px #111; }

@@ -270,7 +270,7 @@ export function init() {
                         <button class="mj-btn" data-r="yes">${esc(ok || 'OK')}</button>
                     </div>
                 </div>`;
-            root.appendChild(bg);
+            if (document.getElementById('emo-st')) { bg.classList.add('mj-root', 'mj-dlg-top'); document.body.appendChild(bg); } else root.appendChild(bg);   // 이모티콘 편집(body 위) 열려 있으면 그 위에
             const inp = bg.querySelector('.mj-dlg-in');
             const done = r => { bg.remove(); document.removeEventListener('keydown', key, true); resolve(r); };
             const key = e => {
@@ -2925,9 +2925,8 @@ export function init() {
             const groupChips = (on, act) => gs.map(([g]) => `<button type="button" data-e="${act}" data-v="${esc(g)}" class="${g === on ? 'on' : ''}">${esc(g)}</button>`).join('');
             el.innerHTML = `<div class="es-card">
                 <header><button type="button" class="es-ic" data-e="x" aria-label="닫기">${EI.x}</button><b>이모티콘</b><button type="button" class="es-ai" data-e="ai" title="AI로 캐릭터별 묶기">${EI.spark}<span>AI 묶기</span></button></header>
-                <nav class="es-chips">${gs.map(([g, v]) => `<button type="button" data-e="g" data-v="${esc(g)}" class="${g === S.g ? 'on' : ''}">${esc(g)}<small>${v.length}</small>${g === S.g && g !== EMO_ETC ? `<i data-e="gname" aria-label="묶음 이름 바꾸기">${EI.pen}</i>` : ''}</button>`).join('')}</nav>
-                ${S.g ? `<div class="es-gh"><b>${esc(S.g)}</b><small>${ids.length}개</small><span class="sp"></span>${S.g !== EMO_ETC ? `<button type="button" data-e="gname">${EI.pen}묶음 이름 바꾸기</button>` : ''}</div>` : ''}
-                ${S.sel.size ? '' : '<p class="es-hint">그림을 누르면 이름 · 태그 · 묶음을 바꿀 수 있어요 · 여러 개 골라 한 번에 옮기기</p>'}
+                <nav class="es-chips">${gs.map(([g, v]) => `<button type="button" data-e="g" data-v="${esc(g)}" class="${g === S.g ? 'on' : ''}">${esc(g)}<small>${v.length}</small></button>`).join('')}</nav>
+                ${S.g ? `<div class="es-gh"><b>${esc(S.g)}</b><small>${ids.length}</small>${S.g !== EMO_ETC ? `<button type="button" class="pen" data-e="gname" aria-label="묶음 이름 바꾸기">${EI.pen}</button>` : ''}</div>` : ''}
                 <div class="es-grid">${ids.map(i => { const e = l[i], on = S.sel.has(e.img); return `<button type="button" data-e="pick" data-v="${esc(e.img)}" class="${on ? 'on' : ''}" aria-pressed="${on}">${imgTag(e.img, '')}<i>${EI.check}</i></button>`; }).join('')}
                     <button type="button" class="add" data-e="add" aria-label="이모티콘 추가">${EI.plus}</button></div>
                 <div class="es-sheet${S.sel.size ? ' on' : ''}">${one ? `
