@@ -730,3 +730,6 @@ html.theme-dark #page-veil:not(.pink) .bun-row svg .e { fill: #e8e8e8; }
 .bgm img { pointer-events: none; -webkit-user-drag: none; user-select: none; -webkit-user-select: none; }
 /* 게임 화면(김민정 · 대화 등)의 공통 글자 크기(14.5px)가 브금 창 속 span · div 에 먹지 않게 → 부모 크기 그대로 */
 .bgm :where(span, div, p, a, input), .bgm-pick :where(span, div, p, a, input), .bgm-ed :where(span, div, p, a, input) { font-size: inherit; line-height: inherit; }
+/* 설정창이 화면보다 길어지면 칸들이 찌그러져 겹치지 않고 (줄어들지 않음) 안에서 스크롤 */
+.bgm-pick > * { flex-shrink: 0; }
+.bgm-pick .lk { overflow: hidden; }
