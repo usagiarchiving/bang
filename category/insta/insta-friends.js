@@ -397,6 +397,7 @@
                         fn(a); if (f.acts.length > 500) f.acts = f.acts.slice(-500);
                     });
                 },
+                mutual: function (k) { var p = fParse(k); return p ? fOn(p.id, p.a) && followsMe(p.id) : null; },   // 맞팔: 내가 이 계정을 팔로우 + 그 친구도 나를 팔로우
                 storyKeys: function () { var ks = []; Object.keys(friendData).forEach(function (fid) { Object.keys(friendData[fid].accounts || {}).forEach(function (a) { if (fOn(fid, a)) ks.push('f.' + fid + '.' + a); }); }); return ks; },
                 profile: function (k) {
                     var p = fParse(k);

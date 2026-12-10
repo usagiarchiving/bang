@@ -45,7 +45,9 @@
     function fi(n) { return '<svg viewBox="0 0 24 24" class="ik-i" aria-hidden="true">' + FI[n] + '</svg>'; }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     // 글: 주소는 링크로, @아이디는 언급(파란 글씨 · 누르면 그 프로필)
-    function mention(t) { return t.replace(/(^|[^\w.@])@([A-Za-z0-9._]{0,29}[A-Za-z0-9_])/g, function (m, pre, h) { return pre + '<a class="ik-at" data-at="' + h.toLowerCase() + '">@' + h + '</a>'; }); }
+    var AT = /(^|[^\w.@])@([A-Za-z0-9._]{0,29}[A-Za-z0-9_])/g;
+    function mention(t) { return t.replace(AT, function (m, pre, h) { return pre + '<a class="ik-at" data-at="' + h.toLowerCase() + '">@' + h + '</a>'; }); }
+    function ats(t) { var o = [], m; AT.lastIndex = 0; t = String(t || ''); while ((m = AT.exec(t))) o.push(m[2].toLowerCase()); return o; }   // 글에 나온 @아이디들
     function linkify(s) {
         var re = /https?:\/\/[^\s<]+[^\s<.,!?)\]'"]/g, out = '', last = 0, m; s = String(s == null ? '' : s);
         while ((m = re.exec(s))) { out += mention(esc(s.slice(last, m.index))) + '<a href="' + esc(m[0]) + '" target="_blank" rel="noopener">' + esc(m[0]) + '</a>'; last = re.lastIndex; }
@@ -152,7 +154,24 @@
             var key = every ? 'all' : 'feed'; if (vc[key]) return vc[key];
             var out = data.posts.map(function (p) { var v = clone(p); call('mergeOwn', [v]); return v; });
             P.forEach(function (x) { if (x.posts) try { out = out.concat(x.posts(!!every) || []); } catch (e) { console.error(e); } });
+            var hs = seeHandles(); out.forEach(function (p) { cmFilter(p, hs); });
             return (vc[key] = out.map(function (p, i) { return [p, i]; }).sort(function (a, b) { return a[0].at < b[0].at ? -1 : a[0].at > b[0].at ? 1 : a[1] - b[1]; }).map(function (x) { return x[0]; }));
+        }
+        // 댓글: 맞팔 아닌 사람이 쓴 것 · 맞팔 아닌 사람을 @태그한 것 · 그 밑 답글은 숨김 (맞팔하면 다시 보임)
+        //   맞팔 = 끼운 기능의 mutual(k) (없으면 내가 팔로우한 계정) · 내 계정 · 시온은 늘 보임
+        function seeAcc(k) {
+            if (own(k)) return true;
+            var r = P.filter(function (x) { return typeof x.mutual === 'function'; }).map(function (x) { try { return x.mutual(k); } catch (e) { return null; } }).filter(function (v) { return v != null; });
+            return r.length ? r.some(Boolean) : fkeys().indexOf(k) >= 0;
+        }
+        function seeHandles() { var o = {}; keys().concat(fkeys()).forEach(function (k) { if (seeAcc(k)) o[String(handle(k)).toLowerCase()] = 1; }); return o; }
+        function cmFilter(p, hs) {
+            var cm = p.comments || [], gone = {}; if (!cm.length) return;
+            p.comments = cm.filter(function (c) {
+                var bad = (c.by && !seeAcc(c.by)) || (c.to && gone[c.to]) || ats(c.text).some(function (h) { return !hs[h]; });
+                if (bad) gone[c.id] = 1;
+                return !bad;
+            });
         }
         // 친구 게시물(fr)에 단 내 반응은 끼운 기능이 따로 저장
         function editFr(p, fn) { P.some(function (x) { if (!x.edit) return false; x.edit(p, fn); return true; }); }
@@ -552,7 +571,7 @@
             var rootOf = function (c) { var n = 0; while (c.to && byId[c.to] && n++ < 50) c = byId[c.to]; return c; };     // 답글의 답글도 맨 위 댓글 밑에
             var one = function (c, sub) {
                 return '<div class="ik-c' + (sub ? ' sub' : '') + (cOpen[c.id] ? ' x' : '') + '" data-cid="' + esc(c.id) + '">' + av(c.by, 'sm') + '<div class="ik-c-b"><p class="ik-c-h"><b data-prof="' + esc(c.by) + '">' + esc(handle(c.by)) + '</b><span>' + when(c.at) + '</span></p>' +
-                    '<p class="ik-c-t">' + (sub && c.to && byId[c.to] && byId[c.to].by !== c.by ? '<a class="ik-at" data-at="' + esc(String(handle(byId[c.to].by)).toLowerCase()) + '">@' + esc(handle(byId[c.to].by)) + '</a> ' : '') + linkify(c.text) + '</p>' +
+                    '<p class="ik-c-t">' + (sub && c.to && byId[c.to] && byId[c.to].by !== c.by && ats(c.text)[0] !== String(handle(byId[c.to].by)).toLowerCase() ? '<a class="ik-at" data-at="' + esc(String(handle(byId[c.to].by)).toLowerCase()) + '">@' + esc(handle(byId[c.to].by)) + '</a> ' : '') + linkify(c.text) + '</p>' +
                     '<button type="button" data-rep="' + esc(c.id) + '">답글 달기</button>' +
                     (own(c.by) && (!p.fr || c.by === ME) ? '<span class="ik-c-x"><button type="button" data-cedit="' + esc(c.id) + '">수정</button><button type="button" data-cdel="' + esc(c.id) + '">삭제</button></span>' : '') + '</div></div>';
             };
