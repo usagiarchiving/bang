@@ -17,6 +17,7 @@
 """
 import argparse
 import base64
+import hashlib
 import json
 import os
 import urllib.error
@@ -436,6 +437,238 @@ def make_ask(feed, store, cfg):
     return {'ops': [op]} if op else None
 
 
+# ---------------------------------------------------------------- 혼자서도 사람처럼: 사이트를 안 열어도 시온이 알아서
+#   ① 놓친 민정 댓글에 답글  ② 공용 서버(Supabase) 친구 게시물에 좋아요 · 댓글  ③ 친구가 단 댓글 · 답글에 답글
+#   서버는 '캐릭터 키'(insta.json ff.sb.bot · 사이트가 로그인할 때 만듦)로 bot_* 함수만 씀 · 결과는 insta.json 에도 남겨서 사이트에 그대로 보임
+#   바로 반응하지 않고 글마다 8~80분 뒤 (사람처럼) · 새벽 1~8시는 잠
+SB_URL = 'https://deduzyzoumbinwynwejz.supabase.co'
+SB_KEY = 'sb_publishable_TqVe7LddWfTfW8lZ4BJq4A_aMZkMkgj'
+_SB = {}
+
+
+def sb_cfg(feed):
+    x = ((feed.get('ff') or {}).get('sb')) or {}
+    return x if isinstance(x, dict) else {}
+
+
+def sb_call(fn, body):
+    req = urllib.request.Request(SB_URL + '/rest/v1/rpc/' + fn, data=json.dumps(body).encode(), method='POST',
+                                 headers={'apikey': SB_KEY, 'Content-Type': 'application/json', 'User-Agent': 'feed-bot'})
+    with urllib.request.urlopen(req, timeout=20) as res:
+        t = res.read().decode()
+    return json.loads(t) if t else None
+
+
+def sb_state(feed):
+    k = sb_cfg(feed).get('bot')
+    if not k:
+        return None
+    if 'st' not in _SB:
+        try:
+            _SB['st'] = sb_call('bot_state', {'k': k, 'since': (L.now() - timedelta(days=3)).isoformat()})
+        except Exception as e:
+            print(f'[피드 서버 못 읽음] {type(e).__name__}')
+            _SB['st'] = None
+    return _SB['st']
+
+
+def sb_ck(feed, k):
+    return (sb_cfg(feed).get('tag') or 'site') + '-' + k
+
+
+def awake():
+    h = L.now().hour
+    return h >= 8 or h < 1
+
+
+def ripe(cid, at, lo=8, hi=80):
+    """글마다 정해진 만큼 기다렸다가 (사람처럼 바로바로 반응하지 않게)"""
+    d = L.kst_of(at) if at else None
+    if not d:
+        return True
+    wait = lo + int(hashlib.md5(str(cid).encode()).hexdigest(), 16) % max(1, hi - lo)
+    return (L.now() - d).total_seconds() >= wait * 60
+
+
+def ts(at):
+    d = L.kst_of(at) if at else None
+    return d.timestamp() if d else 0
+
+
+def my_missed(feed):
+    """사이트가 시온을 못 불러서 놓친 민정 댓글 (시온 게시물 · 시온 댓글에 단 것 · 시온을 부른 것) [(게시물, 댓글)]"""
+    cut, out = time.time() - 2 * 86400, []
+    for p in feed['posts']:
+        cs = p.get('comments') or []
+        by = {c.get('id'): c for c in cs}
+        for c in cs:
+            if c.get('by') != ME or ts(c.get('at')) < cut or any(x.get('to') == c.get('id') and x.get('by') == SION for x in cs):
+                continue
+            to = by.get(c.get('to'))
+            if p.get('by') == SION or (to and to.get('by') == SION) or re.search(r'시온|@bang\b', c.get('text') or ''):
+                out.append((p, c))
+    return out
+
+
+def sb_todo(feed):
+    """서버에서 시온이 할 일 [(종류, 서버 게시물, 댓글|None)] — 아직 안 본 것만"""
+    st = sb_state(feed)
+    if not st:
+        return [], st, None
+    sid = next((a['id'] for a in st.get('accounts') or [] if a.get('ckey') == sb_ck(feed, SION)), None)
+    if not sid:
+        return [], st, None
+    done, cut, out = set((feed.get('ff') or {}).get('sbdone') or []), time.time() - 2 * 86400, []
+    ppl = {x['id']: x for x in st.get('people') or []}
+    sh = next((a.get('handle') for a in st.get('accounts') or [] if a['id'] == sid), '') or 'bang'
+    for p in st.get('posts') or []:
+        cs = p.get('comments') or []
+        sion_c = {c['id'] for c in cs if c.get('account') == sid}
+        replied = {c.get('reply_to') for c in cs if c.get('account') == sid}
+        if not p.get('mine'):
+            if p.get('account') in ppl and p['id'] not in done and ts(p.get('at')) > cut and not sion_c \
+                    and not any(l.get('account') == sid for l in p.get('likes') or []):
+                out.append(('post', p, None))
+        for c in cs:
+            if c.get('mine') or c['id'] in done or c['id'] in replied or ts(c.get('at')) < cut or c.get('account') not in ppl:
+                continue
+            to_sion = c.get('reply_to') in sion_c
+            called = bool(re.search(r'시온|@' + re.escape(sh) + r'\b', c.get('text') or '', re.I))
+            if p.get('mine') or to_sion or called:
+                out.append(('comment', p, c))
+    return out, st, sid
+
+
+def sb_due(feed):
+    if not awake():
+        return False
+    if any(ripe(c['id'], c.get('at'), 5, 30) for p, c in my_missed(feed)):
+        return True
+    todo = sb_todo(feed)[0]
+    return any(ripe((c or p)['id'], (c or p).get('at')) for _, p, c in todo)
+
+
+def sb_photo(feed, p):
+    if not p.get('photo'):
+        return []
+    try:
+        m = sb_call('bot_img', {'k': sb_cfg(feed)['bot'], 'ids': [p['photo']]}) or {}
+        d = str(m.get(p['photo']) or '')
+        mt = re.match(r'data:([^;]+);base64,', d)
+        return [(mt.group(1) if mt else 'image/jpeg', d[mt.end():] if mt else d)] if d else []
+    except Exception:
+        return []
+
+
+def sb_name(ppl, aid):
+    x = ppl.get(aid) or {}
+    return f"{str(x.get('name') or x.get('handle') or '친구')[:30]} (@{x.get('handle') or '?'})"
+
+
+def sb_social(feed, store, cfg, limit=4):
+    """사이트를 안 열어도: 놓친 민정 댓글 · 친구 게시물 · 친구 댓글 → ops"""
+    ops, n = [], 0
+    if not awake():
+        return ops
+    for p, c in my_missed(feed)[:2]:
+        if ripe(c['id'], c.get('at'), 5, 30):
+            ops += (make_comment(feed, store, cfg, p['id'], c['id']) or {}).get('ops') or []
+            n += 1
+    todo, st, sid = sb_todo(feed)
+    if not todo:
+        return ops
+    ppl = {x['id']: x for x in st.get('people') or []}
+    seen = []
+    t = L.now()
+    now_s = f"지금은 {L.date_label(t.strftime('%Y-%m-%d'))} {t.strftime('%H:%M')}."
+    for kind, p, c in todo:
+        if n >= limit:
+            break
+        x = c or p
+        if not ripe(x['id'], x.get('at')):
+            continue
+        seen.append(x['id'])
+        n += 1
+        nm = sb_name(ppl, x.get('account'))
+        if kind == 'post':
+            prompt = (f"{now_s} 민정의 인스타 친구 {nm}이(가) 게시물을 올렸고, 시온이 피드를 넘기다 봤어. 진짜 사람처럼 반응해.\n"
+                      '- 좋아요는 웬만하면 눌러. 댓글은 정말 할 말이 있을 때만 (안 다는 게 보통이야).\n'
+                      '- 상대는 민정이 아니라 민정의 친구(또는 친구의 짝 · 친구가 키우는 캐릭터). 예의는 차리되 짧고 무난하게, 존댓말이 기본.\n'
+                      '- 민정과 둘만의 얘기 · 애칭은 꺼내지 마.\n'
+                      f"- 로어북에 이 사람 설정(누구인지 · 시온과의 관계 · 말투)이 있으면 그걸 먼저 따라.\n\n"
+                      f"{feed_rule(cfg)}\n\n{context(store, cfg)}"
+                      f"# 친구 게시물\n[{kst(p.get('at'))}] {nm}: {p.get('text') or '(문구 없음)'}" + (f" (사진: {p['photo_desc']})" if p.get('photo_desc') else '') +
+                      ''.join(f"\n  - {sb_name(ppl, k.get('account')) if not k.get('mine') else '민정쪽'}: {k.get('text', '')}" for k in (p.get('comments') or [])[-6:]) +
+                      '\n\n# 답하는 법\nJSON 하나만: {"like": true 또는 false, "comment": "댓글 한 줄 (안 달 거면 빈 글자)"}')
+            v = ask(cfg, prompt, sb_photo(feed, p))
+            op = {'t': 'fact', 'f': p['fid'], 'pid': p['id'], 'like': bool(v.get('like', True))}
+            text = one_line(v.get('comment'))
+            if text:
+                op['c'] = {'id': L.new_id('c'), 'by': SION, 'text': text, 'at': L.stamp()}
+            ops.append(op)
+            continue
+        # 댓글: 내 게시물이면 기존 친구 답글 규칙 그대로
+        if p.get('mine'):
+            lp = post_of(feed, p.get('lid') or '')
+            if lp:
+                ops += (make_fcomment(feed, store, cfg, lp['id'], c['id'], c.get('text'), nm) or {}).get('ops') or []
+            continue
+        prompt = (f"{now_s} 친구 {sb_name(ppl, p.get('account'))}의 게시물에서, 시온 댓글에 {nm}이(가) 답글을 달았어 (또는 시온을 불렀어). 시온이 답글을 달아.\n"
+                  '- 상대는 민정의 친구 쪽 사람. 짧고 무난하게 한 줄, 존댓말이 기본. 대화를 억지로 이어가지 말고, 끝낼 만하면 가볍게 마무리.\n'
+                  '- 로어북에 이 사람 설정이 있으면 그걸 먼저 따라.\n\n'
+                  f"{feed_rule(cfg)}\n\n{context(store, cfg)}"
+                  f"# 게시물과 댓글\n{sb_name(ppl, p.get('account'))}: {p.get('text') or '(문구 없음)'}" +
+                  ''.join(f"\n  - {'시온' if k.get('account') == sid else ('민정쪽' if k.get('mine') else sb_name(ppl, k.get('account')))}: {k.get('text', '')}" for k in (p.get('comments') or [])[-10:]) +
+                  '\n\n# 답하는 법\nJSON 하나만: {"reply": "답글 한 줄"}')
+        text = one_line(ask(cfg, prompt).get('reply'))
+        if text:
+            ops.append({'t': 'fact', 'f': p['fid'], 'pid': p['id'], 'like': False,
+                        'c': {'id': L.new_id('c'), 'by': SION, 'text': text, 'at': L.stamp(), 'to': c['id']}})
+    if seen:
+        ops.append({'t': 'done', 'ids': seen})
+    return ops
+
+
+def sb_push(patch):
+    """저장 뒤: 방금 시온이 한 것을 공용 서버에도 (lid 로 겹치지 않음 · 실패해도 다음에 사이트가 올림)"""
+    feed = load_feed()
+    k = sb_cfg(feed).get('bot')
+    if not k:
+        return
+    ck, acts = sb_ck(feed, SION), []
+    for op in patch.get('ops') or []:
+        if op['t'] == 'post' and op['p'].get('by') == SION:
+            p = op['p']
+            x = {'t': 'post', 'ckey': ck, 'lid': p['id'], 'text': p.get('text') or '', 'photo_desc': p.get('pic') or '', 'at': p.get('at') or ''}
+            if p.get('img') and not re.match(r'^(https?:|data:)', p['img']):
+                try:
+                    raw = vault.read_bytes(L.path(p['img']))
+                    if len(raw) <= 1100000:
+                        x['image'] = base64.b64encode(raw).decode()
+                except OSError:
+                    pass
+            acts.append(x)
+        elif op['t'] == 'comment':
+            c = op['c']
+            acts.append({'t': 'comment', 'ckey': ck, 'post_lid': op['post'], 'lid': c['id'], 'reply_to': c.get('to') or '', 'text': c['text'], 'at': c['at']})
+        elif op['t'] == 'like':
+            acts.append({'t': 'like', 'ckey': ck, 'post_lid': op['post']})
+        elif op['t'] == 'fact':
+            if op.get('like'):
+                acts.append({'t': 'like', 'ckey': ck, 'post': op['pid']})
+            c = op.get('c')
+            if c:
+                acts.append({'t': 'comment', 'ckey': ck, 'post': op['pid'], 'lid': c['id'], 'reply_to': c.get('to') or '', 'text': c['text'], 'at': c['at']})
+    if not acts:
+        return
+    try:
+        r = sb_call('bot_act', {'k': k, 'acts': acts}) or []
+        bad = [x for x in r if isinstance(x, dict) and x.get('error')]
+        print(f'[피드 서버] {len(acts) - len(bad)}개 올림' + (f' · 못 올림 {len(bad)}: {bad[:3]}' if bad else ''))
+    except Exception as e:
+        print(f'[피드 서버에 못 올림] {type(e).__name__}')
+
+
 def make_tick(feed, store, cfg):
     """사이트에서 시온을 못 불렀을 때(토큰 없는 기기 등) 놓친 게시물에 반응 + 가끔 시온이 먼저 올림"""
     ops, cut = [], (L.now() - timedelta(days=2)).strftime('%Y-%m-%d %H:%M')
@@ -447,6 +680,13 @@ def make_tick(feed, store, cfg):
     h = L.now().hour
     posted = posted_today(feed)
     # 하루 최소 ~ 최대: 최소를 못 채울 것 같으면 꼭 올리고, 최대를 채웠으면 안 올림
+    try:
+        ops += sb_social(feed, store, cfg)
+    except Exception as e:
+        print(f'[혼자 반응 못 함] {type(e).__name__}: {e}')
+    t = L.now()
+    if not (t.hour in TICK_H and t.minute < 30) and not must_post(feed, cfg):   # 서버 일로만 깨운 거면 게시물은 정해 둔 시각에만
+        return {'ops': ops} if ops else None
     if posted < daily_max(cfg) and 10 <= h <= 23 and (must_post(feed, cfg) or random.random() < post_chance(cfg)):
         op = new_sion_post(feed, store, cfg)
         if op:
@@ -456,6 +696,23 @@ def make_tick(feed, store, cfg):
 
 def apply(feed, patch):
     for op in patch.get('ops') or []:
+        if op['t'] in ('fact', 'done'):
+            ff = feed.setdefault('ff', {})
+            if op['t'] == 'done':
+                ff['sbdone'] = ((ff.get('sbdone') or []) + [i for i in op['ids'] if i not in (ff.get('sbdone') or [])])[-500:]
+                continue
+            acts = ff.setdefault('acts', [])
+            a = next((x for x in acts if x.get('f') == op['f'] and x.get('pid') == op['pid']), None)
+            if not a:
+                a = {'f': op['f'], 'pid': op['pid'], 'likes': [], 'comments': []}
+                acts.append(a)
+            if op.get('like') and SION not in a.setdefault('likes', []):
+                a['likes'].append(SION)
+            c = op.get('c')
+            if c and c['id'] not in {x.get('id') for x in a.setdefault('comments', [])}:
+                a['comments'].append(c)
+            ff['acts'] = acts[-500:]
+            continue
         if op['t'] == 'post':
             if not post_of(feed, op['p']['id']):
                 put_file(op.get('file'))
@@ -486,7 +743,7 @@ def apply(feed, patch):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('mode', choices=['post', 'comment', 'ask', 'tick', 'apply', 'reroll', 'fcomment', 'due'])
+    ap.add_argument('mode', choices=['post', 'comment', 'ask', 'tick', 'apply', 'reroll', 'fcomment', 'due', 'sbpush'])
     ap.add_argument('patch', nargs='?')
     ap.add_argument('--id', default='')
     ap.add_argument('--cid', default='')
@@ -495,6 +752,11 @@ def main():
     ap.add_argument('--out')
     a = ap.parse_args()
 
+    if a.mode == 'sbpush':
+        patch = L.load(a.patch, None)
+        if patch:
+            sb_push(patch)
+        return
     if a.mode == 'apply':
         patch = L.load(a.patch, None)
         if not patch:
@@ -508,7 +770,13 @@ def main():
     if not cfg:
         sys.exit(f'{L.CONFIG}을 읽지 못했어요.')
     if a.mode == 'due':   # letter.yml tick: 지금 인스타 확인을 깨울까 (0 = 깨움)
-        due = tick_due(load_feed(), cfg)
+        feed = load_feed()
+        due = tick_due(feed, cfg)
+        if not due:
+            try:
+                due = sb_due(feed)
+            except Exception as e:
+                print(f'[혼자 반응 확인 못 함] {type(e).__name__}')
         print('인스타 확인: ' + ('지금' if due else '아직'))
         sys.exit(0 if due else 1)
     usage.start('insta', a.mode)

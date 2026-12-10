@@ -1,4 +1,5 @@
 # 하시온 인스타 (토끼굴 → 인스타): 시온의 좋아요 · 댓글 · 답글 · 게시물(나노바나나 사진 포함) → minjung/insta.json · minjung/images/insta/
+#   - 사이트를 안 열어도: 30분마다 확인해서 놓친 민정 댓글 · 공용 서버 친구 게시물 · 친구 댓글에 시온이 알아서 (8~80분 뒤, 새벽엔 잠)
 #   - 사이트에서 실행: 내가 게시물을 올리면(post) · 시온 게시물이나 시온 댓글에 댓글을 달면(comment) · ☆ 게시물 부탁(ask)
 #   - 하루 몇 번(tick): 놓친 내 게시물에 반응 + 가끔 시온이 먼저 올림 (BANG → Insta 하루 최소 ~ 최대)
 #     메시지 30분 확인(letter.yml)이 정해 둔 시각 · 최소를 채워야 할 때 이 tick 을 깨움
@@ -87,7 +88,7 @@ jobs:
             python .github/scripts/vault.py assert-sealed minjung/insta.json $(git diff --cached --name-only --diff-filter=A -- minjung/images/insta)
             git diff --cached --quiet && { echo '변경 없음'; exit 0; }
             git commit -q -m '인스타: 시온'
-            if git push -q origin "HEAD:${GITHUB_REF_NAME}"; then rm -f "$RUNNER_TEMP/usage.json"; exit 0; fi
+            if git push -q origin "HEAD:${GITHUB_REF_NAME}"; then rm -f "$RUNNER_TEMP/usage.json"; python .github/scripts/insta.py sbpush "$RUNNER_TEMP/patch.json" || true; exit 0; fi
             sleep $((i * 3))
           done
           exit 1
