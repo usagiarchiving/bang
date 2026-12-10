@@ -1249,7 +1249,7 @@ html.mj-status-open .st-sess-out { display: none !important; }
 /* 이모티콘 */
 button.kk-smile { border: 0; padding: 0; cursor: pointer; font: inherit; }
 button.kk-smile.on { background: rgba(127, 127, 127, .32); color: inherit; }
-.sn-stk { flex: none; width: 180px; max-width: 46vw; line-height: 0; }   /* 이모티콘: 같은 네모 칸 안에 원본 비율 그대로 (늘리거나 자르지 않음) */
+.sn-stk { flex: none; width: var(--stk-w, 150px); max-width: 56vw; line-height: 0; }   /* 이모티콘: 같은 네모 칸 안에 원본 비율 그대로 (늘리거나 자르지 않음) */
 .sn-stk img { width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; display: block; }
 .sn-emo { flex: none; display: flex; flex-direction: column; max-height: 42vh; background: #fff; color: #111; border-radius: 0; box-shadow: none; font-family: 'Pretendard Variable', Pretendard, -apple-system, sans-serif; }
 .theme-dark .sn-emo { background: #161617; color: #f4f4f5; }
@@ -1478,3 +1478,8 @@ button.kk-smile.on { background: rgba(127, 127, 127, .32); color: inherit; }
 .bg-tlr button { flex: none; width: 26px; height: 26px; padding: 5px; border: 0; background: none; color: inherit; cursor: pointer; opacity: .45; font-size: 14px; line-height: 1; }
 .bg-tlr.on .pin { opacity: 1; color: #e0a43a; }
 .bg-tlr .del svg { width: 100%; height: 100%; }
+
+.kk-stkw { gap: 8px; }
+.kk-stkw input { flex: 1; min-width: 0; accent-color: var(--mj-deep); }
+.kk-stkw span { flex: none; font-size: 11px; opacity: .6; }
+.kk-stkw b { flex: none; width: 30px; text-align: right; font-size: 11px; font-weight: 600; }

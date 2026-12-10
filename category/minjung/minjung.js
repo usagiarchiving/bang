@@ -4515,6 +4515,16 @@ export function init() {
         i.onchange = () => { const f = i.files && i.files[0]; if (f) cb(f); };
         i.click();
     }
+    // 채팅 이모티콘 크기 (설정 → 이모티콘 크기 · 메시지와 Status 대화 같이 · 이 기기)
+    function stkW() { let v = 150; try { v = +localStorage.getItem('stk_w') || 150; } catch (e) {} return Math.max(90, Math.min(220, v)); }
+    function stkApply() { document.documentElement.style.setProperty('--stk-w', stkW() + 'px'); }
+    stkApply();
+    document.addEventListener('input', e => {
+        if (!e.target.matches || !e.target.matches('.kk-stk')) return;
+        try { localStorage.setItem('stk_w', e.target.value); } catch (er) {}
+        stkApply(); const b = e.target.parentNode.querySelector('b'); if (b) b.textContent = e.target.value;
+        document.querySelectorAll('iframe').forEach(f => { try { f.contentDocument && f.contentDocument.documentElement.style.setProperty('--stk-w', e.target.value + 'px'); } catch (er) {} });
+    });
     function ktSettingsView() {
         const th = KT.theme, o = KT.opt;
         const sw = (k, on, label) => `<label class="kk-opt"><span>${label}</span><button class="kk-sw${on ? ' on' : ''}" data-act="kk-opt" data-v="${k}"><i></i></button></label>`;
@@ -4537,6 +4547,8 @@ export function init() {
             <div class="kk-sec">글꼴</div>
             <div class="kk-card kk-fonts">${fonts.map(([k, l]) => `<button class="${o.font === k ? 'on' : ''}" data-act="kk-font" data-v="${k}">${l}</button>`).join('')}
                 <small>${o.font === 'mine' ? '' : '‘내 글꼴’을 누르면 글꼴 파일(.ttf · .otf · .woff)을 넣을 수 있어요'}</small></div>
+            <div class="kk-sec">이모티콘 크기</div>
+            <div class="kk-card"><label class="kk-opt kk-stkw"><span>작게</span><input type="range" class="kk-stk" min="90" max="220" step="5" value="${stkW()}" aria-label="이모티콘 크기"><span>크게</span><b>${stkW()}</b></label><small>메시지 · 대화 둘 다 (이 기기)</small></div>
             <div class="kk-sec">대화 상대</div>
             <div class="kk-card">
                 <label class="kk-opt"><span>이름</span><button class="mj-link" data-act="kk-name">${esc(contact())}</button></label>
