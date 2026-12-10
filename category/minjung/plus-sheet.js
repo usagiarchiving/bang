@@ -48,7 +48,7 @@
 .ps { --ps-bg: #fff; --ps-panel: #f6f6f7; --ps-ink: #1d1d1f; --ps-sub: #8e8e93; --ps-line: rgba(0, 0, 0, .06); --ps-soft: #f2f2f4; --ps-sh: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 24px rgba(0, 0, 0, .05);
   position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 520px; box-sizing: border-box; padding: 8px 0 calc(14px + env(safe-area-inset-bottom));
   background: var(--ps-panel); color: var(--ps-ink); border-radius: 26px 26px 0 0; box-shadow: 0 -12px 40px rgba(0, 0, 0, .08);
-  font-family: Inter, 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', sans-serif; letter-spacing: -.01em;
+  font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', sans-serif; letter-spacing: -.01em;
   transform: translateY(100%); transition: transform .42s cubic-bezier(.32, .72, 0, 1), bottom .25s ease; will-change: transform; touch-action: none; }
 .ps-bg.on .ps { transform: translateY(var(--ps-y, 0px)); }
 .ps-bg.out .ps { transition-duration: .28s; transition-timing-function: cubic-bezier(.4, 0, 1, 1); }
@@ -58,14 +58,17 @@
 .ps-view { transition: opacity .22s ease, transform .3s cubic-bezier(.23, 1, .32, 1); }
 .ps-view.hide { opacity: 0; transform: translateX(-14px); }
 .ps-view.from { opacity: 0; transform: translateX(14px); }
-.ps-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 16px 12px; }
-.ps-tile { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 12px; height: 78px; padding: 12px; box-sizing: border-box; border: 0; border-radius: 20px; box-shadow: var(--ps-sh); background: var(--ps-bg); color: var(--ps-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: transform .2s cubic-bezier(.23, 1, .32, 1), background .2s; }
+.ps-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 16px 10px; }
+.ps button, .ps input, .ps textarea { font-family: inherit; }
+.ps-tile svg { width: 17px; height: 17px; }
+.ps-row .ps-ic svg { width: 16px; height: 16px; }
+.ps-tile { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 12px; height: 66px; padding: 11px 12px; box-sizing: border-box; border: 0; border-radius: 18px; box-shadow: var(--ps-sh); background: var(--ps-bg); color: var(--ps-ink); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: transform .2s cubic-bezier(.23, 1, .32, 1), background .2s; }
 .ps-tile.ink { background: var(--ps-ink); color: var(--ps-bg); border-color: var(--ps-ink); }
 .ps-tile:active, .ps-row:active, .ps-hit:active, .ps-opt:active, .ps-addo:active { transform: scale(.97); }
-.ps-sec { margin: 0 16px 10px; padding: 4px 0; border-radius: 20px; background: var(--ps-bg); box-shadow: var(--ps-sh); }
-.ps-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 14px; border: 0; background: none; color: var(--ps-ink); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; transition: background .15s, transform .2s cubic-bezier(.23, 1, .32, 1); }
+.ps-sec { margin: 0 16px 8px; padding: 3px 0; border-radius: 18px; background: var(--ps-bg); box-shadow: var(--ps-sh); }
+.ps-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 5px 13px; border: 0; background: none; color: var(--ps-ink); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; transition: background .15s, transform .2s cubic-bezier(.23, 1, .32, 1); }
 .ps-row:hover { background: var(--ps-soft); }
-.ps-ic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; border: 0; background: var(--ps-soft); color: var(--ps-ink); }
+.ps-ic { flex: none; display: grid; place-items: center; width: 27px; height: 27px; border-radius: 8px; border: 0; background: var(--ps-soft); color: var(--ps-ink); }
 .ps-row:active .ps-ic { background: var(--ps-ink); color: var(--ps-bg); border-color: var(--ps-ink); }
 .ps-ask { padding: 0 16px 4px; }
 .ps-head { display: flex; align-items: center; gap: 6px; margin: 0 0 12px -6px; font-size: 14.5px; font-weight: 700; }
@@ -325,7 +328,7 @@
         bg.innerHTML = `<div class="ps${dark ? ' dark' : ''}" role="dialog" aria-label="더보기"><span class="ps-grab"></span>${menu}</div>`;
         doc.body.appendChild(bg);
         const sheet = bg.querySelector('.ps');
-        if (o.font) sheet.style.fontFamily = o.font;   // 채팅방 글꼴 그대로
+        // 글꼴은 늘 프리텐다드 (채팅방 글꼴 안 따라감)
         // 처음엔 화면 절반까지만 → 위로 끌어올리면 끝까지 (마우스 쓰는 PC 는 바로 끝까지)
         let full = win.matchMedia && win.matchMedia('(pointer: fine)').matches;
         const halfY = () => Math.max(0, sheet.offsetHeight - win.innerHeight * 0.5);
