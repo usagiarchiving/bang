@@ -9,7 +9,10 @@
     max-width: 680px; margin: 0 auto; padding: 4px 0 140px;
     color: var(--ink); font-family: var(--font); font-size: var(--font-size); line-height: 1.6; letter-spacing: var(--letter);
     word-break: keep-all; overflow-wrap: anywhere; -webkit-font-smoothing: antialiased;
+    overflow-x: clip; touch-action: pan-y; /* 좌우로 밀리지 않게 — 화면 폭에 딱 */
 }
+.sl img, .sl video, .sl table, .sl pre { max-width: 100%; }
+.sl pre { white-space: pre-wrap; }
 .sl, .sl * { font-family: var(--font); box-sizing: border-box; }
 .sl button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; -webkit-tap-highlight-color: transparent; }
 .sl p { margin: 0; }
@@ -87,15 +90,15 @@
 .sl-none { font-size: var(--fs-s); color: var(--ink-3); }
 
 /* 시온이랑: 대화처럼 — 시온 왼쪽(회색) · 민정 오른쪽(포인트 색 옅게) · 시각은 묶음 끝에만 */
-.sl-rows { display: flex; flex-direction: column; gap: 4px; }
+.sl-rows { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding-inline: 6px; }
 .sl-k { display: flex; justify-content: center; width: 100%; margin: 22px 0 12px; }
 .sl-seg:first-child .sl-k { margin-top: 4px; }
 .sl-k span { padding: 3px 10px; border-radius: 99px; background: var(--fill); color: var(--ink-2); font-size: var(--fs-xxs); font-variant-numeric: tabular-nums; transition: opacity var(--transition); }
-.sl-b { display: flex; align-items: flex-end; gap: 6px; max-width: 100%; }
+.sl-b { display: flex; align-items: flex-end; gap: 6px; max-width: 100%; min-width: 0; }
 .sl-b.ai { align-self: flex-start; }
 .sl-b.me { align-self: flex-end; flex-direction: row-reverse; }
 .sl-b.last { margin-bottom: 8px; }
-.sl-b p { max-width: min(78vw, 460px); padding: 9px 13px; border-radius: 16px; font-size: var(--fs-s); line-height: 1.6; white-space: pre-line; }
+.sl-b p { max-width: min(74vw, 460px); min-width: 0; overflow-wrap: anywhere; padding: 9px 13px; border-radius: 16px; font-size: var(--fs-s); line-height: 1.6; white-space: pre-line; }
 .sl-b.ai p { background: var(--fill); color: var(--ink); border-top-left-radius: 6px; }
 .sl-b.me p { background: color-mix(in srgb, var(--pri) 16%, var(--color-bg)); color: var(--ink); border-top-right-radius: 6px; }
 .sl-bw { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
