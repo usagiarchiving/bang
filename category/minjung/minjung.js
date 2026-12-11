@@ -652,6 +652,7 @@ export function init() {
         emoG: () => emoGroups().map(([g]) => g),
         emoSwipe: (grid, o) => emoSwipe(grid, o),   // 대화 이모티콘 칸도 밀어서 묶음 넘기기   // 묶음 순서 (편집에서 바꾼 대로)
         emo: () => emoList().map(e => ({ name: e.name, img: e.img, grp: String(e.grp || '').trim() || EMO_ETC })),
+        failHtml: id => FAIL_HTML(id), sendingHtml: () => SENDING_HTML,   // 대화도 메시지와 같은 ↻ × 모양
         xlock: { open: doc => xlOpen(doc), show: (rid, doc) => xlShow(rid, doc), row: r => xlRowHtml(r), on: () => xlOn() },   // X 비번 맡기기 (대화에서도 같은 것)
         emoAdd: () => emoAdd(), emoSet: () => emoStudio(), stkW: () => stkW(), stkSet: v => { if (sion.cfg) sion.cfg.stk_w = v; try { localStorage.setItem('stk_w', v); } catch (e) {} stkApply(); if (wins.sion) renderWin('sion'); bangPromptSave({}, {}, c => { c.stk_w = v; }).catch(() => {}); },   // 대화 이모티콘 칸도 메시지와 같은 + · 편집
         upPhoto: f => uploadImage(f, 'chat', 1280, 'image/jpeg'),
@@ -1575,6 +1576,8 @@ export function init() {
                 case 'call-send': callSendTyped(); break;
                 case 'sn-callback': startCall(); break;
                 case 'sn-xl': xlShow(b.dataset.xl); break;
+                case 'sn-retry': sionRetry(); break;
+                case 'sn-drop': sionDrop(b.dataset.v); break;
                 case 'kk-xlock': xlOpen(); break;
                 case 'sn-re-x': st.reply = null; fresh(); break;
                 case 'ps-vote': { const row = b.closest('[data-mid]'); if (row && !sionNeedToken()) sionEditMsg(row.dataset.mid, x => { if (!x.card) return; x.card = Object.assign({}, x.card); if (x.card.me === +v) delete x.card.me; else x.card.me = +v; }, '투표'); break; }
@@ -2536,11 +2539,13 @@ export function init() {
     async function loadSion(quiet, force) {
         try {
             const [d, c] = await Promise.all([repo.readJSON(SION_DATA, {}), repo.readJSON(SION_CFG, null)]);
+            sion.lastServer = d;   // 보내기 줄: 이미 들어간 말 확인용
             // 방금 저장한 직후엔 GitHub가 잠깐 옛 내용을 줄 때가 있음 → 30초 동안은 화면을 되돌리지 않음 (시온 새 글은 force 로 바로)
             if (force || !(sion.writeAt && Date.now() - sion.writeAt < 30000)) { const oldSt = sion.data && sion.data.status; sion.data = Object.assign({ letters: {}, chat: [] }, d || {}); keepPending(oldSt); }
             if (c) { if (emoQ.length) emoQ.forEach(f => f(c)); sion.cfg = c; WIN.sion.title = contact(); stkApply(); }   // 아직 저장 줄에 있는 이모티콘 고친 것은 새로 받은 설정에도
             try { localStorage.setItem(SION_CACHE, JSON.stringify({ data: sion.data, cfg: sion.cfg })); } catch (e) {}
         } catch (e) { console.error(e); if (!sion.data) sion.data = { letters: {}, chat: [] }; }
+        outMerge(sion.lastServer); sionFlush(); sionDedupe();   // 못 보낸 말 다시 화면에 · 차례대로 이어서 · 연달아 같은 말 지움
         sionCheckNew(quiet);
         sionReplyResume();
         xlRegister();   // X 비번 맡겼으면 이 기기도 쪽지 받게
@@ -3694,7 +3699,7 @@ export function init() {
             const head = filtered || !prev || t(r) - t(prev) > 3600000 || (kk && newDay);
             const tail = filtered || !next || next.from !== r.from || t(next) - t(r) > 3600000 || (kk && next.at.slice(0, 10) !== r.at.slice(0, 10));
             const showT = kk && (!next || next.from !== r.from || next.at.slice(0, 16) !== r.at.slice(0, 16) || next.kind === 'call' || r.kind === 'call');
-            const tm = showT || unread(r) ? `<span class="sn-t">${unread(r) ? '<b class="sn-1">1</b>' : ''}${showT ? kkTime(r.at) : ''}</span>` : '';
+            const tm = sionFailed(r) ? FAIL_HTML(r.id) : sionSending(r) ? SENDING_HTML : showT || unread(r) ? `<span class="sn-t">${unread(r) ? '<b class="sn-1">1</b>' : ''}${showT ? kkTime(r.at) : ''}</span>` : '';
             if (kk) { if (newDay) html += `<div class="sn-day">${kkDay(r.at)}<svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`; }
             else if (head) html += `<div class="sn-when">${sionStamp(r.at)}</div>`;
             if (r.kind === 'call') {   // 통화 기록 말풍선 (부재중이면 눌러서 다시 걸기)
@@ -5412,6 +5417,62 @@ export function init() {
     // *OOC: 지시사항*: 메시지 안에 그대로 저장하되 대화창엔 안 보임 (수정을 열면 보임). 시온은 그 뒤 답부터 따름 · 메시지와 같이 90일 지나면 사라짐
     // 답장 받기: 마지막으로 보낸 뒤 1분 동안 더 안 보내면 그때 한 번에 (글·사진 전부 읽고 생각 시작)
     const REPLY_WAIT = 60000, PENDING = 'sion_reply_pending';
+    /* 보내기 줄 (카톡처럼): 보낸 말은 차례대로 하나씩 저장 — 앞에 게 안 들어가면 뒤에 것도 기다림 (시온이 뒤엣말에 먼저 답하는 뒷북 없게)
+       튕기면 같은 말(같은 id)로 두 번 더 → 그래도 안 되면 말풍선 옆 ↻(다시) ×(지우기) · 새로고침해도 남음 (sion_outbox)
+       다시 받아 보니 이미 들어가 있던 건 줄에서 뺌 (두 번 안 들어감) · 답장 기다리기는 다 들어간 뒤부터 */
+    const OUTBOX = 'sion_outbox';
+    function outQ() {
+        if (!sion.outQ) { try { sion.outQ = JSON.parse(localStorage.getItem(OUTBOX) || '[]') || []; } catch (e) { sion.outQ = []; } sion.outFail = sion.outQ.length > 0; }
+        return sion.outQ;
+    }
+    const outSave = () => { try { localStorage.setItem(OUTBOX, JSON.stringify(outQ())); } catch (e) {} };
+    const sionFailed = r => !!(sion.outFail && r && r.from === 'me' && outQ().some(x => x.id === r.id));
+    const FAIL_HTML = id => `<span class="ch-fail"><button type="button" data-act="sn-retry" aria-label="다시 보내기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg></button><button type="button" data-act="sn-drop" data-v="${esc(id)}" aria-label="지우기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></span>`;
+    const SENDING_HTML = '<span class="ch-sending" aria-label="보내는 중"><i></i></span>';   // 자동으로 보내는 중 (다시 시도 포함)
+    const sionSending = r => !!(!sion.outFail && r && r.from === 'me' && sion.outQ && sion.outQ.some(x => x.id === r.id));
+    function sionOut(m, label) { outQ().push(Object.assign({}, m, { _l: label })); outSave(); sionFlush(); }
+    async function sionFlush() {
+        if (sion.flushing || sion.outFail || !outQ().length) return;
+        sion.flushing = true;
+        try {
+            while (outQ().length) {
+                const m = outQ()[0], row = Object.assign({}, m); delete row._l;
+                const send = n => sionCommit(m._l || '시온에게 메시지', cur => { if (!cur.chat.some(x => x.id === m.id)) cur.chat.push(row); })
+                    .catch(e => n > 0 ? new Promise(r => setTimeout(r, 2500)).then(() => send(n - 1)) : Promise.reject(e));
+                try { await send(2); } catch (e) { console.warn('send', e); sion.outFail = true; if (wins.sion) renderWin('sion'); toast('전송 실패 · ↻ 눌러 다시 보내기'); return; }
+                if (outQ()[0] === m) outQ().shift(); outSave();
+                const sp = wins.sion && wins.sion.el.querySelector(`[data-mid="${CSS.escape(m.id)}"] .ch-sending`); if (sp) sp.remove();   // 들어갔으면 보내는 중 표시 빼기 (다시 그리지 않고)
+            }
+            sionReplyLater();   // 다 들어간 뒤부터 1분 기다렸다 답장
+        } finally { sion.flushing = false; }
+    }
+    function sionRetry() { sion.outFail = false; if (wins.sion) renderWin('sion'); sionFlush(); }
+    function sionDrop(id) {
+        sion.outQ = outQ().filter(x => x.id !== id); outSave();
+        if (sion.data) sion.data.chat = sion.data.chat.filter(x => x.id !== id);
+        if (!sion.outQ.length) sion.outFail = false;
+        if (wins.sion) renderWin('sion');
+    }
+    function outMerge(server) {   // 서버에서 받은 기록에 이미 들어간 건 줄에서 빼고, 아직인 건 화면에 다시 (이미 화면에 있으면 그대로)
+        if (!sion.data || !outQ().length) return;
+        if (server && Array.isArray(server.chat) && !sion.flushing) { const got = new Set(server.chat.map(x => x.id)); sion.outQ = outQ().filter(x => !got.has(x.id)); outSave(); }
+        const here = new Set((sion.data.chat || []).map(x => x.id));
+        sion.outQ.forEach(m => { if (here.has(m.id)) return; const r = Object.assign({}, m); delete r._l; sion.data.chat.push(r); });
+        if (!sion.outQ.length) sion.outFail = false;
+    }
+    // 같은 말이 연달아 두 번 (튕겨서 다시 보낸 것 · 10분 안) → 뒤엣것 지움 (메시지 · 대화 둘 다)
+    function sionDedupe() {
+        if (!sion.data || !window.ghdb.hasToken() || sion.flushing || outQ().length) return;
+        const dupOf = list => { const out = new Set(); let prev = null;
+            (list || []).forEach(r => { const same = prev && r && prev.from === 'me' && r.from === 'me' && !r.kind && !prev.kind && !r.src && !prev.src && r.text && r.text === prev.text && (r.img || '') === (prev.img || '') && Math.abs(Date.parse(r.at) - Date.parse(prev.at)) < 600000;
+                if (same) out.add(r.id); else prev = r; });
+            return out; };
+        const a = dupOf(sion.data.chat), b = dupOf(((sion.data.status || {}).talk));
+        if (!a.size && !b.size) return;
+        const cut = cur => { if (a.size) cur.chat = (cur.chat || []).filter(x => !a.has(x.id)); if (b.size && cur.status) { cur.status.talk = (cur.status.talk || []).filter(x => !b.has(x.id)); cur.status.talkDel = (cur.status.talkDel || []).concat([...b]).slice(-500); } };
+        cut(sion.data); if (wins.sion) renderWin('sion');
+        sionCommit('연달아 들어간 같은 말 지움', cur => { if (a.size) cur.chat = (cur.chat || []).filter(x => !a.has(x.id)); if (b.size && cur.status) cur.status.talk = (cur.status.talk || []).filter(x => !b.has(x.id)); }).catch(e => console.warn('dedupe', e));
+    }
     function sionReplyLater() {
         clearTimeout(sion.timer);
         try { localStorage.setItem(PENDING, String(Date.now())); } catch (e) {}
@@ -5419,6 +5480,7 @@ export function init() {
     }
     function sionReplyCancel() { clearTimeout(sion.timer); sion.timer = null; try { localStorage.removeItem(PENDING); } catch (e) {} }
     function sionReplyNow() {
+        if (outQ().length) return;   // 아직 안 들어간 말이 있으면 기다림 (다 들어가면 sionFlush 가 다시 부름)
         let pend = null; try { pend = localStorage.getItem(PENDING); } catch (e) {}
         if (!sion.timer && !pend) return;
         sionReplyCancel();
@@ -5447,9 +5509,7 @@ export function init() {
         const text = (st.draft || '').trim().slice(0, SION_MAX);
         if (!text || !sion.data || sionNeedToken()) return;
         const at = stamp();
-        // 못 보낸 걸 다시 보내면 같은 id 로 (실제론 들어갔는데 실패로 보였던 거면 두 번 안 들어가게)
-        const fid = st.failId && st.failId.text === text ? st.failId.id : null; st.failId = null;
-        const m = { id: fid || uid('m'), from: 'me', text, at };
+        const m = { id: uid('m'), from: 'me', text, at };
         if (st.reply) { m.q = st.reply; st.reply = null; }
         if (!noOoc(text)) {   // 지시사항만: 저장만 하고 답장은 안 받음
             sion.data.chat.push(m); st.draft = ''; st.stick = true; renderWin('sion'); swoosh(wins.sion && wins.sion.el.querySelector('.sn-chat'), [m.id]);
@@ -5464,15 +5524,7 @@ export function init() {
         renderWin('sion');
         swoosh(wins.sion && wins.sion.el.querySelector('.sn-chat'), [m.id]);
         const t = wins.sion && wins.sion.el.querySelector('[data-sn=msg]'); if (t) t.focus();
-        // 튕기면 같은 메시지(같은 id)로 알아서 두 번 더 → 그래도 안 되면 글을 입력칸에 돌려놓고 다시 보내도 같은 id
-        const send = n => sionCommit('시온에게 메시지', cur => { if (!cur.chat.some(x => x.id === m.id)) cur.chat.push(m); })
-            .catch(e => n > 0 ? new Promise(r => setTimeout(r, 2500)).then(() => send(n - 1)) : Promise.reject(e));
-        send(2).catch(e => {
-            sionReplyCancel();
-            sion.data.chat = sion.data.chat.filter(x => x.id !== m.id);
-            if (wins.sion) { wins.sion.st.draft = text; wins.sion.st.failId = { id: m.id, text }; renderWin('sion'); }
-            mjAlert('메시지를 보내지 못했어요.\n' + (e.message || e));
-        });
+        sionOut(m, '시온에게 메시지');   // 차례대로 저장 (실패하면 말풍선 옆 ↻ ×)
     }
     // + → 사진 보내기: 저장소(minjung/images/chat/)에 올리고, 시온은 그 사진을 직접 보고 답함
     // + → 시트: 카메라 · 앨범 · 통화 · 선물 · 송금 · 위치 · 뮤직 · 일정 (plus-sheet.js)
@@ -5490,10 +5542,7 @@ export function init() {
         st.stick = true; st.favs = false; st.searching = false; st.q = '';
         sionReplyLater(); renderWin('sion');
         swoosh(wins.sion && wins.sion.el.querySelector('.sn-chat'), [m.id]);
-        sionCommit('시온에게 ' + m.text, cur => { if (!cur.chat.some(x => x.id === m.id)) cur.chat.push(m); }).catch(err => {
-            sionReplyCancel(); sion.data.chat = sion.data.chat.filter(x => x.id !== m.id); renderWin('sion');
-            mjAlert('보내지 못했어요.\n' + (err.message || err));
-        });
+        sionOut(m, '시온에게 ' + m.text);
     }
     function sionSendPhoto(st, cam) {   // 앨범은 여러 장 (한 번에 최대 10장 · 커밋 한 번)
         if (!sion.data || sionNeedToken()) return;

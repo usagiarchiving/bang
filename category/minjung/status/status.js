@@ -1951,6 +1951,8 @@
     const lastSi = (ai().talk || []).reduce((m, r) => r.from !== 'me' ? Math.max(m, Date.parse(r.at) || 0) : m, 0);
     const unread = r => !filtering && !thinking && r.from === 'me' && r.kind !== 'act' && Date.parse(r.at) > lastSi;
     const tmOf = (r, i, d) => {
+      if (r.from === 'me' && talkFail.has(r.id) && P && P.failHtml) return P.failHtml(r.id);   // 못 보냄: ↻ ×
+      if (r.from === 'me' && talkPend.has(r.id) && P && P.sendingHtml) return P.sendingHtml();   // 보내는 중
       const nx = nextOf[i], showT = filtering || !nx || whoOf(nx) !== whoOf(r) || String(nx.at).slice(0, 16) !== String(r.at).slice(0, 16) || String(nx.at).slice(0, 10) !== String(r.at).slice(0, 10);
       const one = unread(r) ? '<b class="rd">1</b>' : '';
       return showT || one ? `<span class="st-talk-t">${one}${showT ? hm(d) : ''}</span>` : '';
@@ -2055,6 +2057,8 @@
         }, 300);
         return;
       }
+      if (e.target.closest('[data-act="sn-retry"]')) { talkRetry(); return; }
+      const db = e.target.closest('[data-act="sn-drop"]'); if (db) { talkDrop(db.dataset.v); return; }
       const xb = !talkSel && e.target.closest('[data-act="sn-xl"]');
       if (xb && P && P.xlock) { P.xlock.show(xb.dataset.xl, document); return; }   // X 비번 쪽지 열기
       const pv = e.target.closest('[data-act="ps-vote"]');
@@ -2275,16 +2279,36 @@
     if (!P || !P.ai || !P.ai.hasToken()) { say('', 'GitHub 토큰이 있어야 시온이랑 대화할 수 있어요.', -1); return; }
     const rows = [].concat(row);   // 사진 여러 장이면 한 번에
     if (talkReply) { rows[0].q = talkReply; talkReply = null; drawRebar(); }
-    // 튕기면 같은 말(같은 id)로 알아서 두 번 더 (이미 들어간 건 다시 안 넣음 → 다시 보내서 두 번 들어가는 일 없게)
     const put = st => { const has = new Set((st.talk || []).map(r => r.id)); st.talk = (st.talk || []).concat(rows.filter(r => !has.has(r.id))).slice(-3000); };
-    const send = n => P.ai.write(msg, put, files).catch(er => n > 0 ? new Promise(r => setTimeout(r, 2500)).then(() => send(n - 1)) : Promise.reject(er));
-    send(2).catch(er => { console.warn(er); say('', '저장하지 못했어요. 같은 말 다시 보내지 마세요 — 다음에 말할 때 같이 올라가요.', -1); });
+    talkSend(msg, put, files, rows.map(r => r.id));
     if (openSheet === 'talk') {
       drawTalk(true);
       let sw = null; try { sw = parent.__chSwoosh; } catch (er) {}
       if (sw && SHEETS.talk) try { sw(SHEETS.talk.querySelector('.st-talk-list'), rows.map(r => r.id)); } catch (er) {}
     }
     talkReplyLater();
+  }
+  /* 보내기 (메시지와 같게): 저장은 쓸 때마다 아직 안 들어간 내 말 전부를 차례대로 같이 올림 → 앞엣말이 빠진 채 뒤엣말만 들어가지 않음
+     보내는 중 = 말풍선 옆 빙글 · 튕기면 같은 말로 두 번 더 → 그래도 안 되면 ↻(다시) ×(지우기) · 안 들어간 말이 있으면 시온 답장은 기다림 */
+  const talkPend = new Set(), talkFail = new Set();
+  function talkSend(msg, fn, files, ids) {
+    (ids || []).forEach(id => talkPend.add(id));
+    const mine = new Set([...talkPend, ...talkFail]);
+    const send = n => P.ai.write(msg, fn, files).catch(er => { fn = () => {}; return n > 0 ? new Promise(r => setTimeout(r, 2500)).then(() => send(n - 1)) : Promise.reject(er); });
+    return send(2).then(() => {
+      mine.forEach(id => { talkPend.delete(id); talkFail.delete(id); }); talkRedraw();
+      if (talkSend.held && !talkPend.size && !talkFail.size) { talkSend.held = false; talkReplyLater(); }   // 기다리던 답장
+    }, er => {
+      console.warn(er); mine.forEach(id => { if (talkPend.delete(id)) talkFail.add(id); }); talkRedraw();
+      say('', '전송 실패 · ↻ 눌러 다시 보내기', -1);
+    });
+  }
+  function talkRedraw() { if (openSheet !== 'talk') return; const nl = SHEETS.talk && SHEETS.talk.querySelector('.st-talk-list'); drawTalk(!!(nl && nl.scrollHeight - nl.scrollTop - nl.clientHeight < 60)); }
+  function talkRetry() { const ids = [...talkFail]; talkFail.clear(); talkSend('Status: 대화 다시 보내기', () => {}, null, ids); talkRedraw(); }
+  function talkDrop(id) {
+    talkFail.delete(id); talkPend.delete(id);
+    if (P && P.ai && P.ai.local) P.ai.local(st => { st.talk = (st.talk || []).filter(r => r.id !== id); });
+    talkRedraw();
   }
   // + → 시트 (메시지와 같은 plus-sheet.js · 대화는 옆에 있으니 통화 빼고)
   const PS = () => { try { return parent.PlusSheet || null; } catch (e) { return null; } };
@@ -2363,6 +2387,7 @@
   function talkReplyNow() {
     if (!talkTimer) return;
     clearTimeout(talkTimer); talkTimer = null;
+    if (talkPend.size || talkFail.size) { talkSend.held = true; return; }   // 아직 안 들어간 말이 있으면 다 들어간 뒤에
     if (thinking) { askLater = '대화'; return; }   // 생각 중이면 끝나고 바로
     askSion('대화');
   }

@@ -167,3 +167,15 @@ html.talk-only .hm-talk :is(.st-talk-find, .st-talk-selbar) .st-btn { height: 32
 /* 메시지 알림 한 줄도 같은 모양 (자리만 아래) */
 .mj-embed .mj-toast { padding: 9px 14px; border: 0; border-radius: 14px; background: rgba(58, 50, 53, .9); color: #fff; box-shadow: none;
     font-size: 13px; line-height: 1.45; transition: opacity .2s ease-out, transform .2s var(--ch-ease); }
+
+/* 보내는 중 (빙글) · 못 보냄 (↻ 다시 · × 지우기) — 메시지 · 대화 같이 */
+.ch-sending, .ch-fail { flex: none; align-self: flex-end; margin: 0 5px 2px; }
+.sn-row.me .ch-sending, .sn-row.me .ch-fail { order: -1; }
+.ch-sending i { display: block; width: 13px; height: 13px; border-radius: 50%; border: 2px solid rgba(0, 0, 0, .12); border-top-color: rgba(0, 0, 0, .45); animation: chSpin .8s linear infinite; }
+@keyframes chSpin { to { transform: rotate(360deg); } }
+.ch-fail { display: inline-flex; border-radius: 9px; overflow: hidden; background: rgba(58, 54, 56, .88); }
+.ch-fail button { appearance: none; border: 0; margin: 0; padding: 0; width: 28px; height: 26px; display: grid; place-items: center; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ch-fail button + button { box-shadow: inset 1px 0 rgba(255, 255, 255, .14); }
+.ch-fail svg { width: 15px; height: 15px; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.ch-fail [data-act=sn-retry] svg { stroke: #fff; }
+.ch-fail [data-act=sn-drop] svg { stroke: #ff5a5a; }
