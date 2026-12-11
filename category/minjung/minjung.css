@@ -1572,3 +1572,5 @@ button.kk-smile.on { background: rgba(127, 127, 127, .32); color: inherit; }
 .bg-look > summary small { font-size: 10px; color: var(--mj-sub); }
 .bg-look[open] { padding: 0 12px 12px; }
 .bg-look[open] > summary { margin: 0 -12px; }
+/* 메시지 사진 꾹 → 아이폰 기본 메뉴(공유 · 저장) 말고 우리 메뉴 · 저장은 눌러서 크게 본 뒤 꾹 */
+.sn-img, .sn-img img, .sn-imgi { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
