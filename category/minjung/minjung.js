@@ -407,13 +407,17 @@ export function init() {
     function remove(list, id, message, files) {
         return save(message, d => { d[list] = d[list].filter(x => x.id !== id); }, files);
     }
-    async function uploadImage(file, folder, max, type) {
+    // 그림 지문 (줄인 뒤 바이트 → SHA-256 앞 16자) — 같은 그림 두 번 올리기 막기
+    const bytesHash = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join('');
+    async function uploadImage(file, folder, max, type, skip) {   // skip(h) 가 true 면 안 올리고 { dup: h }
         const ext = type === 'image/png' ? 'png' : 'jpg';
         const { bytes, blob } = await shrink(file, max, type, 0.86);
+        const h = skip ? await bytesHash(bytes) : '';
+        if (skip && skip(h)) return { dup: h };
         const path = IMG_DIR + folder + '/' + Date.now() + '_' + Math.random().toString(36).slice(2, 7) + '.' + ext;
         localImg[path] = URL.createObjectURL(blob);
         const sha = await repo.putBlob(bytes);
-        return { path, sha };
+        return { path, sha, h };
     }
 
     /* ---------------- 게임 화면 ---------------- */
@@ -3357,24 +3361,38 @@ export function init() {
             .then(() => { try { localStorage.setItem(SION_CACHE, JSON.stringify({ data: sion.data, cfg: sion.cfg })); } catch (e) {} },
                 e => { mjAlert('이모티콘 고친 걸 저장하지 못했어요.\n' + (e.message || e)); loadSion(true); }));
     }
+    // 있는 이모티콘 지문 모음: 저장된 h 는 그대로 · 없는 예전 것은 그림 받아서 계산 (fill 에 모아 두면 저장할 때 같이 기록)
+    async function emoHashes() {
+        const m = new Map(), fill = {}, todo = [];
+        emoList().forEach(e => { if (e.h) m.set(e.h, 1); else if (e.img) todo.push(e.img); });
+        await Promise.all(todo.map(async p => {
+            try { const r = await fetch(imgSrc(p)); if (!r.ok) return; const h = await bytesHash(await r.arrayBuffer()); m.set(h, 1); fill[p] = h; } catch (e) {}
+        }));
+        m.fill = fill; return m;
+    }
     function emoAdd() {   // 여러 장 한 번에 · 이름은 안 물어봄 (AI가 이름 · 키워드 · 모양까지 정함 → 편집에서 고치기)
         if (sionNeedToken() || !sion.cfg) return;
         pickFile(async fs => {
             fs = fs.slice(0, 12);
             const add = [], files = {}, names = new Set(emoList().map(e => e.name));
-            ebShow(); ebSet(0.02); let k = 0;   // 올리기 0~20% · AI 분류 20~100%
+            ebShow(); ebSet(0.02); let k = 0, dup = 0;   // 올리기 0~20% · AI 분류 20~100%
+            const seen = await emoHashes();   // 이미 있는 그림 지문 (예전 것은 한 번 계산해서 같이 저장)
             for (const f of fs) {
                 try {
-                    const up = await uploadImage(f, 'emoticons', 400, 'image/png');
+                    const up = await uploadImage(f, 'emoticons', 400, 'image/png', h => seen.has(h));
+                    if (up.dup) { dup++; ebSet(0.2 * (++k) / fs.length); continue; }
+                    seen.set(up.h, 1);
                     let n = names.size + 1; while (names.has('이모티콘' + n)) n++;
                     const name = '이모티콘' + n; names.add(name);
-                    files[up.path] = up.sha; add.push({ name, img: up.path, auto: true });
+                    files[up.path] = up.sha; add.push({ name, img: up.path, auto: true, h: up.h });
                 } catch (e) { mjAlert('올리지 못했어요.\n' + (e.message || e)); }
                 ebSet(0.2 * (++k) / fs.length);
             }
-            if (!add.length) return ebDone();
+            if (dup) mjAlert(`이미 있는 이모티콘 ${dup}개는 빼고 올렸어요.`);
+            const fill = c => (c.emoticons || []).forEach(e => { if (!e.h && seen.fill[e.img]) e.h = seen.fill[e.img]; });
+            if (!add.length) { ebDone(); if (Object.keys(seen.fill).length) emoQuick(fill); return; }
             try {
-                await bangPromptSave({}, files, c => { c.emoticons = (c.emoticons || []).concat(add); });
+                await bangPromptSave({}, files, c => { fill(c); c.emoticons = (c.emoticons || []).concat(add); });
                 if (wins.sion) renderWin('sion');
                 if (emoSt) emoSt.draw();
                 emoTag('', false, true);   // 키워드 없는 것 전부 한 번에 (진행 막대 이어서)
