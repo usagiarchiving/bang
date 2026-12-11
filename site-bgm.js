@@ -428,13 +428,34 @@
             var box = it.parentNode, rows = Array.prototype.slice.call(box.children).filter(function (r) { return r.hasAttribute('data-drag'); });
             var from = rows.indexOf(it), hgt = it.offsetHeight + 2, to = from;
             lift = true; it.classList.add('lift'); box.classList.add('dragging'); try { navigator.vibrate && navigator.vibrate(10); } catch (er) {}
-            var move = function (ev) {
-                var dy = ev.clientY - y0; it.style.transform = 'translateY(' + dy + 'px) scale(1.02)';
+            // 끄는 줄이 목록 위 · 아래 끝에 닿으면 목록이 같이 스르르 흘러감 (끝에 가까울수록 빠르게)
+            var sc = box; while (sc && sc !== document.body && !(sc.scrollHeight > sc.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+            if (!sc || sc === document.body) sc = null;
+            var st0 = sc ? sc.scrollTop : 0, cy = y0, raf = 0, v = 0;
+            var place = function () {
+                var dy = cy - y0 + (sc ? sc.scrollTop - st0 : 0); it.style.transform = 'translateY(' + dy + 'px) scale(1.02)';
                 to = Math.max(0, Math.min(rows.length - 1, from + Math.round(dy / hgt)));
                 rows.forEach(function (r, i) { if (r === it) return; var sh = (from < to && i > from && i <= to) ? -hgt : (from > to && i < from && i >= to) ? hgt : 0; r.style.transform = sh ? 'translateY(' + sh + 'px)' : ''; });
+            };
+            var tick = function () {
+                raf = 0; if (!sc) return;
+                var R = sc.getBoundingClientRect(), E = Math.min(64, R.height / 4), want = 0;
+                if (cy > R.bottom - E) want = Math.min(1, (cy - (R.bottom - E)) / E);
+                else if (cy < R.top + E) want = -Math.min(1, ((R.top + E) - cy) / E);
+                want = want * Math.abs(want) * 14;                   // 최대 초당 ~840px · 살짝 들어가면 천천히
+                v += (want - v) * .18;                               // 속도도 부드럽게 붙었다 풀림
+                if (Math.abs(v) < .1 && !want) { v = 0; return; }
+                var b0 = sc.scrollTop; sc.scrollTop = b0 + v;
+                if (sc.scrollTop !== b0) place();
+                raf = requestAnimationFrame(tick);
+            };
+            var move = function (ev) {
+                cy = ev.clientY; place();
+                if (!raf) raf = requestAnimationFrame(tick);
                 ev.preventDefault();
             };
             var end = function () {
+                cancelAnimationFrame(raf); raf = 0;
                 removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
                 dragNow = false; dragJust = true; setTimeout(function () { dragJust = false; }, 60);   // 끝난 뒤 눌림(재생)으로 안 잡히게
                 box.classList.remove('dragging'); it.classList.remove('lift'); rows.forEach(function (r) { r.style.transform = ''; });
