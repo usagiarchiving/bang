@@ -1289,6 +1289,20 @@ export function init() {
         for (let i = a; i < old.length - b; i++) old[i].remove();
         for (let i = a; i < nu.length - b; i++) { nu[i].__h = nh[i]; el.insertBefore(nu[i], ref); }
     }
+    // 통화 화면끼리: 통째로 갈아끼우지 않고 바뀐 칸만 (말 목록은 새 줄만 덧붙임) → 스크롤하는 손가락이 안 끊김
+    function callPatch(w, html) {
+        const oc = w.el.querySelector(':scope > .kk-callbody > .kk-call'); if (!oc) return false;
+        const tp = document.createElement('template'); tp.innerHTML = html;
+        const nc = tp.content.querySelector('.kk-call'); if (!nc) return false;
+        const ok = [...oc.children], nk = [...nc.children];
+        if (ok.length !== nk.length || ok.some((c, i) => c.className.split(' ')[0] !== nk[i].className.split(' ')[0] || c.tagName !== nk[i].tagName)) return false;
+        ok.forEach((c, i) => {
+            const n = nk[i];
+            if (c.classList.contains('kk-lines')) { morph(c, n.innerHTML); return; }
+            if (c.outerHTML !== n.outerHTML) c.replaceWith(n);
+        });
+        return true;
+    }
     function sionPatch(w, html) {   // 대화 화면끼리: 입력칸(키보드) 그대로 · 말풍선 · 이모티콘 칸은 바뀐 것만
         const body = w.el.querySelector(':scope > .mj-win-body'), bar = body && body.querySelector(':scope > .sn-bar'), ta = bar && bar.querySelector('[data-sn=msg]');
         if (!ta) return false;
@@ -1354,7 +1368,7 @@ export function init() {
             ${tabs ? `<div class="mj-tabs">${tabs.map(t => `<button data-act="tab" data-v="${t}" class="${st.tab === t ? 'on' : ''}">${t}</button>`).join('')}
                 <span class="sp"></span>${canAdd(id, st) ? `<button class="mj-plus" data-act="plus" aria-label="추가">${PLUS_SVG}</button>` : ''}</div>` : ''}
             <div class="mj-win-body">${st.listedit ? listEditView(id) : VIEW[id](st)}</div>`;
-        if (!(id === 'sion' && sionPatch(w, html))) { kb = id === 'sion' && kbHold(w.el); w.el.innerHTML = html; }
+        if (!(id === 'sion' && ((st.view === 'call' && callPatch(w, html)) || sionPatch(w, html)))) { kb = id === 'sion' && kbHold(w.el); w.el.innerHTML = html; }
         w.el.querySelector('.mj-win-body').scrollTop = top;
         const nt = w.el.querySelector('.mj-tabs'); if (nt) nt.scrollLeft = tabsLeft;
         const ng = w.el.querySelector('.emo-grid'); if (ng) ng.scrollTop = egTop; const nt2 = w.el.querySelector('.emo-tabs'); if (nt2) nt2.scrollLeft = etLeft;
@@ -2822,7 +2836,9 @@ export function init() {
         const kl = w.el.querySelector('.kk-lines');   // 통화 중: 맨 아래 보고 있었으면 새 말 따라 내려가고, 위로 올려 보던 중이면 그 자리
         if (kl) {   // 새 말(시온 · 내 말)이 들어오면 위를 보던 중이어도 맨 아래로
             const fb = w.st.linesFromBottom, grew = w.st.linesN != null && kl.querySelectorAll('p:not(.kk-dots):not(.kk-hear)').length > w.st.linesN;
-            kl.scrollTop = grew || fb == null || fb < 40 ? kl.scrollHeight : kl.scrollHeight - kl.clientHeight - fb;
+            if (grew || fb == null || fb < 40) { if (kl.scrollHeight - kl.scrollTop - kl.clientHeight > 1) kl.scrollTop = kl.scrollHeight; }
+            else if (!kl.__k) kl.scrollTop = kl.scrollHeight - kl.clientHeight - fb;   // 통째로 새로 그려졌을 때만 보던 자리로
+            kl.__k = true;   // 위로 보는 중엔 손대지 않음 (같은 칸을 그대로 두니 자리도 그대로 · 스크롤이 안 멈춤)
         }
         sionFindFx(w);
         const c = w.el.querySelector('.sn-chat');
