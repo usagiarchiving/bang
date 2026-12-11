@@ -4353,14 +4353,7 @@ export function init() {
             <div class="bg-pf bg-ai">
                 ${row('사진 만들기', sel('insta_img', [['on', '진짜 사진'], ['off', '사진 카드만 (설명)']]))}
                 ${row('사진 모델', `<select data-qm="by_insta_img">${optHtml(IMG_MODELS.concat(first(mval(st, 'by_insta_img')) && !IMG_MODELS.some(m => m[0] === first(mval(st, 'by_insta_img'))) ? [[first(mval(st, 'by_insta_img')), first(mval(st, 'by_insta_img')) + ' (직접)']] : []).concat([['__custom', '직접 입력…']]), first(mval(st, 'by_insta_img')) || IMG_MODELS[0][0])}</select>`, '막히면 다른 나노바나나로')}
-                ${row('셀카 때 시온 사진 참고', sel('insta_photo_ref', [['on', '아래 참고 사진 (없으면 프로필)'], ['off', '안 씀']]))}
             </div>
-            <div class="mj-sec">시온 참고 사진 (셀카 · 최대 ${IREF_MAX}장)</div>
-            <div class="bg-irefs">${irefs().map((p, i) => `<figure class="bg-iref">${imgTag(p, '')}<button class="bg-iref-x" data-act="bg-iref-del" data-v="${i}" aria-label="${i + 1}번 사진 빼기">${X_SVG}</button></figure>`).join('')}${irefs().length < IREF_MAX ? `<button class="bg-iref bg-iref-add" data-act="bg-iref" aria-label="참고 사진 넣기">${PLUS_SVG}<span>사진 넣기</span></button>` : ''}</div>
-            <div class="mj-sec">시온 외형 (셀카)</div>
-            <div class="mj-form"><textarea data-bf="insta_look" rows="6">${esc(pval(st, 'insta_look'))}</textarea></div>
-            <div class="mj-sec">의상</div>
-            <div class="mj-form"><textarea data-bf="insta_outfit" rows="6" placeholder="[출근할 때]\n검은 정장, 회색 넥타이, 긴 코트\n[일상]\n오버핏 니트, 슬랙스\n[잘 때]\n…">${esc(pval(st, 'insta_outfit'))}</textarea></div>
             <div class="mj-sec">사진 스타일</div>
             <div class="mj-form"><textarea data-bf="insta_photo" rows="3">${esc(pval(st, 'insta_photo'))}</textarea></div>
             <div class="mj-sec">인스타 말투 · 규칙</div>
@@ -4387,6 +4380,16 @@ export function init() {
                     </div>
                 </div>
                 <div class="bg-phbtns"><button class="mj-link" data-act="bg-photo">${ph ? '사진 바꾸기' : '사진 넣기'}</button>${ph ? ' · <button class="mj-link" data-act="bg-photo-del">사진 지우기</button>' : ''}</div>
+                <details class="bg-look">
+                    <summary>외형 <small>사진 (메시지 · 인스타 · 셀카) 다 같이 씀</small></summary>
+                    <div class="mj-sec">시온 외형</div>
+                    <div class="mj-form"><textarea data-bf="insta_look" rows="6">${esc(pval(st, 'insta_look'))}</textarea></div>
+                    <div class="mj-sec">의상</div>
+                    <div class="mj-form"><textarea data-bf="insta_outfit" rows="6" placeholder="[출근할 때]\n검은 정장, 회색 넥타이, 긴 코트\n[일상]\n오버핏 니트, 슬랙스\n[잘 때]\n…">${esc(pval(st, 'insta_outfit'))}</textarea></div>
+                    <div class="mj-sec">참고 사진 (셀카 · 최대 ${IREF_MAX}장)</div>
+                    <div class="bg-irefs">${irefs().map((p, i) => `<figure class="bg-iref">${imgTag(p, '')}<button class="bg-iref-x" data-act="bg-iref-del" data-v="${i}" aria-label="${i + 1}번 사진 빼기">${X_SVG}</button></figure>`).join('')}${irefs().length < IREF_MAX ? `<button class="bg-iref bg-iref-add" data-act="bg-iref" aria-label="참고 사진 넣기">${PLUS_SVG}<span>사진 넣기</span></button>` : ''}</div>
+                    <div class="bg-pf bg-ai"><label><span>셀카 때 참고 사진</span><select data-bf="%insta_photo_ref">${[['on', '참고 사진 (없으면 프로필)'], ['off', '안 씀']].map(([v, l]) => `<option value="${v}"${aval(st, 'insta_photo_ref') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
+                </details>
                 <div class="mj-sec">공통</div>
                 <div class="mj-form"><textarea data-bf="profile" rows="12">${esc(pval(st, 'profile'))}</textarea></div>
                 <div class="mj-sec">기념일</div>
@@ -4554,7 +4557,7 @@ export function init() {
             </div>
             <div class="mj-sec">사진 스타일 (메시지)</div>
             <div class="mj-form"><textarea data-bf="msg_photo" rows="3">${esc(pval(st, 'msg_photo'))}</textarea></div>
-            <p class="bg-note" style="font-size:11px;color:var(--mj-sub)">시온 외형 · 의상 · 참고 사진 · 사진 모델은 Insta 탭과 같이 써요.</p>
+            <p class="bg-note" style="font-size:11px;color:var(--mj-sub)">시온 외형 · 의상 · 참고 사진은 Profile 탭 '외형' · 사진 모델은 Insta 탭과 같이 써요.</p>
             <div class="bg-group">이모티콘 · 프사</div>
             <div class="bg-pf bg-ai">
                 ${row('이모티콘 보내기', `<input type="number" inputmode="numeric" min="0" max="100" data-bf="%emo_chance" value="${esc(aval(st, 'emo_chance'))}">`, '% · 답장마다 카톡 그림 이모티콘을 하나 곁들일 기회 (메시지 · 대화) · 0 = 안 보냄 · 어울릴 때만 보내요')}
@@ -4612,9 +4615,35 @@ export function init() {
             extensions: { white: { v: 1, name: c.name, contact: c.contact, world: c.world || '', annivs: c.annivs || [], prompt: pr, lore: c.lore || [], regex: c.regex || [], notes: c.notes || {} } } } };
     }
     function download(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+    // 카드에 그림도 (프로필 사진 · 외형 참고 사진) → data: 주소로 파일 안에 · 불러오면 다시 올림
+    async function imgData(p) {
+        const u = /^https?:|^data:/.test(p) ? p : await pageOpenImg(p);
+        const b = await (await fetch(u)).blob();
+        return await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); });
+    }
+    async function cardImages(card) {
+        const c = sion.cfg || {}, out = { refs: [], photo_ref: String(((c.ai || {}).insta_photo_ref) || 'on') };
+        if (c.photo) try { out.photo = await imgData(c.photo); } catch (e) { console.warn('card photo', e); }
+        for (const p of irefs()) { try { out.refs.push(await imgData(p)); } catch (e) { console.warn('card ref', p, e); } }
+        card.data.extensions.white.images = out;
+        return card;
+    }
+    async function cardImgPut(st, im) {   // 불러온 카드 그림 → 올리고 저장 (프로필 사진 · 참고 사진 바꿈)
+        if (!im || sionNeedToken()) return;
+        const toFile = (d, n) => fetch(d).then(r => r.blob()).then(b => new File([b], n, { type: b.type || 'image/jpeg' }));
+        const files = {}, refs = [], old = sion.cfg || {};
+        let photo = null;
+        if (im.photo) { const { path, sha } = await uploadImage(await toFile(im.photo, 'photo.jpg'), 'sion', 512, 'image/jpeg'); files[path] = sha; photo = path; }
+        for (const d of (im.refs || []).slice(0, IREF_MAX)) { const { path, sha } = await uploadImage(await toFile(d, 'ref.jpg'), 'sion', 1024, 'image/jpeg'); files[path] = sha; refs.push(path); }
+        if (photo && old.photo && old.photo.startsWith(IMG_DIR)) files[old.photo] = null;
+        if (refs.length) irefs().forEach(p => { if (p.startsWith(IMG_DIR)) files[p] = null; });
+        if (!photo && !refs.length) return;
+        await bangPromptSave({}, files, c => { if (photo) c.photo = photo; if (refs.length) c.insta_refs = refs; if (im.photo_ref) { c.ai = c.ai || {}; c.ai.insta_photo_ref = im.photo_ref; } });
+    }
     async function cardExport(kind) {
         if (!sion.cfg) return;
-        const card = cardOf(), json = JSON.stringify(card), base = (card.data.name || 'sion').replace(/[\\/:*?"<>|]/g, '');
+        toast('내보내는 중…');
+        const card = await cardImages(cardOf()), json = JSON.stringify(card), base = (card.data.name || 'sion').replace(/[\\/:*?"<>|]/g, '');
         if (kind === 'json') return download(base + '.json', new Blob([JSON.stringify(card, null, 2)], { type: 'application/json' }));
         // PNG: 시온 프사(없으면 이름 그림)에 카드 글을 tEXt 'chara' 로
         const ph = sion.cfg.photo || sion.cfg.call_photo, cv = document.createElement('canvas'); cv.width = 400; cv.height = 600;
@@ -4667,6 +4696,11 @@ export function init() {
                 if (Array.isArray(wh.annivs)) pd['^annivs'] = JSON.stringify(wh.annivs);
                 if (wh.world != null) pd['@world'] = String(wh.world || '');
                 st.lore = JSON.parse(JSON.stringify(wh.lore || [])); st.rx = JSON.parse(JSON.stringify(wh.regex || []));
+                const im = wh.images;
+                if (im && (im.photo || (im.refs || []).length) && await mjConfirm(`카드에 사진도 있어요 (프로필 ${im.photo ? 1 : 0}장 · 참고 ${(im.refs || []).length}장).\n지금 사진도 바꿀까요?`, '바꾸기')) {
+                    toast('사진 올리는 중…');
+                    try { await cardImgPut(st, im); toast('사진 바꿨어요'); } catch (e) { mjAlert('사진을 올리지 못했어요.\n' + (e.message || e)); }
+                }
             } else {
                 if (nm && await mjConfirm(`이름도 '${nm}'(으)로 바꿀까요?`, '바꾸기')) pd['@name'] = nm;
                 const put = (k, v) => { v = fix(v); if (v) pd[k] = v; };

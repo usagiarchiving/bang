@@ -1563,3 +1563,12 @@ button.kk-smile.on { background: rgba(127, 127, 127, .32); color: inherit; }
     -webkit-backdrop-filter: blur(5px) saturate(1.8); backdrop-filter: blur(5px) saturate(1.8);
     box-shadow: inset 0 1px 1px rgba(255, 255, 255, .95), inset 0 -1px 2px rgba(0, 0, 0, .06), 0 4px 14px rgba(0, 0, 0, .16), 0 0 0 .5px rgba(255, 255, 255, .7); }
 .kk-lines p, .kk-log .sn-b { white-space: pre-line; }   /* 통화 한 번에 여러 줄 (2~7줄) */
+/* Profile → 외형 (닫힌 채 · 누르면 열림): 외형 · 의상 · 참고 사진 · 셀카 참고 */
+.bg-look { margin: 10px 0 2px; border: 1px solid var(--mj-line); border-radius: 12px; background: var(--mj-card, transparent); }
+.bg-look > summary { list-style: none; display: flex; align-items: baseline; gap: 6px; padding: 10px 12px; cursor: pointer; font-family: 'Galmuri9', sans-serif; font-size: 12px; color: var(--mj-ink); }
+.bg-look > summary::-webkit-details-marker { display: none; }
+.bg-look > summary::after { content: ''; margin-left: auto; align-self: center; width: 7px; height: 7px; border-right: 1.5px solid var(--mj-sub); border-bottom: 1.5px solid var(--mj-sub); transform: rotate(45deg); transition: transform .2s; }
+.bg-look[open] > summary::after { transform: rotate(-135deg); }
+.bg-look > summary small { font-size: 10px; color: var(--mj-sub); }
+.bg-look[open] { padding: 0 12px 12px; }
+.bg-look[open] > summary { margin: 0 -12px; }
