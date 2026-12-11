@@ -379,7 +379,11 @@
             const ig = [];
             ((I && I.posts) || []).forEach(p => {
                 if (p.by === 'sion' && p.at) ig.push({ t: t(p), at: p.at, text: p.text, img: p.img, pic: p.pic, where: '인스타 게시물' });
-                (p.comments || []).forEach(c => { if (c.by === 'sion' && c.at) ig.push({ t: t(c), at: c.at, text: c.text, where: '인스타 댓글' + (p.by === 'sion' ? '' : ' (민정 글)') }); });
+                const who = b => b === 'sion' ? '시온' : b === 'minjung' ? '민정' : (b || '누군가');
+                (p.comments || []).forEach(c => { if (c.by === 'sion' && c.at) {   // 누구한테 단 댓글인지: 답한 댓글(to) → 없으면 그 게시물 글
+                    const to = c.to && (p.comments || []).find(x => x.id === c.to);
+                    const re = to ? who(to.by) + ' 댓글: ' + (to.text || '') : who(p.by) + ' 게시물' + (p.text ? ': ' + p.text : '');
+                    ig.push({ t: t(c), at: c.at, text: c.text, re: re.length > 140 ? re.slice(0, 140) + '…' : re, where: '인스타 댓글' + (p.by === 'sion' ? '' : ' (민정 글)') }); } });
             });
             return { msgs, ig };
         });
@@ -447,6 +451,7 @@
         const lines = found.length ? found.map(x => x.text).filter(Boolean) : (r.text ? [textOf(r.text)] : []);
         const pic = (found.find(x => x.pic) || {}).pic || (r.cat === 'insta_img' && r.text ? r.text : '');
         box.innerHTML = (where ? `<div class="ai-pop-where">${esc(where)}${found.length ? ' · ' + esc(when(found[0].at)) : ''}</div>` : '')
+            + (found.length && found[0].re ? `<p class="ai-mini" style="margin:2px 0 6px">↳ ${esc(found[0].re)}</p>` : '')
             + (img ? imgHtml(img) : '')
             + (pic && r.cat === 'insta_img' ? `<p class="ai-pop-pic">${esc(pic)}</p>` : '')
             + (r.cat !== 'insta_img' && lines.length ? `<div class="ai-pop-chat">${lines.map(t => `<p class="ai-bub">${esc(t).replace(/\n/g, '<br>')}</p>`).join('')}</div>` : '')
