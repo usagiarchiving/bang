@@ -974,7 +974,8 @@ html.sn-lock, html.sn-lock body { height: 100%; overflow: hidden; overscroll-beh
 .kk-cav { width: 84px; height: 84px; border-radius: 50%; overflow: hidden; background: #3d3539; display: flex; align-items: center; justify-content: center; }
 .kk-ctop b { margin-top: 6px; font-size: 22px; font-weight: 600; }
 .kk-tmr { font-size: 14px; color: #c7b4bb; font-variant-numeric: tabular-nums; }
-.kk-lines { flex: 1; width: 100%; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; padding: 18px 2px; }
+.kk-lines { flex: 1; width: 100%; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; padding: 18px 2px; }
+.kk-lines > :first-child { margin-top: auto; }   /* 짧을 땐 아래에 붙고, 길면 위로 끝까지 스크롤 (flex-end 는 위가 잘림) */
 .kk-lines p { margin: 0; max-width: 88%; font-size: 15px; line-height: 1.5; }
 .kk-lines p.you { align-self: flex-start; color: #fff; }
 .kk-lines p.me { align-self: flex-end; color: #f3b3c5; text-align: right; font-size: 14px; }

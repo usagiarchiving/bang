@@ -1329,6 +1329,8 @@ export function init() {
         const eg = w.el.querySelector('.emo-grid'), egTop = eg ? eg.scrollTop : 0, et = w.el.querySelector('.emo-tabs'), etLeft = et ? et.scrollLeft : 0;   // 이모티콘 칸: 다시 그려도 보던 자리
         const oldChat = w.el.querySelector('.sn-chat');   // 대화창: 아래에서 얼마나 떨어져 있었는지 기억 (다시 그려도 그 자리)
         st.chatFromBottom = oldChat ? oldChat.scrollHeight - oldChat.scrollTop - oldChat.clientHeight : null;
+        const oldLines = w.el.querySelector('.kk-lines');   // 통화 중 말: 아래에서 얼마나 떨어져 보고 있었는지
+        st.linesFromBottom = oldLines ? oldLines.scrollHeight - oldLines.scrollTop - oldLines.clientHeight : null;
         st.logTop = oldChat && oldChat.classList.contains('kk-log') ? oldChat.scrollTop : null;   // 통화 기록: 위에서부터 보던 자리
         if (st.logTop != null) { st.chatFromBottom = null; st.stick = true; }   // 통화 기록에서 대화로 돌아가면 대화는 맨 아래
         const tabs = tabsOf(id), canList = id === 'library' || id === 'daily' || id === 'food' || id === 'state';
@@ -2816,6 +2818,8 @@ export function init() {
         st.ffArrive = st.ffChip = false;
     }
     function sionAfterRender(w) {
+        const kl = w.el.querySelector('.kk-lines');   // 통화 중: 맨 아래 보고 있었으면 새 말 따라 내려가고, 위로 올려 보던 중이면 그 자리
+        if (kl) { const fb = w.st.linesFromBottom; kl.scrollTop = fb == null || fb < 40 ? kl.scrollHeight : kl.scrollHeight - kl.clientHeight - fb; }
         sionFindFx(w);
         const c = w.el.querySelector('.sn-chat');
         placeRe(c);
@@ -5553,7 +5557,7 @@ export function init() {
             let fin = '', interim = '';
             for (let i = base; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t; else interim += t; }
             heard = sion.heard = fin + interim;
-            const b = box(); if (b) b.textContent = heard || '듣고 있어요…';
+            const b = box(); if (b) { b.textContent = heard || '듣고 있어요…'; const kl = b.parentNode; if (kl && kl.scrollHeight - kl.scrollTop - kl.clientHeight < 80) kl.scrollTop = kl.scrollHeight; }
             clearTimeout(quiet); if (heard.trim()) quiet = setTimeout(() => { if (sion.rec === r) flush(); }, quietMs);
         };
         r.onerror = e => { if (e && /not-allowed|service-not-allowed/.test(e.error || '')) { sion.micOn = false; if (sion.rec === r) { sion.rec = null; renderWin('sion'); } toast('마이크를 쓸 수 없어요'); } };
@@ -5661,7 +5665,7 @@ export function init() {
         const c = callOf(st.callId);
         if (!c) return empty('통화가 끝났어요');
         const ringing = callRinging();
-        const lines = ringing ? [] : (c.lines || []).slice(-6);
+        const lines = ringing ? [] : (c.lines || []);   // 통화 내내 전부 (위로 올려서 볼 수 있게)
         const waiting = !ringing && (sion.wait.call || !lines.length || lines[lines.length - 1].from === 'me');
         const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         return `<div class="kk-call">
