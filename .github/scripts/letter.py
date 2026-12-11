@@ -1548,6 +1548,24 @@ def day_span(store, cfg, day):
     return start, min(fallback, late) if late > start else fallback, slept
 
 
+def digest_text(cfg, day, start, end, convo, rec):
+    prompt = (f"아래는 {date_label(day)} 하루 동안 민정과 하시온(민정의 남편)이 주고받은 메시지 · 같은 집에서 옆에서 나눈 대화와 행동 · 전화 기록이야. "
+              f"(민정이 일어난 뒤부터 잠들기 전까지: {start.strftime('%m/%d %H:%M')} ~ {end.strftime('%m/%d %H:%M')}) "
+              "AI 채팅 장기기억에 넣을 하루 결산을 만들어. 사건을 시간순으로 정리·요약해. 자정을 넘긴 일도 잠들기 전이면 이 날 일이야.\n\n"
+              f"# 형식 (그대로 지킬 것)\n{DIGEST_RULE}\n\n# 대화·행동 기록\n{clip(convo, 14000)}\n\n"
+              f"# 민정이 남긴 하루 기록 (참고 · 중요한 것만)\n{clip(rec, 2500) or '(없음)'}\n\n"
+              f"첫 줄은 [{day.replace('-', '.')}]. 결산 본문만 출력.")
+    text, model = gemini(cfg['models']['light'], '너는 대화 기록을 시간순으로 압축 요약하는 비서야.', prompt, max_tokens=4096, temperature=0.3, think=TH(cfg, 'digest'), cat='digest', cfg=cfg)
+    text = '\n'.join(x for x in (re.sub(r'[ \t]{2,}', ' ', l.replace('*', '').replace('#', '')).strip() for l in text.strip().split('\n')) if x)   # 별표·샵·빈 줄·겹친 공백 빼기
+    return text, model
+
+
+def src_marks(convo, rec):
+    """결산 재료 줄마다 짧은 지문 — 나중에 민정이 지우거나 고친 줄을 찾으려고 (forget_pass)"""
+    import hashlib
+    return sorted({hashlib.md5(l.strip().encode()).hexdigest()[:5] for l in f'{convo}\n{rec}'.split('\n') if l.strip() and not l.startswith('## ')})
+
+
 def make_digest(store, cfg, day, force):
     days = store.get('days') or {}
     if day in days and not force:
@@ -1558,17 +1576,10 @@ def make_digest(store, cfg, day, force):
     if not convo.strip():
         print(f'{day} 은 메시지·대화가 없어서 결산 안 함')
         return None
-    prompt = (f"아래는 {date_label(day)} 하루 동안 민정과 하시온(민정의 남편)이 주고받은 메시지 · 같은 집에서 옆에서 나눈 대화와 행동 · 전화 기록이야. "
-              f"(민정이 일어난 뒤부터 잠들기 전까지: {start.strftime('%m/%d %H:%M')} ~ {end.strftime('%m/%d %H:%M')}) "
-              "AI 채팅 장기기억에 넣을 하루 결산을 만들어. 사건을 시간순으로 정리·요약해. 자정을 넘긴 일도 잠들기 전이면 이 날 일이야.\n\n"
-              f"# 형식 (그대로 지킬 것)\n{DIGEST_RULE}\n\n# 대화·행동 기록\n{clip(convo, 14000)}\n\n"
-              f"# 민정이 남긴 하루 기록 (참고 · 중요한 것만)\n{clip(rec, 2500) or '(없음)'}\n\n"
-              f"첫 줄은 [{day.replace('-', '.')}]. 결산 본문만 출력.")
-    text, model = gemini(cfg['models']['light'], '너는 대화 기록을 시간순으로 압축 요약하는 비서야.', prompt, max_tokens=4096, temperature=0.3, think=TH(cfg, 'digest'), cat='digest', cfg=cfg)
-    text = '\n'.join(x for x in (re.sub(r'[ \t]{2,}', ' ', l.replace('*', '').replace('#', '')).strip() for l in text.strip().split('\n')) if x)   # 별표·샵·빈 줄·겹친 공백 빼기
+    text, model = digest_text(cfg, day, start, end, convo, rec)
     if not text:
         return None
-    patch = {'digest': {'date': day, 'text': text, 'at': stamp(), 'model': model, 'from': stamp(start), 'end': stamp(end)}}
+    patch = {'digest': {'date': day, 'text': text, 'at': stamp(), 'model': model, 'from': stamp(start), 'end': stamp(end), '_src': src_marks(convo, rec)}}
     if slept:
         patch['digest']['slept'] = slept
     tl = make_timeline(cfg, day, text)   # 사건 연표 0~3줄 + 찾기 키워드
@@ -1585,6 +1596,67 @@ def make_digest(store, cfg, day, force):
     except SystemExit as e:
         print(f'[기억 정리 건너뜀] {e}', file=sys.stderr)
     return patch
+
+
+def forget_pass(store, cfg):
+    """민정이 지우거나 고친 메시지 · 옆에서 한 말 · 통화 · 기록(김민정 · 다이어리) → 지운 건 기억 안 함
+    결산 때 남긴 재료 지문(_src)과 지금을 비교해서, 빠진 줄이 있으면 그날 하루 결산을 다시 쓰고
+    정리된 기억 · 그날 연표 · 지난달 접은 기억에서도 그 내용을 뺌 (한 번에 하루만 · 기록 보관함은 archive_chat 이 맞춤)"""
+    days = store.get('days') or {}
+    talk = (store.get('status') or {}).get('talk') or []
+    floor = (now() - timedelta(days=60)).strftime('%Y-%m-%d')   # 오래돼서 저절로 빠진 것과 헷갈리지 않게 최근 두 달만
+    for lst, cap in ((talk, 3000), (store.get('calls') or [], 200)):
+        if len(lst) >= cap - 10:
+            floor = max(floor, min(str(x.get('at') or '9')[:10] for x in lst))
+    base = {}
+    for d in sorted(days, reverse=True):
+        v = days[d]
+        if d <= floor:
+            break
+        if not v.get('text'):
+            continue
+        start, end = kst_of(v.get('from')) if v.get('from') else None, kst_of(v.get('end')) if v.get('end') else None
+        convo = day_talk(store, d, start, end) if start and end else day_talk(store, d)
+        rec = gather(d)
+        cur = src_marks(convo, rec)
+        if not v.get('_src'):   # 예전 결산: 지금을 기준으로 삼음
+            base[d] = cur
+            continue
+        gone = set(v['_src']) - set(cur)
+        if not gone:
+            continue
+        print(f'[잊기] {d}: 지우거나 고친 줄 {len(gone)}개 → 결산 · 기억에서 빼기')
+        patch = {'day_src': base} if base else {}
+        text = ''
+        if convo.strip():
+            s0 = start or datetime.strptime(d, '%Y-%m-%d').replace(tzinfo=KST, hour=5)
+            text, model = digest_text(cfg, d, s0, end or s0 + timedelta(days=1), convo, rec)
+        if text:
+            patch['digest'] = dict(v, text=text, at=stamp(), model=model, _src=cur)
+        else:
+            patch['digest_del'] = d
+        mem = store.get('memory') or {}
+        rows = [x for x in store.get('timeline') or [] if isinstance(x, dict) and x.get('d') == d and not (x.get('pin') or x.get('me'))]
+        mo = (store.get('months') or {}).get(d[:7])
+        prompt = (f"민정이 {date_label(d)} 기록 일부를 지우거나 고쳤어. 지운 내용은 하시온이 기억하면 안 돼.\n"
+                  "예전 결산에는 있는데 새 결산에는 없는(또는 달라진) 내용을 아래 기억 · 연표 · 지난달 요약에서 빼거나 새 결산에 맞게 고쳐. "
+                  "그 밖의 내용은 글자 그대로 둬. 뺄 게 없으면 그대로 돌려줘.\n"
+                  'JSON {"summary": "기억 전체", "events": [{"t": "...", "big": false}], "month": "지난달 요약"} 만 출력.\n\n'
+                  f"# 예전 결산\n{clip(v['text'], 5000)}\n\n# 새 결산\n{clip(text, 5000) or '(그날 기록을 전부 지움)'}\n\n"
+                  f"# 기억 (summary)\n{mem.get('summary') or '(없음)'}\n\n"
+                  f"# 그날 연표 (events)\n{json.dumps([{'t': x.get('t'), 'big': bool(x.get('big'))} for x in rows], ensure_ascii=False)}\n\n"
+                  f"# 지난달 요약 (month)\n{mo or '(없음)'}")
+        out, _ = gemini(cfg['models']['light'], '너는 지운 기록을 기억에서 빼는 비서야.', prompt, max_tokens=4096, temperature=0.1, json_mode=True, think='low', cat='digest', cfg=cfg)
+        j = parse_json(out, dict) or {}
+        if str(j.get('summary') or '').strip() and mem.get('summary'):
+            patch['memory'] = dict(mem, summary=str(j['summary']).strip(), at=stamp(), by='forget')
+        if isinstance(j.get('events'), list):
+            ev = [{'t': clip(str(x.get('t') or '').strip(), 60), 'big': bool(x.get('big'))} for x in j['events'] if isinstance(x, dict) and str(x.get('t') or '').strip()][:3]
+            patch['timeline'] = {'date': d, 'events': ev, 'kw': v.get('kw') or []}
+        if mo and str(j.get('month') or '').strip():
+            patch['fold'] = {'month': d[:7], 'text': clip(str(j['month']).strip(), 300)}
+        return patch
+    return {'day_src': base} if base else None
 
 
 def make_timeline(cfg, day, text):
@@ -1993,6 +2065,14 @@ def make_tick(store, cfg):
                     patch.update(dg)
             except SystemExit as e:
                 print(f'[하루 결산 실패] {e}')
+    # 지운 건 기억 안 함: 지우거나 고친 메시지 · 대화 · 기록이 있으면 그날 결산 · 기억 · 연표에서도 빼기
+    if 'digest' not in patch and 'memory' not in patch:
+        try:
+            fg = forget_pass(store, cfg)
+            if fg:
+                patch.update(fg)
+        except SystemExit as e:
+            print(f'[잊기 실패] {e}')
     # 사건 연표: 예전 결산 중 아직 안 뽑은 날 하나씩 (최근 것부터) · 지난달 접기
     if 'timeline' not in patch:
         dd = store.get('days') or {}
@@ -2996,6 +3076,33 @@ def archive_chat(store):
         put('calls', c, c.get('at') or '')
     for d, v in (store.get('days') or {}).items():
         put('days', dict(v, date=d), d)
+    # 지운 건 기록 보관함에서도 지움: 아직 letters.json 에 남아 있는 기간인데 거기 없는 것 = 사이트에서 지운 것
+    keep = {'chat': store.get('chat') or [], 'talk': (store.get('status') or {}).get('talk') or [], 'calls': store.get('calls') or []}
+    since = {k: min((str(r.get('at') or '') for r in v if r.get('at')), default='') for k, v in keep.items()}
+    ids = {k: {r.get('id') for r in v} for k, v in keep.items()}
+    dsince, dkeep = min(store.get('days') or {}, default=''), set(store.get('days') or {})
+    if os.path.isdir(path(ARCHIVE_DIR)):
+        for x in sorted(os.listdir(path(ARCHIVE_DIR))):
+            if not re.match(r'chat-\d{4}-\d{2}\.json$', x):
+                continue
+            f, m = f'{ARCHIVE_DIR}{x}', x[5:12]
+            arc = load(f, None)
+            if not isinstance(arc, dict):
+                continue
+            changed = False
+            for k in keep:
+                if not since[k] or not arc.get(k):
+                    continue
+                left = [r for r in arc[k] if not (str(r.get('at') or '')[:10] > since[k][:10] and r.get('id') not in ids[k])]   # 경계 날은 건드리지 않음 (시간 표기가 섞여 있어서)
+                if len(left) != len(arc[k]):
+                    arc[k], changed = left, True
+            if dsince and arc.get('days'):
+                left = [r for r in arc['days'] if not (str(r.get('date') or '') > dsince and r.get('date') not in dkeep)]
+                if len(left) != len(arc['days']):
+                    arc['days'], changed = left, True
+            if changed:
+                print(f'[기록 보관함] {m}: 지운 것 빼기')
+                write(f, arc)
     months = set()
     for m, kinds in by.items():
         f = f'{ARCHIVE_DIR}chat-{m}.json'
@@ -3087,6 +3194,15 @@ def apply(store, patch):
         dg = patch['digest']
         days = store.setdefault('days', {})
         days[dg['date']] = dg
+    for d, marks in (patch.get('day_src') or {}).items():   # 결산 재료 지문 (지운 것 찾기용)
+        if d in (store.get('days') or {}):
+            store['days'][d]['_src'] = marks
+    if patch.get('digest_del'):   # 그날 기록을 전부 지웠으면 결산도 없앰
+        (store.get('days') or {}).pop(patch['digest_del'], None)
+    old_cut = (now() - timedelta(days=70)).strftime('%Y-%m-%d')
+    for d, v in (store.get('days') or {}).items():   # 오래된 지문은 버림 (파일 크기)
+        if d < old_cut and isinstance(v, dict):
+            v.pop('_src', None)
         store['days'] = {k: days[k] for k in sorted(days)[-400:]}
     if patch.get('timeline'):   # 사건 연표 (그날 것 바꿔 넣음 · 내가 고정한 줄은 그대로)
         tp = patch['timeline']
@@ -3103,7 +3219,7 @@ def apply(store, patch):
         store['timeline'] = [x for x in store.get('timeline') or [] if not (str(x.get('d', ''))[:7] == f['month'] and not (x.get('big') or x.get('pin')))]
     if patch.get('memory'):
         old = store.get('memory') or {}
-        if old.get('summary'):
+        if old.get('summary') and patch['memory'].get('by') != 'forget':   # 지운 것 빼기 전 기억은 Log 에도 안 남김
             log = store.setdefault('memory_log', [])
             if not any(x.get('summary') == old['summary'] for x in log):
                 log.append({k: old[k] for k in ('summary', 'upto', 'at', 'from', 'edited') if k in old})
