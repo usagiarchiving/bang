@@ -133,19 +133,7 @@
     };
 
     // ---------- 하시온 반응 (GitHub Actions → 끝나면 새로 불러옴)
-    // 내 글 · 댓글: 50초 기다렸다가 시온 반응 (그 사이 고치거나 지울 수 있게 · 지웠으면 안 부름 · 고친 건 고친 대로 봄)
-    var WAIT = 50000;
-    function sionLater(inputs) {
-        setTimeout(async function () {
-            if (!root.isConnected || !kit) return;
-            try {
-                await repo.queue;
-                var d0 = await fresh(), p0 = (d0.posts || []).filter(function (x) { return x.id === inputs.id; })[0];
-                if (!p0 || (inputs.cid && !(p0.comments || []).some(function (c) { return c.id === inputs.cid; }))) return;
-            } catch (e) {}
-            kit.run(function () { return runSion(inputs); }, '보는 중…');
-        }, WAIT);
-    }
+    // 내 글 · 댓글: 50초 기다림은 서버(insta.yml)가 함 → 바로 보내도 그 사이 고치거나 지울 수 있음
     async function runSion(inputs) {
         if (!window.ghdb.hasToken()) return needToken();
         try {
@@ -251,8 +239,8 @@
         })] : [],
         ai: {
             askLabel: '시온에게 게시물 부탁하기',
-            onPost: function (p) { if (p.by === 'minjung') sionLater({ task: 'post', id: p.id, cid: '' }); },
-            onComment: function (p, c) { if (c.by === 'minjung' && forSion(p, c)) sionLater({ task: 'comment', id: p.id, cid: c.id }); },
+            onPost: function (p) { if (p.by === 'minjung') return runSion({ task: 'post', id: p.id, cid: '' }); },
+            onComment: function (p, c) { if (c.by === 'minjung' && forSion(p, c)) return runSion({ task: 'comment', id: p.id, cid: c.id }); },
             onAskPost: function () { return runSion({ task: 'ask', id: '', cid: '' }); },
             onReroll: function (p) { if (p.pic) return runSion({ task: 'reroll', id: p.id, cid: '' }); },   // 시온 사진 다시 만들기 (사진 설명대로)
             // 친구가 시온 게시물 · 시온 댓글에 단 댓글, 시온을 부른 댓글, 민정 게시물에 단 댓글 → 시온이 답글 (친구 댓글은 친구 파일에 있어서 글을 같이 보냄)

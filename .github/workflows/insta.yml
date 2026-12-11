@@ -47,6 +47,10 @@ jobs:
     env:
       VAULT_KEY: ${{ secrets.VAULT_KEY }}     # 저장소 암호화 키
     steps:
+      # 내 게시물 · 댓글: 50초 기다렸다가 (그 사이 고치거나 지울 수 있게) → 그 뒤 최신 기록을 받아 반응 · 지웠으면 반응 안 함
+      - name: 50초 기다리기
+        if: github.event_name == 'workflow_dispatch' && (inputs.task == 'post' || inputs.task == 'comment')
+        run: sleep 50
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
