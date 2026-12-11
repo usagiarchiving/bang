@@ -752,7 +752,7 @@ export function init() {
         // 불러오는 동안 까맣게 안 보이게: Status 로딩 화면 색 · 대화로 바로면 대화 테마 색
         let th = null; if (talk === true) try { th = JSON.parse(localStorage.getItem('st-talk-theme') || 'null'); } catch (e) {}
         box.style.background = talk === true ? ((th && th.colors && th.colors.bg) || '#fff') : '';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re52' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re53' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 대화도 메시지처럼: 키보드가 떠 있으면 Status 칸을 키보드 위 보이는 칸에 딱 맞춤 (입력칸이 키보드 뒤로 안 내려가게)
@@ -1278,19 +1278,44 @@ export function init() {
     }
     function kbBack(t) { if (!t) return; t.focus(); const n = t.value.length; try { t.setSelectionRange(n, n); } catch (e) {} }   // 그냥 focus: 폰이 입력칸을 키보드 위로 다시 올려 줌
     // 메시지 창: 입력칸에 커서가 있으면 입력칸(.sn-bar)은 그대로 두고 나머지만 바꿔 끼움 (대화 창처럼 · 키보드·스크롤이 안 튐)
-    function sionPatch(w, html) {
-        const bar = w.el.querySelector('.mj-win-body > .sn-bar'), ta = bar && bar.querySelector('[data-sn=msg]');
-        if (!ta || document.activeElement !== ta) return false;
+    // 다시 그리기: 안 바뀐 줄은 그대로 두고 바뀐 부분만 갈아끼움 (그림이 다시 불러와지며 깜빡이지 않게) · 대화(status.js)에도 같은 것
+    function morph(el, html) {
+        const tp = el.ownerDocument.createElement('template'); tp.innerHTML = html;
+        const nu = [...tp.content.childNodes], nh = nu.map(n => n.nodeType === 1 ? n.outerHTML : '#' + n.nodeType + n.textContent), old = [...el.childNodes];
+        if (!old.length || old.some(n => n.__h == null)) { el.replaceChildren(...nu); nu.forEach((n, i) => { n.__h = nh[i]; }); return; }
+        let a = 0; while (a < old.length && a < nu.length && old[a].__h === nh[a]) a++;
+        let b = 0; while (b < old.length - a && b < nu.length - a && old[old.length - 1 - b].__h === nh[nu.length - 1 - b]) b++;
+        const ref = old[old.length - b] || null;
+        for (let i = a; i < old.length - b; i++) old[i].remove();
+        for (let i = a; i < nu.length - b; i++) { nu[i].__h = nh[i]; el.insertBefore(nu[i], ref); }
+    }
+    function sionPatch(w, html) {   // 대화 화면끼리: 입력칸(키보드) 그대로 · 말풍선 · 이모티콘 칸은 바뀐 것만
+        const body = w.el.querySelector(':scope > .mj-win-body'), bar = body && body.querySelector(':scope > .sn-bar'), ta = bar && bar.querySelector('[data-sn=msg]');
+        if (!ta) return false;
         const tp = document.createElement('template'); tp.innerHTML = html;
         const nb = tp.content.querySelector('.mj-win-body'), nbar = nb && nb.querySelector(':scope > .sn-bar');
         if (!nbar) return false;
-        const body = bar.parentNode;
         [...w.el.children].forEach(c => { if (c !== body) c.remove(); });
         [...tp.content.children].forEach(c => { if (c !== nb) w.el.insertBefore(c, body); });
-        [...body.childNodes].forEach(c => { if (c !== bar) c.remove(); });
-        let after = false;
-        [...nb.childNodes].forEach(c => { if (c === nbar) { after = true; return; } if (after) body.appendChild(c); else body.insertBefore(c, bar); });
-        ['.sn-send', '.kk-smile', '.kk-plus'].forEach(q => { const a = bar.querySelector(q), b = nbar.querySelector(q); if (a && b) a.className = b.className; });
+        [...nb.attributes].forEach(x => { if (body.getAttribute(x.name) !== x.value) body.setAttribute(x.name, x.value); });
+        const olds = [...body.children].filter(c => c !== bar), used = new Set();
+        const out = [...nb.childNodes].filter(n => n.nodeType === 1).map(n => {
+            if (n === nbar) return bar;
+            const o = n.classList.length && olds.find(k => !used.has(k) && k.tagName === n.tagName && k.classList[0] === n.classList[0]);
+            if (!o) return n;
+            used.add(o);
+            if (o.__h !== n.outerHTML) {
+                [...o.attributes].forEach(x => { if (!n.hasAttribute(x.name)) o.removeAttribute(x.name); });
+                [...n.attributes].forEach(x => { if (o.getAttribute(x.name) !== x.value) o.setAttribute(x.name, x.value); });
+                morph(o, n.innerHTML); o.__h = n.outerHTML;
+            }
+            return o;
+        });
+        olds.forEach(o => { if (!used.has(o)) o.remove(); });
+        [...body.childNodes].forEach(c => { if (c.nodeType !== 1) c.remove(); });
+        let cur = body.firstChild;
+        out.forEach(n => { if (n === cur) cur = cur.nextSibling; else body.insertBefore(n, cur); });
+        ['.sn-send', '.kk-smile', '.kk-plus'].forEach(q => { const a = bar.querySelector(q), b = nbar.querySelector(q); if (a && b) { a.className = b.className; if (a.innerHTML !== b.innerHTML) a.innerHTML = b.innerHTML; } });
         const nv = nbar.querySelector('[data-sn=msg]'); if (nv && ta.value !== nv.value) ta.value = nv.value;
         return true;
     }
@@ -2796,7 +2821,7 @@ export function init() {
         if (c && w.st.stick !== false) {
             c.scrollTop = c.scrollHeight;
             // 키보드가 올라오거나 창 크기가 바뀌어도 맨 아래 그대로
-            if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (!c.isConnected) return ro.disconnect(); if (w.st.stick !== false) c.scrollTop = c.scrollHeight; }); ro.observe(c); }
+            if (window.ResizeObserver && !c.__ro) { const ro = c.__ro = new ResizeObserver(() => { if (!c.isConnected) return ro.disconnect(); if (w.st.stick !== false) c.scrollTop = c.scrollHeight; }); ro.observe(c); }
             // 사진·프사가 늦게 불러와져 높이가 바뀌어도 맨 아래 그대로
             c.querySelectorAll('img').forEach(i => { if (!i.complete) i.addEventListener('load', () => { if (w.st.stick !== false && c.isConnected) c.scrollTop = c.scrollHeight; }, { once: true }); });
         }
@@ -2826,6 +2851,7 @@ export function init() {
         });
     }
     window.__chSwoosh = swoosh;
+    window.__chMorph = morph;
     // 아래 칸(이모티콘) 부드럽게 열고 닫기: 높이를 시트처럼 (+ 시트와 같은 곡선) · 그동안 대화는 맨 아래 따라감
     const SLIDE_EASE = 'cubic-bezier(.32, .72, 0, 1)';
     function slidePanel(p, open, chat, done) {

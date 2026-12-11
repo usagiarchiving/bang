@@ -1920,6 +1920,16 @@
     plan.forEach(p => { if (!p) return; p.el.style.marginTop = p.dy + 'px'; if (p.dy < 0) p.el.style.marginBottom = (-p.dy + 4) + 'px';   /* 끌어올린 만큼 아래는 비워 둠 (다음 말풍선이 그림에 안 겹치게) */ if (p.you) p.el.style.paddingLeft = Math.max(0, p.pad) + 'px'; else p.el.style.paddingRight = Math.max(0, p.pad) + 'px'; });
   }
   const TALK_FIND = [{ k: 'fav', icon: '♡', label: '하트' }, { k: 'si', icon: '🐱', label: '시온' }, { k: 'me', icon: '🐰', label: '나' }];
+  function talkMorph(el, html) {
+    const tp = document.createElement('template'); tp.innerHTML = html;
+    const nu = [...tp.content.childNodes], nh = nu.map(n => n.nodeType === 1 ? n.outerHTML : '#' + n.nodeType + n.textContent), old = [...el.childNodes];
+    if (!old.length || old.some(n => n.__h == null)) { el.replaceChildren(...nu); nu.forEach((n, i) => { n.__h = nh[i]; }); return; }
+    let a = 0; while (a < old.length && a < nu.length && old[a].__h === nh[a]) a++;
+    let b = 0; while (b < old.length - a && b < nu.length - a && old[old.length - 1 - b].__h === nh[nu.length - 1 - b]) b++;
+    const ref = old[old.length - b] || null;
+    for (let i = a; i < old.length - b; i++) old[i].remove();
+    for (let i = a; i < nu.length - b; i++) { nu[i].__h = nh[i]; el.insertBefore(nu[i], ref); }
+  }
   function kbHold(scope) {   // 다시 그리기 전: 입력칸에 커서가 있으면 숨은 칸으로 잠깐 옮김 → 폰 키보드가 안 내려감 (카톡처럼 이어 보내기)
     const a = document.activeElement;
     if (!a || !scope || !scope.contains(a) || a.tagName !== 'TEXTAREA') return false;
@@ -2111,7 +2121,7 @@
     box.classList.add('full'); document.body.classList.add('talk-full');   // 대화는 늘 화면 가득 (대화 전용 화면에서만 열림)
     const nl = box.querySelector('.st-talk-list'), sb = box.querySelector('.st-talk-selbar');
     { const ps = PS(); if (ps) { ps.css(document); if (ps.slashWatch) ps.slashWatch(document, '.st-talk-in textarea', { hide: ['call'] }); } }   // 카드 모양
-    nl.innerHTML = items;
+    talkMorph(nl, items);   // 안 바뀐 말풍선은 그대로 (그림 다시 안 불러와서 깜빡이지 않게 · 메시지 morph 와 같음)
     nl.querySelectorAll('img[data-tpic]:not([src])').forEach(im => talkPic(im.dataset.tpic).then(u => { if (u) im.src = u; }));
     placeRe(nl);
     nl.classList.toggle('selecting', !!talkSel);
