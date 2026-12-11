@@ -752,9 +752,17 @@ export function init() {
         // 불러오는 동안 까맣게 안 보이게: Status 로딩 화면 색 · 대화로 바로면 대화 테마 색
         let th = null; if (talk === true) try { th = JSON.parse(localStorage.getItem('st-talk-theme') || 'null'); } catch (e) {}
         box.style.background = talk === true ? ((th && th.colors && th.colors.bg) || '#fff') : '';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re51' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re52' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
+        // 대화도 메시지처럼: 키보드가 떠 있으면 Status 칸을 키보드 위 보이는 칸에 딱 맞춤 (입력칸이 키보드 뒤로 안 내려가게)
+        const vv = window.visualViewport;
+        if (vv) {
+            const fit = () => { if (!box.isConnected) { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); return; }
+                const on = window.innerWidth <= 743 && vv.height < window.innerHeight - 40;
+                box.style.bottom = on ? 'auto' : ''; box.style.height = on ? vv.height + 'px' : ''; box.style.top = on ? vv.offsetTop + 'px' : ''; };
+            vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit);
+        }
         // 폰 가로에서 양옆(노치 자리) 흰 여백 없이: Status 열려 있고 가로일 때만 viewport-fit=cover (세로는 그대로 — 아래 버튼 자리 안 바뀌게)
         stFit(); stLand.addEventListener('change', stFit);
         window.addEventListener('hashchange', closeStatus, { once: true });     // 다른 메뉴로 가면 닫음

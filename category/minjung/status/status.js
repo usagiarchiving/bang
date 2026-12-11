@@ -2028,6 +2028,8 @@
     });
     const ta = box.querySelector('textarea'), nl = box.querySelector('.st-talk-list');
     ta.value = talkDraft;
+    // 키보드가 올라와 칸이 줄어도 맨 아래 보던 중이면 맨 아래 그대로 (메시지 sionAfterRender 와 같게)
+    if (window.ResizeObserver) { let bottom = true; nl.addEventListener('scroll', () => { bottom = nl.scrollHeight - nl.scrollTop - nl.clientHeight < 60; }, { passive: true }); new ResizeObserver(() => { if (bottom) nl.scrollTop = nl.scrollHeight; }).observe(nl); }
     if (kb) kbBack(ta);
     ta.addEventListener('input', () => { talkDraft = ta.value; });
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendTalk(); } });   // 엔터 = 바로 보내기 (폰도, 줄바꿈은 Shift+Enter)
