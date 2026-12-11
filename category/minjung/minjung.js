@@ -1329,6 +1329,8 @@ export function init() {
         const eg = w.el.querySelector('.emo-grid'), egTop = eg ? eg.scrollTop : 0, et = w.el.querySelector('.emo-tabs'), etLeft = et ? et.scrollLeft : 0;   // 이모티콘 칸: 다시 그려도 보던 자리
         const oldChat = w.el.querySelector('.sn-chat');   // 대화창: 아래에서 얼마나 떨어져 있었는지 기억 (다시 그려도 그 자리)
         st.chatFromBottom = oldChat ? oldChat.scrollHeight - oldChat.scrollTop - oldChat.clientHeight : null;
+        st.logTop = oldChat && oldChat.classList.contains('kk-log') ? oldChat.scrollTop : null;   // 통화 기록: 위에서부터 보던 자리
+        if (st.logTop != null) { st.chatFromBottom = null; st.stick = true; }   // 통화 기록에서 대화로 돌아가면 대화는 맨 아래
         const tabs = tabsOf(id), canList = id === 'library' || id === 'daily' || id === 'food' || id === 'state';
         if (id === 'sion') w.el.classList.toggle('kk-themed', !!KT.theme);
         const html = id === 'sion' ? (st.view === 'call' || st.view === 'ring' ? `<div class="mj-win-body kk-callbody">${VIEW[id](st)}</div>` : `
@@ -2817,11 +2819,15 @@ export function init() {
         sionFindFx(w);
         const c = w.el.querySelector('.sn-chat');
         placeRe(c);
+        if (c && c.classList.contains('kk-log')) {   // 통화 기록은 대화창처럼 맨 아래에 붙잡지 않음 (처음엔 맨 위부터 · 다시 그려도 보던 자리)
+            c.scrollTop = w.st.logTop != null ? w.st.logTop : 0;
+            return;
+        }
         if (c && w.st.stick === false && w.st.chatFromBottom != null) c.scrollTop = c.scrollHeight - c.clientHeight - w.st.chatFromBottom;
         if (c && w.st.stick !== false) {
             c.scrollTop = c.scrollHeight;
             // 키보드가 올라오거나 창 크기가 바뀌어도 맨 아래 그대로
-            if (window.ResizeObserver && !c.__ro) { const ro = c.__ro = new ResizeObserver(() => { if (!c.isConnected) return ro.disconnect(); if (w.st.stick !== false) c.scrollTop = c.scrollHeight; }); ro.observe(c); }
+            if (window.ResizeObserver && !c.__ro) { const ro = c.__ro = new ResizeObserver(() => { if (!c.isConnected) return ro.disconnect(); if (w.st.stick !== false && !c.classList.contains('kk-log')) c.scrollTop = c.scrollHeight; }); ro.observe(c); }
             // 사진·프사가 늦게 불러와져 높이가 바뀌어도 맨 아래 그대로
             c.querySelectorAll('img').forEach(i => { if (!i.complete) i.addEventListener('load', () => { if (w.st.stick !== false && c.isConnected) c.scrollTop = c.scrollHeight; }, { once: true }); });
         }
@@ -2934,7 +2940,7 @@ export function init() {
             if (e.key === 'Escape' && e.target.matches('[data-sn=q]')) { w.st.searching = false; w.st.q = ''; w.st.who = null; renderWin(el.dataset.win); }
             if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && e.target.matches('[data-call=in]')) { e.preventDefault(); callSendTyped(); }
         });
-        el.addEventListener('scroll', e => { if (e.target.classList && e.target.classList.contains('sn-chat')) { const c = e.target; w.st.stick = c.scrollHeight - c.scrollTop - c.clientHeight < 40; } }, true);
+        el.addEventListener('scroll', e => { if (e.target.classList && e.target.classList.contains('sn-chat') && !e.target.classList.contains('kk-log')) { const c = e.target; w.st.stick = c.scrollHeight - c.scrollTop - c.clientHeight < 40; } }, true);
         // 메시지 삭제: 고르는 중이면 말풍선을 누를 때마다 고르기·빼기 (사진·통화 기록도)
         el.addEventListener('click', e => {
             const st = w.st; if (!st.msel) return;
