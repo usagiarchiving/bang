@@ -5447,7 +5447,9 @@ export function init() {
         const text = (st.draft || '').trim().slice(0, SION_MAX);
         if (!text || !sion.data || sionNeedToken()) return;
         const at = stamp();
-        const m = { id: uid('m'), from: 'me', text, at };
+        // 못 보낸 걸 다시 보내면 같은 id 로 (실제론 들어갔는데 실패로 보였던 거면 두 번 안 들어가게)
+        const fid = st.failId && st.failId.text === text ? st.failId.id : null; st.failId = null;
+        const m = { id: fid || uid('m'), from: 'me', text, at };
         if (st.reply) { m.q = st.reply; st.reply = null; }
         if (!noOoc(text)) {   // 지시사항만: 저장만 하고 답장은 안 받음
             sion.data.chat.push(m); st.draft = ''; st.stick = true; renderWin('sion'); swoosh(wins.sion && wins.sion.el.querySelector('.sn-chat'), [m.id]);
@@ -5455,17 +5457,20 @@ export function init() {
                 .then(() => toast('OOC 저장 · 다음 답부터 반영돼요'), e => { sion.data.chat = sion.data.chat.filter(x => x.id !== m.id); mjAlert('저장하지 못했어요.\n' + (e.message || e)); });
             return;
         }
-        sion.data.chat.push(m);
+        if (!sion.data.chat.some(x => x.id === m.id)) sion.data.chat.push(m);
         st.draft = ''; st.stick = true; st.favs = false; st.searching = false; st.q = '';
         // 여러 개를 이어 보내면 마지막 걸 보내고 잠깐 기다렸다가 한 번에 답장 받기
         sionReplyLater();
         renderWin('sion');
         swoosh(wins.sion && wins.sion.el.querySelector('.sn-chat'), [m.id]);
         const t = wins.sion && wins.sion.el.querySelector('[data-sn=msg]'); if (t) t.focus();
-        sionCommit('시온에게 메시지', cur => { if (!cur.chat.some(x => x.id === m.id)) cur.chat.push(m); }).catch(e => {
+        // 튕기면 같은 메시지(같은 id)로 알아서 두 번 더 → 그래도 안 되면 글을 입력칸에 돌려놓고 다시 보내도 같은 id
+        const send = n => sionCommit('시온에게 메시지', cur => { if (!cur.chat.some(x => x.id === m.id)) cur.chat.push(m); })
+            .catch(e => n > 0 ? new Promise(r => setTimeout(r, 2500)).then(() => send(n - 1)) : Promise.reject(e));
+        send(2).catch(e => {
             sionReplyCancel();
             sion.data.chat = sion.data.chat.filter(x => x.id !== m.id);
-            if (wins.sion) { wins.sion.st.draft = text; renderWin('sion'); }
+            if (wins.sion) { wins.sion.st.draft = text; wins.sion.st.failId = { id: m.id, text }; renderWin('sion'); }
             mjAlert('메시지를 보내지 못했어요.\n' + (e.message || e));
         });
     }

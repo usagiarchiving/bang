@@ -2275,7 +2275,10 @@
     if (!P || !P.ai || !P.ai.hasToken()) { say('', 'GitHub 토큰이 있어야 시온이랑 대화할 수 있어요.', -1); return; }
     const rows = [].concat(row);   // 사진 여러 장이면 한 번에
     if (talkReply) { rows[0].q = talkReply; talkReply = null; drawRebar(); }
-    P.ai.write(msg, st => { st.talk = (st.talk || []).concat(rows).slice(-3000); }, files).catch(er => { console.warn(er); say('', '저장하지 못했어요. 잠시 뒤 다시 보내 주세요.', -1); });
+    // 튕기면 같은 말(같은 id)로 알아서 두 번 더 (이미 들어간 건 다시 안 넣음 → 다시 보내서 두 번 들어가는 일 없게)
+    const put = st => { const has = new Set((st.talk || []).map(r => r.id)); st.talk = (st.talk || []).concat(rows.filter(r => !has.has(r.id))).slice(-3000); };
+    const send = n => P.ai.write(msg, put, files).catch(er => n > 0 ? new Promise(r => setTimeout(r, 2500)).then(() => send(n - 1)) : Promise.reject(er));
+    send(2).catch(er => { console.warn(er); say('', '저장하지 못했어요. 같은 말 다시 보내지 마세요 — 다음에 말할 때 같이 올라가요.', -1); });
     if (openSheet === 'talk') {
       drawTalk(true);
       let sw = null; try { sw = parent.__chSwoosh; } catch (er) {}
