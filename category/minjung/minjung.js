@@ -5292,18 +5292,55 @@ export function init() {
         st.view = 'call'; st.callId = id;
         clearInterval(sion.callTimer);
         sion.callRing = !!ring; sion.callStart = Date.now();
+        if (ring) ringbackStart(); else ringbackStop();
         sion.callTimer = setInterval(() => {
-            if (!wins.sion || wins.sion.st.view !== 'call') { clearInterval(sion.callTimer); return; }
+            if (!wins.sion || wins.sion.st.view !== 'call') { clearInterval(sion.callTimer); ringbackStop(); return; }
+            if (!sion.callRing) ringbackStop();
             const t = wins.sion.el.querySelector('.kk-tmr');
             if (t) t.textContent = sion.callRing ? '연결 중…' : mmss(Math.floor((Date.now() - sion.callStart) / 1000));
         }, 1000);
         renderWin('sion');
     }
     const callRinging = () => !!sion.callRing;
+    // 연결음: 받을 때까지 끊김 없이 반복 (6초 주기 × 4 를 Web Audio 로 이어 붙임 · 첫 '뚜—' 위치는 파일에서 찾아서 맞춤)
+    const RB = { url: new URL('./sound/ringback.mp3?v=1', import.meta.url).href, ctx: null, buf: null, src: null, gain: null, on: false };
+    function rbCtx() {
+        if (!RB.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; RB.ctx = new AC(); }
+        if (RB.ctx.state === 'suspended') RB.ctx.resume().catch(() => {});
+        return RB.ctx;
+    }
+    async function rbBuf(ctx) {
+        if (RB.buf) return RB.buf;
+        const ab = await (await fetch(RB.url)).arrayBuffer();
+        const b = await new Promise((ok, no) => { const p = ctx.decodeAudioData(ab, ok, no); if (p && p.then) p.then(ok, no); });
+        const d = b.getChannelData(0), sr = b.sampleRate, w = Math.round(sr * 0.005);
+        let on = 0.6;
+        for (let i = 0; i + w < d.length; i += w) { let s = 0; for (let j = i; j < i + w; j++) s += Math.abs(d[j]); if (s / w > 0.045) { on = i / sr; break; } }
+        b.__ls = Math.max(0, on - 0.3); b.__le = Math.min(b.duration, b.__ls + 24);
+        return (RB.buf = b);
+    }
+    function ringbackStart() {
+        if (RB.on) return; RB.on = true;
+        const ctx = rbCtx(); if (!ctx) return;
+        try { if (navigator.audioSession && navigator.audioSession.type === 'auto') { navigator.audioSession.type = 'playback'; RB.sess = true; } } catch (e) {}   // 무음 모드여도 들리게
+        rbBuf(ctx).then(b => {
+            if (!RB.on || RB.src) return;
+            const g = ctx.createGain(); g.gain.setValueAtTime(0, ctx.currentTime); g.gain.linearRampToValueAtTime(0.8, ctx.currentTime + 0.15);
+            const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = b.__ls; s.loopEnd = b.__le;
+            s.connect(g).connect(ctx.destination); s.start(0, b.__ls);
+            RB.src = s; RB.gain = g;
+        }).catch(e => console.warn('ringback', e));
+    }
+    function ringbackStop() {
+        RB.on = false;
+        const s = RB.src, g = RB.gain, ctx = RB.ctx; RB.src = RB.gain = null;
+        if (s && ctx) { try { g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setValueAtTime(g.gain.value, ctx.currentTime); g.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.12); s.stop(ctx.currentTime + 0.15); } catch (e) { try { s.stop(); } catch (e2) {} } }
+        if (RB.sess) { RB.sess = false; setTimeout(() => { try { if (!RB.on) navigator.audioSession.type = 'auto'; } catch (e) {} }, 200); }
+    }
     // 첫마디가 오면 받은 걸로
     function callPickup(c) {
         if (!sion.callRing || !(c.lines || []).some(l => l.from === 'ai')) return false;
-        sion.callRing = false; sion.callStart = Date.now();
+        sion.callRing = false; sion.callStart = Date.now(); ringbackStop();
         renderWin('sion'); callSpeakNew(c);
         return true;
     }
@@ -5313,7 +5350,7 @@ export function init() {
         if (!c) return;
         if (!sion.callRing) return toast('시온 목소리가 끊겼어요 · 다시 말해 줘요');
         if (!c.retried) { c.retried = true; return sionRun('call', '', '', c.id); }
-        clearInterval(sion.callTimer); sion.callRing = false;
+        clearInterval(sion.callTimer); sion.callRing = false; ringbackStop();
         c.status = 'noanswer';
         const m = callChat(c, 'noanswer');
         sion.data.chat.push(m);
@@ -5352,7 +5389,7 @@ export function init() {
     }
     function endCall() {
         const st = wins.sion && wins.sion.st, c = st && callOf(st.callId);
-        clearInterval(sion.callTimer); callStopListen();
+        clearInterval(sion.callTimer); callStopListen(); ringbackStop();
         if (window.speechSynthesis) speechSynthesis.cancel();
         if (st) st.view = 'chat';
         if (!c) { sionRefresh(); return; }
