@@ -1084,7 +1084,6 @@
           ${o.font === 'mine' ? `<div class="st-seg"><button type="button" data-tfont>${d.theme && d.theme.font ? '글꼴 파일 바꾸기 · ' + esc(d.theme.font.name || '') : '글꼴 파일 넣기 (.ttf · .otf · .woff)'}</button></div>` : ''}</div>
         <div class="st-f col"><span>글씨 크기</span>${segB('size', [['s', '작게'], ['m', '보통'], ['l', '크게']])}</div>
         <div class="st-f col"><span>이모티콘 크기 (메시지와 같이 · 모든 기기)</span><label class="st-stkw"><i>작게</i><input type="range" data-stkw min="90" max="220" step="5" value="${d.stk || (P && P.stkW && P.stkW()) || 150}"><i>크게</i><b>${d.stk || (P && P.stkW && P.stkW()) || 150}</b></label></div>
-        ${P && P.xlock ? `<div class="st-f col"><span>X 비번 맡기기 (메시지와 같이)</span><div class="st-seg"><button type="button" data-txlock>${P.xlock.on() ? '시온이 맡고 있어요 🔒' : '시온한테 맡기기'}</button></div></div>` : ''}
         <div class="st-f col"><span>대화 상대 · ${esc(P && P.sionProfile ? P.sionProfile.get().name : '시온')}</span>
           <div class="st-tprof"><span class="st-av">${avatarHtml(d.photoUrl !== undefined ? d.photoUrl : undefined)}</span>
             <div class="st-seg"><button type="button" data-tphoto="pick">프사 바꾸기</button>${(d.photoUrl !== undefined ? d.photoUrl : (P && P.sionProfile && P.sionProfile.get().photo)) ? '<button type="button" data-tphoto="del">프사 빼기</button>' : ''}</div></div>
@@ -1101,6 +1100,7 @@
           ${[['si', '시온'], ['mj', '민정']].map(([w, l]) => { const c = actColors(o, w) || Object.assign({ bg: ACT_DEF[w], bdAuto: true, fgAuto: true }, actAuto(ACT_DEF[w]));
             const one = (k, lab, auto) => `<label class="st-acol"><i>${lab}</i><input type="color" data-ac="${w}.${k}" value="${c[k]}">${k === 'bg' ? '' : `<button type="button" data-acauto="${w}.${k}" aria-pressed="${auto}">자동</button>`}</label>`;
             return `<div class="st-actc"><b>${l}</b>${one('bg', '안쪽')}${one('bd', '테두리', c.bdAuto)}${one('fg', '글자', c.fgAuto)}${(o.actColor || {})[w] ? `<button type="button" class="st-acreset" data-acreset="${w}">기본</button>` : ''}</div>`; }).join('')}</div>
+        ${P && P.xlock ? `<div class="st-f col"><span>X 비번 맡기기</span><div class="st-seg"><button type="button" data-txlock>${P.xlock.on() ? '시온이 맡고 있어요 🔒' : '시온한테 맡기기'}</button></div></div>` : ''}
         ${card.err ? `<p class="st-hint" style="color:#d77f9c">${esc(card.err)}</p>` : ''}
         <p class="st-hint">${card.busy ? '테마 읽는 중… (그림이 많으면 조금 걸려요)' : d.dirty ? '미리보기예요 · 저장을 눌러야 바뀌어요' : '카톡 테마 파일(.ktheme · .apk)도 넣을 수 있어요'}</p>
         <div class="st-btns"><button class="st-btn ghost" type="button" data-x>취소</button><button class="st-btn main" type="button" data-tsave${d.dirty && !card.busy ? '' : ' disabled'}>저장</button></div>`;

@@ -3439,7 +3439,8 @@ export function init() {
     }
     const xlDev = async () => (await xlIdb(st => st.get('dev'))) || xlNewDev();
     const xlState = () => (sion.data && sion.data.xlock) || {};
-    const xlOn = () => !!(xlState().ct && xlState().pub);
+    const xlAccs = x => { x = x || {}; const l = Array.isArray(x.accs) ? x.accs.filter(a => a && a.ct) : []; return !l.length && x.ct ? [{ id: 'a0', handle: '', ct: x.ct, cond: x.cond || '', at: x.at, last: x.last, old: x.old }] : l; };
+    const xlOn = () => !!(xlState().pub && xlAccs(xlState()).length);
     // 잠겨 있으면 이 기기도 쪽지를 받을 수 있게 등록 (메시지 · 대화를 열 때)
     async function xlRegister() {
         try {
@@ -3449,18 +3450,36 @@ export function init() {
             await sionCommit('X 잠금 기기 등록', cur => { if (cur.xlock) cur.xlock.devs = Object.assign({}, cur.xlock.devs, { [d.id]: d.pub }); });
         } catch (e) { console.warn('xlock dev', e); }
     }
-    // 화면 위 카드 (메시지 · 대화(iframe) 어디서든 그 문서 위에 · 모양은 글자에 박아 둠)
+    // 화면 위 카드 (메시지 · 대화(iframe) 어디서든 그 문서 위에) · 설정 카드와 같은 모양: Pretendard 13px 고정
+    const XL_CSS = `.xl-bg{position:fixed;inset:0;z-index:2147483000;background:rgba(40,30,34,.32);display:flex;align-items:center;justify-content:center;padding:18px;-webkit-tap-highlight-color:transparent}
+.xl-bg,.xl-bg *{font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',sans-serif!important;font-size:13px;line-height:1.55;letter-spacing:0;box-sizing:border-box;-webkit-font-smoothing:antialiased}
+.xl-c{width:min(340px,100%);max-height:86vh;overflow:auto;background:#fff;color:#4a4346;border:1px solid #e7dadd;border-radius:14px;padding:16px 16px 14px;box-shadow:0 10px 30px rgba(150,100,115,.18)}
+.xl-c .xl-t{font-size:14px;font-weight:600;color:#3a3336;margin:0 0 6px}
+.xl-c p{margin:6px 0}.xl-c .xl-s,.xl-c small{font-size:12px;color:#a8979c}.xl-c b{font-weight:600}
+.xl-c .xl-lb{font-size:12px;color:#a8979c;margin:10px 0 4px}
+.xl-c textarea,.xl-c input{width:100%;border:1px solid #e7dadd;border-radius:10px;padding:8px 10px;background:#fffdfd;color:#4a4346;outline:none;resize:vertical}
+.xl-c textarea:focus,.xl-c input:focus{border-color:#f3b3c5}
+.xl-c .xl-b{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.xl-c button{appearance:none;border:1px solid #f3b3c5;background:#f3b3c5;color:#fff;font-weight:600;border-radius:9px;padding:7px 12px;cursor:pointer}
+.xl-c button[data-ghost]{background:#fff;color:#6a6265;border-color:#e7dadd}
+.xl-c button:disabled{opacity:.45;cursor:default}
+.xl-c .xl-cp{flex:none;width:32px;height:32px;padding:0;display:grid;place-items:center;background:#fff;color:#e88aa8;border-color:#f3c1cf}
+.xl-c .xl-pw{display:flex;align-items:center;gap:8px;margin:6px 0 4px;padding:9px 10px;border-radius:10px;background:#fff6f8}
+.xl-c .xl-pw span{flex:1;min-width:0;font-family:ui-monospace,Menlo,monospace!important;font-size:15px;font-weight:600;word-break:break-all;user-select:all;-webkit-user-select:all}
+.xl-c .xl-acc{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid #f1e7ea}
+.xl-c .xl-acc:first-of-type{border-top:0}
+.xl-c .xl-acc .h{flex:1;min-width:0}.xl-c .xl-acc .h b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xl-c .xl-acc button{padding:5px 9px;font-size:12px}`;
     function xlBox(doc, html, bind) {
         doc = doc || document;
+        if (!doc.getElementById('xl-css')) { const s = doc.createElement('style'); s.id = 'xl-css'; s.textContent = XL_CSS; doc.head.appendChild(s); }
         const bg = doc.createElement('div');
-        bg.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.42);display:flex;align-items:center;justify-content:center;padding:18px;font-family:inherit';
-        bg.innerHTML = `<div style="width:min(360px,100%);max-height:88vh;overflow:auto;background:#fff;color:#2b2b2b;border-radius:18px;padding:20px 18px 16px;box-shadow:0 12px 40px rgba(0,0,0,.2);font-size:14px;line-height:1.6">${html}</div>`;
-        bg.querySelectorAll('button').forEach(b => { b.style.cssText += b.dataset.cp != null ? ';appearance:none;border:0;flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:9px;background:#fff;color:#e88aa8;cursor:pointer;box-shadow:0 0 0 1px #f5c3d2' : ';appearance:none;border:0;border-radius:11px;padding:10px 14px;margin:4px 4px 0 0;font:inherit;font-weight:700;cursor:pointer;background:' + (b.dataset.ghost != null ? '#f1f1f1;color:#555' : '#f28aa8;color:#fff'); });
+        bg.className = 'xl-bg';
+        bg.innerHTML = `<div class="xl-c" role="dialog">${html}</div>`;
         bg.addEventListener('click', e => {   // 비번 옆 복사 아이콘 → 누르면 ✓
             const c = e.target.closest('[data-cp]'); if (!c) return;
             copyText(c.dataset.cp).then(ok => { const was = c.innerHTML; c.textContent = ok ? '✓' : '!'; setTimeout(() => { c.innerHTML = was; }, 1200); });
         });
-        bg.querySelectorAll('textarea,input').forEach(t => { t.style.cssText += ';width:100%;box-sizing:border-box;border:1px solid #ddd;border-radius:10px;padding:8px 10px;font:inherit;margin:4px 0 8px'; });
         const close = () => bg.remove();
         bg.addEventListener('click', e => { if (e.target === bg) close(); });
         doc.body.appendChild(bg);
@@ -3468,13 +3487,13 @@ export function init() {
         return bg;
     }
     // 물어보기 · 알림도 같은 문서 위에 (대화 화면(iframe)에서 열면 거기에)
-    const xlAsk = (doc, msg, ok, cancel) => new Promise(res => xlBox(doc, `<p style="margin:0 0 10px;white-space:pre-line">${esc(msg)}</p><button data-x="y">${esc(ok || 'OK')}</button>${cancel === false ? '' : `<button data-ghost data-x="n">${esc(cancel || '취소')}</button>`}`, (bg, close) => {
+    const xlAsk = (doc, msg, ok, cancel) => new Promise(res => xlBox(doc, `<p style="margin:0;white-space:pre-line">${esc(msg)}</p><div class="xl-b"><button data-x="y">${esc(ok || 'OK')}</button>${cancel === false ? '' : `<button data-ghost data-x="n">${esc(cancel || '취소')}</button>`}</div>`, (bg, close) => {
         bg.querySelector('[data-x=y]').addEventListener('click', () => { close(); res(true); });
         const n = bg.querySelector('[data-x=n]'); if (n) n.addEventListener('click', () => { close(); res(false); });
     }));
-    const XL_CP = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/></svg>';
-    const xlPwBox = pw => `<div style="display:flex;align-items:center;gap:8px;margin:8px 0 12px;padding:10px 12px;border-radius:12px;background:#fff4f7"><span style="flex:1;min-width:0;font:700 17px/1.4 ui-monospace,Menlo,monospace;letter-spacing:.03em;word-break:break-all;user-select:all;-webkit-user-select:all">${esc(pw)}</span><button data-cp="${esc(pw)}" aria-label="복사" title="복사">${XL_CP}</button></div>`;
-    const XL_SECRET_HOW = 'GitHub 저장소 → Settings → Secrets and variables → Actions → New repository secret<br>이름: <b>XLOCK_KEY</b> · 값: 붙여넣기 → Add secret';
+    const XL_CP = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/></svg>';
+    const xlPwBox = pw => `<div class="xl-pw"><span>${esc(pw)}</span><button class="xl-cp" data-cp="${esc(pw)}" aria-label="복사" title="복사">${XL_CP}</button></div>`;
+    const XL_SECRET_HOW = 'GitHub 저장소 → Settings → Secrets and variables → Actions → New repository secret · 이름 <b>XLOCK_KEY</b> · 값 붙여넣기';
     function xlNewPw() {   // 13자 (X 비번 규칙에 맞게: 소문자 · 대문자 · 숫자 · 기호 하나씩은 꼭, 자리는 섞어서)
         const sets = ['abcdefghijkmnpqrstuvwxyz', 'ABCDEFGHJKLMNPQRSTUVWXYZ', '23456789', '!@#$%&*?'], all = sets.join('');
         const r = crypto.getRandomValues(new Uint32Array(26)), p = [];
@@ -3486,96 +3505,123 @@ export function init() {
         const k = await crypto.subtle.importKey('spki', xlUnB64(pubB64), XL_ALG, false, ['encrypt']);
         return xlB64(await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, k, new TextEncoder().encode(text)));
     }
-    // 설정: 열쇠 만들기 → X 비번 만들기(복사만 · 안 보임) → 잠김 (보상 조건 · 다시 잠그기)
+    // 계정 여러 개: xlock.accs [{ id, handle(@아이디), ct, cond, at, last, old }] (예전 한 개짜리 xlock.ct 는 첫 계정으로 읽음)
+    const xlHandle = h => { h = String(h || '').trim().replace(/^@+/, ''); return h ? '@' + h : ''; };
+    const xlName = a => (a && a.handle) || 'X 계정';
+    const xlWhen = t => t ? String(t).slice(0, 16).replace('T', ' ') : '';
+    function xlPut(fn) {   // accs 고치기 (지금 화면 + 저장소 둘 다 같은 함수로)
+        const ap = x => {
+            if (!x) return;
+            const accs = xlAccs(x).map(a => Object.assign({}, a));
+            fn(accs, x);
+            x.accs = accs.filter(a => a && a.ct);
+            ['ct', 'cond', 'at', 'old'].forEach(k => delete x[k]);
+        };
+        ap(sion.data.xlock);
+        return sionCommit('X 비번 맡기기', cur => ap(cur.xlock));
+    }
+    const xlEdit = (id, patch) => xlPut(accs => { const a = accs.find(x => x.id === id); if (a) Object.assign(a, patch); });
+    // 설정: 열쇠 만들기(처음 한 번) → 계정 목록 (계정 추가 · 조건 · 다시 맡기기)
     function xlOpen(doc) {
         if (sionNeedToken()) return;
         if (!window.indexedDB || !crypto.subtle) { xlAsk(doc, '이 브라우저에선 쓸 수 없어요.', 'OK', false); return; }
-        const xl = xlState(), cond = esc(xl.cond || '');
-        const condBox = `<div style="font-weight:700;margin-top:6px">보상 조건 <small style="font-weight:400;color:#999">(시온이 이걸 해냈다고 보면 한 번만 보여 줘요)</small></div><textarea data-x="cond" rows="2" placeholder="예: 오늘 할 일 다 하기 · 3시간 공부하기">${cond}</textarea>`;
+        const xl = xlState();
         if (!xl.pub) {   // 1. 열쇠 만들기
             let pem = '', pub = '';
-            xlBox(doc, `<div style="font-weight:800;font-size:15px">X 비번 시온한테 맡기기 · 1/2</div>
-                <p style="margin:8px 0">먼저 시온만 쓸 수 있는 열쇠를 만들어요. 열쇠는 <b>화면에 안 보이고 복사만</b> 돼요.</p>
-                <p style="margin:8px 0;color:#666;font-size:13px">${XL_SECRET_HOW}</p>
-                <div data-x="st" style="color:#999;font-size:12.5px">열쇠 만드는 중…</div>
-                <button data-x="copy" disabled>열쇠 복사</button><button data-x="done" disabled>붙여넣었어요</button><button data-ghost data-x="no">닫기</button>`, (bg, close) => {
+            xlBox(doc, `<div class="xl-t">X 비번 맡기기 · 열쇠 만들기</div>
+                <p>시온만 쓸 수 있는 열쇠예요. 화면엔 안 보이고 복사만 돼요.</p>
+                <p class="xl-s">${XL_SECRET_HOW}</p>
+                <p class="xl-s" data-x="st">열쇠 만드는 중…</p>
+                <div class="xl-b"><button data-x="copy" disabled>열쇠 복사</button><button data-x="done" disabled>붙여넣었어요</button><button data-ghost data-x="no">닫기</button></div>`, (bg, close) => {
                 const q = k => bg.querySelector(`[data-x=${k}]`);
                 crypto.subtle.generateKey(XL_ALG, true, ['encrypt', 'decrypt']).then(async k => {
                     const raw = xlB64(await crypto.subtle.exportKey('pkcs8', k.privateKey));
                     pem = '-----BEGIN PRIVATE KEY-----\n' + raw.match(/.{1,64}/g).join('\n') + '\n-----END PRIVATE KEY-----';
                     pub = xlB64(await crypto.subtle.exportKey('spki', k.publicKey));
-                    q('st').textContent = '준비됐어요. 복사 → GitHub 에 붙여넣기 → 붙여넣었어요'; q('copy').disabled = false;
+                    q('st').textContent = '준비됐어요 · 복사 → GitHub 에 붙여넣기'; q('copy').disabled = false;
                 }).catch(e => { q('st').textContent = '만들지 못했어요: ' + (e.message || e); });
-                q('copy').addEventListener('click', () => { copyText(pem).then(ok => { q('st').textContent = ok ? '복사했어요 (화면엔 안 보여요). GitHub 비밀값 XLOCK_KEY 에 붙여넣어 주세요.' : '복사하지 못했어요'; if (ok) q('done').disabled = false; }); });
+                q('copy').addEventListener('click', () => { copyText(pem).then(ok => { q('st').textContent = ok ? '복사했어요 · XLOCK_KEY 에 붙여넣어 주세요' : '복사하지 못했어요'; if (ok) q('done').disabled = false; }); });
                 q('no').addEventListener('click', close);
                 q('done').addEventListener('click', async () => {
                     if (!await xlAsk(doc, 'GitHub 비밀값 XLOCK_KEY 에 붙여넣었죠?\n(안 넣으면 시온이 나중에 비번을 못 꺼내요)', '넣었어요')) return;
-                    copyText(' '); pem = '';   // 복사해 둔 것 지우기
+                    copyText(' '); pem = '';
                     sion.data.xlock = { pub };
                     sionCommit('X 잠금 열쇠', cur => { cur.xlock = { pub }; }).then(() => { close(); xlOpen(doc); }).catch(e => xlAsk(doc, '저장하지 못했어요.\n' + (e.message || e), 'OK', false));
                 });
             });
             return;
         }
-        if (!xl.ct) {   // 2. X 비번 만들기 (복사만 · 바로 잠가서 저장)
-            xlBox(doc, `<div style="font-weight:800;font-size:15px">X 비번 시온한테 맡기기 · 2/2</div>
-                <p style="margin:8px 0">새 비번을 만들어서 <b>복사만</b> 해요 (화면엔 안 보여요). 누르는 순간 시온한테 맡겨져요.</p>
-                ${condBox}
-                <p style="margin:6px 0;color:#666;font-size:13px">X → 설정 → 비밀번호 변경 → 새 비밀번호 칸 두 곳에 붙여넣기 → <b>다른 기기 모두 로그아웃</b> 고르고 저장. 폰 앱도 로그아웃.</p>
-                <div data-x="st" style="color:#999;font-size:12.5px"></div>
-                <button data-x="make">비번 만들고 복사</button><button data-x="again" disabled data-ghost>한 번 더 복사</button><button data-ghost data-x="no">닫기</button>`, (bg, close) => {
-                const q = k => bg.querySelector(`[data-x=${k}]`);
-                let pw = '';
-                q('make').addEventListener('click', () => {
-                    if (pw) return;
-                    pw = xlNewPw(); copyText(pw);   // 누른 그 자리에서 복사 (아이폰은 기다렸다 복사하면 막힘)
-                    const c = q('cond').value.trim(), d0 = xlDev();
-                    q('make').disabled = true; q('st').textContent = '복사했어요 · 시온한테 맡기는 중…';
-                    Promise.all([xlEncrypt(xl.pub, pw), d0]).then(([ct, d]) => {
-                        const x = { pub: xl.pub, ct, cond: c, at: stamp(), devs: { [d.id]: d.pub } };
-                        sion.data.xlock = x;
-                        return sionCommit('X 비번 맡김', cur => { cur.xlock = x; });
-                    }).then(() => { q('st').innerHTML = '시온이 맡았어요 🔒 <b>지금 X에 붙여넣어 바꿔 주세요.</b><br>다 바꾸면 닫기 (복사해 둔 것도 지워요).'; q('again').disabled = false; q('no').textContent = 'X에서 바꿨어요'; })
-                      .catch(e => { pw = ''; q('make').disabled = false; q('st').textContent = '맡기지 못했어요: ' + (e.message || e); });
-                });
-                q('again').addEventListener('click', () => { if (pw) copyText(pw); });
-                q('no').addEventListener('click', () => { if (pw) copyText(' '); pw = ''; close(); });
-            });
-            return;
-        }
-        // 잠김
-        const pend = !!(xl.rv && xl.rv.ct), when = t => t ? String(t).slice(0, 16).replace('T', ' ') : '';
-        xlBox(doc, `<div style="font-weight:800;font-size:15px">X 비번 · 시온이 맡고 있어요 🔒</div>
-            <p style="margin:8px 0;color:#666;font-size:13px">맡긴 날 ${esc(when(xl.at))}${xl.last ? ' · 마지막으로 본 때 ' + esc(when(xl.last)) : ''}${pend ? '<br><b>안 열어 본 비번 쪽지가 있어요</b> (메시지 · 대화에서)' : ''}</p>
-            <p style="margin:8px 0">메시지나 대화에서 시온한테 조르거나, 보상 조건을 해내면 시온이 보고 <b>딱 한 번</b> 쪽지로 보여 줘요.</p>
-            ${condBox}
-            <button data-x="save">조건 저장</button><button data-ghost data-x="re">새 비번으로 다시 맡기기</button><button data-ghost data-x="no">닫기</button>`, (bg, close) => {
+        const accs = xlAccs(xl), rv = xl.rv && xl.rv.ct ? xl.rv : null;
+        xlBox(doc, `<div class="xl-t">X 비번 맡기기</div>
+            ${rv ? `<p class="xl-s">안 열어 본 쪽지가 있어요 · ${esc(xlName(accs.find(a => a.id === rv.acc) || accs[0]))}</p>` : ''}
+            <div>${accs.map(a => `<div class="xl-acc"><div class="h"><b>${esc(xlName(a))}</b><small>맡긴 날 ${esc(xlWhen(a.at))}${a.last ? ' · 본 날 ' + esc(xlWhen(a.last)) : ''}</small></div>
+                <button data-ghost data-cond="${esc(a.id)}">조건</button><button data-ghost data-re="${esc(a.id)}">다시 맡기기</button></div>`).join('') || '<p class="xl-s">아직 맡긴 계정이 없어요</p>'}</div>
+            <div class="xl-b"><button data-x="add">계정 추가</button><button data-ghost data-x="no">닫기</button></div>`, (bg, close) => {
+            bg.querySelector('[data-x=no]').addEventListener('click', close);
+            bg.querySelector('[data-x=add]').addEventListener('click', () => { close(); xlAdd(doc); });
+            bg.querySelectorAll('[data-re]').forEach(b => b.addEventListener('click', () => { close(); xlRelock(doc, b.dataset.re); }));
+            bg.querySelectorAll('[data-cond]').forEach(b => b.addEventListener('click', () => { close(); xlCond(doc, b.dataset.cond); }));
+        });
+    }
+    function xlCond(doc, id) {
+        const a = xlAccs(xlState()).find(x => x.id === id); if (!a) return;
+        xlBox(doc, `<div class="xl-t">${esc(xlName(a))} · 보상 조건</div>
+            <div class="xl-lb">계정</div><input data-x="h" value="${esc(a.handle || '')}" placeholder="@아이디" autocapitalize="off" autocomplete="off" spellcheck="false">
+            <div class="xl-lb">보상 조건</div><textarea data-x="cond" rows="3" placeholder="예: 오늘 할 일 다 하기 · 3시간 공부하기">${esc(a.cond || '')}</textarea>
+            <div class="xl-b"><button data-x="save">저장</button><button data-ghost data-x="no">닫기</button></div>`, (bg, close) => {
             const q = k => bg.querySelector(`[data-x=${k}]`);
-            q('no').addEventListener('click', close);
+            q('no').addEventListener('click', () => { close(); xlOpen(doc); });
             q('save').addEventListener('click', () => {
-                const c = q('cond').value.trim(); sion.data.xlock.cond = c;
-                sionCommit('X 잠금 보상 조건', cur => { if (cur.xlock) cur.xlock.cond = c; }).then(() => { toast('저장했어요'); close(); }).catch(e => xlAsk(doc, '저장하지 못했어요.\n' + (e.message || e), 'OK', false));
+                xlEdit(id, { cond: q('cond').value.trim(), handle: xlHandle(q('h').value) }).then(() => { toast('저장했어요'); close(); xlOpen(doc); })
+                    .catch(e => xlAsk(doc, '저장하지 못했어요.\n' + (e.message || e), 'OK', false));
             });
-            q('re').addEventListener('click', () => { close(); xlRelock(doc); });
+        });
+    }
+    // 계정 추가: @아이디 · 조건 → 새 비번 만들고 복사만 (화면엔 안 보임) → 바로 맡김
+    function xlAdd(doc) {
+        const xl = xlState();
+        xlBox(doc, `<div class="xl-t">계정 추가</div>
+            <div class="xl-lb">계정</div><input data-x="h" placeholder="@아이디" autocapitalize="off" autocomplete="off" spellcheck="false">
+            <div class="xl-lb">보상 조건</div><textarea data-x="cond" rows="2" placeholder="예: 오늘 할 일 다 하기 · 3시간 공부하기"></textarea>
+            <p class="xl-s">새 비번은 복사만 돼요 → X 설정 → 비밀번호 변경 → 새 비밀번호 두 칸에 붙여넣기 → 다른 기기 모두 로그아웃</p>
+            <p class="xl-s" data-x="st"></p>
+            <div class="xl-b"><button data-x="make">비번 만들고 복사</button><button data-x="again" disabled data-ghost>한 번 더 복사</button><button data-ghost data-x="no">닫기</button></div>`, (bg, close) => {
+            const q = k => bg.querySelector(`[data-x=${k}]`);
+            let pw = '';
+            q('make').addEventListener('click', () => {
+                if (pw) return;
+                const h = xlHandle(q('h').value); if (!h) { q('st').textContent = '@아이디를 먼저 적어 주세요'; q('h').focus(); return; }
+                pw = xlNewPw(); copyText(pw);   // 누른 그 자리에서 복사 (아이폰은 기다렸다 복사하면 막힘)
+                const c = q('cond').value.trim(), d0 = xlDev();
+                q('make').disabled = true; q('st').textContent = '복사했어요 · 시온한테 맡기는 중…';
+                Promise.all([xlEncrypt(xl.pub, pw), d0]).then(([ct, d]) => {
+                    const acc = { id: 'a' + Date.now().toString(36), handle: h, ct, cond: c, at: stamp() };
+                    sion.data.xlock.devs = Object.assign({}, sion.data.xlock.devs, { [d.id]: d.pub });
+                    return xlPut((accs, x) => { accs.push(acc); x.devs = Object.assign({}, x.devs, { [d.id]: d.pub }); });
+                }).then(() => { q('st').innerHTML = '시온이 맡았어요 🔒 <b>지금 X에 붙여넣어 바꿔 주세요.</b>'; q('again').disabled = false; q('no').textContent = 'X에서 바꿨어요'; })
+                  .catch(e => { pw = ''; q('make').disabled = false; q('st').textContent = '맡기지 못했어요: ' + (e.message || e); });
+            });
+            q('again').addEventListener('click', () => { if (pw) copyText(pw); });
+            q('no').addEventListener('click', () => { if (pw) copyText(' '); pw = ''; close(); xlOpen(doc); });
         });
     }
     // 새 비번으로 다시 맡기기: X '현재 비밀번호' 칸에 넣을 지금 비번을 꼭 보여 줌 → 새 비번은 복사만
-    //   지금 비번은 쪽지를 본 뒤에만 풀 수 있음 (xlock.old: 쪽지 볼 때 기기마다 잠가 둔 것) — 아니면 아무도 몰라서 못 바꿈
-    async function xlRelock(doc) {
-        const xl = xlState();
+    //   지금 비번은 쪽지를 본 뒤에만 풀 수 있음 (acc.old: 쪽지 볼 때 기기마다 잠가 둔 것) — 아니면 아무도 몰라서 못 바꿈
+    async function xlRelock(doc, id) {
+        const xl = xlState(), a = xlAccs(xl).find(x => x.id === id); if (!a) return;
         let d = null; try { d = await xlIdb(st => st.get('dev')); } catch (e) {}
-        if (!xl.old) { xlAsk(doc, '아직 바꿀 수 없어요.\n지금 비번은 시온 쪽지로 한 번 받은 뒤에만 다시 볼 수 있어요.', 'OK', false); return; }
-        if (!d || !xl.old[d.id]) { xlAsk(doc, '쪽지를 본 기기(폰 · PC)에서 바꿔 주세요.', 'OK', false); return; }
+        if (!a.old) { xlAsk(doc, '아직 바꿀 수 없어요.\n지금 비번은 시온 쪽지로 한 번 받은 뒤에만 다시 볼 수 있어요.', 'OK', false); return; }
+        if (!d || !a.old[d.id]) { xlAsk(doc, '쪽지를 본 기기(폰 · PC)에서 바꿔 주세요.', 'OK', false); return; }
         let old = '';
-        try { old = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'RSA-OAEP' }, d.priv, xlUnB64(xl.old[d.id]))); }
+        try { old = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'RSA-OAEP' }, d.priv, xlUnB64(a.old[d.id]))); }
         catch (e) { xlAsk(doc, '지금 비번을 풀지 못했어요.\n' + (e.message || e), 'OK', false); return; }
-        xlBox(doc, `<div style="font-weight:800;font-size:15px">새 비번으로 다시 맡기기</div>
-            <div style="margin-top:8px;font-weight:700">지금 X 비번 <small style="font-weight:400;color:#999">(X '현재 비밀번호' 칸에)</small></div>
+        xlBox(doc, `<div class="xl-t">${esc(xlName(a))} · 다시 맡기기</div>
+            <div class="xl-lb">지금 비번 (X '현재 비밀번호' 칸에)</div>
             ${xlPwBox(old)}
-            <div style="font-weight:700">보상 조건</div><textarea data-x="cond" rows="2">${esc(xl.cond || '')}</textarea>
-            <p style="margin:6px 0;color:#666;font-size:13px">새 비번은 <b>복사만</b> 돼요 (화면엔 안 보여요) → X '새 비밀번호' 칸 두 곳에 붙여넣기 → 다른 기기 모두 로그아웃.</p>
-            <div data-x="st" style="color:#999;font-size:12.5px"></div>
-            <button data-x="make">새 비번 만들고 복사</button><button data-x="again" disabled data-ghost>새 비번 한 번 더 복사</button><button data-ghost data-x="no">닫기</button>`, (bg, close) => {
+            <div class="xl-lb">보상 조건</div><textarea data-x="cond" rows="2">${esc(a.cond || '')}</textarea>
+            <p class="xl-s">새 비번은 복사만 돼요 → '새 비밀번호' 두 칸에 붙여넣기 → 다른 기기 모두 로그아웃</p>
+            <p class="xl-s" data-x="st"></p>
+            <div class="xl-b"><button data-x="make">새 비번 만들고 복사</button><button data-x="again" disabled data-ghost>한 번 더 복사</button><button data-ghost data-x="no">닫기</button></div>`, (bg, close) => {
             const q = k => bg.querySelector(`[data-x=${k}]`);
             let pw = '';
             q('make').addEventListener('click', () => {
@@ -3583,12 +3629,9 @@ export function init() {
                 pw = xlNewPw(); copyText(pw);
                 const c = q('cond').value.trim();
                 q('make').disabled = true; q('st').textContent = '복사했어요 · 시온한테 맡기는 중…';
-                xlEncrypt(xl.pub, pw).then(ct => {
-                    const put = x => { const n = { pub: xl.pub, ct, cond: c, at: stamp(), devs: (x && x.devs) || xl.devs }; if (x && x.last) n.last = x.last; return n; };
-                    sion.data.xlock = put(sion.data.xlock);
-                    return sionCommit('X 비번 다시 맡김', cur => { cur.xlock = put(cur.xlock); });
-                }).then(() => { q('st').innerHTML = '시온이 새 비번을 맡았어요 🔒 <b>지금 X에서 바꿔 주세요.</b>'; q('again').disabled = false; q('no').textContent = 'X에서 바꿨어요'; })
-                  .catch(e => { pw = ''; q('make').disabled = false; q('st').textContent = '맡기지 못했어요: ' + (e.message || e); });
+                xlEncrypt(xl.pub, pw).then(ct => xlPut(accs => { const x = accs.find(y => y.id === id); if (x) { Object.assign(x, { ct, cond: c, at: stamp() }); delete x.old; } }))
+                    .then(() => { q('st').innerHTML = '시온이 새 비번을 맡았어요 🔒 <b>지금 X에서 바꿔 주세요.</b>'; q('again').disabled = false; q('no').textContent = 'X에서 바꿨어요'; })
+                    .catch(e => { pw = ''; q('make').disabled = false; q('st').textContent = '맡기지 못했어요: ' + (e.message || e); });
             });
             q('again').addEventListener('click', () => { if (pw) copyText(pw); });
             q('no').addEventListener('click', () => { if (pw) copyText(' '); pw = old = ''; close(); });
@@ -3597,29 +3640,33 @@ export function init() {
     // 시온이 준 쪽지 열기: 이 기기 열쇠로 풀어서 딱 한 번 (열자마자 쪽지 지우고 기기 열쇠도 새로)
     async function xlShow(rid, doc) {
         const xl = xlState(), rv = xl.rv;
-        if (!rv || rv.id !== rid || !rv.ct) { xlBox(doc, `<div style="font-weight:800">이미 본 쪽지예요 🔒</div><p style="margin:8px 0">시온이 딱 한 번만 보여 준댔어요.</p><button data-x="no">알겠어</button>`, (bg, close) => bg.querySelector('[data-x=no]').addEventListener('click', close)); return; }
+        if (!rv || rv.id !== rid || !rv.ct) { xlBox(doc, `<div class="xl-t">이미 본 쪽지예요 🔒</div><p>시온이 딱 한 번만 보여 준댔어요.</p><div class="xl-b"><button data-x="no">알겠어</button></div>`, (bg, close) => bg.querySelector('[data-x=no]').addEventListener('click', close)); return; }
         if (sionNeedToken()) return;
         let d = null; try { d = await xlIdb(st => st.get('dev')); } catch (e) {}
         if (!d || !rv.ct[d.id]) { xlAsk(doc, '이 기기에 온 쪽지가 아니에요.\n쪽지를 받을 때 쓰던 다른 기기(폰 · PC)에서 열어 주세요.', 'OK', false); return; }
-        if (!await xlAsk(doc, '비번 쪽지를 열까요?\n딱 한 번만 볼 수 있어요. 닫으면 다시 못 봐요.', '열기')) return;
+        const acc = xlAccs(xl).find(a => a.id === rv.acc) || xlAccs(xl)[0];
+        if (!await xlAsk(doc, `${xlName(acc)} 비번 쪽지를 열까요?\n딱 한 번만 볼 수 있어요. 닫으면 다시 못 봐요.`, '열기')) return;
         let pw = '';
         try { pw = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'RSA-OAEP' }, d.priv, xlUnB64(rv.ct[d.id]))); }
         catch (e) { xlAsk(doc, '쪽지를 풀지 못했어요.\n' + (e.message || e), 'OK', false); return; }
         const nd = await xlNewDev().catch(() => null), at = stamp();   // 기기 열쇠 새로 (지난 쪽지는 이제 이 기기로도 못 풂)
         const devs = Object.assign({}, xl.devs, nd ? { [nd.id]: nd.pub } : {}), old = {};   // 다시 맡길 때 '지금 비번'으로 보여 줄 것 (기기마다 잠가 둠)
         await Promise.all(Object.entries(devs).map(([k, pub]) => xlEncrypt(pub, pw).then(c => { old[k] = c; }).catch(() => {})));
-        const use = x => { if (!x) return; delete x.rv; x.last = at; x.devs = Object.assign({}, x.devs, nd ? { [nd.id]: nd.pub } : {}); if (Object.keys(old).length) x.old = old; };
-        use(sion.data.xlock); sionRefresh();
-        sionCommit('X 비번 쪽지 봄', cur => use(cur.xlock)).catch(e => console.warn('xlock seen', e));
-        xlBox(doc, `<div style="font-weight:800;font-size:15px">시온이 한 번만 보여 주는 쪽지 🔑</div>
+        const aid = acc && acc.id;
+        xlPut((accs, x) => {
+            delete x.rv; x.last = at; x.devs = Object.assign({}, x.devs, nd ? { [nd.id]: nd.pub } : {});
+            const a = accs.find(y => y.id === aid); if (a) { a.last = at; if (Object.keys(old).length) a.old = old; }
+        }).catch(e => console.warn('xlock seen', e));
+        sionRefresh();
+        xlBox(doc, `<div class="xl-t">${esc(xlName(acc))} · 시온이 한 번만 보여 주는 쪽지 🔑</div>
             ${xlPwBox(pw)}
-            <p style="margin:6px 0;color:#666;font-size:13px">닫으면 다시 못 봐요. 비번을 바꿀 땐 설정 → X 비번 맡기기 → 새 비번으로 다시 맡기기 (그때 이 비번을 한 번 더 보여 줘요).</p>
-            <button data-ghost data-x="no">닫기</button>`, (bg, close) => {
+            <p class="xl-s">닫으면 다시 못 봐요. 바꿀 땐 설정 → X 비번 맡기기 → 다시 맡기기 (그때 이 비번을 한 번 더 보여 줘요).</p>
+            <div class="xl-b"><button data-ghost data-x="no">닫기</button></div>`, (bg, close) => {
             bg.querySelector('[data-x=no]').addEventListener('click', () => { pw = ''; close(); });
         });
     }
     // 메시지 · 대화 줄: 시온이 준 쪽지 (안 열었으면 열기 버튼)
-    const xlRowHtml = r => { const live = (xlState().rv || {}).id === r.xl; return `<button class="sn-b sn-xlb" data-act="sn-xl" data-xl="${esc(r.xl)}" style="cursor:pointer;text-align:left">${live ? '🔑 X 비번 쪽지<br><small style="opacity:.7">한 번만 볼 수 있어요 · 누르면 열기</small>' : '🔒 이미 본 비번 쪽지'}</button>`; };
+    const xlRowHtml = r => { const rv = xlState().rv || {}, live = rv.id === r.xl, acc = xlAccs(xlState()).find(a => a.id === rv.acc); return `<button class="sn-b sn-xlb" data-act="sn-xl" data-xl="${esc(r.xl)}" style="cursor:pointer;text-align:left">${live ? `🔑 ${esc(acc && acc.handle ? acc.handle + ' ' : 'X ')}비번 쪽지<br><small style="opacity:.7">한 번만 볼 수 있어요 · 누르면 열기</small>` : '🔒 이미 본 비번 쪽지'}</button>`; };
     /* 말 고치기 카드 (메시지 · 대화 같은 모양 — chat-ui.css .ch-ed): 글 + 보낸 날짜 · 시각
        at: 기록된 시각 · kst: 메시지처럼 '적힌 시각 그대로'(+09:00 등 붙은 그대로) · 아니면 ISO(기기 시간으로 보여 줌)
        → { text?(바뀐 때만), at?(바뀐 때만) } 또는 null */
@@ -5028,8 +5075,6 @@ export function init() {
             <div class="kk-card kk-fonts">${[['s', '작게'], ['m', '보통'], ['l', '크게']].map(([k, l]) => `<button class="${(o.size || 'm') === k ? 'on' : ''}" data-act="kk-size" data-v="${k}">${l}</button>`).join('')}</div>
             <div class="kk-sec">이모티콘 크기</div>
             <div class="kk-card"><label class="kk-opt kk-stkw"><span>작게</span><input type="range" class="kk-stk" min="90" max="220" step="5" value="${stkW()}" aria-label="이모티콘 크기"><span>크게</span><b>${stkW()}</b></label><small>메시지 · 대화 같이 · 모든 기기</small></div>
-            <div class="kk-sec">X 비번 맡기기</div>
-            <div class="kk-card"><label class="kk-opt"><span>${xlOn() ? '시온이 맡고 있어요 🔒' : '시온한테 맡기기'}</span><button class="mj-link" data-act="kk-xlock">열기</button></label><small>메시지 · 대화 같이 · 조르거나 보상 조건을 해내면 시온이 한 번만 보여 줘요</small></div>
             <div class="kk-sec">대화 상대</div>
             <div class="kk-card">
                 <label class="kk-opt"><span>이름</span><button class="mj-link" data-act="kk-name">${esc(contact())}</button></label>
@@ -5041,6 +5086,8 @@ export function init() {
             <div class="kk-card"><b>${th ? esc(th.name) : '기본 (블랙·핑크)'}</b><small>${th ? (th.kind === 'apk' ? '안드로이드 테마' : '카톡 테마') + ' · 모든 기기에 같이 적용' : '카톡 테마 파일을 넣으면 통째로 바뀌어요'}</small>
                 <div class="kk-btns"><button class="mj-btn" data-act="kk-theme">테마 파일 넣기</button>${th ? '<button class="mj-btn ghost" data-act="kk-theme-del">기본으로</button>' : ''}</div>
                 <small>기본 테마</small><div class="kk-btns">${KT_PRESETS.map(([id, l]) => `<button class="mj-btn ghost${th && th.name && th.name.startsWith(l) ? ' on' : ''}" data-act="kk-preset" data-v="${id}">${esc(l)}</button>`).join('')}</div></div>
+            <div class="kk-sec">X 비번 맡기기</div>
+            <div class="kk-card"><label class="kk-opt"><span>${xlOn() ? `시온이 맡고 있어요 🔒 · ${xlAccs(xlState()).length}개` : '시온한테 맡기기'}</span><button class="mj-link" data-act="kk-xlock">열기</button></label></div>
             <p class="kk-hint">${KT.saved ? '미리보기예요 · 저장을 눌러야 바뀌어요' : '카톡 테마 파일(.ktheme · .apk)도 넣을 수 있어요'}</p>
             <div class="kk-foot"><button class="mj-btn ghost" data-act="kk-dcancel"${KT.saved ? '' : ' disabled'}>취소</button><button class="mj-btn" data-act="kk-save"${KT.saved ? '' : ' disabled'}>저장</button></div>
         </div>`;
