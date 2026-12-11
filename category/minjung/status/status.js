@@ -2071,8 +2071,9 @@
     box.querySelector('.st-emo').addEventListener('click', e => { const b = e.target.closest('[data-ei]'); if (b) { const i = +b.dataset.ei; if (talkEmoPv === i) { talkEmoPvSet(null); talkEmoSend(i); } else talkEmoPvSet(i); return; } const g = e.target.closest('[data-eg]'); if (g) { talkEmoG = g.dataset.eg; talkEmoToggle(true); return; } if (e.target.closest('[data-eadd]')) P.emoAdd(); else if (e.target.closest('[data-eset]')) P.emoSet(); });
     box.querySelector('.st-talk-rebar').addEventListener('click', e => { if (e.target.closest('[data-rex]')) { talkReply = null; drawRebar(); } });
     // 김민정 메시지처럼: 두 번 누르기 → 수정 · 하트 · 삭제 (OOC 는 수정에서만 보임)
-    let lastTap = null, dblAt = 0, lbTimer = 0;
+    let lastTap = null, dblAt = 0, lbTimer = 0, picFired = false;
     nl.addEventListener('pointerup', e => {
+      if (picFired) { picFired = false; lastTap = null; dblAt = Date.now(); return; }   // 꾹 눌러 메뉴 뜬 뒤 손 뗄 때: 두 번 누르기·크게 보기로 안 넘어감
       const el = e.target.closest('[data-tid]'); if (!el) { lastTap = null; return; }
       if (talkSel) { const id = el.dataset.tid; if (talkSel.has(id)) talkSel.delete(id); else talkSel.add(id); drawTalk(); return; }   // 고르는 중: 누르면 고르기·빼기
       const now = Date.now();
@@ -2087,7 +2088,7 @@
     nl.addEventListener('pointerdown', e => {
       const pic = e.target.closest('.st-talk-pic'), el = pic && pic.closest('[data-tid]'); if (!el || talkSel) return;
       picHold = { x: e.clientX, y: e.clientY, t: setTimeout(() => { picHold = null; lastTap = null; dblAt = Date.now(); clearTimeout(lbTimer);
-        const eat = ev => { ev.preventDefault(); ev.stopPropagation(); }; addEventListener('click', eat, true); setTimeout(() => removeEventListener('click', eat, true), 500);
+        picFired = true; const eat = ev => { ev.preventDefault(); ev.stopPropagation(); removeEventListener('click', eat, true); }; addEventListener('click', eat, true); setTimeout(() => removeEventListener('click', eat, true), 2500);
         talkMenu(el); }, 480) };
     });
     nl.addEventListener('pointermove', e => { if (picHold && Math.hypot(e.clientX - picHold.x, e.clientY - picHold.y) > 8) { clearTimeout(picHold.t); picHold = null; } });
