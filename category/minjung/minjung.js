@@ -5293,7 +5293,7 @@ export function init() {
         clearInterval(sion.callTimer);
         sion.callRing = !!ring; sion.callStart = Date.now();
         if (ring) ringbackStart(); else ringbackStop();
-        sfxLoad('end');
+        sfxLoad('end'); sfxLoad('love');
         sion.callTimer = setInterval(() => {
             if (!wins.sion || wins.sion.st.view !== 'call') { clearInterval(sion.callTimer); ringbackStop(); return; }
             if (!sion.callRing) ringbackStop();
@@ -5333,7 +5333,7 @@ export function init() {
         }).catch(e => console.warn('ringback', e));
     }
     // 효과음 (통화 끊김 등): 한 번만 재생 · 통화 들어갈 때 미리 받아 둠
-    const SFX = { end: new URL('./sound/endcall.mp3?v=1', import.meta.url).href }, sfxBuf = {};
+    const SFX = { end: new URL('./sound/endcall.mp3?v=1', import.meta.url).href, love: new URL('./sound/love.mp3?v=1', import.meta.url).href }, sfxBuf = {};
     function sfxLoad(k) {
         const ctx = rbCtx(); if (!ctx) return Promise.resolve(null);
         return sfxBuf[k] || (sfxBuf[k] = fetch(SFX[k]).then(r => r.arrayBuffer()).then(ab => new Promise((ok, no) => { const p = ctx.decodeAudioData(ab, ok, no); if (p && p.then) p.then(ok, no); })).catch(e => { delete sfxBuf[k]; console.warn('sfx', e); return null; }));
@@ -5479,13 +5479,22 @@ export function init() {
     // 시온 새 대사: 스피커가 켜져 있으면 폰 목소리로 읽음
     function callSpeakNew(c) {
         if (callRinging()) return;
-        (c.lines || []).filter(l => l.from === 'ai' && !sion.spoken.has(l.id)).forEach(l => {
+        const fresh = (c.lines || []).filter(l => l.from === 'ai' && !sion.spoken.has(l.id));
+        if (!fresh.length) return;
+        // 시온 말이 다 끝나면 '러브 메시지' 효과음 한 번 (스피커로 읽으면 읽기 끝난 뒤 · 아니면 바로)
+        let rang = false, fb = 0;
+        const ding = () => { if (rang) return; rang = true; clearTimeout(fb); const st = wins.sion && wins.sion.st; if (st && st.view === 'call' && st.callId === c.id) sfxPlay('love', 0.7); };
+        const speak = sion.callSpeaker && window.speechSynthesis;
+        fresh.forEach((l, i) => {
             sion.spoken.add(l.id);
-            if (sion.callSpeaker && window.speechSynthesis) {
+            if (speak) {
                 const u = new SpeechSynthesisUtterance(l.text.replace(/…/g, ', ')); u.lang = 'ko-KR'; u.rate = 0.92; u.pitch = 0.8;
+                if (i === fresh.length - 1) { u.onend = ding; u.onerror = e => { if (e && /interrupt|cancel/.test(e.error || '')) { rang = true; clearTimeout(fb); } else ding(); }; }   // 내가 끊거나 말하기 누르면 안 울림
                 speechSynthesis.speak(u);
             }
         });
+        if (speak) fb = setTimeout(ding, 3000 + fresh.reduce((n, l) => n + l.text.length, 0) * 220);   // 끝났다는 신호가 안 올 때 대비
+        else setTimeout(ding, 250);
     }
     // 불러온 뒤: 걸려 온 전화 울리기 / 오래 안 받은 전화는 부재중 / 통화 중이면 새 대사
     function callAfterLoad() {
