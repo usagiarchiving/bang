@@ -3415,7 +3415,7 @@ export function init() {
         if (showBar) { ebShow(); ebSet(base + 0.02); }
         const ebReal = () => { if (showBar) ebSet(base + (1 - base) * (img ? 1 : Math.max(0, n0 - emoPending().length) / n0)); };
         try {
-            for (let k = 0; k < (img ? 1 : 3); k++) {
+            for (let k = 0; k < 1; k++) {   // 다시 하기는 서버(letter.py emotag)가 알아서 (화면 나가도 됨)
                 const left0 = img ? 1 : Math.min(30, emoPending().length);   // 한 번에 30개까지 · 시작 40초 + 하나에 8초쯤 (어림)
                 if (showBar) { const now = EB.to, room = (1 - base) * (img ? 1 : left0 / n0); ebCreep(now + room * 0.92, 40000 + left0 * 8000); }
                 await sionRun('emotag', '', '', img);

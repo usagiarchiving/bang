@@ -3563,6 +3563,26 @@ def main():
         patch = make_msgimg(store, cfg, a.id)
     elif a.mode == 'emotag':
         patch = make_emotag(cfg, a.id)
+        # 안 정한 것 전부일 때: 못 정한 것 · 30개 넘는 것도 서버에서 끝까지 (화면 나가도 됨) — 최대 4번
+        if not a.id or not str(a.id).strip():
+            tags = {t['img']: t for t in (patch or {}).get('emo_tag') or []}
+            for rnd in range(3):
+                byimg = {e.get('img'): e for e in cfg.get('emoticons') or [] if isinstance(e, dict)}
+                for t in tags.values():   # 이번에 정한 걸 메모리 설정에 반영 → 다음 번엔 남은 것만
+                    e = byimg.get(t['img'])
+                    if e:
+                        e.update({k: t[k] for k in ('kw', 'look', 'grp') if t.get(k)})
+                left = [e for e in emoticons(cfg) if not e.get('kw') or not e.get('look') or (not e.get('grp') and not e.get('grp_me') and not e.get('grp_x'))]
+                if not left:
+                    break
+                print(f'[이모티콘] 남은 것 {len(left)}개 — 다시 ({rnd + 2}번째)')
+                time.sleep(20)
+                more = make_emotag(cfg, '')
+                if not more:
+                    continue
+                for t in more.get('emo_tag') or []:
+                    tags[t['img']] = {**tags.get(t['img'], {}), **t}
+            patch = {'emo_tag': list(tags.values())} if tags else None
     else:
         patch = make_reply(store, cfg, a.date or letter_day())
     patch = finish_chat(patch, cfg, store) if patch else patch
