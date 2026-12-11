@@ -4399,11 +4399,11 @@ export function init() {
         if (st.tab === 'Prompt') {
             return promptRows(st, PROMPT_GROUPS) + bangIO('Prompt') + saveBar;
         }
-        if (st.tab === 'AI') return bangAiView(st) + saveBar;
+        if (st.tab === 'AI') return bangAiView(st) + bangIO('AI') + saveBar;
         if (st.tab === 'Talk') return bangTalkView(st) + bangIO('Talk') + saveBar;
         if (st.tab === 'Status') return bangStatusView(st) + bangIO('Status') + saveBar;
         if (st.tab === 'Insta') return bangInstaView(st) + bangIO('Insta') + saveBar;
-        if (st.tab === 'etc.') return bangEtcView(st) + saveBar;
+        if (st.tab === 'etc.') return bangEtcView(st) + bangIO('etc.') + saveBar;
         if (st.tab === 'Lore') return bangLoreView(st) + bangIO('Lore') + saveBar;
         const m = sion.data.memory || {}, every = sion.cfg.memory_every || 3;
         if (st.tab === 'Log') {
