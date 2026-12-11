@@ -5357,9 +5357,25 @@ export function init() {
         const ctx = rbCtx(); if (!ctx) return Promise.resolve(null);
         return sfxBuf[k] || (sfxBuf[k] = fetch(SFX[k]).then(r => r.arrayBuffer()).then(ab => new Promise((ok, no) => { const p = ctx.decodeAudioData(ab, ok, no); if (p && p.then) p.then(ok, no); })).catch(e => { delete sfxBuf[k]; console.warn('sfx', e); return null; }));
     }
+    // 아이폰은 마이크(말하기)를 쓰고 나면 Web Audio 가 멈춰 있을 때가 있어서: 돌아가면 Web Audio, 아니면 미리 깨워 둔 <audio> 로 바로
+    const sfxEl = {};
+    function sfxPrime() {   // 누를 때(전화 걸기 · 받기 · 말하기) 불러서 소리를 깨워 둠
+        rbCtx();
+        Object.keys(SFX).forEach(k => {
+            let a = sfxEl[k]; if (!a) { a = sfxEl[k] = new Audio(SFX[k]); a.preload = 'auto'; a.playsInline = true; }
+            if (a.__ok) return;
+            a.muted = true; const p = a.play(); if (p && p.then) p.then(() => { a.pause(); a.currentTime = 0; a.muted = false; a.__ok = true; }, () => { a.muted = false; });
+        });
+    }
     function sfxPlay(k, vol = 0.8) {
-        const ctx = rbCtx(); if (!ctx) return;
-        sfxLoad(k).then(b => { if (!b) return; const g = ctx.createGain(); g.gain.value = vol; const s = ctx.createBufferSource(); s.buffer = b; s.connect(g).connect(ctx.destination); s.start(); });
+        const ctx = rbCtx();
+        const el = () => { const a = sfxEl[k]; if (!a) return false; try { a.muted = false; a.volume = vol; a.currentTime = 0; const p = a.play(); if (p && p.catch) p.catch(e => console.warn('sfx', e)); return true; } catch (e) { return false; } };
+        if (!ctx || ctx.state !== 'running') { if (el()) return; if (!ctx) return; }
+        sfxLoad(k).then(b => {
+            if (!b) { el(); return; }
+            if (ctx.state !== 'running') { el(); return; }
+            const g = ctx.createGain(); g.gain.value = vol; const s = ctx.createBufferSource(); s.buffer = b; s.connect(g).connect(ctx.destination); s.start();
+        });
     }
     function ringbackStop() {
         RB.on = false;
@@ -5390,6 +5406,7 @@ export function init() {
     }
     function startCall() {
         if (sionNeedToken() || !sion.data) return;
+        sfxPrime();
         const c = { id: uid('k'), dir: 'out', status: 'live', at: stamp(), lines: [] };
         sion.data.calls = calls().concat([c]);
         callCommit('시온에게 전화', d => { if (!d.calls.some(x => x.id === c.id)) d.calls.push(c); });
@@ -5398,6 +5415,7 @@ export function init() {
     }
     function acceptCall(id) {
         const c = callOf(id); if (!c) return;
+        sfxPrime();
         c.status = 'live';
         clearTimeout(sion.ringTimer); ringStop();
         callCommit('시온 전화 받기', d => { const x = d.calls.find(y => y.id === id); if (x) x.status = 'live'; });
@@ -5487,6 +5505,7 @@ export function init() {
     }
     // 통화 버튼(말하기·키패드·스피커): 누르는 순간 처리 — 키보드가 내려가며 화면이 움직여 눌림이 사라지는 일 없게
     function callCtl(k) {
+        sfxPrime();
         if (k === 'mic') {
             if (sion.rec) return callStopListen();
             if (sion.callKeypad) { sion.callKeypad = false; const i = document.activeElement; if (i && i.blur) i.blur(); }
@@ -5518,8 +5537,8 @@ export function init() {
                 speechSynthesis.speak(u);
             }
         });
-        if (speak) fb = setTimeout(ding, 3000 + fresh.reduce((n, l) => n + l.text.length, 0) * 220);   // 끝났다는 신호가 안 올 때 대비
-        else setTimeout(ding, 250);
+        if (speak) fb = setTimeout(ding, 1500 + fresh.reduce((n, l) => n + l.text.length, 0) * 160);   // 끝났다는 신호가 안 올 때 대비 (읽는 시간쯤)
+        else ding();   // 소리로 안 읽으면 말이 뜨는 즉시
     }
     // 불러온 뒤: 걸려 온 전화 울리기 / 오래 안 받은 전화는 부재중 / 통화 중이면 새 대사
     function callAfterLoad() {
