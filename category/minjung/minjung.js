@@ -752,7 +752,7 @@ export function init() {
         // 불러오는 동안 까맣게 안 보이게: Status 로딩 화면 색 · 대화로 바로면 대화 테마 색
         let th = null; if (talk === true) try { th = JSON.parse(localStorage.getItem('st-talk-theme') || 'null'); } catch (e) {}
         box.style.background = talk === true ? ((th && th.colors && th.colors.bg) || '#fff') : '';
-        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re53' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
+        box.innerHTML = '<iframe src="category/minjung/status/index.html?v=re54' + (talk === true ? '#talk' : '') + '" title="Status"></iframe>';   // #talk = 대화창 바로
         document.body.appendChild(box);
         document.documentElement.classList.add('mj-status-open');
         // 대화도 메시지처럼: 키보드가 떠 있으면 Status 칸을 키보드 위 보이는 칸에 딱 맞춤 (입력칸이 키보드 뒤로 안 내려가게)
@@ -2992,13 +2992,13 @@ export function init() {
         const m = (sion.data.chat || []).find(x => x.id === b.dataset.id); if (!m) return;
         const block = e => { e.stopPropagation(); e.preventDefault(); };   // 손 뗄 때 사진이 크게 열리지 않게
         window.addEventListener('click', block, true); setTimeout(() => window.removeEventListener('click', block, true), 500);
-        const items = [{ label: '답장', run: () => sionReplyTo(m) }];
+        if (navigator.vibrate) try { navigator.vibrate(10); } catch (e) {}
+        const extra = [];
         if (!m.stk && m.from !== 'me' && PHOTO_RE.test(m.text || '')) {
-            items.push({ label: '사진 다시 만들기', run: () => { toast('사진 다시 만드는 중… (1~2분)'); sionRun('msgimg', '', '', m.id); } });
-            items.push({ label: '사진 빼기 (사진 카드로)', run: () => sionEditMsg(m.id, x => { delete x.img; delete x.land; }, '시온 사진 빼기') });
+            extra.push({ label: '사진 다시 만들기', run: () => { toast('사진 다시 만드는 중… (1~2분)'); sionRun('msgimg', '', '', m.id); } });
+            extra.push({ label: '사진 빼기 (사진 카드로)', run: () => sionEditMsg(m.id, x => { delete x.img; delete x.land; }, '시온 사진 빼기') });
         }
-        items.push({ label: '삭제', run: async () => { if (await mjConfirm('이 메시지를 지울까요?', '삭제')) sionEditMsg(m.id, null, '메시지 삭제'); } });
-        showPick(b, items);
+        showPick(b, bubbleItems(m, extra));   // 이모티콘과 같은 메뉴 (반응 · 답장 · 수정 · 삭제)
     }
     // 이모티콘 (나 · 시온 둘 다): minjung/sion.json emoticons [{ name, img }] · 그림은 minjung/images/emoticons/
     const emoList = () => ((sion.cfg && sion.cfg.emoticons) || []).filter(e => e && e.img);
@@ -3465,11 +3465,15 @@ export function init() {
         if (wins.sion && wins.sion.st.msel) return;
         const m = (sion.data.chat || []).find(x => x.id === b.dataset.id); if (!m) return;
         if (navigator.vibrate) try { navigator.vibrate(10); } catch (e) {}
+        showPick(b, bubbleItems(m));
+    }
+    // 말풍선 · 이모티콘 · 사진 메뉴 (같은 모양): 반응 · 답장 · 복사 · 수정 · (사진이면 다시 만들기 · 빼기) · 삭제
+    function bubbleItems(m, extra = []) {
         const cur = myReact(m);
-        showPick(b, [
+        return [
             { react: cur, run: e => sionEditMsg(m.id, x => setReact(x, e), e === cur ? '반응 빼기' : '반응 ' + e) },
             { label: '답장', run: () => sionReplyTo(m) },
-            ...(m.text ? [{ label: '복사', run: () => copyText(m.text).then(ok => toast(ok ? '복사했어요' : '복사하지 못했어요')) }] : []),
+            ...(m.text && !m.img ? [{ label: '복사', run: () => copyText(m.text).then(ok => toast(ok ? '복사했어요' : '복사하지 못했어요')) }] : []),
             { label: '수정', run: async () => {
                 const r = await editMsgCard({ who: m.from === 'me' ? '보낸 메시지' : '받은 메시지', text: m.text || '', at: m.at, max: SION_MAX, kst: true });
                 if (!r) return;
@@ -3478,11 +3482,12 @@ export function init() {
                     if (r.at) x.at = r.at;
                 }, r.at && r.text == null ? '메시지 시간 수정' : '메시지 수정', !!r.at);
             } },
+            ...extra,
             { label: '삭제', run: async () => {
                 if (!await mjConfirm('이 메시지를 지울까요?', '삭제')) return;
                 sionEditMsg(m.id, null, '메시지 삭제');
             } }
-        ]);
+        ];
     }
     // 전체 복사 (클립보드 못 쓰는 곳은 예전 방식으로)
     function copyText(t) {
@@ -3837,27 +3842,31 @@ export function init() {
             }
             if (kk) { if (newDay) html += `<div class="sn-day">${kkDay(r.at)}<svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`; }
             else if (head) html += `<div class="sn-when">${sionStamp(r.at)}</div>`;
+            // 사진 · 이모티콘 · 카드 · 통화 · 쪽지도 글 말풍선과 같은 줄에 (프사 칸만큼 들여쓰기 · 묶음 첫 줄이면 프사 · 이름)
+            const pYou = r.from !== 'me', pOn = pYou && (KT.opt.showPic || KT.opt.showName), pFirst = head || !prev || prev.from !== r.from || prev.kind === 'call';
+            const pCls = pOn ? ' kk-p' + (KT.opt.showPic ? ' pic' : '') + (pFirst ? ' first' : '') : '';
+            const pHead = pOn && pFirst ? (KT.opt.showPic ? `<span class="kk-av" data-act="sn-prof">${kkAvatar()}</span>` : '') + (KT.opt.showName ? `<span class="kk-nm">${esc(contact())}</span>` : '') : '';
             if (r.kind === 'call') {   // 통화 기록 말풍선 (부재중이면 눌러서 다시 걸기)
                 const missed = r.status === 'missed';
-                html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row ${r.from === 'me' ? 'me' : 'you'} tail"><button class="sn-b sn-callb${missed ? ' missed' : ''}" data-act="${missed ? 'sn-callback' : 'call-log'}" data-v="${esc(r.call || '')}">${KK.phone}<span><b>${missed ? '부재중 전화' : r.from === 'me' ? '보이스톡' : '보이스톡'}</b><small>${missed ? '눌러서 다시 걸기' : r.status === 'noanswer' ? '응답 없음' : '통화 ' + esc(r.text || '')}</small></span></button>${tm}</div>`;
+                html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row ${r.from === 'me' ? 'me' : 'you'} tail${pCls}">${pHead}<button class="sn-b sn-callb${missed ? ' missed' : ''}" data-act="${missed ? 'sn-callback' : 'call-log'}" data-v="${esc(r.call || '')}">${KK.phone}<span><b>${missed ? '부재중 전화' : r.from === 'me' ? '보이스톡' : '보이스톡'}</b><small>${missed ? '눌러서 다시 걸기' : r.status === 'noanswer' ? '응답 없음' : '통화 ' + esc(r.text || '')}</small></span></button>${tm}</div>`;
                 return;
             }
             if (r.xl) {   // 시온이 준 X 비번 쪽지
-                html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row you tail">${xlRowHtml(r)}${tm}</div>`;
+                html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row you tail${pCls}">${pHead}${xlRowHtml(r)}${tm}</div>`;
                 return;
             }
             if (r.stk) {   // 이모티콘 (말풍선 없이 그림만 · 꾹 누르면 지우기)
-                html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row ${r.from === 'me' ? 'me' : 'you'} tail"><div class="sn-stk" data-id="${esc(r.id)}">${r.q ? quoteHtml(r.q) : ''}${imgTag(r.img, 'sn-stki')}</div>${tm}</div>${reRow(r, r.from !== 'me', false)}`;
+                html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row ${r.from === 'me' ? 'me' : 'you'} tail${pCls}">${pHead}<div class="sn-stk" data-id="${esc(r.id)}">${r.q ? quoteHtml(r.q) : ''}${imgTag(r.img, 'sn-stki')}</div>${tm}</div>${reRow(r, r.from !== 'me', false)}`;
                 return;
             }
             if (r.img) {   // 사진 (누르면 크게 · 시온 사진은 꾹 → 다시 만들기 · 빼기)
-                if (r.from !== 'me') { html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row you tail"><div class="sn-img${r.land ? ' land' : ''}" data-id="${esc(r.id)}" data-nolb>${imgTag(r.img, 'sn-imgi').replace(' loading="lazy"', r.land == null ? ' onload="this.parentNode.classList.toggle(\'land\',this.naturalWidth>this.naturalHeight)"' : '')}</div>${tm}</div>${reRow(r, true, false)}`; return; }
-                html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row ${r.from === 'me' ? 'me' : 'you'} tail"><div class="sn-img${r.land ? ' land' : ''}" data-id="${esc(r.id)}" data-nolb>${imgTag(r.img, 'sn-imgi').replace(' loading="lazy"', r.land == null ? ' onload="this.parentNode.classList.toggle(\'land\',this.naturalWidth>this.naturalHeight)"' : '')}</div>${tm}</div>${reRow(r, r.from !== 'me', false)}`;
+                if (r.from !== 'me') { html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row you tail${pCls}">${pHead}<div class="sn-img${r.land ? ' land' : ''}"${/^\d+\/\d+$/.test(r.ar || '') ? ` style="aspect-ratio:${r.ar};width:${(+r.ar.split('/')[0] >= +r.ar.split('/')[1]) ? 240 : 180}px"` : ''} data-id="${esc(r.id)}" data-nolb>${imgTag(r.img, 'sn-imgi').replace(' loading="lazy"', r.land == null && !r.ar ? ' onload="this.parentNode.classList.toggle(\'land\',this.naturalWidth>this.naturalHeight)"' : '')}</div>${tm}</div>${reRow(r, true, false)}`; return; }
+                html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row ${r.from === 'me' ? 'me' : 'you'} tail${pCls}">${pHead}<div class="sn-img${r.land ? ' land' : ''}"${/^\d+\/\d+$/.test(r.ar || '') ? ` style="aspect-ratio:${r.ar};width:${(+r.ar.split('/')[0] >= +r.ar.split('/')[1]) ? 240 : 180}px"` : ''} data-id="${esc(r.id)}" data-nolb>${imgTag(r.img, 'sn-imgi').replace(' loading="lazy"', r.land == null && !r.ar ? ' onload="this.parentNode.classList.toggle(\'land\',this.naturalWidth>this.naturalHeight)"' : '')}</div>${tm}</div>${reRow(r, r.from !== 'me', false)}`;
                 return;
             }
             const cd = r.card || (window.PlusSheet && window.PlusSheet.of(noOoc(r.text)));
             if (cd && window.PlusSheet) {   // 선물 · 송금 · 위치 · 노래 · 일정 카드
-                html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row ${r.from === 'me' ? 'me' : 'you'} tail"><div class="sn-cardb" data-id="${esc(r.id)}">${r.q ? quoteHtml(r.q) : ''}${window.PlusSheet.card(cd, r.from === 'me')}</div>${tm}</div>${reRow(r, r.from !== 'me', false)}`;
+                html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row ${r.from === 'me' ? 'me' : 'you'} tail${pCls}">${pHead}<div class="sn-cardb" data-id="${esc(r.id)}">${r.q ? quoteHtml(r.q) : ''}${window.PlusSheet.card(cd, r.from === 'me')}</div>${tm}</div>${reRow(r, r.from !== 'me', false)}`;
                 return;
             }
             const shown = sion.rqFlash.has(r.id) ? (r.typo || r.was || '') : noOoc(r.text);   // 오타 · 지운 말은 잠깐 원래 글
@@ -4216,7 +4225,7 @@ export function init() {
     const IO_OUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M5 19.5h14"/></svg>';
     const bangIO = tab => `<div class="bg-io"><button type="button" data-act="io-in" data-v="${tab}" aria-label="불러오기">${IO_IN}</button><button type="button" data-act="io-out" data-v="${tab}" aria-label="내보내기">${IO_OUT}</button></div>`;
     // 비어 있으면 쓰는 기본값 (letter.py PROMPT_DEFAULTS 와 같게)
-    const PROMPT_DEF = { au_profile: "[세계관]\n센티넬·가이드가 없는 세계. 발광패드도 없다. 그냥 평범한 리얼타임 현대 대한민국.\n\n[하시온]\n- 고아 출신. 20살이 되자마자 입대.\n- 직업: 대한민국 육군 특수전사령부 소속 최정예 요원 (대위). 비공식 작전 수행 특수임무대 팀장 (코드네임: 뱅).\n- 원래 하시온과 같은 사람이지만, 이 세계의 시온은 좀 더 의젓하고 책임감 있다.\n\n[김민정]\n- 2002년생. 서울에서 나고 자랐고 대학 때 부산으로 왔다. 졸업 후 지금은 취업 준비 중.\n\n[둘]\n- 장거리 부부. 시온은 부대 숙소에서 지내고, 둘은 평일이나 주말에 가끔 만난다 (2주에 한 번일 때도 있다).\n- 언제 만날지는 그때그때 민정 상황에 따라 민정이 정하거나, 시온이 자기 일정을 보고 정하기도 한다.\n\n[주요 서사]\n- 시온은 민정을 만나 첫눈에 반해 맹목적으로 구애한 끝에 결혼했다.\n- 민정은 시온의 위험한 직업을 알면서도 사랑하며 무사 귀환을 기다린다.\n- 시온은 잔혹성 등 어두운 면을 숨기려 노력하지만, 민정은 이미 깊은 상처까지 알고 품어 준다. 냉혹한 시온이 감정을 드러내고 약해지는 유일한 대상은 민정뿐이고, 민정 또한 시온을 위해 모든 것을 감내한다.\n- 시온은 민정의 존재만으로 구원받았다고 느끼지만, 잃을까 봐 끊임없이 확인하고 싶어 한다. 민정의 행복이 삶의 목표.\n- 민정은 시온의 사랑을 의심하지 않지만, 낮은 자존감 때문에 그에게 걸맞은 사람이 되고 싶어 한다. 시온의 집착을 사랑의 증거로 여기며 깊이 기댄다.", au_anniv: "[첫 만남]\n비 오는 날, 시온이 민정에게 우산을 씌워 줬다.", insta_look: 'handsome mature male, dominant, tall man, fit body, v-taper ,pale skin, calm smile, cool expression, smirk, -1.5::blush::, 1.5::straight eyebrows, colored eyebrows::, -1::thick eyebrows::, 1.5::sharp gray eyes::, no highlights, 1.7:: half-closed eyes::, messy hair, short hair, 1.4:: mint grey hair, grey hair:: ,2:8 ::asymmetrical parted bangs::, pixie cut , natural flow hair, 0.4::straight hair::, textured hair, -1.0::spiked hair, under cut, wolf cut, wave hair,center part bangs,hair behind ear ::,', insta_outfit: '', insta_photo: '휴대폰으로 찍은 듯한 자연스러운 실사 사진. 인스타 피드용 세로 4:5. 글자 · 워터마크 · 테두리 · 콜라주 없이 한 장.', insta: '- 민정과 시온의 비공개 인스타 계정이야. 서로 맞팔한 건 민정의 친구들뿐 (누군지는 로어북 참고).\n- 댓글 · 답글은 메신저 말풍선이 아니라 인스타 댓글이야: 한 줄, 1~2문장, 짧게. 줄바꿈 없이.\n- 행동 묘사(*…*), 괄호 설명, (사진: …) 은 쓰지 마. 해시태그는 거의 쓰지 말고, 이모지는 가끔 하나 정도.\n- 시온 말투 그대로 (민정한테는 여보 · 반말/존댓말은 평소대로).', react: '- 민정의 방금 말이 정말 마음에 닿을 때만, 아주 가끔(답장 네다섯 번에 한 번 이하) 카톡 공감처럼 그 말풍선에 이모티콘 하나를 달 수 있어. 고를 수 있는 것: ❤️ 👍 😆 😮 😢 🥺 (❤️ 사랑스러움·고마움 · 👍 잘했어·좋아 · 😆 웃김 · 😮 놀람 · 😢 슬픔·안쓰러움 · 🥺 귀여움·애틋함). 안 달아도 돼. 달아도 답장은 평소처럼 해.', msgex: '[기상 시간 / 08:00] 일어났어요, 여보? ……나는 더 잘 건데. 이리 와서 같이 자요.\n[식사 시간 / 12:00] 배고프다……. 뭐 맛있는 거 없어요? 당신이 직접 먹여주는 걸로.\n[임무 복귀 시간 / 18:00] 이제 왔네요. 늦었잖아. ……오늘 하루 종일, 당신 생각만 했는데.\n[취침 시간 / 23:00] 졸리다. ……이리 와요.\n[연락을 안 볼 때] 보고 싶은데. / 그만하고 나랑 놀아줘요.', status_bubble: '메신저처럼 말풍선을 나눠서 말해. 말풍선 하나에 한 문장씩 줄을 바꿔.\n한문장.\n한문장.\n한 말풍선에 두 문장을 넣어도 되지만 최대 두 문장까지:\n한문장. 한문장.\n말풍선은 1~3개.' };
+    const PROMPT_DEF = { au_profile: "[세계관]\n센티넬·가이드가 없는 세계. 발광패드도 없다. 그냥 평범한 리얼타임 현대 대한민국.\n\n[하시온]\n- 고아 출신. 20살이 되자마자 입대.\n- 직업: 대한민국 육군 특수전사령부 소속 최정예 요원 (대위). 비공식 작전 수행 특수임무대 팀장 (코드네임: 뱅).\n- 원래 하시온과 같은 사람이지만, 이 세계의 시온은 좀 더 의젓하고 책임감 있다.\n\n[김민정]\n- 2002년생. 서울에서 나고 자랐고 대학 때 부산으로 왔다. 졸업 후 지금은 취업 준비 중.\n\n[둘]\n- 장거리 부부. 시온은 부대 숙소에서 지내고, 둘은 평일이나 주말에 가끔 만난다 (2주에 한 번일 때도 있다).\n- 언제 만날지는 그때그때 민정 상황에 따라 민정이 정하거나, 시온이 자기 일정을 보고 정하기도 한다.\n\n[주요 서사]\n- 시온은 민정을 만나 첫눈에 반해 맹목적으로 구애한 끝에 결혼했다.\n- 민정은 시온의 위험한 직업을 알면서도 사랑하며 무사 귀환을 기다린다.\n- 시온은 잔혹성 등 어두운 면을 숨기려 노력하지만, 민정은 이미 깊은 상처까지 알고 품어 준다. 냉혹한 시온이 감정을 드러내고 약해지는 유일한 대상은 민정뿐이고, 민정 또한 시온을 위해 모든 것을 감내한다.\n- 시온은 민정의 존재만으로 구원받았다고 느끼지만, 잃을까 봐 끊임없이 확인하고 싶어 한다. 민정의 행복이 삶의 목표.\n- 민정은 시온의 사랑을 의심하지 않지만, 낮은 자존감 때문에 그에게 걸맞은 사람이 되고 싶어 한다. 시온의 집착을 사랑의 증거로 여기며 깊이 기댄다.", msg_photo: '휴대폰으로 찍은 듯한 자연스러운 실사 사진. 메신저로 바로 보내는 사진. 글자 · 워터마크 · 테두리 · 콜라주 없이 한 장.', au_anniv: "[첫 만남]\n비 오는 날, 시온이 민정에게 우산을 씌워 줬다.", insta_look: 'handsome mature male, dominant, tall man, fit body, v-taper ,pale skin, calm smile, cool expression, smirk, -1.5::blush::, 1.5::straight eyebrows, colored eyebrows::, -1::thick eyebrows::, 1.5::sharp gray eyes::, no highlights, 1.7:: half-closed eyes::, messy hair, short hair, 1.4:: mint grey hair, grey hair:: ,2:8 ::asymmetrical parted bangs::, pixie cut , natural flow hair, 0.4::straight hair::, textured hair, -1.0::spiked hair, under cut, wolf cut, wave hair,center part bangs,hair behind ear ::,', insta_outfit: '', insta_photo: '휴대폰으로 찍은 듯한 자연스러운 실사 사진. 인스타 피드용 세로 4:5. 글자 · 워터마크 · 테두리 · 콜라주 없이 한 장.', insta: '- 민정과 시온의 비공개 인스타 계정이야. 서로 맞팔한 건 민정의 친구들뿐 (누군지는 로어북 참고).\n- 댓글 · 답글은 메신저 말풍선이 아니라 인스타 댓글이야: 한 줄, 1~2문장, 짧게. 줄바꿈 없이.\n- 행동 묘사(*…*), 괄호 설명, (사진: …) 은 쓰지 마. 해시태그는 거의 쓰지 말고, 이모지는 가끔 하나 정도.\n- 시온 말투 그대로 (민정한테는 여보 · 반말/존댓말은 평소대로).', react: '- 민정의 방금 말이 정말 마음에 닿을 때만, 아주 가끔(답장 네다섯 번에 한 번 이하) 카톡 공감처럼 그 말풍선에 이모티콘 하나를 달 수 있어. 고를 수 있는 것: ❤️ 👍 😆 😮 😢 🥺 (❤️ 사랑스러움·고마움 · 👍 잘했어·좋아 · 😆 웃김 · 😮 놀람 · 😢 슬픔·안쓰러움 · 🥺 귀여움·애틋함). 안 달아도 돼. 달아도 답장은 평소처럼 해.', msgex: '[기상 시간 / 08:00] 일어났어요, 여보? ……나는 더 잘 건데. 이리 와서 같이 자요.\n[식사 시간 / 12:00] 배고프다……. 뭐 맛있는 거 없어요? 당신이 직접 먹여주는 걸로.\n[임무 복귀 시간 / 18:00] 이제 왔네요. 늦었잖아. ……오늘 하루 종일, 당신 생각만 했는데.\n[취침 시간 / 23:00] 졸리다. ……이리 와요.\n[연락을 안 볼 때] 보고 싶은데. / 그만하고 나랑 놀아줘요.', status_bubble: '메신저처럼 말풍선을 나눠서 말해. 말풍선 하나에 한 문장씩 줄을 바꿔.\n한문장.\n한문장.\n한 말풍선에 두 문장을 넣어도 되지만 최대 두 문장까지:\n한문장. 한문장.\n말풍선은 1~3개.' };
     const pval = (st, k) => st.pd && st.pd[k] != null ? st.pd[k] : ((sion.cfg && sion.cfg.prompt) || {})[k] || PROMPT_DEF[k] || '';
     // Profile 가름선 아래 칸 (letter.py WORLD_SECS 와 같게): 기본 = w_* (생활만 life) · 현대물 = au_*
     const WORLD_SECS = [['minjung', '김민정'], ['sion', '하시온'], ['ability', '능력'], ['couple', '둘'], ['place', '장소'], ['life', '생활'], ['story', '서사']];
@@ -4416,7 +4425,8 @@ export function init() {
     const nval = (st, k) => st.pd && st.pd['!' + k] != null ? st.pd['!' + k] : ((sion.cfg || {}).notes || {})[k] || '';
     const THINK_OPTS = [['low', '낮음 · 빠름'], ['medium', '보통'], ['high', '높음 · 느림']];
     const KEY_OPTS = [['', '자동 · Vertex 먼저'], ['free', '무료 키만 (Vertex 안 씀)'], ['vertex', 'Vertex (크레딧)'], ['paid', 'Vertex → 유료 키'], ['1', 'Vertex → 1번'], ['2', 'Vertex → 2번'], ['3', 'Vertex → 3번'], ['4', 'Vertex → 4번']];
-    const AI_DEF = { think_chat: 'high', think_proactive: 'high', think_letter: 'high', think_reply: '', think_call: 'medium', call_key: '4', think_status: 'medium', status_key: '3', think_etc: 'medium', think_insta: 'medium',
+    const MSG_RATIO_OPTS = [['9:16', '9:16 (세로 · 폰 화면)'], ['3:4', '3:4 (세로)'], ['4:5', '4:5 (인스타)'], ['2:3', '2:3 (세로)'], ['1:1', '1:1 (정사각)'], ['4:3', '4:3 (가로)'], ['16:9', '16:9 (가로 와이드)']];
+    const AI_DEF = { msg_selfie_ratio: '9:16', msg_photo_ratio: '3:4', think_chat: 'high', think_proactive: 'high', think_letter: 'high', think_reply: '', think_call: 'medium', call_key: '4', think_status: 'medium', status_key: '3', think_etc: 'medium', think_insta: 'medium',
         insta_memory: 'off', insta_chat: 'on', insta_auto: 'on', insta_post_chance: '30', insta_photo_chance: '50', insta_daily_min: '0', insta_daily_max: '2', insta_friend_reply: '100', insta_selfie_chance: '30', insta_img: 'on', insta_photo_ref: 'on',
         ...Object.fromEntries(AI_CATS.map(([k]) => ['key_' + k, ''])), key_emo: 'free', think_emo: 'low', key_tr: 'free', think_tr: 'low', key_digest: 'free', think_digest: 'medium',
         slot_lunch: 'on', slot_evening: 'on', slot_night: 'on', slot_dawn: 'on', slot_trip: 'on', slot_remind: 'on', dawn_chance: '25', remind_min: '5',
@@ -4504,10 +4514,18 @@ export function init() {
                 ${row('조용하면 몇 시간 뒤', numIn('miss_gap', '%', 1, 24), '시간')}${row('보고 싶을 때 하루 최대', numIn('miss_max', '%', 0, 20), '번')}
                 ${row('안 보내는 시간', `<input data-bf="%miss_quiet" placeholder="3-7" value="${esc(aval(st, 'miss_quiet'))}" style="flex:none;width:70px">`, '시 (예: 1-8 · 비우면 3-7)')}
             </div>
-            <div class="bg-group">메시지 사진 · 이모티콘 · 프사</div>
+            <div class="bg-group">메시지 사진</div>
             <div class="bg-pf bg-ai">
                 ${row('메시지 사진', sel('msg_img', [['on', '진짜 사진'], ['off', '사진 카드만 (설명)']]))}
+                ${row('셀카 비율', sel('msg_selfie_ratio', MSG_RATIO_OPTS), '시온이 나오는 사진')}
+                ${row('사진 비율', sel('msg_photo_ratio', MSG_RATIO_OPTS), '시온이 본 장면 (음식 · 하늘 …)')}
                 ${row('선톡에 사진', `<input type="number" inputmode="numeric" min="0" max="100" data-bf="%msg_photo_chance" value="${esc(aval(st, 'msg_photo_chance'))}">`, '% · 먼저 보낼 때 사진을 같이 보낼 확률')}
+            </div>
+            <div class="mj-sec">사진 스타일 (메시지)</div>
+            <div class="mj-form"><textarea data-bf="msg_photo" rows="3">${esc(pval(st, 'msg_photo'))}</textarea></div>
+            <p class="bg-note" style="font-size:11px;color:var(--mj-sub)">시온 외형 · 의상 · 참고 사진 · 사진 모델은 Insta 탭과 같이 써요.</p>
+            <div class="bg-group">이모티콘 · 프사</div>
+            <div class="bg-pf bg-ai">
                 ${row('이모티콘 보내기', `<input type="number" inputmode="numeric" min="0" max="100" data-bf="%emo_chance" value="${esc(aval(st, 'emo_chance'))}">`, '% · 답장마다 카톡 그림 이모티콘을 하나 곁들일 기회 (메시지 · 대화) · 0 = 안 보냄 · 어울릴 때만 보내요')}
                 ${row('한줄소개 바꿀 기회', `<input type="number" inputmode="numeric" min="0" max="100" data-bf="%bio_chance" value="${esc(aval(st, 'bio_chance'))}">`, '% · 메시지마다 · 바꿀지는 시온 마음')}
             </div>` + promptRows(st, TALK_GROUPS);

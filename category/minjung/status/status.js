@@ -2082,6 +2082,17 @@
       } else lastTap = { el, t: now, x: e.clientX, y: e.clientY };
     });
     nl.addEventListener('dblclick', e => e.preventDefault());
+    // 사진 · 이모티콘 꾹 누르기 → 두 번 누르기와 같은 메뉴 (답장 · 수정 · 삭제) · 메시지와 같게
+    let picHold = null;
+    nl.addEventListener('pointerdown', e => {
+      const pic = e.target.closest('.st-talk-pic'), el = pic && pic.closest('[data-tid]'); if (!el || talkSel) return;
+      picHold = { x: e.clientX, y: e.clientY, t: setTimeout(() => { picHold = null; lastTap = null; dblAt = Date.now(); clearTimeout(lbTimer);
+        const eat = ev => { ev.preventDefault(); ev.stopPropagation(); }; addEventListener('click', eat, true); setTimeout(() => removeEventListener('click', eat, true), 500);
+        talkMenu(el); }, 480) };
+    });
+    nl.addEventListener('pointermove', e => { if (picHold && Math.hypot(e.clientX - picHold.x, e.clientY - picHold.y) > 8) { clearTimeout(picHold.t); picHold = null; } });
+    ['pointerup', 'pointercancel'].forEach(k => nl.addEventListener(k, () => { if (picHold) { clearTimeout(picHold.t); picHold = null; } }));
+    nl.addEventListener('contextmenu', e => { if (e.target.closest('.st-talk-pic')) e.preventDefault(); });
     nl.addEventListener('click', e => {   // 이전 대화 보기: 위로 더 그리고 보던 자리 그대로
       const pic = !talkSel && e.target.closest('.st-talk-pic:not(.stk) img[src]');
       if (pic) {   // 사진 한 번 누르기 → 크게 (두 번 누르기는 메뉴라 잠깐 기다렸다가) · 대화 사진 전부 넘겨 보기

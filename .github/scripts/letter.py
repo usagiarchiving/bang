@@ -2574,14 +2574,25 @@ def make_chat(store, cfg):
     return patch
 
 
+MSG_RATIOS = ('1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9')
+MSG_PHOTO_STYLE = '휴대폰으로 찍은 듯한 자연스러운 실사 사진. 메신저로 바로 보내는 사진. 글자 · 워터마크 · 테두리 · 콜라주 없이 한 장.'
+
+
+def chat_ratio(cfg, selfie):
+    r = str(AI(cfg, 'msg_selfie_ratio' if selfie else 'msg_photo_ratio', '') or '').strip()
+    return r if r in MSG_RATIOS else ('9:16' if selfie else '3:4')
+
+
 def chat_photo(cfg, desc):
-    """메시지 사진: 인스타 사진 설정(모델 · 외형 · 스타일 · 시온 사진 참고) 그대로 나노바나나 → (경로, 파일) 또는 None"""
+    """메시지 사진: 시온 외형 · 참고 사진 · 사진 모델은 인스타와 같음 · 비율 · 스타일은 Talk 탭 (셀카 · 사진 따로) → (경로, 파일, 비율) 또는 None"""
     import base64
     if str(AI(cfg, 'msg_img', 'on')) == 'off':
         return None
+    selfie = bool(re.search(r'셀카|셀피|selfie|거울', desc, re.I))
+    ratio = chat_ratio(cfg, selfie)
     try:
         import insta
-        got = insta.make_photo(cfg, desc, bool(re.search(r'셀카|셀피|selfie|거울', desc, re.I)))
+        got = insta.make_photo(cfg, desc, selfie, ratio=ratio, style=P(cfg, 'msg_photo', MSG_PHOTO_STYLE), what='메신저로 보낼 사진')
     except Exception as e:   # noqa: BLE001  사진이 안 돼도 메시지는 그대로 (사진 카드)
         print(f'[메시지 사진 실패] {e}')
         return None
@@ -2589,7 +2600,7 @@ def chat_photo(cfg, desc):
         return None
     data, mime = got
     p = CHAT_IMG_DIR + now().strftime('%Y%m%d') + '-' + new_id('s') + ('.png' if 'png' in mime else '.webp' if 'webp' in mime else '.jpg')
-    return p, {'path': p, 'b64': base64.b64encode(data).decode()}
+    return p, {'path': p, 'b64': base64.b64encode(data).decode()}, ratio.replace(':', '/')
 
 
 def finish_chat(patch, cfg, store=None):
@@ -2644,7 +2655,7 @@ def finish_chat(patch, cfg, store=None):
         if ph and not shot:
             got = chat_photo(cfg, ph.group(1))
             if got:
-                r['img'] = got[0]
+                r['img'], r['ar'] = got[0], got[2]   # ar: 화면에 그 비율 그대로
                 patch.setdefault('files', []).append(got[1])
                 shot = True
         keep.append(r)
@@ -2686,7 +2697,7 @@ def make_msgimg(store, cfg, mid):
     if not got:
         print('사진을 만들지 못했어요.')
         return None
-    return {'img_set': {'id': mid, 'img': got[0]}, 'files': [got[1]]}
+    return {'img_set': {'id': mid, 'img': got[0], 'ar': got[2]}, 'files': [got[1]]}
 
 
 # 답장(카톡처럼 특정 말에 콕 집어): 필요할 때만 가끔 · 말풍선 맨 앞 [답장: 민정 말 앞부분] → 그 말풍선에 인용 (사이트 q)
@@ -3238,6 +3249,8 @@ def apply(store, patch):
                 old = r.get('img') or ''
                 r['img'] = ims['img']
                 r.pop('land', None)
+                if ims.get('ar'):
+                    r['ar'] = ims['ar']
                 if old.startswith(CHAT_IMG_DIR) and old != ims['img'] and os.path.exists(path(old)):
                     os.remove(path(old))
     if patch.get('status_line'):

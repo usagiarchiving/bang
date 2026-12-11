@@ -336,7 +336,7 @@ def sion_ref(cfg):
     return out
 
 
-def make_photo(cfg, desc, selfie, outfit=''):
+def make_photo(cfg, desc, selfie, outfit='', ratio='4:5', style=None, what='인스타 게시물 사진'):
     """나노바나나로 사진 한 장 → (바이트, mime) 또는 None. 키 순서는 다른 시온 기능과 같음 (Vertex 먼저)"""
     if str(L.AI(cfg, 'insta_img', 'on')) == 'off':
         return None
@@ -344,8 +344,8 @@ def make_photo(cfg, desc, selfie, outfit=''):
     models = list(dict.fromkeys(([own] if isinstance(own, str) else list(own)) + IMG_MODELS))
     first, paid = L.KEY_OF(cfg, 'insta', None)
     keys = L.api_keys(first, paid)
-    style = L.P(cfg, 'insta_photo', PHOTO_STYLE)
-    text = (f"인스타 게시물 사진 한 장을 만들어 줘.\n장면: {desc}\n스타일: {style}\n"
+    style = style or L.P(cfg, 'insta_photo', PHOTO_STYLE)
+    text = (f"{what} 한 장을 만들어 줘. 비율 {ratio}.\n장면: {desc}\n스타일: {style}\n"
             + ("시온이 나오는 셀카야. 첨부한 사진(여러 장이면 모두 같은 사람 · 시온)이 있으면 그 사람과 같은 얼굴 · 머리 · 분위기로. 첨부 사진의 구도 · 옷 · 배경은 따라 하지 말고 위 장면대로.\n"
                + (f"시온 외형 (꼭 지켜. 태그 앞뒤 숫자::…:: 는 강조 정도, 음수는 그 특징을 빼라는 뜻): {look(cfg)}\n" if look(cfg) else '')
                + (f"오늘 옷: {outfit}\n" if outfit else "옷: 장면 · 시간 · 날씨에 어울리는 시온다운 옷.\n")
@@ -354,7 +354,7 @@ def make_photo(cfg, desc, selfie, outfit=''):
     if selfie and str(L.AI(cfg, 'insta_photo_ref', 'on')) != 'off':
         parts.extend(sion_ref(cfg))
     body = {'contents': [{'role': 'user', 'parts': parts}],
-            'generationConfig': {'responseModalities': ['TEXT', 'IMAGE'], 'imageConfig': {'aspectRatio': '4:5'}},
+            'generationConfig': {'responseModalities': ['TEXT', 'IMAGE'], 'imageConfig': {'aspectRatio': ratio}},
             'safetySettings': L.SAFETY}
     for model in models:
         for name, key in keys:

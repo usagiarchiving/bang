@@ -1538,3 +1538,5 @@ button.kk-smile.on { background: rgba(127, 127, 127, .32); color: inherit; }
 @keyframes chPop { 0% { opacity: 0; transform: translateY(14px) scale(.9); } 60% { opacity: 1; transform: translateY(-2px) scale(1.015); } 100% { opacity: 1; transform: none; } }
 .ch-pop { animation: chPop .42s cubic-bezier(.32, .72, 0, 1) both; transform-origin: 0 100%; }
 @media (prefers-reduced-motion: reduce) { .ch-pop { animation: none; } }
+/* 시온 사진 · 이모티콘 · 카드도 글 말풍선과 같은 줄 (프사 없을 때도 같은 들여쓰기) */
+.sn-row.you:not(.pic) > .sn-img, .sn-row.you:not(.pic) > .sn-stk, .sn-row.you:not(.pic) > .sn-cardb { margin-left: 10px; }
