@@ -5218,6 +5218,31 @@ export function init() {
         document.documentElement.style.setProperty('--stk-w', e.target.value + 'px'); const b = e.target.parentNode.querySelector('b'); if (b) b.textContent = e.target.value;
     });
     document.addEventListener('change', e => { if (e.target.matches && e.target.matches('.kk-stk') && wins.sion) renderWin('sion'); });
+    // 소리 크기 (0~100 · 채팅방 설정 · 모든 기기) · 유리 슬라이더: 네모 손잡이를 누르면 살짝 커지며 유리처럼
+    const VOL_DEF = { sfxVol: 70, ringVol: 70 };
+    const volOf = k => { const v = Number(KT.opt[k]); return Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : VOL_DEF[k]; };
+    const VOL_LO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" fill="currentColor"/></svg>';
+    const VOL_HI = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" fill="currentColor"/><path d="M15.2 9a4.2 4.2 0 0 1 0 6M17.8 6.4a7.8 7.8 0 0 1 0 11.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+    const volRow = (k, label, sub) => `<div class="gl-row"><div class="gl-lb"><span>${label}</span><small>${sub}</small><b data-volv="${k}">${volOf(k)}</b></div>
+        <div class="gl-line">${VOL_LO}<div class="gl-sl" data-vol="${k}" role="slider" tabindex="0" aria-label="${label} 크기" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${volOf(k)}" style="--v:${volOf(k)}"><i class="gl-tr"><i class="gl-fill"></i></i><b class="gl-th"></b></div>${VOL_HI}</div></div>`;
+    function volSet(sl, v, done) {
+        const k = sl.dataset.vol; v = Math.round(Math.min(100, Math.max(0, v)));
+        KT.opt[k] = v; sl.style.setProperty('--v', v); sl.setAttribute('aria-valuenow', v);
+        const lb = sl.closest('.kk-vols') && sl.closest('.kk-vols').querySelector(`[data-volv="${k}"]`); if (lb) lb.textContent = v;
+        if (k === 'ringVol' && RB.gain && RB.ctx) RB.gain.gain.setTargetAtTime(0.8 * v / 100, RB.ctx.currentTime, 0.05);
+        if (done) { ktSaveOpt(); if (k === 'sfxVol') { sfxPrime(); sfxPlay('love', 0.7); } const h = document.querySelector('.kk-hint'); if (h) h.textContent = '미리보기예요 · 저장을 눌러야 바뀌어요'; document.querySelectorAll('[data-act=kk-save],[data-act=kk-dcancel]').forEach(b => { b.disabled = false; }); }
+    }
+    document.addEventListener('pointerdown', e => {
+        const sl = e.target.closest && e.target.closest('.gl-sl'); if (!sl) return;
+        e.preventDefault();
+        const at = ev => { const r = sl.getBoundingClientRect(); return (ev.clientX - r.left) / r.width * 100; };
+        sl.classList.add('grab'); try { sl.setPointerCapture(e.pointerId); } catch (er) {}
+        volSet(sl, at(e));
+        const mv = ev => volSet(sl, at(ev));
+        const up = ev => { sl.classList.remove('grab'); sl.removeEventListener('pointermove', mv); sl.removeEventListener('pointerup', up); sl.removeEventListener('pointercancel', up); volSet(sl, at(ev), true); };
+        sl.addEventListener('pointermove', mv); sl.addEventListener('pointerup', up); sl.addEventListener('pointercancel', up);
+    });
+    document.addEventListener('keydown', e => { const sl = e.target.closest && e.target.closest('.gl-sl'); if (!sl) return; const d = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5 }[e.key]; if (d == null) return; e.preventDefault(); volSet(sl, volOf(sl.dataset.vol) + d, true); });
     function ktSettingsView() {
         const th = KT.theme, o = KT.opt;
         const sw = (k, on, label) => `<label class="kk-opt"><span>${label}</span><button class="kk-sw${on ? ' on' : ''}" data-act="kk-opt" data-v="${k}"><i></i></button></label>`;
@@ -5239,6 +5264,8 @@ export function init() {
             <div class="kk-card kk-fonts">${[['s', '작게'], ['m', '보통'], ['l', '크게']].map(([k, l]) => `<button class="${(o.size || 'm') === k ? 'on' : ''}" data-act="kk-size" data-v="${k}">${l}</button>`).join('')}</div>
             <div class="kk-sec">이모티콘 크기</div>
             <div class="kk-card"><label class="kk-opt kk-stkw"><span>작게</span><input type="range" class="kk-stk" min="90" max="220" step="5" value="${stkW()}" aria-label="이모티콘 크기"><span>크게</span><b>${stkW()}</b></label><small>메시지 · 대화 같이 · 모든 기기</small></div>
+            <div class="kk-sec">소리</div>
+            <div class="kk-card kk-vols">${volRow('sfxVol', '효과음', '러브 메시지 · 통화 끊김')}${volRow('ringVol', '연결음 · 벨소리', '전화 걸 때 · 올 때')}</div>
             <div class="kk-sec">대화 상대</div>
             <div class="kk-card">
                 <label class="kk-opt"><span>이름</span><button class="mj-link" data-act="kk-name">${esc(contact())}</button></label>
@@ -5345,7 +5372,7 @@ export function init() {
         try { if (navigator.audioSession && navigator.audioSession.type === 'auto') { navigator.audioSession.type = 'playback'; RB.sess = true; } } catch (e) {}   // 무음 모드여도 들리게
         rbBuf(ctx).then(b => {
             if (!RB.on || RB.src) return;
-            const g = ctx.createGain(); g.gain.setValueAtTime(0, ctx.currentTime); g.gain.linearRampToValueAtTime(0.8, ctx.currentTime + 0.15);
+            const g = ctx.createGain(); g.gain.setValueAtTime(0, ctx.currentTime); g.gain.linearRampToValueAtTime(0.8 * volOf('ringVol') / 100, ctx.currentTime + 0.15);
             const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = b.__ls; s.loopEnd = b.__le;
             s.connect(g).connect(ctx.destination); s.start(0, b.__ls);
             RB.src = s; RB.gain = g;
@@ -5385,7 +5412,8 @@ export function init() {
     }
     // 앱이 뒤로 가면 Web Audio 는 멈추니까 <audio> 로 (미리 깨워 둔 것)
     function sfxPlay(k, vol = 0.8) {
-        if (document.visibilityState === 'hidden' && sfxEl[k]) { const a = sfxEl[k]; try { a.muted = false; a.currentTime = 0; const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} return; }
+        vol *= volOf('sfxVol') / 100; if (vol <= 0) return;
+        if (document.visibilityState === 'hidden' && sfxEl[k]) { const a = sfxEl[k]; try { a.muted = false; a.volume = Math.min(1, vol); a.currentTime = 0; const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} return; }
         const ctx = rbCtx();
         const el = () => { const a = sfxEl[k]; if (!a) return false; try { a.muted = false; a.volume = vol; a.currentTime = 0; const p = a.play(); if (p && p.catch) p.catch(e => console.warn('sfx', e)); return true; } catch (e) { return false; } };
         if (!ctx || ctx.state !== 'running') { if (el()) return; if (!ctx) return; }
