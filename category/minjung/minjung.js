@@ -5553,7 +5553,7 @@ export function init() {
     function callListen() {
         const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SR) { sion.callKeypad = true; renderWin('sion'); return toast('이 기기에선 말하기가 안 돼요 · 키패드로 입력해요'); }
-        if (sion.rec) { callStopListen(); return; }
+        if (sion.rec || sion.micOn) { callStopListen(); return; }
         if (window.speechSynthesis) speechSynthesis.cancel();
         sion.micOn = true;
         callRecStart(SR);
@@ -5586,17 +5586,22 @@ export function init() {
             if (sion.rec !== r) return;
             if (heard.trim()) flush();
             const st = wins.sion && wins.sion.st;
-            if (sion.micOn && st && st.view === 'call') { setTimeout(() => { if (sion.micOn && sion.rec === r) callRecStart(SR); }, 250); return; }   // 휴대폰이 끊어도 다시 켬
-            sion.rec = null; renderWin('sion');
+            // 휴대폰이 듣기를 끝내면 바로 다시 켜지 않고 '대기' (말하기는 켜진 채) → 시온 말이 끝나면 그때 다시 켬 (callMicResume)
+            sion.rec = null; if (!(sion.micOn && st && st.view === 'call')) sion.micOn = false; renderWin('sion');
         };
         sion.rec = r;
         try { r.start(); } catch (e) { sion.rec = null; sion.micOn = false; }
         renderWin('sion');
     }
+    // 시온 말이 끝났을 때: 말하기가 켜진 채 대기 중이면 다시 듣기
+    function callMicResume() {
+        const st = wins.sion && wins.sion.st, SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (sion.micOn && !sion.rec && SR && st && st.view === 'call') callRecStart(SR);
+    }
     // 끄기 (말하기 버튼 다시 · 통화 끝): 들은 말이 남아 있으면 보내고 끔
     function callStopListen(drop) {
-        sion.micOn = false;
-        const r = sion.rec; if (!r) return;
+        const was = sion.micOn; sion.micOn = false;
+        const r = sion.rec; if (!r) { if (was) renderWin('sion'); return; }
         sion.rec = null;
         if (!drop) try { r.__flush && r.__flush(); } catch (e) {}
         try { r.stop(); } catch (e) { try { r.abort(); } catch (e2) {} }
@@ -5606,7 +5611,7 @@ export function init() {
     function callCtl(k) {
         sfxPrime();
         if (k === 'mic') {
-            if (sion.rec) return callStopListen();
+            if (sion.rec || sion.micOn) return callStopListen();
             if (sion.callKeypad) { sion.callKeypad = false; const i = document.activeElement; if (i && i.blur) i.blur(); }
             return callListen();
         }
@@ -5626,7 +5631,7 @@ export function init() {
         if (!fresh.length) return;
         // 시온 말이 다 끝나면 '러브 메시지' 효과음 한 번 (스피커로 읽으면 읽기 끝난 뒤 · 아니면 바로)
         let rang = false, fb = 0;
-        const ding = () => { if (rang) return; rang = true; clearTimeout(fb); const st = wins.sion && wins.sion.st; if (st && st.view === 'call' && st.callId === c.id) sfxPlay('love', 0.7); };
+        const ding = () => { if (rang) return; rang = true; clearTimeout(fb); const st = wins.sion && wins.sion.st; if (st && st.view === 'call' && st.callId === c.id) { sfxPlay('love', 0.7); setTimeout(callMicResume, 700); } };   // 효과음 끝나고 말하기 다시 (대기 중이었으면)
         const speak = sion.callSpeaker && window.speechSynthesis;
         fresh.forEach((l, i) => {
             sion.spoken.add(l.id);
@@ -5695,7 +5700,7 @@ export function init() {
                     ${waiting ? '<p class="you kk-dots"><i></i><i></i><i></i></p>' : ''}${sion.rec ? `<p class="me kk-hear">${esc(sion.heard || '듣고 있어요…')}</p>` : ''}</div>
                 ${sion.callKeypad ? `<div class="kk-type"><input data-call="in" type="text" enterkeyhint="send" autocomplete="off" aria-label="할 말"><button data-act="call-send" aria-label="보내기">${KK.up}</button></div>` : ''}
                 <div class="kk-ctl">
-                    <button class="${sion.rec ? 'on' : ''}${SR ? '' : ' off'}" data-ctl="mic">${KK.mic}<span>${sion.rec ? '듣는 중' : '말하기'}</span></button>
+                    <button class="${sion.rec || sion.micOn ? 'on' : ''}${SR ? '' : ' off'}" data-ctl="mic">${KK.mic}<span>${sion.rec ? '듣는 중' : sion.micOn ? '대기 중' : '말하기'}</span></button>
                     <button class="${sion.callKeypad ? 'on' : ''}" data-ctl="keypad">${KK.keypad}<span>키패드</span></button>
                     <button class="${sion.callSpeaker ? 'on' : ''}" data-ctl="speaker">${KK.speaker}<span>스피커</span></button>
                 </div>
