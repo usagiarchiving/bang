@@ -652,7 +652,7 @@ export function init() {
         emoG: () => emoGroups().map(([g]) => g),
         emoSwipe: (grid, o) => emoSwipe(grid, o),   // 대화 이모티콘 칸도 밀어서 묶음 넘기기   // 묶음 순서 (편집에서 바꾼 대로)
         emo: () => emoList().map(e => ({ name: e.name, img: e.img, grp: String(e.grp || '').trim() || EMO_ETC })),
-        failHtml: id => FAIL_HTML(id), sendingHtml: () => SENDING_HTML,   // 대화도 메시지와 같은 ↻ × 모양
+        failHtml: id => FAIL_HTML(id), sendingHtml: () => SENDING_HTML, slide: (...a) => slidePanel(...a),   // 대화도 메시지와 같은 ↻ × 모양
         xlock: { open: doc => xlOpen(doc), show: (rid, doc) => xlShow(rid, doc), row: r => xlRowHtml(r), on: () => xlOn() },   // X 비번 맡기기 (대화에서도 같은 것)
         emoAdd: () => emoAdd(), emoSet: () => emoStudio(), stkW: () => stkW(), stkSet: v => { if (sion.cfg) sion.cfg.stk_w = v; try { localStorage.setItem('stk_w', v); } catch (e) {} stkApply(); if (wins.sion) renderWin('sion'); bangPromptSave({}, {}, c => { c.stk_w = v; }).catch(() => {}); },   // 대화 이모티콘 칸도 메시지와 같은 + · 편집
         upPhoto: f => uploadImage(f, 'chat', 1280, 'image/jpeg'),
@@ -1434,7 +1434,7 @@ export function init() {
                 case 'sn-photo': sionPlus(st); break;
                 case 'sn-prof': sionProfile(); break;
                 case 'sn-cat': if (window.openSide) window.openSide(); break;   // 메시지 화면: 위 머리줄 = 카테고리 메뉴 (프로필은 프사)
-                case 'sn-emo': st.emo = !st.emo; st.emoPv = null; st.stick = true; fresh(); if (st.emo) emoAuto(); break;
+                case 'sn-emo': emoPanel(w, !st.emo); break;
                 case 'emo-add': emoAdd(); break;
                 case 'emo-tab': st.emoG = v; fresh(); break;
                 case 'emo-set': emoStudio(); break;
@@ -2816,6 +2816,31 @@ export function init() {
         });
     }
     window.__chSwoosh = swoosh;
+    // 아래 칸(이모티콘) 부드럽게 열고 닫기: 높이를 시트처럼 (+ 시트와 같은 곡선) · 그동안 대화는 맨 아래 따라감
+    const SLIDE_EASE = 'cubic-bezier(.32, .72, 0, 1)';
+    function slidePanel(p, open, chat, done) {
+        const win = (p && p.ownerDocument.defaultView) || window;
+        if (!p || !p.animate || win.matchMedia('(prefers-reduced-motion: reduce)').matches) { if (done) done(); return; }
+        const h = p.offsetHeight, dur = open ? 340 : 280, t0 = performance.now();
+        const stick = chat && chat.scrollHeight - chat.scrollTop - chat.clientHeight < 60;
+        const follow = () => { if (stick) chat.scrollTop = chat.scrollHeight; if (performance.now() - t0 < dur + 40) requestAnimationFrame(follow); };
+        if (stick) requestAnimationFrame(follow);
+        const a = p.animate(open ? [{ height: '0px', opacity: .6 }, { height: h + 'px', opacity: 1 }] : [{ height: h + 'px', opacity: 1 }, { height: '0px', opacity: .6 }],
+            { duration: dur, easing: open ? SLIDE_EASE : 'cubic-bezier(.4, 0, .2, 1)', fill: open ? 'none' : 'forwards' });
+        a.onfinish = () => { if (done) done(); };
+    }
+    window.__chSlide = slidePanel;
+    function emoPanel(w, open) {
+        const st = w.st;
+        if (open) {
+            st.emo = true; st.emoPv = null; st.stick = true; renderWin('sion');
+            slidePanel(w.el.querySelector('.sn-emo'), true, w.el.querySelector('.sn-chat'));
+            emoAuto(); return;
+        }
+        if (!st.emo || w.emoClosing) return;
+        w.emoClosing = true;
+        slidePanel(w.el.querySelector('.sn-emo'), false, w.el.querySelector('.sn-chat'), () => { w.emoClosing = false; st.emo = false; st.emoPv = null; renderWin('sion'); });
+    }
     // 꾹 누르기 (0.55초) — 날씨 위치 다시 정하기 같은 메뉴
     function onLongPress(el, sel, fn) {
         let t = null, sx = 0, sy = 0;
@@ -2848,7 +2873,7 @@ export function init() {
         // 보내기 버튼: 누르는 순간 입력칸 커서가 빠지지 않게 (키보드·입력칸 그대로 · 대화 창과 같게)
         el.addEventListener('mousedown', e => { if (e.target.closest('.sn-send, .sn-emo-btn, [data-act=emo-pv-send]')) e.preventDefault(); });
         // 이모티콘 칸이 열려 있을 때 위 대화 부분을 누르면 칸만 내려감 (그 누름은 말풍선에 안 감)
-        el.addEventListener('pointerdown', e => { if (w.st.emo && e.target.closest('.sn-chat')) { e.preventDefault(); e.stopPropagation(); w.st.emo = false; w.st.emoPv = null; w.eatClick = Date.now(); renderWin('sion'); } }, true);
+        el.addEventListener('pointerdown', e => { if (w.st.emo && e.target.closest('.sn-chat')) { e.preventDefault(); e.stopPropagation(); w.eatClick = Date.now(); emoPanel(w, false); } }, true);
         el.addEventListener('click', e => { if (w.eatClick && Date.now() - w.eatClick < 600) { w.eatClick = 0; e.preventDefault(); e.stopPropagation(); } }, true);
         el.addEventListener('touchend', e => { const b = e.target.closest('.sn-send, [data-act=emo-pv-send]'), t = el.querySelector('[data-sn=msg]'); if (!b || !t || document.activeElement !== t) return; e.preventDefault(); b.click(); if (document.activeElement !== t) kbBack(t); });
         // 적던 글은 다시 그려도 남게, 칸 높이는 글 길이에 맞게, Enter = 보내기 (Shift+Enter 줄바꿈)
@@ -2898,7 +2923,7 @@ export function init() {
         }, true);
         onDoubleTap(el, '.sn-b[data-bi]', b => briefMenuFor(b.dataset.bk, Number(b.dataset.bi), b, sionRefresh));
         // 메시지 입력 중엔 보내 준 폰처럼 화면 전체를 고정 (아이폰이 위아래로 밀지 않게)
-        el.addEventListener('focusin', e => { if (e.target.matches('[data-sn=msg], [data-call=in]')) { document.documentElement.classList.add('sn-lock'); window.scrollTo(0, 0); } });
+        el.addEventListener('focusin', e => { if (e.target.matches('[data-sn=msg], [data-call=in]')) { document.documentElement.classList.add('sn-lock'); window.scrollTo(0, 0); } if (e.target.matches('[data-sn=msg]') && w.st.emo) emoPanel(w, false); });   // 키보드가 올라오면 이모티콘 칸은 부드럽게 내려감
         el.addEventListener('focusout', e => { if (e.target.matches('[data-sn=msg], [data-call=in]')) document.documentElement.classList.remove('sn-lock'); });
         // Daily 목록: 꾹 누르면 그 날 지우기
         let lp = null;
