@@ -5221,8 +5221,8 @@ export function init() {
     // 소리 크기 (0~100 · 채팅방 설정 · 모든 기기) · 유리 슬라이더: 네모 손잡이를 누르면 살짝 커지며 유리처럼
     const VOL_DEF = { sfxVol: 70, ringVol: 70 };
     const volOf = k => { const v = Number(KT.opt[k]); return Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : VOL_DEF[k]; };
-    const VOL_LO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" fill="currentColor"/></svg>';
-    const VOL_HI = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" fill="currentColor"/><path d="M15.2 9a4.2 4.2 0 0 1 0 6M17.8 6.4a7.8 7.8 0 0 1 0 11.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+    const VOL_LO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h3.4L13 5v14l-4.6-4H5z" fill="currentColor"/></svg>';
+    const VOL_HI = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9h3.4L10.5 5v14l-4.6-4H2.5z" fill="currentColor"/><path d="M13.6 9.6a3.4 3.4 0 0 1 0 4.8M16.3 7.4a6.6 6.6 0 0 1 0 9.2M19 5.2a9.8 9.8 0 0 1 0 13.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
     const volRow = (k, label, sub) => `<div class="gl-row"><div class="gl-lb"><span>${label}</span><small>${sub}</small><b data-volv="${k}">${volOf(k)}</b></div>
         <div class="gl-line">${VOL_LO}<div class="gl-sl" data-vol="${k}" role="slider" tabindex="0" aria-label="${label} 크기" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${volOf(k)}" style="--v:${volOf(k)}"><i class="gl-tr"><i class="gl-fill"></i></i><b class="gl-th"></b></div>${VOL_HI}</div></div>`;
     function volSet(sl, v, done) {
@@ -5235,7 +5235,7 @@ export function init() {
     document.addEventListener('pointerdown', e => {
         const sl = e.target.closest && e.target.closest('.gl-sl'); if (!sl) return;
         e.preventDefault();
-        const at = ev => { const r = sl.getBoundingClientRect(); return (ev.clientX - r.left) / r.width * 100; };
+        const at = ev => { const r = sl.getBoundingClientRect(); return (ev.clientX - r.left - 18) / Math.max(1, r.width - 36) * 100; };
         sl.classList.add('grab'); try { sl.setPointerCapture(e.pointerId); } catch (er) {}
         volSet(sl, at(e));
         const mv = ev => volSet(sl, at(ev));

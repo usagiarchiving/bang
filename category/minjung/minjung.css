@@ -1540,23 +1540,24 @@ button.kk-smile.on { background: rgba(127, 127, 127, .32); color: inherit; }
 @media (prefers-reduced-motion: reduce) { .ch-pop { animation: none; } }
 /* 시온 사진 · 이모티콘 · 카드도 글 말풍선과 같은 줄 (프사 없을 때도 같은 들여쓰기) */
 .sn-row.you:not(.pic) > .sn-img, .sn-row.you:not(.pic) > .sn-stk, .sn-row.you:not(.pic) > .sn-cardb { margin-left: 10px; }
-/* 소리 크기: 유리 슬라이더 (네모 손잡이 · 누르면 살짝 커지며 투명 유리) */
-.kk-vols { display: flex; flex-direction: column; gap: 14px; }
-.gl-row { display: flex; flex-direction: column; gap: 8px; }
-.gl-lb { display: flex; align-items: baseline; gap: 6px; }
-.gl-lb span { font-size: 13px; }
-.gl-lb small { flex: 1; font-size: 11px; opacity: .55; }
-.gl-lb b { font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; opacity: .75; }
-.gl-line { display: flex; align-items: center; gap: 10px; color: var(--mj-sub); }
-.gl-line > svg { flex: none; width: 18px; height: 18px; opacity: .7; }
-.gl-sl { --v: 50; position: relative; flex: 1; height: 30px; touch-action: none; cursor: pointer; -webkit-tap-highlight-color: transparent; outline: none; }
-.gl-tr { position: absolute; left: 0; right: 0; top: 50%; height: 6px; margin-top: -3px; border-radius: 99px; background: rgba(120, 110, 115, .22); overflow: hidden; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .12); }
-.gl-fill { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--v) * 1%); border-radius: inherit; background: var(--mj-deep, #e0708f); transition: width .06s linear; }
-.gl-th { position: absolute; top: 50%; left: calc(var(--v) * 1%); width: 26px; height: 20px; margin: -10px 0 0 -13px; border-radius: 7px;
-    background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .22), 0 0 0 .5px rgba(0, 0, 0, .08);
-    transition: transform .28s cubic-bezier(.34, 1.56, .64, 1), background .2s, box-shadow .2s, -webkit-backdrop-filter .2s, backdrop-filter .2s; }
-.gl-sl.grab .gl-th, .gl-sl:focus-visible .gl-th { transform: scale(1.28, 1.36);
-    background: linear-gradient(160deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, .18));
-    -webkit-backdrop-filter: blur(6px) saturate(1.8); backdrop-filter: blur(6px) saturate(1.8);
-    box-shadow: inset 0 1px 1px rgba(255, 255, 255, .9), inset 0 -1px 2px rgba(0, 0, 0, .08), 0 4px 12px rgba(0, 0, 0, .18), 0 0 0 .5px rgba(255, 255, 255, .6); }
-.gl-sl.grab .gl-fill { transition: none; }
+/* 소리 크기: iOS 설정 앱 같은 슬라이더 (얇은 줄 · 넓은 알약 손잡이 · 누르면 살짝 커지며 투명 유리) */
+.kk-vols { display: flex; flex-direction: column; gap: 4px; }
+.gl-row { display: flex; flex-direction: column; gap: 2px; }
+.gl-row + .gl-row { border-top: .5px solid rgba(60, 60, 67, .18); padding-top: 10px; margin-top: 6px; }
+.gl-lb { display: flex; align-items: baseline; gap: 6px; padding: 0 2px; }
+.gl-lb span { font-size: 13px; color: var(--mj-sub); }
+.gl-lb small { flex: 1; font-size: 11px; opacity: .5; }
+.gl-lb b { display: none; }
+.gl-line { display: flex; align-items: center; gap: 12px; color: #8e8e93; }
+.gl-line > svg { flex: none; width: 22px; height: 22px; }
+.gl-line > svg:first-child { width: 18px; height: 18px; }
+.gl-sl { --v: 50; position: relative; flex: 1; height: 40px; touch-action: none; cursor: pointer; -webkit-tap-highlight-color: transparent; outline: none; }
+.gl-tr { position: absolute; left: 0; right: 0; top: 50%; height: 6px; margin-top: -3px; border-radius: 99px; background: #e5e5ea; overflow: hidden; }
+.gl-fill { position: absolute; left: 0; top: 0; bottom: 0; width: calc(18px + (100% - 36px) * var(--v) / 100); border-radius: inherit; background: var(--mj-deep, #e0708f); }
+.gl-th { position: absolute; top: 50%; left: calc(18px + (100% - 36px) * var(--v) / 100); width: 36px; height: 24px; margin: -12px 0 0 -18px; border-radius: 12px;
+    background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .14), 0 .5px 1.5px rgba(0, 0, 0, .12);
+    transition: transform .3s cubic-bezier(.34, 1.56, .64, 1), background .2s, box-shadow .2s, -webkit-backdrop-filter .2s, backdrop-filter .2s; }
+.gl-sl.grab .gl-th, .gl-sl:focus-visible .gl-th { transform: scale(1.14);
+    background: linear-gradient(170deg, rgba(255, 255, 255, .62), rgba(255, 255, 255, .22));
+    -webkit-backdrop-filter: blur(5px) saturate(1.8); backdrop-filter: blur(5px) saturate(1.8);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, .95), inset 0 -1px 2px rgba(0, 0, 0, .06), 0 4px 14px rgba(0, 0, 0, .16), 0 0 0 .5px rgba(255, 255, 255, .7); }
