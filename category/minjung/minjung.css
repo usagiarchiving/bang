@@ -1260,7 +1260,8 @@ html.mj-status-open .st-sess-out { display: none !important; }
 button.kk-smile { border: 0; padding: 0; cursor: pointer; font: inherit; }
 button.kk-smile.on { background: rgba(127, 127, 127, .32); color: inherit; }
 .sn-stk { flex: none; width: var(--stk-w, 150px); max-width: 56vw; line-height: 0; }   /* 이모티콘: 같은 네모 칸 안에 원본 비율 그대로 (늘리거나 자르지 않음) */
-.sn-stk img { width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; display: block; }
+.sn-stk img { width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; display: block; pointer-events: none; -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; }
+.sn-stk { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .sn-emo { flex: none; display: flex; flex-direction: column; max-height: 42vh; background: #fff; color: #111; border-radius: 0; box-shadow: none; font-family: 'Pretendard Variable', Pretendard, -apple-system, sans-serif; }
 .theme-dark .sn-emo { background: #161617; color: #f4f4f5; }
 .sn-emo button { appearance: none; border: 0; margin: 0; background: none; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .14s cubic-bezier(.23, 1, .32, 1), background-color .15s ease; }

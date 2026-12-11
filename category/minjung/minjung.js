@@ -2865,8 +2865,8 @@ export function init() {
         el.addEventListener('focusin', e => { if (e.target.matches('[data-qm]')) e.target.dataset.was = e.target.value; });
         el.addEventListener('change', e => { const t = e.target; if (t.matches('.kk-model, [data-qai]')) aiQuickChange(t).then(ok => { if (ok && t.matches('.kk-model')) toast('메시지 모델: ' + (GEMINI_MODELS.find(m => m[0] === t.value) || [0, t.value])[1]); }); });
         // 말풍선 두 번 누르기 → 수정 · 하트 · 삭제 (꾹 누르면 글자 선택해서 복사)
-        onDoubleTap(el, '.sn-b[data-id], .sn-cardb[data-id]', sionBubbleMenu);
-        onLongPress(el, '.sn-img[data-id], .sn-stk[data-id]', sionImgMenu);
+        onDoubleTap(el, '.sn-b[data-id], .sn-cardb[data-id], .sn-stk[data-id]', sionBubbleMenu);   // 이모티콘도 두 번 누르기 → 수정 · 삭제 (크게 보기 없음)
+        onLongPress(el, '.sn-img[data-id]', sionImgMenu);
         // 사진 누르기 → 크게 (채팅방 사진 전부 좌우로 넘겨 보기)
         let imgDown = 0; el.addEventListener('pointerdown', e => { if (e.target.closest('.sn-img')) imgDown = Date.now(); }, true);
         el.addEventListener('click', e => {
