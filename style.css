@@ -211,6 +211,7 @@ html.side-open .side-bg { opacity: 1; pointer-events: auto; }
 @media (hover: hover) and (pointer: fine) { .menu-item:hover, .menu-item:hover .mi { color: var(--color-primary); border-color: var(--color-primary); } }
 .menu-item.on { border-color: var(--color-primary); color: var(--color-primary); }
 .menu-item.on .mi { border-color: var(--color-primary); color: var(--color-primary); }
+.menu-item, .menu-item:focus, .menu-item:focus-visible { outline: none; -webkit-tap-highlight-color: transparent; }   /* 고른 메뉴: 검은 선 · 폰 파란 박스 없이 (글자가 이미 포인트색) */
 
 /* ==========================================================================
    화면 바뀔 때 (모션)
