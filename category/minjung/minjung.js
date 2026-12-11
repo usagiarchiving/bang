@@ -5440,15 +5440,20 @@ export function init() {
         if (!SR) { sion.callKeypad = true; renderWin('sion'); return toast('이 기기에선 말하기가 안 돼요 · 키패드로 입력해요'); }
         if (sion.rec) { callStopListen(); return; }
         if (window.speechSynthesis) speechSynthesis.cancel();
-        const r = new SR(); r.lang = 'ko-KR'; r.interimResults = true; r.continuous = false;
-        let finalText = '';
+        // 말이 느려도 안 끊기게: 계속 듣다가 말이 멈추고 3.5초 지나면 보냄 (아무 말 없으면 10초)
+        const r = new SR(); r.lang = 'ko-KR'; r.interimResults = true; r.continuous = true;
+        let finalText = '', quiet = 0;
+        const hush = ms => { clearTimeout(quiet); quiet = setTimeout(() => { if (sion.rec === r) { try { r.stop(); } catch (e) {} } }, ms); };
+        hush(10000);
         r.onresult = e => {
+            hush(3500);
             let interim = '';
-            for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) finalText += t; else interim += t; }
+            finalText = '';   // 처음부터 다시 모음 (iOS 는 앞 결과를 또 보내기도 해서 겹치지 않게)
+            for (let i = 0; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) finalText += t; else interim += t; }
             const box = wins.sion && wins.sion.el.querySelector('.kk-hear'); if (box) box.textContent = (finalText + interim) || '듣고 있어요…';
         };
         r.onerror = () => { if (sion.rec === r) callStopListen(); };
-        r.onend = () => { if (sion.rec === r) sion.rec = null; renderWin('sion'); if (finalText.trim()) callSay(finalText); };
+        r.onend = () => { clearTimeout(quiet); if (sion.rec === r) sion.rec = null; renderWin('sion'); if (finalText.trim()) callSay(finalText); };
         sion.rec = r;
         try { r.start(); } catch (e) { sion.rec = null; }
         renderWin('sion');
