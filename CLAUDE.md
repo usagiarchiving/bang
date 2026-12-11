@@ -22,3 +22,4 @@ GitHub Pages 정적 사이트. 빌드·테스트 없음. 데이터는 화면에�
 
 ## 기능 규칙
 - 새로 AI를 쓰는 기능을 만들면 **AI 설정 카테고리에 알아서 추가**: `minjung.js` `AI_CATS`(+ 필요하면 `AI_DEF`) ↔ `letter.py` `AI_CATS`·`THINK_DEFAULT`, 호출은 `gemini(..., cat='새이름', cfg=cfg)`.
+- 채팅 관련 수정은 **메시지(`minjung.js` sn-*)와 대화(`status.js` st-talk-*) 둘 다** 같이 적용.
