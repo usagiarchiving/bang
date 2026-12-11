@@ -5558,50 +5558,56 @@ export function init() {
         sion.micOn = true;
         callRecStart(SR);
     }
-    // 말하기 순서: 내가 눌러서 켬 → 말이 멈추고 N초면 보냄 → 시온이 생각하는 동안 꺼짐('대기 중') → 시온 대답이 끝나면 자동으로 다시 켜짐
-    //  → 내가 다시 누르면 꺼짐 (그 뒤론 자동으로 안 켜짐) · 듣는 중에 휴대폰이 혼자 끊으면(아직 아무 말 없을 때) 바로 다시 켬
+    // 말하기 순서: 내가 눌러서 켬 → 말이 멈추고 N초면 보냄 → 시온이 생각 · 말하는 동안은 '대기 중' (마이크는 끄지 않고 들리는 걸 버리기만
+    //  → 아이폰 '띵' 소리 없이 자연스럽게) → 시온 대답이 끝나면 다시 받아 적음 → 내가 다시 누르면 꺼짐 (그 뒤론 자동으로 안 켜짐)
+    //  · 휴대폰이 듣기를 혼자 끊으면: 대기 중이면 대답 끝날 때 새로 켜고, 듣는 중(아직 아무 말 없음)이면 바로 다시 켬
+    const callHeld = () => !!(sion.rec && sion.rec.__hold);
     function callRecStart(SR) {
         const quietMs = Math.min(30, Math.max(2, Number(((sion.cfg || {}).ai || {}).call_silence) || 10)) * 1000;
         const r = new SR(); r.lang = 'ko-KR'; r.interimResults = true; r.continuous = true;
         let heard = '', quiet = 0;
-        sion.heard = '';
+        r.__base = 0; r.__len = 0; sion.heard = '';
         const box = () => wins.sion && wins.sion.el.querySelector('.kk-hear');
-        const flush = () => {   // 들은 말 보내고 듣기는 멈춤 (시온이 생각하는 동안 꺼짐)
+        const flush = () => {   // 들은 말 보내고 대기 (마이크는 그대로 · 이제부터 들리는 건 버림)
             clearTimeout(quiet);
             const t = heard.trim(); heard = sion.heard = '';
             if (!t) return false;
-            r.__pause = true;
-            try { r.stop(); } catch (e) {}
-            if (sion.rec === r) sion.rec = null;
-            callSay(t);
+            r.__hold = true; r.__base = r.__len;
+            callSay(t);   // 다시 그림 → 버튼 '대기 중'
             return true;
         };
         r.__flush = flush;
+        r.__resume = () => { r.__hold = false; r.__base = r.__len; heard = sion.heard = ''; renderWin('sion'); };
         r.onresult = e => {
+            r.__len = e.results.length;
+            if (r.__hold) { r.__base = e.results.length; return; }   // 시온 차례 (내 말 · 시온 목소리) → 버림
+            if (e.results.length < r.__base) r.__base = 0;   // 아이폰이 결과 목록을 새로 시작함
             let fin = '', interim = '';
-            for (let i = 0; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t; else interim += t; }   // 이 듣기에서 들은 것 전부 (한 번 보내면 새로 켜니까 겹치지 않음)
+            for (let i = r.__base; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t; else interim += t; }
             heard = sion.heard = fin + interim;
             const b = box(); if (b) { b.textContent = heard || '듣고 있어요…'; const kl = b.parentNode; if (kl && kl.scrollHeight - kl.scrollTop - kl.clientHeight < 80) kl.scrollTop = kl.scrollHeight; }
-            clearTimeout(quiet); if (heard.trim()) quiet = setTimeout(() => { if (sion.rec === r) flush(); }, quietMs);
+            clearTimeout(quiet); if (heard.trim()) quiet = setTimeout(() => { if (sion.rec === r && !r.__hold) flush(); }, quietMs);
         };
         r.onerror = e => { if (e && /not-allowed|service-not-allowed/.test(e.error || '')) { sion.micOn = false; if (sion.rec === r) { sion.rec = null; renderWin('sion'); } toast('마이크를 쓸 수 없어요'); } };
         r.onend = () => {
             clearTimeout(quiet);
-            if (r.__pause || sion.rec !== r) return;   // 보내서 멈춘 것 · 내가 끈 것
+            if (sion.rec !== r) return;   // 내가 끈 것
             sion.rec = null;
-            if (heard.trim()) { flush(); return; }
+            if (!r.__hold && heard.trim()) { const t = heard.trim(); heard = sion.heard = ''; callSay(t); return; }   // 듣던 말은 보내고 대기 (대답 끝나면 새로 켬)
             const st = wins.sion && wins.sion.st;
-            if (sion.micOn && st && st.view === 'call' && !sion.wait.call) { setTimeout(() => { if (sion.micOn && !sion.rec && !sion.wait.call) callRecStart(SR); }, 300); return; }   // 아직 아무 말 없을 때 휴대폰이 끊음 → 계속 듣기
+            if (!r.__hold && sion.micOn && st && st.view === 'call' && !sion.wait.call) { setTimeout(() => { if (sion.micOn && !sion.rec && !sion.wait.call) callRecStart(SR); }, 300); return; }   // 아직 아무 말 없을 때 끊김 → 계속 듣기
             renderWin('sion');
         };
         sion.rec = r;
         try { r.start(); } catch (e) { sion.rec = null; sion.micOn = false; }
         renderWin('sion');
     }
-    // 시온 말이 끝났을 때: 말하기가 켜진 채 대기 중이면 다시 듣기
+    // 시온 말이 끝났을 때: 대기 중이면 다시 받아 적기 (마이크가 살아 있으면 소리 없이 · 꺼졌으면 새로 켬)
     function callMicResume() {
         const st = wins.sion && wins.sion.st, SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (sion.micOn && !sion.rec && SR && st && st.view === 'call') callRecStart(SR);
+        if (!sion.micOn || !st || st.view !== 'call') return;
+        if (sion.rec && sion.rec.__hold) return sion.rec.__resume();
+        if (!sion.rec && SR) callRecStart(SR);
     }
     // 끄기 (말하기 버튼 다시 · 통화 끝): 들은 말이 남아 있으면 보내고 끔
     function callStopListen(drop) {
@@ -5702,10 +5708,10 @@ export function init() {
                 <div class="kk-ctop"><div class="kk-cav">${callAvatar('kk-avimg')}</div><b>${esc(contact())}</b>
                     <span class="kk-tmr">${ringing ? '연결 중…' : mmss(Math.floor((Date.now() - (sion.callStart || Date.now())) / 1000))}</span></div>
                 <div class="kk-lines">${lines.map(l => `<p class="${l.from === 'me' ? 'me' : 'you'}">${esc(l.text)}</p>`).join('')}
-                    ${waiting ? '<p class="you kk-dots"><i></i><i></i><i></i></p>' : ''}${sion.rec ? `<p class="me kk-hear">${esc(sion.heard || '듣고 있어요…')}</p>` : ''}</div>
+                    ${waiting ? '<p class="you kk-dots"><i></i><i></i><i></i></p>' : ''}${sion.rec && !callHeld() ? `<p class="me kk-hear">${esc(sion.heard || '듣고 있어요…')}</p>` : ''}</div>
                 ${sion.callKeypad ? `<div class="kk-type"><input data-call="in" type="text" enterkeyhint="send" autocomplete="off" aria-label="할 말"><button data-act="call-send" aria-label="보내기">${KK.up}</button></div>` : ''}
                 <div class="kk-ctl">
-                    <button class="${sion.rec || sion.micOn ? 'on' : ''}${SR ? '' : ' off'}" data-ctl="mic">${KK.mic}<span>${sion.rec ? '듣는 중' : sion.micOn ? '대기 중' : '말하기'}</span></button>
+                    <button class="${sion.rec || sion.micOn ? 'on' : ''}${SR ? '' : ' off'}" data-ctl="mic">${KK.mic}<span>${sion.rec && !callHeld() ? '듣는 중' : sion.micOn ? '대기 중' : '말하기'}</span></button>
                     <button class="${sion.callKeypad ? 'on' : ''}" data-ctl="keypad">${KK.keypad}<span>키패드</span></button>
                     <button class="${sion.callSpeaker ? 'on' : ''}" data-ctl="speaker">${KK.speaker}<span>스피커</span></button>
                 </div>
