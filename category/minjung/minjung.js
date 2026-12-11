@@ -5607,8 +5607,16 @@ export function init() {
     const sionFailed = r => !!(sion.outFail && r && r.from === 'me' && outQ().some(x => x.id === r.id));
     const FAIL_HTML = id => `<span class="ch-fail"><button type="button" data-act="sn-retry" aria-label="다시 보내기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg></button><button type="button" data-act="sn-drop" data-v="${esc(id)}" aria-label="지우기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></span>`;
     const SENDING_HTML = '<span class="ch-sending" aria-label="보내는 중"><i></i></span>';   // 자동으로 보내는 중 (다시 시도 포함)
-    const sionSending = r => !!(!sion.outFail && r && r.from === 'me' && sion.outQ && sion.outQ.some(x => x.id === r.id));
-    function sionOut(m, label) { outQ().push(Object.assign({}, m, { _l: label })); outSave(); sionFlush(); }
+    // 보내는 중 표시: 1분 넘게 안 들어갔을 때만 (그 전엔 평소처럼 시간 · 1)
+    const SENDING_AFTER = 60000, slow = r => Date.now() - Date.parse(r.at) >= SENDING_AFTER;
+    const sionSending = r => !!(!sion.outFail && r && r.from === 'me' && sion.outQ && sion.outQ.some(x => x.id === r.id) && slow(r));
+    function sionSlowMark(id) {   // 1분이 지나도 아직이면 그 말풍선 옆에만 로딩 (다시 그리지 않고 · 입력칸 그대로)
+        if (!wins.sion || sion.outFail || !outQ().some(x => x.id === id)) return;
+        const row = wins.sion.el.querySelector(`.sn-row[data-mid="${CSS.escape(id)}"]`); if (!row || row.querySelector('.ch-sending, .ch-fail')) return;
+        const t = row.querySelector('.sn-t'); if (t) t.remove();
+        row.insertAdjacentHTML('beforeend', SENDING_HTML);
+    }
+    function sionOut(m, label) { outQ().push(Object.assign({}, m, { _l: label })); outSave(); setTimeout(() => sionSlowMark(m.id), Math.max(0, SENDING_AFTER - (Date.now() - Date.parse(m.at))) + 300); sionFlush(); }
     async function sionFlush() {
         if (sion.flushing || sion.outFail || !outQ().length) return;
         sion.flushing = true;

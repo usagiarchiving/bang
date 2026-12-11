@@ -1971,7 +1971,7 @@
     const unread = r => !filtering && !thinking && r.from === 'me' && r.kind !== 'act' && Date.parse(r.at) > lastSi;
     const tmOf = (r, i, d) => {
       if (r.from === 'me' && talkFail.has(r.id) && P && P.failHtml) return P.failHtml(r.id);   // 못 보냄: ↻ ×
-      if (r.from === 'me' && talkPend.has(r.id) && P && P.sendingHtml) return P.sendingHtml();   // 보내는 중
+      if (r.from === 'me' && talkPend.has(r.id) && P && P.sendingHtml && Date.now() - Date.parse(r.at) >= 60000) return P.sendingHtml();   // 보내는 중: 1분 넘게 안 들어갔을 때만
       const nx = nextOf[i], showT = filtering || !nx || whoOf(nx) !== whoOf(r) || String(nx.at).slice(0, 16) !== String(r.at).slice(0, 16) || String(nx.at).slice(0, 10) !== String(r.at).slice(0, 10);
       const one = unread(r) ? '<b class="rd">1</b>' : '', edl = r.ed && !r.del && !talkFlash.has(r.id) ? '<i class="sn-ed">수정됨</i>' : '';
       return showT || one || edl ? `<span class="st-talk-t">${edl}${one}${showT ? hm(d) : ''}</span>` : '';
@@ -2344,6 +2344,7 @@
   const talkPend = new Set(), talkFail = new Set();
   function talkSend(msg, fn, files, ids) {
     (ids || []).forEach(id => talkPend.add(id));
+    if ((ids || []).length) setTimeout(() => { if ((ids || []).some(id => talkPend.has(id))) talkRedraw(); }, 60300);   // 1분 지나도 아직이면 로딩 표시
     const mine = new Set([...talkPend, ...talkFail]);
     const send = n => P.ai.write(msg, fn, files).catch(er => { fn = () => {}; return n > 0 ? new Promise(r => setTimeout(r, 2500)).then(() => send(n - 1)) : Promise.reject(er); });
     return send(2).then(() => {
