@@ -2847,6 +2847,9 @@ export function init() {
         const el = w.el;
         // 보내기 버튼: 누르는 순간 입력칸 커서가 빠지지 않게 (키보드·입력칸 그대로 · 대화 창과 같게)
         el.addEventListener('mousedown', e => { if (e.target.closest('.sn-send, .sn-emo-btn, [data-act=emo-pv-send]')) e.preventDefault(); });
+        // 이모티콘 칸이 열려 있을 때 위 대화 부분을 누르면 칸만 내려감 (그 누름은 말풍선에 안 감)
+        el.addEventListener('pointerdown', e => { if (w.st.emo && e.target.closest('.sn-chat')) { e.preventDefault(); e.stopPropagation(); w.st.emo = false; w.st.emoPv = null; w.eatClick = Date.now(); renderWin('sion'); } }, true);
+        el.addEventListener('click', e => { if (w.eatClick && Date.now() - w.eatClick < 600) { w.eatClick = 0; e.preventDefault(); e.stopPropagation(); } }, true);
         el.addEventListener('touchend', e => { const b = e.target.closest('.sn-send, [data-act=emo-pv-send]'), t = el.querySelector('[data-sn=msg]'); if (!b || !t || document.activeElement !== t) return; e.preventDefault(); b.click(); if (document.activeElement !== t) kbBack(t); });
         // 적던 글은 다시 그려도 남게, 칸 높이는 글 길이에 맞게, Enter = 보내기 (Shift+Enter 줄바꿈)
         el.addEventListener('input', e => {

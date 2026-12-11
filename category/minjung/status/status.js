@@ -2051,6 +2051,9 @@
     box.querySelector('[data-tplus]').addEventListener('click', talkPlus);
     box.querySelector('[data-temo]').addEventListener('mousedown', e => e.preventDefault());
     box.querySelector('[data-temo]').addEventListener('click', () => talkEmoToggle());
+    // 이모티콘 칸이 열려 있을 때 위 대화 부분을 누르면 칸만 내려감 (그 누름은 말풍선에 안 감)
+    box.querySelector('.st-talk-list').addEventListener('pointerdown', e => { const nl0 = e.currentTarget; const em = box.querySelector('.st-emo'); if (em && !em.hidden) { e.preventDefault(); e.stopPropagation(); talkEmoToggle(false); nl0.eat = Date.now(); } }, true);
+    box.querySelector('.st-talk-list').addEventListener('click', e => { const t = e.currentTarget; if (t.eat && Date.now() - t.eat < 600) { t.eat = 0; e.preventDefault(); e.stopPropagation(); } }, true);
     box.querySelector('.st-emo-pvw').addEventListener('click', e => { if (e.target.closest('[data-epvx]')) return talkEmoPvSet(null); if (e.target.closest('[data-epv]') && talkEmoPv != null) { const i = talkEmoPv; talkEmoPvSet(null); talkEmoSend(i); } });
     box.querySelector('.st-emo').addEventListener('click', e => { const b = e.target.closest('[data-ei]'); if (b) { const i = +b.dataset.ei; if (talkEmoPv === i) { talkEmoPvSet(null); talkEmoSend(i); } else talkEmoPvSet(i); return; } const g = e.target.closest('[data-eg]'); if (g) { talkEmoG = g.dataset.eg; talkEmoToggle(true); return; } if (e.target.closest('[data-eadd]')) P.emoAdd(); else if (e.target.closest('[data-eset]')) P.emoSet(); });
     box.querySelector('.st-talk-rebar').addEventListener('click', e => { if (e.target.closest('[data-rex]')) { talkReply = null; drawRebar(); } });
