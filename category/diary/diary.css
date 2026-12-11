@@ -694,6 +694,11 @@ textarea.dy-in { font-size: 11px; }
 .dy-card .rte-bar .sep { width: 1px; height: 16px; background: var(--dy-line); opacity: .25; margin: 0 3px; }
 .dy-card .dy-rte { min-height: 220px; max-height: 50vh; overflow-y: auto; border: 1.5px solid var(--dy-line); border-radius: 0 0 12px 12px; background: var(--dy-paper); padding: 12px 14px; outline: none; }
 .dy-card .me-tags { margin-top: 8px; }
+/* 메모 쓰기: 카드 = 보이는 화면 높이, 글 칸이 남은 만큼 채우고 그 안에서 스크롤 */
+.dy-card.tall { display: flex; flex-direction: column; overflow: hidden; }
+.dy-card.tall > #dy-card { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
+.dy-card.tall .dy-rte { flex: 1 1 auto; min-height: 120px; max-height: none; height: 0; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+.dy-card.tall #dy-card > :not(.dy-rte) { flex: none; }
 .dy-card .me-date, .dy-card .me-time { flex: 1; }
 @media (max-width: 760px) {
     .dy-memo2 .mtabs > button:not(.dy-ibtn) { padding: 6px 12px 5px; min-width: 44px; }

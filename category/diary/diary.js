@@ -1890,7 +1890,7 @@ export function init() {
                     '<button class="dy-rb on" data-c="save">저장</button></div>';
             first = snap();
         });
-        cardBox.parentElement.classList.add('wide');
+        cardBox.parentElement.classList.add('wide', 'tall'); fitCard();
         function html() {          // 방금 넣은 사진은 저장소 경로로 바꿔서 저장
             const c = ed().cloneNode(true);
             c.querySelectorAll('img[data-path]').forEach(i => { i.setAttribute('src', i.dataset.path); i.removeAttribute('data-path'); });
@@ -2263,10 +2263,25 @@ export function init() {
        카드 (날짜 / 꾸미기 / 스티커 서랍)
        ========================================================================== */
     let cardGuard = null;           // 저장 안 한 내용이 있으면 닫기 전에 물어봄
-    function openCard(fn) { cardGuard = null; cardBox.parentElement.classList.remove('wide'); cardFn = fn; fn(); modal.classList.add('on'); }
+    function openCard(fn) { cardGuard = null; cardBox.parentElement.classList.remove('wide', 'tall'); unfit(); cardFn = fn; fn(); modal.classList.add('on'); }
+    // 긴 글 쓰는 카드(.tall): 키보드가 올라와도 보이는 화면 안에 카드를 맞추고, 글 칸이 남은 높이를 채우며 안에서 스크롤
+    function unfit() { modal.style.paddingTop = ''; modal.style.alignItems = ''; cardBox.parentElement.style.maxHeight = ''; cardBox.parentElement.style.height = ''; }
+    function fitCard() {
+        const card = cardBox.parentElement;
+        if (!modal.classList.contains('on') && !card.classList.contains('tall')) return;
+        if (!card.classList.contains('tall')) return unfit();
+        const vv = window.visualViewport, r = modal.getBoundingClientRect();
+        const top = Math.max(r.top, vv ? vv.offsetTop : 0), bot = Math.min(r.bottom, vv ? vv.offsetTop + vv.height : innerHeight);
+        const h = Math.max(240, bot - top - 16);
+        modal.style.alignItems = 'flex-start';
+        modal.style.paddingTop = (top - r.top + 8) + 'px';
+        card.style.height = card.style.maxHeight = Math.min(h, isMobile() ? h : 760) + 'px';
+    }
+    if (window.visualViewport) { visualViewport.addEventListener('resize', fitCard); visualViewport.addEventListener('scroll', fitCard); }
+    window.addEventListener('resize', fitCard);
     async function closeCard(force) {
         if (force !== true && cardGuard && cardGuard() && !(await ask('저장하지 않고 닫을까요?', '닫기', true))) return;
-        cardGuard = null; cardFn = null; modal.classList.remove('on'); cardBox.innerHTML = ''; cardBox.parentElement.classList.remove('wide');
+        cardGuard = null; cardFn = null; modal.classList.remove('on'); cardBox.innerHTML = ''; cardBox.parentElement.classList.remove('wide', 'tall'); unfit();
     }
     document.getElementById('dy-x').onclick = () => closeCard();
     modal.onclick = e => { if (e.target === modal) closeCard(); };
