@@ -5312,9 +5312,9 @@ export function init() {
         clearInterval(sion.callTimer);
         sion.callRing = !!ring; sion.callStart = Date.now();
         if (ring) ringbackStart(); else ringbackStop();
-        sfxLoad('end'); sfxLoad('love');
+        sfxLoad('end'); sfxLoad('love'); bgKeepOn();
         sion.callTimer = setInterval(() => {
-            if (!wins.sion || wins.sion.st.view !== 'call') { clearInterval(sion.callTimer); ringbackStop(); return; }
+            if (!wins.sion || wins.sion.st.view !== 'call') { clearInterval(sion.callTimer); ringbackStop(); bgKeepOff(); return; }
             if (!sion.callRing) ringbackStop();
             const t = wins.sion.el.querySelector('.kk-tmr');
             if (t) t.textContent = sion.callRing ? '연결 중…' : mmss(Math.floor((Date.now() - sion.callStart) / 1000));
@@ -5367,7 +5367,25 @@ export function init() {
             a.muted = true; const p = a.play(); if (p && p.then) p.then(() => { a.pause(); a.currentTime = 0; a.muted = false; a.__ok = true; }, () => { a.muted = false; });
         });
     }
+    // 통화 중 앱을 내려도(백그라운드) 소리가 나게: 거의 안 들리는 소리를 계속 틀어 두면 아이폰이 '재생 중'으로 보고 페이지를 살려 둠
+    const KEEP_URL = new URL('./sound/keep.mp3?v=1', import.meta.url).href;
+    function bgKeepOn() {
+        let a = sion.keepEl; if (!a) { a = sion.keepEl = new Audio(KEEP_URL); a.loop = true; a.playsInline = true; a.preload = 'auto'; }
+        const p = a.play();   // audioSession 은 안 바꿈 (말하기 마이크가 같이 돼야 해서) if (p && p.catch) p.catch(() => {});
+        try {
+            if ('mediaSession' in navigator) {
+                navigator.mediaSession.metadata = new MediaMetadata({ title: contact() + '와 통화 중', artist: '보이스톡' });
+                ['pause', 'stop'].forEach(k => { try { navigator.mediaSession.setActionHandler(k, () => { const q = a.play(); if (q && q.catch) q.catch(() => {}); }); } catch (e) {} });
+            }
+        } catch (e) {}
+    }
+    function bgKeepOff() {
+        const a = sion.keepEl; if (a) { try { a.pause(); } catch (e) {} }
+        try { if ('mediaSession' in navigator) navigator.mediaSession.metadata = null; } catch (e) {}
+    }
+    // 앱이 뒤로 가면 Web Audio 는 멈추니까 <audio> 로 (미리 깨워 둔 것)
     function sfxPlay(k, vol = 0.8) {
+        if (document.visibilityState === 'hidden' && sfxEl[k]) { const a = sfxEl[k]; try { a.muted = false; a.currentTime = 0; const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} return; }
         const ctx = rbCtx();
         const el = () => { const a = sfxEl[k]; if (!a) return false; try { a.muted = false; a.volume = vol; a.currentTime = 0; const p = a.play(); if (p && p.catch) p.catch(e => console.warn('sfx', e)); return true; } catch (e) { return false; } };
         if (!ctx || ctx.state !== 'running') { if (el()) return; if (!ctx) return; }
@@ -5396,7 +5414,7 @@ export function init() {
         if (!c) return;
         if (!sion.callRing) return toast('시온 목소리가 끊겼어요 · 다시 말해 줘요');
         if (!c.retried) { c.retried = true; return sionRun('call', '', '', c.id); }
-        clearInterval(sion.callTimer); sion.callRing = false; ringbackStop(); sfxPlay('end');
+        clearInterval(sion.callTimer); sion.callRing = false; ringbackStop(); sfxPlay('end'); setTimeout(bgKeepOff, 1500);
         c.status = 'noanswer';
         const m = callChat(c, 'noanswer');
         sion.data.chat.push(m);
@@ -5437,7 +5455,7 @@ export function init() {
     }
     function endCall() {
         const st = wins.sion && wins.sion.st, c = st && callOf(st.callId);
-        clearInterval(sion.callTimer); callStopListen(true); ringbackStop();
+        clearInterval(sion.callTimer); callStopListen(true); ringbackStop(); setTimeout(bgKeepOff, 1500);   // 끊김 소리 다 나고
         if (st && st.view === 'call') sfxPlay('end');   // 뚜 뚜 뚜 (통화 끊김)
         if (window.speechSynthesis) speechSynthesis.cancel();
         if (st) st.view = 'chat';
