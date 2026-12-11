@@ -5323,7 +5323,7 @@ export function init() {
     }
     const callRinging = () => !!sion.callRing;
     // 연결음: 받을 때까지 끊김 없이 반복 (6초 주기 × 4 를 Web Audio 로 이어 붙임 · 첫 '뚜—' 위치는 파일에서 찾아서 맞춤)
-    const RB = { url: new URL('./sound/ringback.mp3?v=1', import.meta.url).href, ctx: null, buf: null, src: null, gain: null, on: false };
+    const RB = { url: new URL('./sound/ringback.mp3?v=2', import.meta.url).href, ctx: null, buf: null, src: null, gain: null, on: false };
     function rbCtx() {
         if (!RB.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; RB.ctx = new AC(); }
         if (RB.ctx.state === 'suspended') RB.ctx.resume().catch(() => {});
@@ -5335,7 +5335,7 @@ export function init() {
         const b = await new Promise((ok, no) => { const p = ctx.decodeAudioData(ab, ok, no); if (p && p.then) p.then(ok, no); });
         const d = b.getChannelData(0), sr = b.sampleRate, w = Math.round(sr * 0.005);
         let on = 0.6;
-        for (let i = 0; i + w < d.length; i += w) { let s = 0; for (let j = i; j < i + w; j++) s += Math.abs(d[j]); if (s / w > 0.045) { on = i / sr; break; } }
+        for (let i = 0; i + w < d.length; i += w) { let s = 0; for (let j = i; j < i + w; j++) s += Math.abs(d[j]); if (s / w > 0.03) { on = i / sr; break; } }
         b.__ls = Math.max(0, on - 0.3); b.__le = Math.min(b.duration, b.__ls + 24);
         return (RB.buf = b);
     }
@@ -5352,7 +5352,7 @@ export function init() {
         }).catch(e => console.warn('ringback', e));
     }
     // 효과음 (통화 끊김 등): 한 번만 재생 · 통화 들어갈 때 미리 받아 둠
-    const SFX = { end: new URL('./sound/endcall.mp3?v=1', import.meta.url).href, love: new URL('./sound/love.mp3?v=1', import.meta.url).href }, sfxBuf = {};
+    const SFX = { end: new URL('./sound/endcall.mp3?v=2', import.meta.url).href, love: new URL('./sound/love.mp3?v=2', import.meta.url).href }, sfxBuf = {};
     function sfxLoad(k) {
         const ctx = rbCtx(); if (!ctx) return Promise.resolve(null);
         return sfxBuf[k] || (sfxBuf[k] = fetch(SFX[k]).then(r => r.arrayBuffer()).then(ab => new Promise((ok, no) => { const p = ctx.decodeAudioData(ab, ok, no); if (p && p.then) p.then(ok, no); })).catch(e => { delete sfxBuf[k]; console.warn('sfx', e); return null; }));
