@@ -3443,7 +3443,11 @@ export function init() {
         const bg = doc.createElement('div');
         bg.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.42);display:flex;align-items:center;justify-content:center;padding:18px;font-family:inherit';
         bg.innerHTML = `<div style="width:min(360px,100%);max-height:88vh;overflow:auto;background:#fff;color:#2b2b2b;border-radius:18px;padding:20px 18px 16px;box-shadow:0 12px 40px rgba(0,0,0,.2);font-size:14px;line-height:1.6">${html}</div>`;
-        bg.querySelectorAll('button').forEach(b => { b.style.cssText += ';appearance:none;border:0;border-radius:11px;padding:10px 14px;margin:4px 4px 0 0;font:inherit;font-weight:700;cursor:pointer;background:' + (b.dataset.ghost != null ? '#f1f1f1;color:#555' : '#f28aa8;color:#fff'); });
+        bg.querySelectorAll('button').forEach(b => { b.style.cssText += b.dataset.cp != null ? ';appearance:none;border:0;flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:9px;background:#fff;color:#e88aa8;cursor:pointer;box-shadow:0 0 0 1px #f5c3d2' : ';appearance:none;border:0;border-radius:11px;padding:10px 14px;margin:4px 4px 0 0;font:inherit;font-weight:700;cursor:pointer;background:' + (b.dataset.ghost != null ? '#f1f1f1;color:#555' : '#f28aa8;color:#fff'); });
+        bg.addEventListener('click', e => {   // 비번 옆 복사 아이콘 → 누르면 ✓
+            const c = e.target.closest('[data-cp]'); if (!c) return;
+            copyText(c.dataset.cp).then(ok => { const was = c.innerHTML; c.textContent = ok ? '✓' : '!'; setTimeout(() => { c.innerHTML = was; }, 1200); });
+        });
         bg.querySelectorAll('textarea,input').forEach(t => { t.style.cssText += ';width:100%;box-sizing:border-box;border:1px solid #ddd;border-radius:10px;padding:8px 10px;font:inherit;margin:4px 0 8px'; });
         const close = () => bg.remove();
         bg.addEventListener('click', e => { if (e.target === bg) close(); });
@@ -3456,6 +3460,8 @@ export function init() {
         bg.querySelector('[data-x=y]').addEventListener('click', () => { close(); res(true); });
         const n = bg.querySelector('[data-x=n]'); if (n) n.addEventListener('click', () => { close(); res(false); });
     }));
+    const XL_CP = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/></svg>';
+    const xlPwBox = pw => `<div style="display:flex;align-items:center;gap:8px;margin:8px 0 12px;padding:10px 12px;border-radius:12px;background:#fff4f7"><span style="flex:1;min-width:0;font:700 17px/1.4 ui-monospace,Menlo,monospace;letter-spacing:.03em;word-break:break-all;user-select:all;-webkit-user-select:all">${esc(pw)}</span><button data-cp="${esc(pw)}" aria-label="복사" title="복사">${XL_CP}</button></div>`;
     const XL_SECRET_HOW = 'GitHub 저장소 → Settings → Secrets and variables → Actions → New repository secret<br>이름: <b>XLOCK_KEY</b> · 값: 붙여넣기 → Add secret';
     function xlNewPw() {   // 아무도 못 외우는 20자 (X 비번 규칙에 맞게: 글자 · 숫자 · 기호)
         const a = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%&*?', r = crypto.getRandomValues(new Uint32Array(20));
@@ -3536,11 +3542,42 @@ export function init() {
                 const c = q('cond').value.trim(); sion.data.xlock.cond = c;
                 sionCommit('X 잠금 보상 조건', cur => { if (cur.xlock) cur.xlock.cond = c; }).then(() => { toast('저장했어요'); close(); }).catch(e => xlAsk(doc, '저장하지 못했어요.\n' + (e.message || e), 'OK', false));
             });
-            q('re').addEventListener('click', async () => {
-                if (!await xlAsk(doc, '새 비번을 만들어 다시 맡길까요?\n지금 맡긴 비번은 사라져요 (X 비번을 새 걸로 꼭 바꿔야 해요).', '다시 맡기기')) return;
-                const keep = { pub: xl.pub }; sion.data.xlock = keep;
-                sionCommit('X 비번 다시 맡기기', cur => { cur.xlock = { pub: (cur.xlock || {}).pub || xl.pub }; }).then(() => { close(); xlOpen(doc); }).catch(e => xlAsk(doc, '저장하지 못했어요.\n' + (e.message || e), 'OK', false));
+            q('re').addEventListener('click', () => { close(); xlRelock(doc); });
+        });
+    }
+    // 새 비번으로 다시 맡기기: X '현재 비밀번호' 칸에 넣을 지금 비번을 꼭 보여 줌 → 새 비번은 복사만
+    //   지금 비번은 쪽지를 본 뒤에만 풀 수 있음 (xlock.old: 쪽지 볼 때 기기마다 잠가 둔 것) — 아니면 아무도 몰라서 못 바꿈
+    async function xlRelock(doc) {
+        const xl = xlState();
+        let d = null; try { d = await xlIdb(st => st.get('dev')); } catch (e) {}
+        if (!xl.old) { xlAsk(doc, '아직 바꿀 수 없어요.\n지금 비번은 시온 쪽지로 한 번 받은 뒤에만 다시 볼 수 있어요.', 'OK', false); return; }
+        if (!d || !xl.old[d.id]) { xlAsk(doc, '쪽지를 본 기기(폰 · PC)에서 바꿔 주세요.', 'OK', false); return; }
+        let old = '';
+        try { old = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'RSA-OAEP' }, d.priv, xlUnB64(xl.old[d.id]))); }
+        catch (e) { xlAsk(doc, '지금 비번을 풀지 못했어요.\n' + (e.message || e), 'OK', false); return; }
+        xlBox(doc, `<div style="font-weight:800;font-size:15px">새 비번으로 다시 맡기기</div>
+            <div style="margin-top:8px;font-weight:700">지금 X 비번 <small style="font-weight:400;color:#999">(X '현재 비밀번호' 칸에)</small></div>
+            ${xlPwBox(old)}
+            <div style="font-weight:700">보상 조건</div><textarea data-x="cond" rows="2">${esc(xl.cond || '')}</textarea>
+            <p style="margin:6px 0;color:#666;font-size:13px">새 비번은 <b>복사만</b> 돼요 (화면엔 안 보여요) → X '새 비밀번호' 칸 두 곳에 붙여넣기 → 다른 기기 모두 로그아웃.</p>
+            <div data-x="st" style="color:#999;font-size:12.5px"></div>
+            <button data-x="make">새 비번 만들고 복사</button><button data-x="again" disabled data-ghost>새 비번 한 번 더 복사</button><button data-ghost data-x="no">닫기</button>`, (bg, close) => {
+            const q = k => bg.querySelector(`[data-x=${k}]`);
+            let pw = '';
+            q('make').addEventListener('click', () => {
+                if (pw) return;
+                pw = xlNewPw(); copyText(pw);
+                const c = q('cond').value.trim();
+                q('make').disabled = true; q('st').textContent = '복사했어요 · 시온한테 맡기는 중…';
+                xlEncrypt(xl.pub, pw).then(ct => {
+                    const put = x => { const n = { pub: xl.pub, ct, cond: c, at: stamp(), devs: (x && x.devs) || xl.devs }; if (x && x.last) n.last = x.last; return n; };
+                    sion.data.xlock = put(sion.data.xlock);
+                    return sionCommit('X 비번 다시 맡김', cur => { cur.xlock = put(cur.xlock); });
+                }).then(() => { q('st').innerHTML = '시온이 새 비번을 맡았어요 🔒 <b>지금 X에서 바꿔 주세요.</b>'; q('again').disabled = false; q('no').textContent = 'X에서 바꿨어요'; })
+                  .catch(e => { pw = ''; q('make').disabled = false; q('st').textContent = '맡기지 못했어요: ' + (e.message || e); });
             });
+            q('again').addEventListener('click', () => { if (pw) copyText(pw); });
+            q('no').addEventListener('click', () => { if (pw) copyText(' '); pw = old = ''; close(); });
         });
     }
     // 시온이 준 쪽지 열기: 이 기기 열쇠로 풀어서 딱 한 번 (열자마자 쪽지 지우고 기기 열쇠도 새로)
@@ -3555,14 +3592,15 @@ export function init() {
         try { pw = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'RSA-OAEP' }, d.priv, xlUnB64(rv.ct[d.id]))); }
         catch (e) { xlAsk(doc, '쪽지를 풀지 못했어요.\n' + (e.message || e), 'OK', false); return; }
         const nd = await xlNewDev().catch(() => null), at = stamp();   // 기기 열쇠 새로 (지난 쪽지는 이제 이 기기로도 못 풂)
-        const use = x => { if (!x) return; delete x.rv; x.last = at; if (nd) x.devs = Object.assign({}, x.devs, { [nd.id]: nd.pub }); };
+        const devs = Object.assign({}, xl.devs, nd ? { [nd.id]: nd.pub } : {}), old = {};   // 다시 맡길 때 '지금 비번'으로 보여 줄 것 (기기마다 잠가 둠)
+        await Promise.all(Object.entries(devs).map(([k, pub]) => xlEncrypt(pub, pw).then(c => { old[k] = c; }).catch(() => {})));
+        const use = x => { if (!x) return; delete x.rv; x.last = at; x.devs = Object.assign({}, x.devs, nd ? { [nd.id]: nd.pub } : {}); if (Object.keys(old).length) x.old = old; };
         use(sion.data.xlock); sionRefresh();
         sionCommit('X 비번 쪽지 봄', cur => use(cur.xlock)).catch(e => console.warn('xlock seen', e));
         xlBox(doc, `<div style="font-weight:800;font-size:15px">시온이 한 번만 보여 주는 쪽지 🔑</div>
-            <div style="margin:12px 0;padding:12px;border-radius:12px;background:#fff4f7;font:700 17px/1.4 ui-monospace,Menlo,monospace;letter-spacing:.04em;word-break:break-all;user-select:all;-webkit-user-select:all">${esc(pw)}</div>
-            <p style="margin:6px 0;color:#666;font-size:13px">닫으면 다시 못 봐요. 다 쓰면 설정 → X 비번 맡기기 → 새 비번으로 다시 맡기기.</p>
-            <button data-x="copy">복사</button><button data-ghost data-x="no">닫기</button>`, (bg, close) => {
-            bg.querySelector('[data-x=copy]').addEventListener('click', () => copyText(pw).then(ok => toast(ok ? '복사했어요' : '복사하지 못했어요')));
+            ${xlPwBox(pw)}
+            <p style="margin:6px 0;color:#666;font-size:13px">닫으면 다시 못 봐요. 비번을 바꿀 땐 설정 → X 비번 맡기기 → 새 비번으로 다시 맡기기 (그때 이 비번을 한 번 더 보여 줘요).</p>
+            <button data-ghost data-x="no">닫기</button>`, (bg, close) => {
             bg.querySelector('[data-x=no]').addEventListener('click', () => { pw = ''; close(); });
         });
     }
