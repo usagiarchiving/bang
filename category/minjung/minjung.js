@@ -4426,7 +4426,7 @@ export function init() {
     const THINK_OPTS = [['low', '낮음 · 빠름'], ['medium', '보통'], ['high', '높음 · 느림']];
     const KEY_OPTS = [['', '자동 · Vertex 먼저'], ['free', '무료 키만 (Vertex 안 씀)'], ['vertex', 'Vertex (크레딧)'], ['paid', 'Vertex → 유료 키'], ['1', 'Vertex → 1번'], ['2', 'Vertex → 2번'], ['3', 'Vertex → 3번'], ['4', 'Vertex → 4번']];
     const MSG_RATIO_OPTS = [['9:16', '9:16 (세로 · 폰 화면)'], ['3:4', '3:4 (세로)'], ['4:5', '4:5 (인스타)'], ['2:3', '2:3 (세로)'], ['1:1', '1:1 (정사각)'], ['4:3', '4:3 (가로)'], ['16:9', '16:9 (가로 와이드)']];
-    const AI_DEF = { msg_selfie_ratio: '9:16', msg_photo_ratio: '3:4', think_chat: 'high', think_proactive: 'high', think_letter: 'high', think_reply: '', think_call: 'medium', call_key: '4', think_status: 'medium', status_key: '3', think_etc: 'medium', think_insta: 'medium',
+    const AI_DEF = { call_silence: '10', msg_selfie_ratio: '9:16', msg_photo_ratio: '3:4', think_chat: 'high', think_proactive: 'high', think_letter: 'high', think_reply: '', think_call: 'medium', call_key: '4', think_status: 'medium', status_key: '3', think_etc: 'medium', think_insta: 'medium',
         insta_memory: 'off', insta_chat: 'on', insta_auto: 'on', insta_post_chance: '30', insta_photo_chance: '50', insta_daily_min: '0', insta_daily_max: '2', insta_friend_reply: '100', insta_selfie_chance: '30', insta_img: 'on', insta_photo_ref: 'on',
         ...Object.fromEntries(AI_CATS.map(([k]) => ['key_' + k, ''])), key_emo: 'free', think_emo: 'low', key_tr: 'free', think_tr: 'low', key_digest: 'free', think_digest: 'medium',
         slot_lunch: 'on', slot_evening: 'on', slot_night: 'on', slot_dawn: 'on', slot_trip: 'on', slot_remind: 'on', dawn_chance: '25', remind_min: '5',
@@ -4500,6 +4500,7 @@ export function init() {
             <div class="bg-pf bg-ai">
                 ${row('하루 답장', numIn('max_chat_replies_per_day', '@', 1, 500), '번')}
                 ${row('편지 답글', numIn('max_letter_replies', '@', 0, 50), '번')}
+                ${row('통화 말 기다리기', numIn('call_silence', '%', 2, 30), '초 · 말하기에서 말이 멈추고 이만큼 조용하면 보냄')}
             </div>
             <div class="bg-group">먼저 보내기</div>
             <div class="bg-pf bg-ai">
@@ -5458,13 +5459,14 @@ export function init() {
         if (!SR) { sion.callKeypad = true; renderWin('sion'); return toast('이 기기에선 말하기가 안 돼요 · 키패드로 입력해요'); }
         if (sion.rec) { callStopListen(); return; }
         if (window.speechSynthesis) speechSynthesis.cancel();
-        // 말이 느려도 안 끊기게: 계속 듣다가 말이 멈추고 12초 지나면 보냄 (아무 말 없으면 15초)
+        // 말이 느려도 안 끊기게: 계속 듣다가 말이 멈추고 N초(Talk 탭 '통화 말 기다리기' · 기본 10초) 지나면 보냄 (아무 말 없으면 N+5초)
+        const quietMs = Math.min(30, Math.max(2, Number(((sion.cfg || {}).ai || {}).call_silence) || 10)) * 1000;
         const r = new SR(); r.lang = 'ko-KR'; r.interimResults = true; r.continuous = true;
         let finalText = '', quiet = 0;
         const hush = ms => { clearTimeout(quiet); quiet = setTimeout(() => { if (sion.rec === r) { try { r.stop(); } catch (e) {} } }, ms); };
-        hush(15000);
+        hush(quietMs + 5000);
         r.onresult = e => {
-            hush(12000);
+            hush(quietMs);
             let interim = '';
             finalText = '';   // 처음부터 다시 모음 (iOS 는 앞 결과를 또 보내기도 해서 겹치지 않게)
             for (let i = 0; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) finalText += t; else interim += t; }
