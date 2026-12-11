@@ -1084,6 +1084,7 @@
           ${o.font === 'mine' ? `<div class="st-seg"><button type="button" data-tfont>${d.theme && d.theme.font ? '글꼴 파일 바꾸기 · ' + esc(d.theme.font.name || '') : '글꼴 파일 넣기 (.ttf · .otf · .woff)'}</button></div>` : ''}</div>
         <div class="st-f col"><span>글씨 크기</span>${segB('size', [['s', '작게'], ['m', '보통'], ['l', '크게']])}</div>
         <div class="st-f col"><span>이모티콘 크기 (메시지와 같이 · 모든 기기)</span><label class="st-stkw"><i>작게</i><input type="range" data-stkw min="90" max="220" step="5" value="${d.stk || (P && P.stkW && P.stkW()) || 150}"><i>크게</i><b>${d.stk || (P && P.stkW && P.stkW()) || 150}</b></label></div>
+        ${P && P.xlock ? `<div class="st-f col"><span>X 비번 맡기기 (메시지와 같이)</span><div class="st-seg"><button type="button" data-txlock>${P.xlock.on() ? '시온이 맡고 있어요 🔒' : '시온한테 맡기기'}</button></div></div>` : ''}
         <div class="st-f col"><span>대화 상대 · ${esc(P && P.sionProfile ? P.sionProfile.get().name : '시온')}</span>
           <div class="st-tprof"><span class="st-av">${avatarHtml(d.photoUrl !== undefined ? d.photoUrl : undefined)}</span>
             <div class="st-seg"><button type="button" data-tphoto="pick">프사 바꾸기</button>${(d.photoUrl !== undefined ? d.photoUrl : (P && P.sionProfile && P.sionProfile.get().photo)) ? '<button type="button" data-tphoto="del">프사 빼기</button>' : ''}</div></div>
@@ -1249,6 +1250,7 @@
     }
     if (card.kind === 'tset') {
       const d = card.draft; if (!d || card.busy) return;
+      if (e.target.closest('[data-txlock]')) { P.xlock.open(document); return; }
       const b = e.target.closest('[data-tset]');
       if (b) { const k = b.dataset.tset; d.opt = Object.assign({}, d.opt, { [k]: b.dataset.v === 'true' ? true : b.dataset.v === 'false' ? false : b.dataset.v }); d.dirty = true; return drawExtra(); }
       // 예전 테마 그림 지우기 (저장 안 한 그림이면 그냥 빼기)
@@ -1969,6 +1971,7 @@
       const qh = r.q ? quoteHtml(r.q, sname) : '';
       const ps = PS(), cd = ps && (r.card || ps.of(noOoc(r.text)));
       if (cd) return `${sep}<div class="st-talk-row ${who}${first ? ' first' : ''}${re} pic" data-tid="${esc(r.id)}">${prof}<div class="st-talk-card">${qh}${ps.card(cd, me)}</div>${tmOf(r, i, d)}</div>${reRow(who)}`;   // 선물 · 송금 · 위치 · 노래 · 일정 카드
+      if (r.xl && P && P.xlock) return `${sep}<div class="st-talk-row si${first ? ' first' : ''} pic" data-tid="${esc(r.id)}">${prof}<div class="st-talk-card st-xl">${P.xlock.row(r)}</div>${tmOf(r, i, d)}</div>`;   // 시온이 준 X 비번 쪽지 (메시지와 같은 것)
       if (r.img) return `${sep}<div class="st-talk-row ${who}${first ? ' first' : ''}${re} pic" data-tid="${esc(r.id)}">${prof}<div class="st-talk-pic${r.stk ? ' stk' : ''}">${qh}<img data-tpic="${esc(r.img)}"${TPIC[r.img] ? ` src="${TPIC[r.img]}"` : ''} alt="${r.stk ? esc(r.stk) : '사진'}"></div>${tmOf(r, i, d)}</div>${reRow(who)}`;   // 사진 · 이모티콘 (말풍선 없이)
       const shown = noOoc(r.text);
       if (!shown) { prev = prev === who ? who : ''; return sep; }   // OOC 만 있는 말은 안 보임
@@ -2052,6 +2055,8 @@
         }, 300);
         return;
       }
+      const xb = !talkSel && e.target.closest('[data-act="sn-xl"]');
+      if (xb && P && P.xlock) { P.xlock.show(xb.dataset.xl, document); return; }   // X 비번 쪽지 열기
       const pv = e.target.closest('[data-act="ps-vote"]');
       if (pv) {   // 투표: 내 표 (다시 누르면 빼기)
         const id = (pv.closest('[data-tid]') || {}).dataset?.tid, i = +pv.dataset.v; if (!id) return;

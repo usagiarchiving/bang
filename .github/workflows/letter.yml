@@ -71,6 +71,7 @@ jobs:
           VERTEX_PROJECT: ${{ secrets.VERTEX_PROJECT || 'website-998e0' }}
           VERTEX_LOCATION: ${{ secrets.VERTEX_LOCATION }}
           GEMINI_API_KEY_PAID: ${{ secrets.GEMINI_API_KEY_PAID }}
+          XLOCK_KEY: ${{ secrets.XLOCK_KEY }}   # X 비번 잠금 열쇠 (사이트 메시지 설정 → X 비번 맡기기에서 만들어 붙여넣은 것)
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
           GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}

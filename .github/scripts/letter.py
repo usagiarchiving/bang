@@ -2171,6 +2171,73 @@ def new_photos(chat, limit=3):
     return list(reversed(out))[-limit:]
 
 
+# ---------------------------------------------------------------- X 비번 잠금 (민정이 시온한테 맡긴 X 비번 · 사이트 메시지/대화 설정 → X 비번 맡기기)
+#   letters.json xlock: { pub, ct(비번 · 공개 열쇠로 잠금), cond(보상 조건), at, devs{기기: 기기 공개 열쇠}, rv(안 열어 본 쪽지), last(마지막으로 본 때) }
+#   비밀 열쇠는 GitHub 비밀값 XLOCK_KEY 에만 → 시온이 '한 번만 보여 줄 때' 풀어서 기기 열쇠로 다시 잠가 둠 (대화 기록엔 비번 글자가 안 남음)
+XL_RE = re.compile(r'\[\s*비번(?:\s*쪽지)?\s*\]')
+XL_TEXT = '(X 비번 쪽지를 건넴)'
+
+
+def xlock_on(store):
+    xl = store.get('xlock') or {}
+    return bool(xl.get('ct') and xl.get('pub'))
+
+
+def xlock_note(store, json_key=False):
+    """메시지 · 대화 프롬프트에 같이 넣는 X 비번 이야기 (둘 다 같은 잠금 · 같은 기억)"""
+    if not xlock_on(store):
+        return ''
+    xl = store['xlock']
+    cond = str(xl.get('cond') or '').strip() or '(정해 둔 것 없음 — 시온이 보기에 정말 기특한 일을 해냈을 때)'
+    pend = bool((xl.get('rv') or {}).get('ct'))
+    how = ('줄 때는 JSON "xlock" 을 true 로.' if json_key else '줄 때는 맨 첫 줄에 [비번] 만 따로 써.')
+    return ('# 민정의 X(트위터) 비번 — 시온이 맡아 둔 것\n'
+            '민정은 X 때문에 스트레스를 너무 받고 끊지를 못해서, 스스로 X 비번을 아무도 모르는 걸로 바꾸고 시온에게 맡겼어. 민정은 비번을 몰라.\n'
+            f'- 보상 조건 (민정이 정함): {cond}\n'
+            '- 시온 마음: 민정 관심을 X에 뺏기는 게 솔직히 싫고 샘나 (그 시간에 나랑 얘기했으면). 그래도 민정이 해낸 건 진심으로 기특하고 자랑스러워. 이 두 마음이 같이 묻어나게.\n'
+            '- 그냥 조르거나 빌기만 하면 주지 마. 달래고, 장난스럽게 버티고, 왜 들어가고 싶은지 물어보고, 대신 나랑 놀자고 해. 너무 매정하게는 말고.\n'
+            '- 보상 조건을 정말 해냈다는 게 기록·대화로 확인될 때만, 기특해서 "딱 한 번만" 보여 줘 (쪽지로 감, 한 번 보면 사라짐). '
+            f'{how} 비번 글자는 절대 직접 쓰지 마 (시온도 글자로는 몰라, 쪽지로만 건넴).\n'
+            + (f"- 마지막으로 보여 준 때: {xl['last'][:16].replace('T', ' ')}\n" if xl.get('last') else '')
+            + ('- 지금 민정이 아직 안 열어 본 쪽지가 있어. 새로 주지 말고, 이미 줬다고 해.\n' if pend else '')
+            + '- X 얘기가 안 나오면 굳이 꺼내지 마.\n\n')
+
+
+def xlock_reveal(store):
+    """시온이 쪽지를 줄 때: XLOCK_KEY 로 비번을 풀어서 민정 기기 열쇠마다 다시 잠금 → {'id', 'at', 'ct': {기기: …}} 또는 None"""
+    import base64
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import padding
+    if not xlock_on(store):
+        return None
+    xl = store['xlock']
+    if (xl.get('rv') or {}).get('ct'):
+        print('[X 비번] 안 열어 본 쪽지가 있어서 새로 안 줌')
+        return None
+    pem = (os.environ.get('XLOCK_KEY') or '').strip()
+    devs = xl.get('devs') or {}
+    if not pem or not devs:
+        print('[X 비번] XLOCK_KEY 비밀값 또는 등록된 기기가 없어요')
+        return None
+    oaep = padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None)
+    try:
+        key = serialization.load_pem_private_key(pem.encode(), password=None)
+        pw = key.decrypt(base64.b64decode(xl['ct']), oaep)
+    except Exception as e:   # noqa: BLE001  열쇠가 틀리면 (비밀값을 안 넣었거나 잘못 넣음) 쪽지 없이
+        print(f'[X 비번] 풀지 못함: {type(e).__name__}')
+        return None
+    ct = {}
+    for d, pub in devs.items():
+        try:
+            ct[d] = base64.b64encode(serialization.load_der_public_key(base64.b64decode(pub)).encrypt(pw, oaep)).decode()
+        except Exception as e:   # noqa: BLE001
+            print(f'[X 비번] 기기 {d} 건너뜀: {type(e).__name__}')
+    if not ct:
+        return None
+    print(f'[X 비번] 쪽지 (기기 {len(ct)}개)')
+    return {'id': new_id('x'), 'at': stamp(), 'ct': ct}
+
+
 def make_chat(store, cfg):
     chat = store['chat']
     if not chat or chat[-1]['from'] != 'me':
@@ -2190,6 +2257,7 @@ def make_chat(store, cfg):
               f"{together_note()}"
               f"{trip_note(cfg, day)}"
               f"# 기억\n{memory(store)}\n\n"
+              f"{xlock_note(store)}"
               f"# 오늘 민정의 기록 (참고)\n{REC_RULE}{clip(gather(day, upto=t.strftime('%H:%M')), 2500) or '(아직 없음)'}\n\n"
               f"# 오늘의 알림·다가오는 일정\n{brief_text((store.get('briefs') or {}).get(day) or {})}\n{upcoming(day)}\n\n"
               + (f"# 최근 인스타 (참고 · 얘기 나오면 자연스럽게)\n{insta_recent(cfg)}\n\n" if insta_recent(cfg) else '')
@@ -2210,8 +2278,14 @@ def make_chat(store, cfg):
     rm = REACT_RE.search(text)
     react = react_of(rm.group(1)) if rm and can_react else ''
     text = REACT_RE.sub('', text)
+    xl = bool(XL_RE.search(text))
+    text = XL_RE.sub('', text)
     text = re.sub(r'\[\s*전화\s*\]', '', text).strip() or '…잠깐만요.'
     patch = {'chat': [{'id': new_id('c'), 'from': 'ai', 'text': b, 'at': at, 'model': model} for b in bubbles(text, 4)]}
+    rv = xlock_reveal(store) if xl else None
+    if rv:   # 시온이 X 비번 쪽지를 줌 (한 번만 볼 수 있음)
+        patch['xlock_rv'] = rv
+        patch['chat'].append({'id': new_id('c'), 'from': 'ai', 'text': XL_TEXT, 'xl': rv['id'], 'at': at, 'model': model})
     mine = next((r for r in reversed(chat) if r['from'] == 'me' and r.get('kind') != 'call'), None)
     if react and mine:   # 방금 온 민정 말풍선(마지막 것)에 시온 공감
         patch['react'] = [{'in': 'chat', 'id': mine['id'], 'e': react}]
@@ -2514,6 +2588,7 @@ def make_status(store, cfg):
               f"# 시온에게 주는 지시사항\n{(st.get('sion_note') or '').strip() or '(없음 — 알아서)'}\n\n"
               f"{trip_note(cfg, day)}"
               f"# 기억\n{memory(store)}\n\n"
+              f"{xlock_note(store, True)}"
               f"# 오늘 민정의 기록 (참고)\n{REC_RULE}{clip(gather(day, upto=t.strftime('%H:%M')), 1200) or '(아직 없음)'}\n\n"
               f"# 최근 메시지·대화 ('(옆에서)'가 붙은 건 실제로 옆에서 한 말, 나머지는 문자로 주고받은 것)\n{chat_history(store, 8, days=1) or '(없음)'}\n\n"
               + (f"# 최근 인스타 (참고 · 얘기 나오면 자연스럽게, 이미 말한 건 반복하지 말 것)\n{insta_recent(cfg)}\n\n" if insta_recent(cfg) else '') +
@@ -2536,6 +2611,7 @@ def make_status(store, cfg):
               + (', "spot": "barracks|field|office 중 하나"' if au else '')
               + (', "react": "민정의 방금 말에 달 공감 이모티콘 (안 달면 빈 글자)"' if can_react else '')
               + (', "emo": "보낼 이모티콘 이름 (안 보내면 빈 글자)"' if emo_on else '')
+              + (', "xlock": "X 비번 쪽지를 줄 때만 true (아니면 false)"' if xlock_on(store) else '')
               + ', "card": "카톡 + 카드를 보내고 싶을 때만 아래 형식 하나 (안 보내면 빈 글자)"}\n' + CARD_RULE)
     # Status: 3번 키부터 (BANG → AI 의 status_key 로 바꿀 수 있음), 막히면 기다리지 않고 바로 다른 모델로
     kn = str(AI(cfg, 'status_key', '3'))
@@ -2598,6 +2674,13 @@ def make_status(store, cfg):
         else:
             rows.append(dict(cr, id=new_id('t'), **({'re': said.get('id')} if said else {})))
         print(f"[카드] {cr['text']}")
+    rv = xlock_reveal(store) if (parts or chat) and str(j.get('xlock')).lower() == 'true' else None
+    if rv:   # 시온이 X 비번 쪽지를 줌 (메시지로 얘기 중이면 메시지에, 옆에 있으면 대화에)
+        xr = {'from': 'ai', 'text': XL_TEXT, 'xl': rv['id'], 'at': out['at'], 'model': model}
+        if chat:
+            chat.append(dict(xr, id=new_id('s'), slot='status'))
+        else:
+            rows.append(dict(xr, id=new_id('t'), **({'re': said.get('id')} if said else {})))
     res = {'status': out, 'status_talk': rows} if rows else {'status': out}
     if chat:
         res['chat'] = chat
@@ -2767,6 +2850,8 @@ def apply(store, patch):
             os.makedirs(os.path.dirname(path(f['path'])), exist_ok=True)
             with open(path(f['path']), 'wb') as fh:
                 fh.write(vault.seal_bin(raw) if vault.should_seal(path(f['path'])) else raw)
+    if patch.get('xlock_rv') and xlock_on(store):   # X 비번 쪽지 (민정이 열어 보면 사이트가 지움)
+        store['xlock']['rv'] = patch['xlock_rv']
     if patch.get('profile_msg'):
         store['profile_msg'] = patch['profile_msg']
     vs = patch.get('vote_si')
