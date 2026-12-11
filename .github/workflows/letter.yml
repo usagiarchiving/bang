@@ -60,6 +60,8 @@ jobs:
       VAULT_KEY: ${{ secrets.VAULT_KEY }}     # 저장소 암호화 키 (사이트 잠금 설정 때 받은 복구 키)
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}   # 줄 서서 기다린 뒤 최신 기록으로 (앞 실행이 쓴 답장을 봐야 중복 안 함)
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -167,6 +169,8 @@ jobs:
       VAULT_KEY: ${{ secrets.VAULT_KEY }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}   # 줄 서서 기다린 뒤 최신 기록으로 (앞 실행이 쓴 답장을 봐야 중복 안 함)
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

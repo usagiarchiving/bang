@@ -5740,6 +5740,9 @@ export function init() {
         let pend = null; try { pend = localStorage.getItem(PENDING); } catch (e) {}
         if (!sion.timer && !pend) return;
         sionReplyCancel();
+        const FIRED = 'sion_reply_fired';   // 다른 탭 · 창도 같은 답장을 부르면 한 번만 (20초 안)
+        try { if (Date.now() - Number(localStorage.getItem(FIRED) || 0) < 20000) return; localStorage.setItem(FIRED, String(Date.now())); } catch (e) {}
+        if (sion.wait.chat) return;
         sionRun('chat');
     }
     // 1분 안에 앱을 나가거나 닫으면: 나갈 때 바로 보내고, 그래도 못 보냈으면 다음에 열 때 보냄
