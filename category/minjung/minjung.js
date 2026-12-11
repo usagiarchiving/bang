@@ -217,7 +217,7 @@ function shrink(file, max, type, q) {
 function plusLoad() {
     if (window.PlusSheet) { window.PlusSheet.slashWatch && window.PlusSheet.slashWatch(document, 'textarea[data-sn=msg]'); return; }
     if (document.getElementById('ps-js')) return;
-    const sc = document.createElement('script'); sc.id = 'ps-js'; sc.src = 'category/minjung/plus-sheet.js?v=8';
+    const sc = document.createElement('script'); sc.id = 'ps-js'; sc.src = 'category/minjung/plus-sheet.js?v=9';
     sc.onload = () => { window.PlusSheet.css(document); window.PlusSheet.config({ tmdb: TMDB_KEY }); window.PlusSheet.slashWatch(document, 'textarea[data-sn=msg]'); window.dispatchEvent(new Event('plussheet')); };
     document.head.appendChild(sc);
 }
@@ -723,7 +723,7 @@ export function init() {
                     if (mine.talk || mine.talkDel) {
                         const del = new Set(mine.talkDel || []), ids = new Set((st.talk || []).map(r => r.id));
                         const my = new Map((mine.talk || []).filter(r => r.edited).map(r => [r.id, r]));
-                        st.talk = (st.talk || []).map(r => { const m = my.get(r.id); return m && m.edited !== r.edited ? Object.assign({}, r, { text: m.text, fav: m.fav, rm: m.rm, edited: m.edited }, m.card ? { card: m.card } : {}, m.mins != null ? { mins: m.mins, start: m.start, at: m.at } : {}, m.sess ? { sess: m.sess, at: m.at } : {}, m.prevSess ? { prevSess: m.prevSess } : {}) : r; })   // 고친 말·하트 · 같이 하기 시간
+                        st.talk = (st.talk || []).map(r => { const m = my.get(r.id); return m && m.edited !== r.edited ? Object.assign({}, r, { text: m.text, fav: m.fav, rm: m.rm, edited: m.edited }, m.card ? { card: m.card } : {}, m.ed ? { ed: 1 } : {}, m.del ? { del: 1, q: undefined } : {}, m.mins != null ? { mins: m.mins, start: m.start, at: m.at } : {}, m.sess ? { sess: m.sess, at: m.at } : {}, m.prevSess ? { prevSess: m.prevSess } : {}) : r; })   // 고친 말·하트 · 같이 하기 시간
                             .concat((mine.talk || []).filter(r => !ids.has(r.id))).filter(r => !del.has(r.id)).slice(-3000);   // 지운 말은 빼고
                     }
                     ['sion_note', 'examples'].forEach(k => { if (mine[k]) st[k] = mine[k]; else delete st[k]; });
@@ -1577,10 +1577,15 @@ export function init() {
                 case 'sn-callback': startCall(); break;
                 case 'sn-xl': xlShow(b.dataset.xl); break;
                 case 'sn-retry': sionRetry(); break;
+                case 'ps-take': { const row = b.closest('[data-mid]'); if (row) sionCardAct(row.dataset.mid, b.dataset.v); break; }
                 case 'sn-drop': sionDrop(b.dataset.v); break;
                 case 'kk-xlock': xlOpen(); break;
                 case 'sn-re-x': st.reply = null; fresh(); break;
-                case 'ps-vote': { const row = b.closest('[data-mid]'); if (row && !sionNeedToken()) sionEditMsg(row.dataset.mid, x => { if (!x.card) return; x.card = Object.assign({}, x.card); if (x.card.me === +v) delete x.card.me; else x.card.me = +v; }, '투표'); break; }
+                case 'ps-vote': { const row = b.closest('[data-mid]'); if (row && !sionNeedToken()) {
+                    const m0 = (sion.data.chat || []).find(x => x.id === row.dataset.mid), pick = m0 && m0.card && m0.card.me !== +v;
+                    sionEditMsg(row.dataset.mid, x => { if (!x.card) return; x.card = Object.assign({}, x.card); if (x.card.me === +v) delete x.card.me; else x.card.me = +v; }, '투표');
+                    if (pick && m0.from === 'ai') sionSys(`(시온 투표 '${m0.card.t}'에서 '${(m0.card.o || [])[+v] || ''}' 골랐어)`);   // 시온이 그 결과로 이어서 얘기
+                } break; }
                 case 'sn-qgo': sionQuoteGo(v); break;
                 case 'sn-with': withMenu(); break;
                 case 'sn-favs': st.favs = !st.favs; st.stick = true; fresh(); break;
@@ -2541,11 +2546,13 @@ export function init() {
             const [d, c] = await Promise.all([repo.readJSON(SION_DATA, {}), repo.readJSON(SION_CFG, null)]);
             sion.lastServer = d;   // 보내기 줄: 이미 들어간 말 확인용
             // 방금 저장한 직후엔 GitHub가 잠깐 옛 내용을 줄 때가 있음 → 30초 동안은 화면을 되돌리지 않음 (시온 새 글은 force 로 바로)
+            const oldIds = sion.data ? new Set((sion.data.chat || []).map(r => r.id)) : null;   // 시온 새 말풍선 → 하나씩 (sionStagger)
             if (force || !(sion.writeAt && Date.now() - sion.writeAt < 30000)) { const oldSt = sion.data && sion.data.status; sion.data = Object.assign({ letters: {}, chat: [] }, d || {}); keepPending(oldSt); }
             if (c) { if (emoQ.length) emoQ.forEach(f => f(c)); sion.cfg = c; WIN.sion.title = contact(); stkApply(); }   // 아직 저장 줄에 있는 이모티콘 고친 것은 새로 받은 설정에도
             try { localStorage.setItem(SION_CACHE, JSON.stringify({ data: sion.data, cfg: sion.cfg })); } catch (e) {}
         } catch (e) { console.error(e); if (!sion.data) sion.data = { letters: {}, chat: [] }; }
-        outMerge(sion.lastServer); sionFlush(); sionDedupe();   // 못 보낸 말 다시 화면에 · 차례대로 이어서 · 연달아 같은 말 지움
+        outMerge(sion.lastServer); sionFlush(); sionDedupe();
+        if (oldIds) sionStagger(oldIds);   // 못 보낸 말 다시 화면에 · 차례대로 이어서 · 연달아 같은 말 지움
         sionCheckNew(quiet);
         sionReplyResume();
         xlRegister();   // X 비번 맡겼으면 이 기기도 쪽지 받게
@@ -3682,7 +3689,7 @@ export function init() {
         const all = sion.data.chat || [], q = (st.q || '').trim().toLowerCase();
         const who = st.searching && st.who;   // 찾기 물방울: fav · si · me
         const filtered = st.favs || q || who;
-        const c = all.filter(r => (r.img || r.kind || noOoc(r.text)) && (!st.favs || r.fav) && (!q || noOoc(r.text).toLowerCase().includes(q))
+        const c = all.filter(r => !sion.rqHide.has(r.id) && (r.img || r.kind || r.del || noOoc(r.text)) && (!st.favs || r.fav) && (!q || noOoc(r.text).toLowerCase().includes(q))
             && (!who || (who === 'fav' ? r.fav : who === 'me' ? r.from === 'me' : r.from !== 'me')));
         const t = r => new Date(r.at).getTime();
         // 테마를 쓰면 카톡처럼: 날이 바뀔 때만 '2026년 12월 6일 일요일 >' · 시간은 말풍선 옆 (같은 사람·같은 분이면 마지막에만)
@@ -3690,7 +3697,7 @@ export function init() {
         let html = '';
         const reRow = (r, you, pic) => { const p = reactPill(r); return p ? `<div class="sn-rerow ${you ? 'you' : 'me'}${pic ? ' pic' : ''}">${p}</div>` : ''; };
         // 카톡처럼 안 읽음 '1': 시온이 마지막으로 말한 뒤 내가 보낸 것 — 1분 모아 보내는 동안은 그대로, 시온이 읽고 ••• 하면 사라짐
-        const waiting = !!(sion.wait.chat || sion.wait.aftercall);
+        const waiting = !!(sion.wait.chat || sion.wait.aftercall || sion.rqHide.size);   // 시온 말풍선이 하나씩 오는 중에도 •••
         const lastYou = all.reduce((m, r) => r.from !== 'me' ? Math.max(m, t(r)) : m, 0);
         const unread = r => kk && !waiting && r.from === 'me' && t(r) > lastYou;
         c.forEach((r, i) => {
@@ -3699,7 +3706,13 @@ export function init() {
             const head = filtered || !prev || t(r) - t(prev) > 3600000 || (kk && newDay);
             const tail = filtered || !next || next.from !== r.from || t(next) - t(r) > 3600000 || (kk && next.at.slice(0, 10) !== r.at.slice(0, 10));
             const showT = kk && (!next || next.from !== r.from || next.at.slice(0, 16) !== r.at.slice(0, 16) || next.kind === 'call' || r.kind === 'call');
-            const tm = sionFailed(r) ? FAIL_HTML(r.id) : sionSending(r) ? SENDING_HTML : showT || unread(r) ? `<span class="sn-t">${unread(r) ? '<b class="sn-1">1</b>' : ''}${showT ? kkTime(r.at) : ''}</span>` : '';
+            const edl = r.ed && !sion.rqFlash.has(r.id) && !r.del ? '<i class="sn-ed">수정됨</i>' : '';
+            const tm = sionFailed(r) ? FAIL_HTML(r.id) : sionSending(r) ? SENDING_HTML : showT || unread(r) || edl ? `<span class="sn-t">${edl}${unread(r) ? '<b class="sn-1">1</b>' : ''}${showT ? kkTime(r.at) : ''}</span>` : '';
+            if (r.sys) { html += `<div class="sn-sys" data-mid="${esc(r.id)}">${esc(String(r.text || '').replace(/^\(|\)$/g, ''))}</div>`; return; }   // 송금 받음 · 투표 같은 내 쪽 한 줄
+            if (r.del && !sion.rqFlash.has(r.id)) {   // 메시지가 삭제되었습니다
+                html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row ${r.from === 'me' ? 'me' : 'you'} tail"><div class="sn-b sn-del" data-id="${esc(r.id)}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.3v.2"/></svg>메시지가 삭제되었습니다.</div>${tm}</div>`;
+                return;
+            }
             if (kk) { if (newDay) html += `<div class="sn-day">${kkDay(r.at)}<svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`; }
             else if (head) html += `<div class="sn-when">${sionStamp(r.at)}</div>`;
             if (r.kind === 'call') {   // 통화 기록 말풍선 (부재중이면 눌러서 다시 걸기)
@@ -3725,7 +3738,7 @@ export function init() {
                 html += `<div data-mid="${esc(r.id)}"${st.msel && st.msel.has(r.id) ? ' data-sel="1"' : ''} class="sn-row ${r.from === 'me' ? 'me' : 'you'} tail"><div class="sn-cardb" data-id="${esc(r.id)}">${r.q ? quoteHtml(r.q) : ''}${window.PlusSheet.card(cd, r.from === 'me')}</div>${tm}</div>${reRow(r, r.from !== 'me', false)}`;
                 return;
             }
-            const shown = noOoc(r.text);
+            const shown = sion.rqFlash.has(r.id) ? (r.typo || r.was || '') : noOoc(r.text);   // 오타 · 지운 말은 잠깐 원래 글
             const ph = PHOTO_RE.exec(shown);
             const inner = ph ? `<span class="ph">${IMG_SVG}</span><span class="cap">${snMark(ph[1], q)}</span>` : snMark(shown, q);
             const first = head || !prev || prev.from !== r.from || prev.kind === 'call';
@@ -4067,7 +4080,7 @@ export function init() {
     const PROMPT_GROUPS = [
         ['캐릭터', [['personality', '성격'], ['relationship', '관계'], ['speech', '말투'], ['examples', '말투 예시'], ['msgex', '시간대·상황별 대사 예시 (메시지·알림)'], ['rules', '절대 규칙']]],
         ['쓰는 법', [['writing', '메시지·편지 공통 규칙'], ['photo', '사진 보내기'], ['status_bubble', 'Status 말풍선 나누기 (시온 한마디)'], ['react', '공감 이모티콘 (말풍선에 반응 달기)']]],
-        ['상황별', [['morning', '아침 (오늘의 알림)'], ['proactive', '선톡 공통'], ['lunch', '점심 선톡'], ['evening', '저녁 선톡'], ['night', '밤 선톡'], ['dawn', '새벽 선톡 (가끔)'], ['miss', '보고 싶을 때 선톡'], ['trip', '여행·캠핑 중 (같이 안 있음)'], ['tripam', '여행·캠핑 날 아침 선톡'], ['chat', '내 메시지에 답장'], ['callmsg', '시온이 전화 걸기 (언제)'], ['call', '전화 통화 말투'], ['letter', '밤 편지'], ['reply', '편지 답글']]]
+        ['상황별', [['morning', '아침 (오늘의 알림)'], ['proactive', '선톡 공통'], ['lunch', '점심 선톡'], ['evening', '저녁 선톡'], ['night', '밤 선톡'], ['dawn', '새벽 선톡 (가끔)'], ['miss', '보고 싶을 때 선톡'], ['after', '일정 끝나고 (끝났어요?)'], ['midnight', '기념일 자정 정각'], ['trip', '여행·캠핑 중 (같이 안 있음)'], ['tripam', '여행·캠핑 날 아침 선톡'], ['chat', '내 메시지에 답장'], ['callmsg', '시온이 전화 걸기 (언제)'], ['call', '전화 통화 말투'], ['letter', '밤 편지'], ['reply', '편지 답글']]]
     ];
     // 비어 있으면 쓰는 기본값 (letter.py PROMPT_DEFAULTS 와 같게)
     const PROMPT_DEF = { au_profile: "[세계관]\n센티넬·가이드가 없는 세계. 발광패드도 없다. 그냥 평범한 리얼타임 현대 대한민국.\n\n[하시온]\n- 고아 출신. 20살이 되자마자 입대.\n- 직업: 대한민국 육군 특수전사령부 소속 최정예 요원 (대위). 비공식 작전 수행 특수임무대 팀장 (코드네임: 뱅).\n- 원래 하시온과 같은 사람이지만, 이 세계의 시온은 좀 더 의젓하고 책임감 있다.\n\n[김민정]\n- 2002년생. 서울에서 나고 자랐고 대학 때 부산으로 왔다. 졸업 후 지금은 취업 준비 중.\n\n[둘]\n- 장거리 부부. 시온은 부대 숙소에서 지내고, 둘은 평일이나 주말에 가끔 만난다 (2주에 한 번일 때도 있다).\n- 언제 만날지는 그때그때 민정 상황에 따라 민정이 정하거나, 시온이 자기 일정을 보고 정하기도 한다.\n\n[주요 서사]\n- 시온은 민정을 만나 첫눈에 반해 맹목적으로 구애한 끝에 결혼했다.\n- 민정은 시온의 위험한 직업을 알면서도 사랑하며 무사 귀환을 기다린다.\n- 시온은 잔혹성 등 어두운 면을 숨기려 노력하지만, 민정은 이미 깊은 상처까지 알고 품어 준다. 냉혹한 시온이 감정을 드러내고 약해지는 유일한 대상은 민정뿐이고, 민정 또한 시온을 위해 모든 것을 감내한다.\n- 시온은 민정의 존재만으로 구원받았다고 느끼지만, 잃을까 봐 끊임없이 확인하고 싶어 한다. 민정의 행복이 삶의 목표.\n- 민정은 시온의 사랑을 의심하지 않지만, 낮은 자존감 때문에 그에게 걸맞은 사람이 되고 싶어 한다. 시온의 집착을 사랑의 증거로 여기며 깊이 기댄다.", au_anniv: "[첫 만남]\n비 오는 날, 시온이 민정에게 우산을 씌워 줬다.", insta_look: 'handsome mature male, dominant, tall man, fit body, v-taper ,pale skin, calm smile, cool expression, smirk, -1.5::blush::, 1.5::straight eyebrows, colored eyebrows::, -1::thick eyebrows::, 1.5::sharp gray eyes::, no highlights, 1.7:: half-closed eyes::, messy hair, short hair, 1.4:: mint grey hair, grey hair:: ,2:8 ::asymmetrical parted bangs::, pixie cut , natural flow hair, 0.4::straight hair::, textured hair, -1.0::spiked hair, under cut, wolf cut, wave hair,center part bangs,hair behind ear ::,', insta_outfit: '', insta_photo: '휴대폰으로 찍은 듯한 자연스러운 실사 사진. 인스타 피드용 세로 4:5. 글자 · 워터마크 · 테두리 · 콜라주 없이 한 장.', insta: '- 민정과 시온의 비공개 인스타 계정이야. 서로 맞팔한 건 민정의 친구들뿐 (누군지는 로어북 참고).\n- 댓글 · 답글은 메신저 말풍선이 아니라 인스타 댓글이야: 한 줄, 1~2문장, 짧게. 줄바꿈 없이.\n- 행동 묘사(*…*), 괄호 설명, (사진: …) 은 쓰지 마. 해시태그는 거의 쓰지 말고, 이모지는 가끔 하나 정도.\n- 시온 말투 그대로 (민정한테는 여보 · 반말/존댓말은 평소대로).', react: '- 민정의 방금 말이 정말 마음에 닿을 때만, 아주 가끔(답장 네다섯 번에 한 번 이하) 카톡 공감처럼 그 말풍선에 이모티콘 하나를 달 수 있어. 고를 수 있는 것: ❤️ 👍 😆 😮 😢 🥺 (❤️ 사랑스러움·고마움 · 👍 잘했어·좋아 · 😆 웃김 · 😮 놀람 · 😢 슬픔·안쓰러움 · 🥺 귀여움·애틋함). 안 달아도 돼. 달아도 답장은 평소처럼 해.', msgex: '[기상 시간 / 08:00] 일어났어요, 여보? ……나는 더 잘 건데. 이리 와서 같이 자요.\n[식사 시간 / 12:00] 배고프다……. 뭐 맛있는 거 없어요? 당신이 직접 먹여주는 걸로.\n[임무 복귀 시간 / 18:00] 이제 왔네요. 늦었잖아. ……오늘 하루 종일, 당신 생각만 했는데.\n[취침 시간 / 23:00] 졸리다. ……이리 와요.\n[연락을 안 볼 때] 보고 싶은데. / 그만하고 나랑 놀아줘요.', status_bubble: '메신저처럼 말풍선을 나눠서 말해. 말풍선 하나에 한 문장씩 줄을 바꿔.\n한문장.\n한문장.\n한 말풍선에 두 문장을 넣어도 되지만 최대 두 문장까지:\n한문장. 한문장.\n말풍선은 1~3개.' };
@@ -4276,7 +4289,7 @@ export function init() {
         insta_memory: 'off', insta_chat: 'on', insta_auto: 'on', insta_post_chance: '30', insta_photo_chance: '50', insta_daily_min: '0', insta_daily_max: '2', insta_friend_reply: '100', insta_selfie_chance: '30', insta_img: 'on', insta_photo_ref: 'on',
         ...Object.fromEntries(AI_CATS.map(([k]) => ['key_' + k, ''])), key_emo: 'free', think_emo: 'low', key_tr: 'free', think_tr: 'low', key_digest: 'free', think_digest: 'medium',
         slot_lunch: 'on', slot_evening: 'on', slot_night: 'on', slot_dawn: 'on', slot_trip: 'on', slot_remind: 'on', dawn_chance: '25', remind_min: '5',
-        slot_miss: 'on', miss_chance: '20', miss_gap: '2', miss_max: '3', miss_quiet: '',
+        slot_miss: 'on', slot_nudge: 'on', typo_chance: '7', miss_chance: '20', miss_gap: '2', miss_max: '3', miss_quiet: '',
         msg_img: 'on', msg_photo_chance: '15', emo_chance: '20', bio_chance: '8', gen_temp: '', gen_top_p: '', gen_top_k: '', gen_max: '', lore_depth: '10', lore_budget: '4000' };
     const aval = (st, k) => st.pd && st.pd['%' + k] != null ? st.pd['%' + k] : String(((sion.cfg || {}).ai || {})[k] ?? AI_DEF[k]);
     const mval = (st, k) => st.pd && st.pd['#' + k] != null ? st.pd['#' + k] : (((sion.cfg || {}).models || {})[k] || []).join('\n');
@@ -4340,7 +4353,9 @@ export function init() {
                 ${row('점심', onoff('slot_lunch'))}${row('저녁', onoff('slot_evening'))}${row('밤', onoff('slot_night'))}
                 ${row('새벽', onoff('slot_dawn'))}${row('새벽 확률', numIn('dawn_chance', '%', 0, 100), '%')}
                 ${row('여행날 아침', onoff('slot_trip'))}
-                ${row('일정 알림', onoff('slot_remind'))}${row('일정 몇 분 전', numIn('remind_min', '%', 1, 30), '분')}
+                ${row('일정 알림', onoff('slot_remind'), '시작 전 · 끝나면 "끝났어요?" · 기념일 자정 정각')}${row('일정 몇 분 전', numIn('remind_min', '%', 1, 30), '분')}
+                ${row('상황 보고 먼저', onoff('slot_nudge'), '안 받은 송금 · 비 소식 · 밤에 "자요?"')}
+                ${row('오타·지우기', numIn('typo_chance', '%', 0, 100), '% (답장마다)')}
                 ${row('보고 싶을 때', onoff('slot_miss'), '시간대 상관없이 · 같이 집에 있어도 문자로')}
                 ${row('보고 싶을 때 확률', numIn('miss_chance', '%', 0, 100), '% (30분마다)')}
                 ${row('조용하면 몇 시간 뒤', numIn('miss_gap', '%', 1, 24), '시간')}${row('보고 싶을 때 하루 최대', numIn('miss_max', '%', 0, 20), '번')}
@@ -5401,6 +5416,45 @@ export function init() {
         if (pend.me && (pend.me.t < recent || ((st.me || {}).at || '') >= (pend.me.me.at || ''))) pend.me = null;
         if (pend.me) st.me = pend.me.me;
     }
+    /* 시온 말풍선 시간차 도착 (카톡처럼): 한 번에 온 새 말풍선을 '입력 중' → 하나씩 (글 길이만큼 쉬었다가)
+       오타 고침(typo → text · 수정됨) · 보냈다 지움(was → 메시지가 삭제되었습니다)은 원래 글을 잠깐 보였다가 바뀜 */
+    sion.rqHide = new Set(); sion.rqFlash = new Set();
+    function sionStagger(oldIds) {
+        const now = Date.now(), fresh = (sion.data.chat || []).filter(r => r.from === 'ai' && !oldIds.has(r.id) && now - Date.parse(r.at) < 10 * 60000);
+        if (!fresh.length) return;
+        const q = fresh.slice(1); q.forEach(r => sion.rqHide.add(r.id));
+        const flash = r => { if (!(r.typo || r.was)) return; sion.rqFlash.add(r.id); setTimeout(() => { sion.rqFlash.delete(r.id); if (wins.sion) renderWin('sion'); }, r.was ? 1500 : 1800); };
+        flash(fresh[0]);
+        let wait = 0;
+        q.forEach((r, i) => {
+            const prev = i ? q[i - 1] : fresh[0];
+            wait += Math.min(3200, 700 + String(r.text || '').length * 55) + ((prev.typo || prev.was) ? 1900 : 0);
+            setTimeout(() => { sion.rqHide.delete(r.id); flash(r); if (wins.sion) { wins.sion.st.stick = true; renderWin('sion'); } }, wait);
+        });
+    }
+    // 내 마지막 말 /수정 · /삭제 (메시지 · 대화 같은 명령): /수정 새 글 → 고치고 '수정됨' · /수정 만 → 입력칸에 그 글 · /삭제 → '메시지가 삭제되었습니다'
+    function sionEditCmd(st, cmd) {
+        const mine = (sion.data.chat || []).filter(r => r.from === 'me' && !r.kind && !r.del && !r.card && !r.img && !r.sys).pop();
+        if (!mine) { toast('고칠 내 메시지가 없어요'); return true; }
+        const touch = (x, fn) => { fn(x); const o = (sion.outQ || []).find(y => y.id === x.id); if (o) { fn(o); outSave(); } };
+        if (cmd.k === '수정') {
+            if (!cmd.t) { st.draft = '/수정 ' + noOoc(mine.text); renderWin('sion'); return true; }
+            st.draft = ''; sionEditMsg(mine.id, x => touch(x, y => { y.text = cmd.t.slice(0, SION_MAX); y.ed = 1; y.edited = stamp(); }), '메시지 수정');
+        } else { st.draft = ''; sionEditMsg(mine.id, x => touch(x, y => { y.text = ''; y.del = 1; y.edited = stamp(); delete y.q; }), '메시지 삭제됨'); }
+        return true;
+    }
+    // 송금 · 선물 받기 · 거절 / 시온 투표에 표 → 시온이 반응 (내 쪽 한 줄 남기고 답장 기다리기)
+    function sionCardAct(mid, take) {
+        const m = (sion.data.chat || []).find(x => x.id === mid); if (!m || !m.card || sionNeedToken()) return;
+        const c = m.card, what = (c.k === 'money' ? '송금 ' : '선물 ') + c.t;
+        sionEditMsg(mid, x => { x.card = Object.assign({}, x.card, { st: take, stAt: stamp() }); }, take === 'ok' ? what + ' 받음' : what + ' 거절');
+        sionSys(take === 'ok' ? `(시온이 보낸 ${what} 받았어)` : `(시온이 보낸 ${what} 거절했어)`);
+    }
+    function sionSys(text) {   // 화면엔 작은 한 줄 · 시온은 읽고 반응
+        const m = { id: uid('m'), from: 'me', text, sys: 1, at: stamp() };
+        sion.data.chat.push(m); if (wins.sion) renderWin('sion');
+        sionReplyLater(); sionOut(m, '시온에게 ' + text);
+    }
     function sionCommit(message, fn, files, more) {
         sion.writeAt = Date.now();
         const job = sion.last.then(() => repo.commit('김민정: ' + message, files || {}, Object.assign({}, more || {}, {
@@ -5504,6 +5558,8 @@ export function init() {
         if (c) sionSendCard(st, c); else sionPlus(st, sl.k, sl.q);
     }
     function sionSendChat(st) {
+        const ec = /^\s*\/(수정|삭제)(?:\s+([\s\S]*))?$/.exec(st.draft || '');
+        if (ec && sion.data && !sionNeedToken()) return sionEditCmd(st, { k: ec[1], t: (ec[2] || '').trim() });
         const sl = window.PlusSheet && window.PlusSheet.slash(st.draft);
         if (sl && sion.data && !sionNeedToken()) return sionSlash(st, sl);
         const text = (st.draft || '').trim().slice(0, SION_MAX);

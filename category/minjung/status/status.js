@@ -1929,6 +1929,23 @@
     return true;
   }
   function kbBack(t) { if (!t) return; t.focus(); const n = t.value.length; try { t.setSelectionRange(n, n); } catch (e) {} }   // 그냥 focus: 폰이 입력칸을 키보드 위로 다시 올려 줌
+  /* 시온 말풍선 시간차 도착 (메시지와 같게): 새로 온 말 → 첫 말 바로, 나머지는 ••• 뒤 하나씩 · 오타 고침 · 지운 말은 잠깐 원래 글 */
+  const talkHide = new Set(), talkFlash = new Set(); let talkSeen = null;
+  function talkStagger(list) {
+    if (!talkSeen) { if (list.length) talkSeen = new Set(list.map(r => r.id)); return; }   // 처음 그릴 때는 기준만
+    const now = Date.now(), fresh = list.filter(r => !talkSeen.has(r.id) && r.from === 'ai' && r.kind !== 'act' && now - Date.parse(r.at) < 10 * 60000);
+    list.forEach(r => talkSeen.add(r.id));
+    if (!fresh.length) return;
+    const flash = r => { if (!(r.typo || r.was)) return; talkFlash.add(r.id); setTimeout(() => { talkFlash.delete(r.id); talkRedraw(); }, r.was ? 1500 : 1800); };
+    flash(fresh[0]);
+    let wait = 0;
+    fresh.slice(1).forEach((r, i, q) => {
+      const prev = i ? q[i - 1] : fresh[0];
+      talkHide.add(r.id);
+      wait += Math.min(3200, 700 + String(r.text || '').length * 55) + ((prev.typo || prev.was) ? 1900 : 0);
+      setTimeout(() => { talkHide.delete(r.id); flash(r); talkRedraw(); }, wait);
+    });
+  }
   function drawTalk(jump) {
     const box = SHEETS.talk;
     if (!box) return;
@@ -1937,7 +1954,8 @@
     const n = names(), dayKey = r => { const d = new Date(r.at); return isNaN(d) ? '' : d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
     // 대화방은 들어온 순서 그대로 · 날짜는 거슬러 가지 않음: 이미 지나간 날짜로 나중에 추가된 기록은 대화방엔 안 보임 (기록·시온 기억엔 그대로)
     const today = dayKey({ at: new Date().toISOString() });   // 날짜가 잘못돼 '내일'로 된 줄이 있어도 오늘 것까지 숨기지 않게 (오늘 줄은 늘 보임)
-    let maxDay = 0; const all = (ai().talk || []).filter(r => { const k = Math.min(dayKey(r) || 0, today); if (k && k < today && k < maxDay) return false; if (k > maxDay) maxDay = k; return true; });
+    talkStagger(ai().talk || []);
+    let maxDay = 0; const all = (ai().talk || []).filter(r => { if (talkHide.has(r.id)) return false; const k = Math.min(dayKey(r) || 0, today); if (k && k < today && k < maxDay) return false; if (k > maxDay) maxDay = k; return true; });
     const rows = filtering ? all.filter(r => (!talkFav || r.fav) && (!q || noOoc(r.text).toLowerCase().includes(q)) && (!who || (who === 'fav' ? r.fav : who === 'me' ? r.from === 'me' : r.from !== 'me'))) : all.slice(-talkShow);
     const mark = t => { const h = esc(t); if (!q) return h; const qq = esc(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return h.replace(new RegExp(qq, 'gi'), x => `<mark>${x}</mark>`); };
     const list = box.querySelector('.st-talk-list'), keep = list && list.scrollHeight - list.scrollTop - list.clientHeight < 40;
@@ -1954,8 +1972,8 @@
       if (r.from === 'me' && talkFail.has(r.id) && P && P.failHtml) return P.failHtml(r.id);   // 못 보냄: ↻ ×
       if (r.from === 'me' && talkPend.has(r.id) && P && P.sendingHtml) return P.sendingHtml();   // 보내는 중
       const nx = nextOf[i], showT = filtering || !nx || whoOf(nx) !== whoOf(r) || String(nx.at).slice(0, 16) !== String(r.at).slice(0, 16) || String(nx.at).slice(0, 10) !== String(r.at).slice(0, 10);
-      const one = unread(r) ? '<b class="rd">1</b>' : '';
-      return showT || one ? `<span class="st-talk-t">${one}${showT ? hm(d) : ''}</span>` : '';
+      const one = unread(r) ? '<b class="rd">1</b>' : '', edl = r.ed && !r.del && !talkFlash.has(r.id) ? '<i class="sn-ed">수정됨</i>' : '';
+      return showT || one || edl ? `<span class="st-talk-t">${edl}${one}${showT ? hm(d) : ''}</span>` : '';
     };
     const more = !filtering && all.length > talkShow ? '<button type="button" class="st-talk-more" data-tmore>이전 대화 보기</button>' : '';
     const items = more + rows.map((r, i) => {
@@ -1964,6 +1982,8 @@
       if (sep) prev = '';
       lastDay = day;
       const me = r.from === 'me', who = me ? 'mj' : 'si';
+      if (r.sys) { prev = ''; return `${sep}<p class="sn-sys" data-tid="${esc(r.id)}">${esc(String(r.text || '').replace(/^\(|\)$/g, ''))}</p>`; }   // 송금 받음 · 투표 같은 내 쪽 한 줄
+      if (r.del && !talkFlash.has(r.id)) { const w0 = me ? 'mj' : 'si', f0 = prev !== w0; prev = w0; return `${sep}<div class="st-talk-row ${w0}${f0 ? ' first' : ''}" data-tid="${esc(r.id)}"><p class="st-talk-b sn-del"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.3v.2"/></svg>메시지가 삭제되었습니다.</p>${tmOf(r, i, d)}</div>`; }
       if (r.kind === 'act') { prev = ''; return `${sep}<p class="st-talk-act ${who}" data-tid="${esc(r.id)}"><b>${me ? '🐰' : '🐱'}</b>${mark(r.text || '')}<span>${hm(d)}</span></p>`; }
       const first = prev !== who; prev = who;
       const pill = reactPill(r, sname), re = pill ? ' re' : '';
@@ -1975,7 +1995,7 @@
       if (cd) return `${sep}<div class="st-talk-row ${who}${first ? ' first' : ''}${re} pic" data-tid="${esc(r.id)}">${prof}<div class="st-talk-card">${qh}${ps.card(cd, me)}</div>${tmOf(r, i, d)}</div>${reRow(who)}`;   // 선물 · 송금 · 위치 · 노래 · 일정 카드
       if (r.xl && P && P.xlock) return `${sep}<div class="st-talk-row si${first ? ' first' : ''} pic" data-tid="${esc(r.id)}">${prof}<div class="st-talk-card st-xl">${P.xlock.row(r)}</div>${tmOf(r, i, d)}</div>`;   // 시온이 준 X 비번 쪽지 (메시지와 같은 것)
       if (r.img) return `${sep}<div class="st-talk-row ${who}${first ? ' first' : ''}${re} pic" data-tid="${esc(r.id)}">${prof}<div class="st-talk-pic${r.stk ? ' stk' : ''}">${qh}<img data-tpic="${esc(r.img)}"${TPIC[r.img] ? ` src="${TPIC[r.img]}"` : ''} alt="${r.stk ? esc(r.stk) : '사진'}"></div>${tmOf(r, i, d)}</div>${reRow(who)}`;   // 사진 · 이모티콘 (말풍선 없이)
-      const shown = noOoc(r.text);
+      const shown = talkFlash.has(r.id) ? (r.typo || r.was || '') : noOoc(r.text);   // 오타 · 지운 말은 잠깐 원래 글
       if (!shown) { prev = prev === who ? who : ''; return sep; }   // OOC 만 있는 말은 안 보임
       return `${sep}<div class="st-talk-row ${who}${first ? ' first' : ''}${re}" data-tid="${esc(r.id)}">${prof}<p class="st-talk-b${qh ? ' has-q' : ''}">${qh}${mark(shown)}</p>${tmOf(r, i, d)}</div>${reRow(who)}`;
     }).join('') + (filtering && !rows.length ? `<p class="st-talk-empty">${talkFav ? '하트를 누른 대화가 없어요' : '찾는 대화가 없어요'}</p>` : '') + (talkBusy() && !filtering ? `<div class="st-talk-row si st-wait${prev !== 'si' ? ' first' : ''}">${prev !== 'si' ? `<span class="st-av">${av}</span><span class="st-nm">${esc(sname)}</span>` : ''}<p class="st-talk-b wait"><span class="st-dots"><i></i><i></i><i></i></span></p></div>` : '');
@@ -2058,13 +2078,16 @@
         return;
       }
       if (e.target.closest('[data-act="sn-retry"]')) { talkRetry(); return; }
+      const tk = !talkSel && e.target.closest('[data-act="ps-take"]'); if (tk) { const rw = tk.closest('[data-tid]'); if (rw) talkCardAct(rw.dataset.tid, tk.dataset.v); return; }
       const db = e.target.closest('[data-act="sn-drop"]'); if (db) { talkDrop(db.dataset.v); return; }
       const xb = !talkSel && e.target.closest('[data-act="sn-xl"]');
       if (xb && P && P.xlock) { P.xlock.show(xb.dataset.xl, document); return; }   // X 비번 쪽지 열기
       const pv = e.target.closest('[data-act="ps-vote"]');
       if (pv) {   // 투표: 내 표 (다시 누르면 빼기)
         const id = (pv.closest('[data-tid]') || {}).dataset?.tid, i = +pv.dataset.v; if (!id) return;
+        const v0 = (ai().talk || []).find(r => r.id === id), pick = v0 && v0.card && v0.card.me !== i;
         talkFix(st => { (st.talk || []).forEach(r => { if (r.id !== id || !r.card) return; r.card = Object.assign({}, r.card); if (r.card.me === i) delete r.card.me; else r.card.me = i; r.edited = new Date().toISOString(); }); }, 'Status: 투표');
+        if (pick && v0.from === 'ai') talkSys(`(시온 투표 '${v0.card.t}'에서 '${(v0.card.o || [])[i] || ''}' 골랐어)`);
         return;
       }
       const qg = e.target.closest('[data-qgo]');
@@ -2222,6 +2245,8 @@
     let text = talkDraft.trim();
     if (!text) return;   // 시온이 생각 중이어도 보낼 수 있음 (다음 답에 같이)
     if (!P || !P.ai || !P.ai.hasToken()) { say('', 'GitHub 토큰이 있어야 시온이랑 대화할 수 있어요.', -1); return; }
+    const ec = /^\/(수정|삭제)(?:\s+([\s\S]*))?$/.exec(text);
+    if (ec) return talkEditCmd(ec[1], (ec[2] || '').trim());   // 메시지와 같은 /수정 · /삭제
     const ps = PS(), sl = !asAct && ps && ps.slash ? ps.slash(text) : null;
     if (sl && sl.k !== 'call') {   // '/노래 제목' · '/선물하기 …' · 링크만 · 아주 긴 글 → 그 양식으로
       talkDraft = ''; const t1 = SHEETS.talk && SHEETS.talk.querySelector('textarea'); if (t1) t1.value = '';
@@ -2243,7 +2268,7 @@
     const t0 = Date.now(), prev = snapMe(), q = text && talkReply;
     if (q) { talkReply = null; drawRebar(); }
     // 메시지처럼: 바로 저장만 하고, 마지막으로 보낸 뒤 1분 동안 더 안 보내면 그때 한 번에 답 받기
-    P.ai.write('Status: 대화', st => {
+    talkSend('Status: 대화', st => {
       const add = [];
       if (act) {
         const cur = st.me || {}, acts = ((cur.acts || []).filter(a => a !== 'etc.')).concat('etc.');
@@ -2251,8 +2276,9 @@
         add.push(withPrev({ id: 'a' + t0.toString(36), from: 'me', kind: 'act', text: act, at: new Date(t0).toISOString() }, prev, st.me));
       }
       if (text) add.push(Object.assign({ id: 'm' + t0.toString(36), from: 'me', text, at: new Date(t0 + 1).toISOString() }, q ? { q } : {}));
-      st.talk = (st.talk || []).concat(add).slice(-3000);
-    }).catch(er => { console.warn(er); say('', '저장하지 못했어요. 잠시 뒤 다시 보내 주세요.', -1); });
+      const has = new Set((st.talk || []).map(r => r.id));
+      st.talk = (st.talk || []).concat(add.filter(r => !has.has(r.id))).slice(-3000);
+    }, null, ['a' + t0.toString(36), 'm' + t0.toString(36)]);   // 보내는 중 · 실패하면 ↻ × (메시지와 같게)
     if (openSheet === 'talk') {
       drawTalk(true);
       // 보낸 말이 입력칸에서 '슉' 올라오게 (메시지와 같은 모션 · minjung.js swoosh)
@@ -2290,6 +2316,27 @@
   }
   /* 보내기 (메시지와 같게): 저장은 쓸 때마다 아직 안 들어간 내 말 전부를 차례대로 같이 올림 → 앞엣말이 빠진 채 뒤엣말만 들어가지 않음
      보내는 중 = 말풍선 옆 빙글 · 튕기면 같은 말로 두 번 더 → 그래도 안 되면 ↻(다시) ×(지우기) · 안 들어간 말이 있으면 시온 답장은 기다림 */
+  // 내 마지막 말 /수정 · /삭제 (메시지와 같은 명령)
+  function talkEditCmd(k, t) {
+    const ta = SHEETS.talk && SHEETS.talk.querySelector('textarea');
+    const mine = (ai().talk || []).filter(r => r.from === 'me' && !r.kind && !r.src && !r.del && !r.card && !r.img && !r.sys).pop();
+    if (!mine) { say('', '고칠 내 말이 없어요', -1); return; }
+    if (k === '수정' && !t) { talkDraft = '/수정 ' + noOoc(mine.text); if (ta) { ta.value = talkDraft; ta.focus(); } return; }
+    talkDraft = ''; if (ta) ta.value = '';
+    talkFix(st => { (st.talk || []).forEach(r => { if (r.id !== mine.id) return; if (k === '수정') { r.text = t.slice(0, 600); r.ed = 1; } else { r.text = ''; r.del = 1; delete r.q; } r.edited = new Date().toISOString(); }); }, k === '수정' ? 'Status: 대화 수정' : 'Status: 대화 삭제됨');
+  }
+  // 송금 · 선물 받기 · 거절 / 시온 투표에 표 → 내 쪽 한 줄 + 시온 답 기다리기
+  function talkSys(text) {
+    const t0 = Date.now(), row = { id: 'm' + t0.toString(36), from: 'me', text, sys: 1, at: new Date(t0).toISOString() };
+    talkSend('Status: ' + text, st => { const has = new Set((st.talk || []).map(r => r.id)); if (!has.has(row.id)) st.talk = (st.talk || []).concat([row]).slice(-3000); }, null, [row.id]);
+    talkRedraw(); talkReplyLater();
+  }
+  function talkCardAct(id, take) {
+    const row = (ai().talk || []).find(r => r.id === id); if (!row || !row.card) return;
+    const c = row.card, what = (c.k === 'money' ? '송금 ' : '선물 ') + c.t;
+    talkFix(st => { (st.talk || []).forEach(r => { if (r.id === id) { r.card = Object.assign({}, r.card, { st: take, stAt: new Date().toISOString() }); r.edited = new Date().toISOString(); } }); }, 'Status: ' + what + (take === 'ok' ? ' 받음' : ' 거절'));
+    talkSys(take === 'ok' ? `(시온이 보낸 ${what} 받았어)` : `(시온이 보낸 ${what} 거절했어)`);
+  }
   const talkPend = new Set(), talkFail = new Set();
   function talkSend(msg, fn, files, ids) {
     (ids || []).forEach(id => talkPend.add(id));
@@ -2381,7 +2428,7 @@
   const TALK_WAIT = 60000;
   let talkTimer = null;
   // 시온이 쓰는 중: 여기서 부른 것 (thinking) + Actions 가 대화 답을 쓰는 중 (다른 화면 · 나갈 때 부른 것도)
-  function talkBusy() { return thinking || !!(P && P.ai && P.ai.busy && P.ai.busy()); }
+  function talkBusy() { return thinking || talkHide.size > 0 || !!(P && P.ai && P.ai.busy && P.ai.busy()); }
   setInterval(() => { if (openSheet !== 'talk') return; const b = talkBusy(); if (b !== talkBusy.was) { talkBusy.was = b; const nl = SHEETS.talk && SHEETS.talk.querySelector('.st-talk-list'); drawTalk(!!(nl && nl.scrollHeight - nl.scrollTop - nl.clientHeight < 80)); } }, 1200);   // 맨 아래 보던 중이면 ••• 까지
   function talkReplyLater() { clearTimeout(talkTimer); talkTimer = setTimeout(talkReplyNow, TALK_WAIT); }
   function talkReplyNow() {

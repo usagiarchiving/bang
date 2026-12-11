@@ -211,7 +211,7 @@
             host.dataset.loaded = '1';
             try { var c = ((JSON.parse(localStorage.getItem('mj_kk_theme') || 'null') || {}).colors || {}).bg; if (c) host.style.setProperty('--ik-dm-bg', c); } catch (e) {}
             window.__mjOnly = 'sion'; window.__mjCat = 'insta';
-            $(host).load('category/minjung/index.html?v=164');
+            $(host).load('category/minjung/index.html?v=171');
         },
         logoMenu: function () {          // 왼쪽 위 이름 = 토끼굴 메뉴 (위 틀을 없애서 여기로)
             var cats = typeof CATEGORIES !== 'undefined' ? CATEGORIES : [];

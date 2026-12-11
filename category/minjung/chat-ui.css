@@ -179,3 +179,9 @@ html.talk-only .hm-talk :is(.st-talk-find, .st-talk-selbar) .st-btn { height: 32
 .ch-fail svg { width: 15px; height: 15px; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .ch-fail [data-act=sn-retry] svg { stroke: #fff; }
 .ch-fail [data-act=sn-drop] svg { stroke: #ff5a5a; }
+
+/* 내 쪽 한 줄 (송금 받음 · 시온 투표 고름) · 메시지가 삭제되었습니다 · 수정됨 — 메시지 · 대화 같이 */
+.sn-sys { align-self: center; margin: 6px auto; padding: 3px 11px; border-radius: 999px; background: rgba(0, 0, 0, .06); color: rgba(0, 0, 0, .5); font-size: 11px; line-height: 1.5; text-align: center; max-width: 80%; }
+.sn-del { display: inline-flex !important; align-items: center; gap: 5px; opacity: .62; font-style: normal; }
+.sn-del svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.sn-ed { font-style: normal; font-size: 9.5px; opacity: .7; margin-right: 3px; }

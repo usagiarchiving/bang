@@ -117,6 +117,9 @@
 .ps-card-top b { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
 .ps-card.money .ps-card-top b { font-size: 18px; }
 .ps-card-foot { padding: 8px 14px; border-top: 1px solid #f0f0f2; font-size: 11px; color: #8b939b; }
+.ps-take { display: flex; gap: 6px; }
+.ps-take button { flex: 1; appearance: none; border: 0; border-radius: 8px; padding: 7px 0; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; background: #f4f4f6; color: #555; }
+.ps-take button[data-v=ok] { background: #fee500; color: #3a1d1d; }
 .ps-card.mine { background: #1d1d1f; color: #fff; border-color: #1d1d1f; }
 .ps-card.mine .ps-card-top .ps-ic { background: #fff; color: #1d1d1f; }
 .ps-card.mine .ps-card-foot { border-color: #333; }
@@ -262,7 +265,14 @@
             return `<div class="ps-card song${m}">${c.art ? `<img class="ps-art" src="${esc(safeUrl(c.art))}" alt="" loading="lazy">` : `<span class="ps-art none">${ICON.music}</span>`}<span class="ps-song"><b>${esc(c.t)}</b><span>${esc(c.a || '')}</span>${c.al ? `<small>${esc(c.al)}</small>` : ''}</span>`
                 + (c.pv ? `<button type="button" class="ps-play" data-pv="${esc(safeUrl(c.pv))}" aria-label="미리듣기" onclick="${stop};(window.PlusSheet||parent.PlusSheet).play(this)">${ICON.play}</button>` : '') + '</div>';
         }
-        const foot = { gift: mine ? '선물을 보냈어요' : '선물 받기', money: mine ? '보냈어요' : '받기', map: '지도에서 보기', music: '♪', cal: '캘린더' }[c.k];
+        let foot = { gift: mine ? '선물을 보냈어요' : '선물 받기', money: mine ? '보냈어요' : '받기', map: '지도에서 보기', music: '♪', cal: '캘린더' }[c.k];
+        if (c.k === 'gift' || c.k === 'money') {   // 받기 · 거절 (받는 쪽이 누름 · 시온은 답장으로 정함)
+            const what = c.k === 'gift' ? '선물' : '송금';
+            if (c.st === 'ok') foot = mine ? `상대가 ${what}을 받았어요` : `${what}을 받았어요`;
+            else if (c.st === 'no') foot = mine ? `상대가 ${what}을 거절했어요` : `${what}을 거절했어요`;
+            else if (mine) foot = (c.k === 'gift' ? '선물을 보냈어요' : '보냈어요') + ' · 아직 안 받음';
+            else foot = `<span class="ps-take"><button type="button" data-act="ps-take" data-v="ok">받기</button><button type="button" data-act="ps-take" data-v="no">거절</button></span>`;
+        }
         return `<div class="ps-card ${c.k}${mine ? ' mine' : ''}"><div class="ps-card-top"><span class="ps-ic">${ICON[c.k]}</span><div><small>${SUB[c.k]}</small><b>${esc(c.t)}</b></div></div><div class="ps-card-foot">${foot}</div></div>`;
     }
 
