@@ -1406,6 +1406,11 @@ button.kk-smile.on { background: rgba(127, 127, 127, .32); color: inherit; }
 /* BANG → Prompt: 캐릭터 카드 */
 .bg-card { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0 2px; }
 .bg-card span { font-size: 11px; opacity: .7; margin-right: auto; }
+.bg-io { display: flex; justify-content: flex-end; gap: 6px; margin: 22px 0 2px; }
+.bg-io button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--mj-line); border-radius: 2px; background: var(--mj-card); color: var(--mj-ink); cursor: pointer; transition: transform .16s cubic-bezier(.23, 1, .32, 1), border-color .2s; }
+.bg-io button:hover { border-color: var(--mj-ring); }
+.bg-io button:active { transform: scale(.94); }
+.bg-io svg { width: 16px; height: 16px; }
 
 /* BANG → Insta: 시온 참고 사진 (셀카) */
 .bg-irefs { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; margin: 4px 0 10px; }

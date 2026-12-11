@@ -102,7 +102,7 @@ const WIN = {
     room:      { title: 'Backgrounds', w: 420 },
     lines:     { title: 'Lines',     w: 360 },
     sion:      { title: '내 여보♡',  tabs: ['Message'], w: 390 },
-    bang:      { title: 'BANG',      tabs: ['Profile', 'Prompt', 'Status', 'Insta', 'Lore', 'AI', 'Memory', 'Log'], w: 430 }
+    bang:      { title: 'BANG',      tabs: ['Profile', 'Prompt', 'Lore', 'Talk', 'Insta', 'Status', 'etc.', 'AI', 'Memory', 'Log'], w: 430 }
 };
 /* 아래 메뉴 / 바탕화면 아이콘 5개 — pick이 있으면 누를 때 작은 고르기 팝업이 먼저 뜸 */
 const NAV = [
@@ -426,7 +426,7 @@ export function init() {
     const beautySlots = () => S().beauty_slots.map(x => [x.key, x.label]);
     const beautySubs = () => [['all', 'All']].concat(S().beauty_slots.filter(x => x.tab).map(x => [x.key, x.label]));
     // AI 카테고리: 위 탭(Prompt · Log · Setting)마다 BANG 탭 묶음만 (ai.js 가 window.__bangGroup 으로 고름)
-    const BANG_GROUP = { prompt: ['Profile', 'Prompt', 'Lore'], log: ['Memory', 'Log'], setting: ['AI', 'Status', 'Insta'] };
+    const BANG_GROUP = { prompt: ['Profile', 'Prompt', 'Lore', 'Talk', 'Insta', 'Status', 'etc.'], log: ['Memory', 'Log'], setting: ['AI'] };
     let bangGroup = EMBED === 'bang' ? BANG_GROUP[window.__bangGroupInit] || null : null;
     window.__bangGroup = g => {
         if (EMBED !== 'bang') return;
@@ -1449,6 +1449,8 @@ export function init() {
                 case 'bg-psave': bangPromptSave(st); break;
                 case 'bg-pcancel': st.pd = null; st.lore = st.rx = null; fresh(); break;
                 case 'card-in': cardImport(w); break;
+                case 'io-in': if (v === 'Prompt') cardImport(w); else tabImport(w, v); break;
+                case 'io-out': if (v === 'Prompt') cardExport('json').catch(e => mjAlert('내보내지 못했어요.\n' + (e.message || e))); else tabExport(w, v); break;
                 case 'bg-world': {   // 한 번 = 그 세계 내용 보기·고치기 (Save) · 보고 있는 걸 한 번 더 = 그 세계로 바꾸기 (바로 저장)
                     const wv = v || '';
                     const from = isAu(st) ? 'au' : '';
@@ -4124,11 +4126,22 @@ export function init() {
     }
 
     /* ---------------- BANG: 시온의 기억 ---------------- */
+    // Prompt 탭: 캐릭터 · Talk 탭: 메시지 · 선톡 · 전화 · 편지 (톡 관련 전부) · Status 말풍선은 Status 탭
     const PROMPT_GROUPS = [
-        ['캐릭터', [['personality', '성격'], ['relationship', '관계'], ['speech', '말투'], ['examples', '말투 예시'], ['msgex', '시간대·상황별 대사 예시 (메시지·알림)'], ['rules', '절대 규칙']]],
-        ['쓰는 법', [['writing', '메시지·편지 공통 규칙'], ['photo', '사진 보내기'], ['status_bubble', 'Status 말풍선 나누기 (시온 한마디)'], ['react', '공감 이모티콘 (말풍선에 반응 달기)']]],
-        ['상황별', [['morning', '아침 (오늘의 알림)'], ['proactive', '선톡 공통'], ['lunch', '점심 선톡'], ['evening', '저녁 선톡'], ['night', '밤 선톡'], ['dawn', '새벽 선톡 (가끔)'], ['miss', '보고 싶을 때 선톡'], ['after', '일정 끝나고 (끝났어요?)'], ['midnight', '기념일 자정 정각'], ['trip', '여행·캠핑 중 (같이 안 있음)'], ['tripam', '여행·캠핑 날 아침 선톡'], ['chat', '내 메시지에 답장'], ['callmsg', '시온이 전화 걸기 (언제)'], ['call', '전화 통화 말투'], ['letter', '밤 편지'], ['reply', '편지 답글']]]
+        ['캐릭터', [['personality', '성격'], ['relationship', '관계'], ['speech', '말투'], ['examples', '말투 예시'], ['rules', '절대 규칙']]]
     ];
+    const TALK_GROUPS = [
+        ['쓰는 법', [['writing', '메시지·편지 공통 규칙'], ['msgex', '시간대·상황별 대사 예시 (메시지·알림)'], ['photo', '사진 보내기'], ['react', '공감 이모티콘 (말풍선에 반응 달기)']]],
+        ['선톡', [['morning', '아침 (오늘의 알림)'], ['proactive', '선톡 공통'], ['lunch', '점심 선톡'], ['evening', '저녁 선톡'], ['night', '밤 선톡'], ['dawn', '새벽 선톡 (가끔)'], ['miss', '보고 싶을 때 선톡'], ['after', '일정 끝나고 (끝났어요?)'], ['midnight', '기념일 자정 정각'], ['trip', '여행·캠핑 중 (같이 안 있음)'], ['tripam', '여행·캠핑 날 아침 선톡']]],
+        ['답장 · 전화', [['chat', '내 메시지에 답장'], ['callmsg', '시온이 전화 걸기 (언제)'], ['call', '전화 통화 말투']]],
+        ['편지', [['letter', '밤 편지'], ['reply', '편지 답글']]]
+    ];
+    const promptRows = (st, groups) => groups.map(([g, items]) => `<div class="bg-group">${g}</div>` + items.map(([k, l]) => `<div class="mj-sec">${l}</div>
+                    <div class="mj-form"><textarea data-bf="${k}" rows="${k === 'examples' ? 18 : ['profile', 'personality', 'relationship', 'writing', 'rules'].includes(k) ? 12 : 6}">${esc(pval(st, k))}</textarea></div>`).join('')).join('');
+    // 탭 맨 아래 오른쪽: 불러오기 · 내보내기 (아이콘만) — Prompt 는 캐릭터 카드(Profile + Prompt), 나머지는 그 탭 설정
+    const IO_IN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5"/><path d="M5 19.5h14"/></svg>';
+    const IO_OUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M5 19.5h14"/></svg>';
+    const bangIO = tab => `<div class="bg-io"><button type="button" data-act="io-in" data-v="${tab}" aria-label="불러오기">${IO_IN}</button><button type="button" data-act="io-out" data-v="${tab}" aria-label="내보내기">${IO_OUT}</button></div>`;
     // 비어 있으면 쓰는 기본값 (letter.py PROMPT_DEFAULTS 와 같게)
     const PROMPT_DEF = { au_profile: "[세계관]\n센티넬·가이드가 없는 세계. 발광패드도 없다. 그냥 평범한 리얼타임 현대 대한민국.\n\n[하시온]\n- 고아 출신. 20살이 되자마자 입대.\n- 직업: 대한민국 육군 특수전사령부 소속 최정예 요원 (대위). 비공식 작전 수행 특수임무대 팀장 (코드네임: 뱅).\n- 원래 하시온과 같은 사람이지만, 이 세계의 시온은 좀 더 의젓하고 책임감 있다.\n\n[김민정]\n- 2002년생. 서울에서 나고 자랐고 대학 때 부산으로 왔다. 졸업 후 지금은 취업 준비 중.\n\n[둘]\n- 장거리 부부. 시온은 부대 숙소에서 지내고, 둘은 평일이나 주말에 가끔 만난다 (2주에 한 번일 때도 있다).\n- 언제 만날지는 그때그때 민정 상황에 따라 민정이 정하거나, 시온이 자기 일정을 보고 정하기도 한다.\n\n[주요 서사]\n- 시온은 민정을 만나 첫눈에 반해 맹목적으로 구애한 끝에 결혼했다.\n- 민정은 시온의 위험한 직업을 알면서도 사랑하며 무사 귀환을 기다린다.\n- 시온은 잔혹성 등 어두운 면을 숨기려 노력하지만, 민정은 이미 깊은 상처까지 알고 품어 준다. 냉혹한 시온이 감정을 드러내고 약해지는 유일한 대상은 민정뿐이고, 민정 또한 시온을 위해 모든 것을 감내한다.\n- 시온은 민정의 존재만으로 구원받았다고 느끼지만, 잃을까 봐 끊임없이 확인하고 싶어 한다. 민정의 행복이 삶의 목표.\n- 민정은 시온의 사랑을 의심하지 않지만, 낮은 자존감 때문에 그에게 걸맞은 사람이 되고 싶어 한다. 시온의 집착을 사랑의 증거로 여기며 깊이 기댄다.", au_anniv: "[첫 만남]\n비 오는 날, 시온이 민정에게 우산을 씌워 줬다.", insta_look: 'handsome mature male, dominant, tall man, fit body, v-taper ,pale skin, calm smile, cool expression, smirk, -1.5::blush::, 1.5::straight eyebrows, colored eyebrows::, -1::thick eyebrows::, 1.5::sharp gray eyes::, no highlights, 1.7:: half-closed eyes::, messy hair, short hair, 1.4:: mint grey hair, grey hair:: ,2:8 ::asymmetrical parted bangs::, pixie cut , natural flow hair, 0.4::straight hair::, textured hair, -1.0::spiked hair, under cut, wolf cut, wave hair,center part bangs,hair behind ear ::,', insta_outfit: '', insta_photo: '휴대폰으로 찍은 듯한 자연스러운 실사 사진. 인스타 피드용 세로 4:5. 글자 · 워터마크 · 테두리 · 콜라주 없이 한 장.', insta: '- 민정과 시온의 비공개 인스타 계정이야. 서로 맞팔한 건 민정의 친구들뿐 (누군지는 로어북 참고).\n- 댓글 · 답글은 메신저 말풍선이 아니라 인스타 댓글이야: 한 줄, 1~2문장, 짧게. 줄바꿈 없이.\n- 행동 묘사(*…*), 괄호 설명, (사진: …) 은 쓰지 마. 해시태그는 거의 쓰지 말고, 이모지는 가끔 하나 정도.\n- 시온 말투 그대로 (민정한테는 여보 · 반말/존댓말은 평소대로).', react: '- 민정의 방금 말이 정말 마음에 닿을 때만, 아주 가끔(답장 네다섯 번에 한 번 이하) 카톡 공감처럼 그 말풍선에 이모티콘 하나를 달 수 있어. 고를 수 있는 것: ❤️ 👍 😆 😮 😢 🥺 (❤️ 사랑스러움·고마움 · 👍 잘했어·좋아 · 😆 웃김 · 😮 놀람 · 😢 슬픔·안쓰러움 · 🥺 귀여움·애틋함). 안 달아도 돼. 달아도 답장은 평소처럼 해.', msgex: '[기상 시간 / 08:00] 일어났어요, 여보? ……나는 더 잘 건데. 이리 와서 같이 자요.\n[식사 시간 / 12:00] 배고프다……. 뭐 맛있는 거 없어요? 당신이 직접 먹여주는 걸로.\n[임무 복귀 시간 / 18:00] 이제 왔네요. 늦었잖아. ……오늘 하루 종일, 당신 생각만 했는데.\n[취침 시간 / 23:00] 졸리다. ……이리 와요.\n[연락을 안 볼 때] 보고 싶은데. / 그만하고 나랑 놀아줘요.', status_bubble: '메신저처럼 말풍선을 나눠서 말해. 말풍선 하나에 한 문장씩 줄을 바꿔.\n한문장.\n한문장.\n한 말풍선에 두 문장을 넣어도 되지만 최대 두 문장까지:\n한문장. 한문장.\n말풍선은 1~3개.' };
     const pval = (st, k) => st.pd && st.pd[k] != null ? st.pd[k] : ((sion.cfg && sion.cfg.prompt) || {})[k] || PROMPT_DEF[k] || '';
@@ -4186,9 +4199,12 @@ export function init() {
         const sel = (k, opts) => `<select data-bf="%${k}">${opts.map(([v, l]) => `<option value="${v}"${aval(st, k) === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
         return `            <div class="bg-group">AI</div>
             <div class="bg-pf bg-ai">
+                <label><span>모델</span>${modelSel('by_status', effModel(st, 'status'))}</label>
                 <label><span>생각 단계</span>${sel('think_status', THINK_OPTS)}</label>
                 <label><span>메인 키</span>${sel('key_status', KEY_OPTS)}</label>
             </div>
+            <div class="mj-sec">Status 말풍선 나누기 (시온 한마디)</div>
+            <div class="mj-form"><textarea data-bf="status_bubble" rows="6">${esc(pval(st, 'status_bubble'))}</textarea></div>
             <div class="mj-sec">Status 대사 예시 (말투 참고)</div>
             <div class="mj-form"><textarea data-bf="status" rows="6" placeholder="비우면 Prompt 탭의 말투 예시만 써요">${esc(pval(st, 'status'))}</textarea></div>
             <div class="mj-sec">들어올 때 시간대 대사 (한 줄에 하나: 시각 대사)</div>
@@ -4229,13 +4245,6 @@ export function init() {
             </div>
             <div class="mj-sec">시온 참고 사진 (셀카 · 최대 ${IREF_MAX}장)</div>
             <div class="bg-irefs">${irefs().map((p, i) => `<figure class="bg-iref">${imgTag(p, '')}<button class="bg-iref-x" data-act="bg-iref-del" data-v="${i}" aria-label="${i + 1}번 사진 빼기">${X_SVG}</button></figure>`).join('')}${irefs().length < IREF_MAX ? `<button class="bg-iref bg-iref-add" data-act="bg-iref" aria-label="참고 사진 넣기">${PLUS_SVG}<span>사진 넣기</span></button>` : ''}</div>
-            <div class="bg-group">메시지 사진 · 프사</div>
-            <div class="bg-pf bg-ai">
-                ${row('메시지 사진', sel('msg_img', [['on', '진짜 사진'], ['off', '사진 카드만 (설명)']]))}
-                ${row('선톡에 사진', `<input type="number" inputmode="numeric" min="0" max="100" data-bf="%msg_photo_chance" value="${esc(aval(st, 'msg_photo_chance'))}">`, '% · 먼저 보낼 때 사진을 같이 보낼 확률')}
-                ${row('이모티콘 보내기', `<input type="number" inputmode="numeric" min="0" max="100" data-bf="%emo_chance" value="${esc(aval(st, 'emo_chance'))}">`, '% · 답장마다 카톡 그림 이모티콘을 하나 곁들일 기회 (메시지 · 대화) · 0 = 안 보냄 · 어울릴 때만 보내요')}
-                ${row('한줄소개 바꿀 기회', `<input type="number" inputmode="numeric" min="0" max="100" data-bf="%bio_chance" value="${esc(aval(st, 'bio_chance'))}">`, '% · 메시지마다 · 바꿀지는 시온 마음')}
-            </div>
             <div class="mj-sec">시온 외형 (셀카)</div>
             <div class="mj-form"><textarea data-bf="insta_look" rows="6">${esc(pval(st, 'insta_look'))}</textarea></div>
             <div class="mj-sec">의상</div>
@@ -4243,7 +4252,9 @@ export function init() {
             <div class="mj-sec">사진 스타일</div>
             <div class="mj-form"><textarea data-bf="insta_photo" rows="3">${esc(pval(st, 'insta_photo'))}</textarea></div>
             <div class="mj-sec">인스타 말투 · 규칙</div>
-            <div class="mj-form"><textarea data-bf="insta" rows="7">${esc(pval(st, 'insta'))}</textarea></div>`;
+            <div class="mj-form"><textarea data-bf="insta" rows="7">${esc(pval(st, 'insta'))}</textarea></div>
+            <div class="bg-group">인스타 친구 (로어북)</div>
+            ${loreRows(st, x => x.auto === 'insta') || empty('인스타 친구가 생기면 여기 쌓여요.')}`;
     }
     // 나노바나나 (Gemini 이미지 모델) — insta.py IMG_MODELS 와 같은 순서
     const IMG_MODELS = [['gemini-nano-banana-2.1', 'Nano Banana 2.1'], ['gemini-3.1-flash-image', 'Nano Banana 2 · 3.1 Flash Image'], ['gemini-2.5-flash-image', 'Nano Banana · 2.5 Flash Image'], ['gemini-3-pro-image-preview', 'Nano Banana Pro · 3 Pro Image']];
@@ -4274,14 +4285,14 @@ export function init() {
                 ${saveBar}`;
         }
         if (st.tab === 'Prompt') {
-            return `                <div class="bg-card"><span>캐릭터 카드</span><button class="mj-btn ghost" data-act="card-in">불러오기</button><button class="mj-btn ghost" data-act="card-out" data-v="json">내보내기</button></div>
-` + PROMPT_GROUPS.map(([g, items]) => `<div class="bg-group">${g}</div>` + items.map(([k, l]) => `<div class="mj-sec">${l}</div>
-                    <div class="mj-form"><textarea data-bf="${k}" rows="${k === 'examples' ? 18 : ['profile', 'personality', 'relationship', 'writing', 'rules'].includes(k) ? 12 : 6}">${esc(pval(st, k))}</textarea></div>`).join('')).join('') + saveBar;
+            return promptRows(st, PROMPT_GROUPS) + bangIO('Prompt') + saveBar;
         }
         if (st.tab === 'AI') return bangAiView(st) + saveBar;
-        if (st.tab === 'Status') return bangStatusView(st) + saveBar;
-        if (st.tab === 'Insta') return bangInstaView(st) + saveBar;
-        if (st.tab === 'Lore') return bangLoreView(st) + saveBar;
+        if (st.tab === 'Talk') return bangTalkView(st) + bangIO('Talk') + saveBar;
+        if (st.tab === 'Status') return bangStatusView(st) + bangIO('Status') + saveBar;
+        if (st.tab === 'Insta') return bangInstaView(st) + bangIO('Insta') + saveBar;
+        if (st.tab === 'etc.') return bangEtcView(st) + saveBar;
+        if (st.tab === 'Lore') return bangLoreView(st) + bangIO('Lore') + saveBar;
         const m = sion.data.memory || {}, every = sion.cfg.memory_every || 3;
         if (st.tab === 'Log') {
             const log = (sion.data.memory_log || []).map((x, i) => Object.assign({ _i: i }, x)).reverse();
@@ -4373,11 +4384,9 @@ export function init() {
         const numDec = (k, min, max, step) => `<input type="number" inputmode="decimal" min="${min}" max="${max}" step="${step}" data-bf="%${k}" placeholder="기본" value="${esc(aval(st, k))}">`;
         return `<div class="bg-group">모델</div>
             <div class="bg-pf bg-ai">
-                ${AI_CATS.map(([k, l]) => row(l, modelSel('by_' + k, effModel(st, k)))).join('')}
-                ${row('예비 모델', modelSel('backup', first(mval(st, 'backup')), [['', '없음']]))}
+                ${row('예비 모델', modelSel('backup', first(mval(st, 'backup')), [['', '없음']]), '고른 모델이 막히면')}
             </div>
-            <details class="bg-note"><summary>생각 단계 · 키 (고급)</summary>
-                <div class="bg-pf bg-ai">${AI_CATS.map(([k, l]) => row(l + ' 생각', think('think_' + k))).join('')}</div>
+            <details class="bg-note"><summary>키 (고급)</summary>
                 <div class="bg-pf bg-ai">${AI_CATS.map(([k, l]) => row(l + ' 키', sel('key_' + k, KEY_OPTS))).join('')}</div>
             </details>
             <div class="bg-group">유저 노트 (지시사항)</div>
@@ -4388,12 +4397,26 @@ export function init() {
             <div class="bg-pf bg-ai">
                 ${row('온도', numDec('gen_temp', 0, 2, 0.05), '0 ~ 2')}${row('Top P', numDec('gen_top_p', 0, 1, 0.05), '0 ~ 1')}
                 ${row('Top K', numDec('gen_top_k', 1, 500, 1), '1 이상')}${row('최대 토큰', numDec('gen_max', 256, 65536, 256), '답 길이 한도')}
-            </div>
+            </div>`;
+    }
+    // AI 모델 · 생각 칸 (기능 몇 개만) — Talk · etc. 맨 위
+    function aiCatRows(st, cats) {
+        const row = (l, c, sub) => `<label><span>${l}</span>${c}${sub ? `<em>${sub}</em>` : ''}</label>`;
+        const think = k => `<select data-bf="%${k}">${((k === 'think_reply' ? [['', '편지와 같게']] : []).concat(THINK_OPTS)).map(([v, l]) => `<option value="${v}"${aval(st, k) === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+        return `<div class="bg-group">AI</div>` + cats.map(k => { const [, l, sub] = AI_CATS.find(x => x[0] === k);
+            return `<div class="mj-sec">${esc(l)}${sub ? ` · <small>${esc(sub)}</small>` : ''}</div><div class="bg-pf bg-ai">${row('모델', modelSel('by_' + k, effModel(st, k)))}${row('생각 단계', think('think_' + k))}</div>`; }).join('');
+    }
+    // BANG → Talk: 메시지 · 선톡 · 전화 · 편지 — 모델 · 생각 → 한도 · 먼저 보내기 · 사진 → 프롬프트 (맨 아래 편지)
+    function bangTalkView(st) {
+        const sel = (k, opts) => `<select data-bf="%${k}">${opts.map(([v, l]) => `<option value="${v}"${aval(st, k) === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+        const onoff = k => sel(k, [['on', '켜기'], ['off', '끄기']]);
+        const numIn = (k, src, min, max) => `<input type="number" inputmode="numeric" min="${min}" max="${max}" data-bf="${src}${k}" value="${esc(src === '%' ? aval(st, k) : fval(st, k) || '')}">`;
+        const row = (l, c, sub) => `<label><span>${l}</span>${c}${sub ? `<em>${sub}</em>` : ''}</label>`;
+        return aiCatRows(st, ['chat', 'proactive', 'call', 'letter', 'reply']) + `
             <div class="bg-group">한도</div>
             <div class="bg-pf bg-ai">
                 ${row('하루 답장', numIn('max_chat_replies_per_day', '@', 1, 500), '번')}
                 ${row('편지 답글', numIn('max_letter_replies', '@', 0, 50), '번')}
-                ${row('기억 정리', numIn('memory_every', '@', 1, 30), '통마다')}
             </div>
             <div class="bg-group">먼저 보내기</div>
             <div class="bg-pf bg-ai">
@@ -4407,7 +4430,20 @@ export function init() {
                 ${row('보고 싶을 때 확률', numIn('miss_chance', '%', 0, 100), '% (30분마다)')}
                 ${row('조용하면 몇 시간 뒤', numIn('miss_gap', '%', 1, 24), '시간')}${row('보고 싶을 때 하루 최대', numIn('miss_max', '%', 0, 20), '번')}
                 ${row('안 보내는 시간', `<input data-bf="%miss_quiet" placeholder="3-7" value="${esc(aval(st, 'miss_quiet'))}" style="flex:none;width:70px">`, '시 (예: 1-8 · 비우면 3-7)')}
-            </div>`;
+            </div>
+            <div class="bg-group">메시지 사진 · 이모티콘 · 프사</div>
+            <div class="bg-pf bg-ai">
+                ${row('메시지 사진', sel('msg_img', [['on', '진짜 사진'], ['off', '사진 카드만 (설명)']]))}
+                ${row('선톡에 사진', `<input type="number" inputmode="numeric" min="0" max="100" data-bf="%msg_photo_chance" value="${esc(aval(st, 'msg_photo_chance'))}">`, '% · 먼저 보낼 때 사진을 같이 보낼 확률')}
+                ${row('이모티콘 보내기', `<input type="number" inputmode="numeric" min="0" max="100" data-bf="%emo_chance" value="${esc(aval(st, 'emo_chance'))}">`, '% · 답장마다 카톡 그림 이모티콘을 하나 곁들일 기회 (메시지 · 대화) · 0 = 안 보냄 · 어울릴 때만 보내요')}
+                ${row('한줄소개 바꿀 기회', `<input type="number" inputmode="numeric" min="0" max="100" data-bf="%bio_chance" value="${esc(aval(st, 'bio_chance'))}">`, '% · 메시지마다 · 바꿀지는 시온 마음')}
+            </div>` + promptRows(st, TALK_GROUPS);
+    }
+    // BANG → etc.: 기억 정리 · 운세 번역 · 영수증 · 이모티콘 · 번역 · 하루 결산
+    function bangEtcView(st) {
+        return aiCatRows(st, ['etc', 'emo', 'tr', 'digest']) + `
+            <div class="bg-group">기억</div>
+            <div class="bg-pf bg-ai"><label><span>기억 정리</span><input type="number" inputmode="numeric" min="1" max="30" data-bf="@memory_every" value="${esc(fval(st, 'memory_every') || '')}"><em>통마다</em></label></div>`;
     }
     // 바로 바꾸기 (메시지 창 위 모델 · Status → 대화 메뉴 → AI 설정): 고르면 바로 저장 · BANG → AI 와 같은 값
     function aiQuickHtml(cats, withThink) {
@@ -4526,6 +4562,37 @@ export function init() {
             toast(`'${nm || '카드'}' 불러왔어요 · 확인하고 Save`);
         }, null, false, '.json,application/json,text/plain,image/png');
     }
+    // Lore · Talk · Insta · Status 탭 설정 내보내기 · 불러오기: 그 탭 칸(data-bf · data-qm) 값 + 로어북 · 정규식 → JSON
+    const tabLore = (tab, x) => tab === 'Insta' ? x.auto === 'insta' : x.auto !== 'insta';
+    function tabExport(w, tab) {
+        if (!sion.cfg) return;
+        const body = w.el.querySelector('.mj-win-body'), fields = {}, clean = a => a.map(x => { const y = Object.assign({}, x); delete y._new; return y; });
+        if (body) body.querySelectorAll('[data-bf], [data-qm]').forEach(el => {
+            if (el.dataset.qm != null) fields['#' + el.dataset.qm] = el.value === '__custom' ? '' : el.value;
+            else fields[el.dataset.bf] = el.value;
+        });
+        const out = { white_tab: tab, v: 1, name: sion.cfg.name || '', fields };
+        if (tab === 'Lore' || tab === 'Insta') out.lore = clean(loreList(w.st).filter(x => tabLore(tab, x)));
+        if (tab === 'Lore') out.regex = clean(rxList(w.st));
+        download(((sion.cfg.name || 'sion') + '-' + tab).replace(/[\\/:*?"<>|]/g, '') + '.json', new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
+    }
+    function tabImport(w, tab) {
+        pickFile(async f => {
+            let j; try { j = JSON.parse((await f.text()).replace(/^\uFEFF/, '')); } catch (e) { return mjAlert('파일을 읽지 못했어요.\n' + (e.message || e)); }
+            if (!j || !j.white_tab || typeof j.fields !== 'object') return mjAlert('이 탭에서 내보낸 파일이 아니에요.');
+            if (j.white_tab !== tab && !await mjConfirm(`'${j.white_tab}' 탭 파일이에요. 그래도 넣을까요?`, '넣기')) return;
+            const st = w.st, pd = st.pd = st.pd || {};
+            Object.entries(j.fields).forEach(([k, v]) => { if (k && typeof v === 'string' && !(k[0] === '#' && !v)) pd[k] = v; });
+            if (Array.isArray(j.lore)) {   // 그 탭 로어북만 바꿈 (다른 탭 것은 그대로)
+                const keep = loreList(st).filter(x => !tabLore(j.white_tab, x));
+                st.lore = keep.concat(j.lore.filter(x => x && typeof x === 'object'));
+            }
+            if (Array.isArray(j.regex)) st.rx = j.regex.filter(x => x && typeof x === 'object');
+            bangLoreDirty(w);
+            renderWin('bang');
+            toast('불러왔어요 · 확인하고 Save');
+        }, null, false, '.json,application/json,text/plain');
+    }
     // Lore 칸: 로어북 (키워드가 최근 대화에 나오면 그 설정을 프롬프트에) · 정규식 (AI 답을 찾아 바꾸기) — sion.json lore · regex
     const loreList = st => st.lore || (st.lore = JSON.parse(JSON.stringify((sion.cfg || {}).lore || [])));
     const rxList = st => st.rx || (st.rx = JSON.parse(JSON.stringify((sion.cfg || {}).regex || [])));
@@ -4539,11 +4606,10 @@ export function init() {
         });
         return out;
     }
-    function bangLoreView(st) {
-        const L = loreList(st), R = rxList(st);
-        const row = (l, c, sub) => `<label><span>${l}</span>${c}${sub ? `<em>${sub}</em>` : ''}</label>`;
+    // 로어북 칸들 (keep 으로 고른 것만 · 번호는 전체 목록 그대로) — Lore 탭 · Insta 탭(인스타 친구)
+    function loreRows(st, keep) {
         const chk = (a, i, f, v, l) => `<label class="bg-chk"><input type="checkbox" data-${a}="${f}" data-i="${i}"${v ? ' checked' : ''}> ${l}</label>`;
-        const lore = L.map((x, i) => `<details class="bg-note bg-lore"${x._new ? ' open' : ''}><summary>${esc(x.name || '이름 없음')}${x.on === false ? ' · 꺼짐' : x.always ? ' · 항상' : x.keys ? ' · ' + esc(String(x.keys).split(/[,\n]/)[0].trim()) + '…' : ''}</summary>
+        return loreList(st).map((x, i) => !keep(x) ? '' : `<details class="bg-note bg-lore"${x._new ? ' open' : ''}><summary>${esc(x.name || '이름 없음')}${x.on === false ? ' · 꺼짐' : x.always ? ' · 항상' : x.keys ? ' · ' + esc(String(x.keys).split(/[,\n]/)[0].trim()) + '…' : ''}</summary>
                 <div class="bg-pf">
                     <label><span>이름</span><input data-lr="name" data-i="${i}" value="${esc(x.name || '')}"></label>
                     <label><span>키워드</span><input data-lr="keys" data-i="${i}" value="${esc(x.keys || '')}" placeholder="쉼표로 · /정규식/ 도 돼요"></label>
@@ -4553,6 +4619,12 @@ export function init() {
                 <div class="mj-form"><textarea data-lr="text" data-i="${i}" rows="5" placeholder="이 키워드가 나오면 시온이 알아야 할 설정">${esc(x.text || '')}</textarea></div>
                 <div class="mj-btns">${chk('lr', i, 'on', x.on !== false, '켜기')}${chk('lr', i, 'always', x.always, '항상 넣기')}<span class="sp"></span><button class="mj-link" data-act="lr-del" data-v="${i}">지우기</button></div>
             </details>`).join('');
+    }
+    function bangLoreView(st) {
+        const L = loreList(st), R = rxList(st);
+        const row = (l, c, sub) => `<label><span>${l}</span>${c}${sub ? `<em>${sub}</em>` : ''}</label>`;
+        const chk = (a, i, f, v, l) => `<label class="bg-chk"><input type="checkbox" data-${a}="${f}" data-i="${i}"${v ? ' checked' : ''}> ${l}</label>`;
+        const lore = loreRows(st, x => x.auto !== 'insta');
         const rx = R.map((x, i) => `<details class="bg-note bg-lore"${x._new ? ' open' : ''}><summary>${esc(x.name || x.find || '새 규칙')}${x.on === false ? ' · 꺼짐' : ''}</summary>
                 <div class="bg-pf">
                     <label><span>이름</span><input data-rx="name" data-i="${i}" value="${esc(x.name || '')}"></label>

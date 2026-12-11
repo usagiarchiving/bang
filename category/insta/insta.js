@@ -227,8 +227,8 @@
             token: function () { try { return localStorage.getItem('gh_token') || ''; } catch (e) { return ''; } },
             onFriends: function (list) { loreFriends(list); },
             settings: function () {      // 내 프로필 ☰ → 설정 아래 칸: AI 카테고리 → Setting → Insta 로 바로
-                var go = function (tab) { return function () { try { sessionStorage.setItem('ai_tab', 'setting'); } catch (e) {} window.__bangTabInit = tab; if (window.loadPageByHash) window.loadPageByHash('ai'); }; };
-                return [['인스타 AI 설정', '모델 · 생각 단계 · 시온이 올리는 빈도 · 사진 · 답글', go('Insta')], ['AI 모델 · 키 전체', '카테고리별 모델 · 생각 단계 · 키', go('AI')]];
+                var go = function (tab) { return function () { try { sessionStorage.setItem('ai_tab', tab === 'AI' ? 'setting' : 'prompt'); } catch (e) {} window.__bangTabInit = tab; if (window.loadPageByHash) window.loadPageByHash('ai'); }; };
+                return [['인스타 AI 설정', '모델 · 생각 단계 · 시온이 올리는 빈도 · 사진 · 답글 · 친구', go('Insta')], ['AI 키 · 예비 모델', '키 · 유저 노트 · 생성 옵션', go('AI')]];
             },   // 친구 → 시온 로어북 (minjung/sion.json lore)
             bytes: function (p) {        // 잠긴 내 사진은 풀어서 (친구에게는 공유 열쇠로 다시 잠가 보냄)
                 if (/^(https?:|data:|blob:)/.test(p)) return null;
