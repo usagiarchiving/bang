@@ -267,9 +267,9 @@ button.ik-logo:active { opacity: .55; }
   background: rgba(255,255,255,.8); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%);
   box-shadow: 0 10px 34px rgba(0,0,0,.09), 0 1px 3px rgba(0,0,0,.04), inset 0 0 0 .5px rgba(255,255,255,.6);
   transition: transform 460ms var(--ik-drawer), opacity 320ms ease, background-color 300ms ease, box-shadow 300ms ease; will-change: transform; }
-/* 스크롤 내리면 숨김: 아래로 미끄러지며 살짝 작아지고 흐려짐 · 숨길 땐 조금 빠르게, 나올 땐 스프링처럼 */
+/* 스크롤 내리면 숨김: 아래로 미끄러지며 살짝 작아지고 흐려짐 · 숨길 땐 짧게(ease-out), 나올 땐 서랍처럼 길게 */
 .ik-nav.ik-hide { transform: translate(-50%, calc(100% + 18px + var(--ik-safe-b))) scale(.94); opacity: 0; pointer-events: none;
-  transition: transform 340ms cubic-bezier(.4, 0, .9, .6), opacity 260ms ease 60ms, background-color 300ms ease, box-shadow 300ms ease; }
+  transition: transform 280ms var(--ik-ease), opacity 200ms var(--ik-ease), background-color 300ms ease, box-shadow 300ms ease; }
 @media (prefers-reduced-motion: reduce) { .ik-nav, .ik-nav.ik-hide { transition-duration: 1ms; } }
 .ik-nav-ind { position: absolute; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / var(--n, 5)); border-radius: 999px; background: rgba(0,0,0,.09);
   transform: translateX(calc(var(--i, 0) * 100%)); transition: transform 420ms var(--ik-drawer), background-color 300ms ease; }
@@ -444,3 +444,23 @@ button.ik-logo.ik-logo-c { flex: none; }
 .ik-pstrip img { flex: 0 0 auto; width: auto !important; height: 100% !important; aspect-ratio: 4 / 5; object-fit: cover !important; border-radius: 8px; }
 .ik-pcount { position: absolute; right: 8px; bottom: 8px; padding: 2px 8px; border-radius: 999px; background: rgba(0, 0, 0, .6); color: #fff; font-size: 11px; }
 .ik-pick { position: relative; }
+
+/* 공유 메뉴 (유리): 보내기 버튼 모양(--ci)에서 흘러내리듯 펼쳐지고, 닫힐 땐 그 버튼으로 다시 빨려 들어감 */
+.ik-gm { position: absolute; inset: 0; z-index: 30; }
+.ik-gm-bg { position: absolute; inset: 0; }
+.ik-gm-card { position: absolute; width: 206px; padding: 6px; border-radius: 22px; display: grid;
+  background: rgba(255,255,255,.74); -webkit-backdrop-filter: blur(26px) saturate(190%); backdrop-filter: blur(26px) saturate(190%);
+  box-shadow: 0 14px 40px rgba(0,0,0,.12), 0 1px 3px rgba(0,0,0,.05), inset 0 0 0 .5px rgba(255,255,255,.7), inset 0 1px 0 rgba(255,255,255,.9);
+  clip-path: var(--ci); transform: scale(.97); opacity: .6; filter: blur(2px);
+  transition: clip-path 240ms var(--ik-ease), transform 240ms var(--ik-ease), opacity 180ms ease, filter 200ms ease; }
+.ik-gm.on .ik-gm-card { clip-path: inset(0 round 22px); transform: none; opacity: 1; filter: none;
+  transition: clip-path 420ms var(--ik-drawer), transform 420ms var(--ik-drawer), opacity 160ms ease, filter 260ms ease; }
+.ik-gm.out .ik-gm-card { opacity: 0; }
+.ik-gm-card button { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border: 0; border-radius: 15px; background: none; color: var(--ik-fg);
+  font-size: 15px; font-weight: 500; letter-spacing: -.02em; text-align: left;
+  opacity: 0; transform: translateY(-6px); filter: blur(4px); transition: opacity 140ms ease, transform 140ms var(--ik-ease), filter 140ms ease, background-color 120ms ease; }
+.ik-gm.on .ik-gm-card button { opacity: 1; transform: none; filter: none;
+  transition: opacity 260ms ease calc(70ms + var(--d) * 40ms), transform 380ms var(--ik-ease) calc(70ms + var(--d) * 40ms), filter 260ms ease calc(70ms + var(--d) * 40ms), background-color 120ms ease; }
+.ik-gm-card button:active { background: rgba(0,0,0,.06); transform: scale(.98); transition-delay: 0ms; }
+.ik-gm-card .ik-i { width: 22px; height: 22px; stroke-width: 1.8; }
+@media (prefers-reduced-motion: reduce) { .ik-gm-card, .ik-gm.on .ik-gm-card, .ik-gm-card button, .ik-gm.on .ik-gm-card button { transition-duration: 1ms; transition-delay: 0ms; filter: none; } }

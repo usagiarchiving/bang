@@ -23,6 +23,8 @@
         comment: '<path d="M20.6 12a8.6 8.6 0 0 1-12.4 7.7L3.5 21l1.3-4.6A8.6 8.6 0 1 1 20.6 12z"/>',
         send: '<path d="M21.2 3.2 10.4 13.9M21.2 3.2l-6.9 18-3.9-7.3-7.3-3.9z"/>',
         save: '<path d="M18.5 20.8 12 15.2l-6.5 5.6V4.6a1.4 1.4 0 0 1 1.4-1.4h10.2a1.4 1.4 0 0 1 1.4 1.4z"/>',
+        copy: '<rect x="8.5" y="8.5" width="12" height="12" rx="2.6"/><path d="M15.5 8.5V6.1a2.6 2.6 0 0 0-2.6-2.6H6.1a2.6 2.6 0 0 0-2.6 2.6v6.8a2.6 2.6 0 0 0 2.6 2.6h2.4"/>',
+        dl: '<path d="M12 3.8v11.4M7.2 10.6 12 15.4l4.8-4.8"/><path d="M4.5 16.6v1.6a2.3 2.3 0 0 0 2.3 2.3h10.4a2.3 2.3 0 0 0 2.3-2.3v-1.6"/>',
         more: '<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>',
         plus: '<rect x="3.2" y="3.2" width="17.6" height="17.6" rx="5"/><path d="M12 7.8v8.4M7.8 12h8.4"/>',
         back: '<path d="m15 4.5-7.5 7.5 7.5 7.5"/>',
@@ -253,6 +255,129 @@
             var el = document.createElement('div'); el.className = 'ik-toast'; el.textContent = t; layer.appendChild(el);
             setTimeout(function () { el.classList.add('out'); setTimeout(function () { el.remove(); }, 300); }, ms || 1800);
         }
+        // ---------- 공유 메뉴: 보내기 버튼의 유리가 아래로 흘러내리듯 펼쳐짐 (공유 · 이미지 복사 · 저장) · 밖을 누르면 버튼으로 다시 빨려 들어감
+        var shareEl = null;
+        function shareClose(now) {
+            var el = shareEl; if (!el) return; shareEl = null;
+            if (now === true) return el.remove();
+            el.classList.remove('on'); el.classList.add('out');
+            setTimeout(function () { el.remove(); }, 260);
+        }
+        function shareMenu(btn, p) {
+            if (shareEl) return shareClose();
+            var art = btn.closest('[data-pid], .ik-reel') || btn.parentNode, img = postImage(p, art);   // 그림은 메뉴 뜨는 동안 미리 만들어 둠 (저장 · 복사 바로 되게)
+            var el = document.createElement('div'); el.className = 'ik-gm';
+            el.innerHTML = '<div class="ik-gm-bg"></div><div class="ik-gm-card" role="menu">' +
+                [['share', 'send', '공유'], ['copy', 'copy', '이미지 복사'], ['dl', 'dl', '이미지 저장']].map(function (m, i) {
+                    return '<button type="button" role="menuitem" data-gm="' + m[0] + '" style="--d:' + i + '">' + fi(m[1]) + '<span>' + m[2] + '</span></button>';
+                }).join('') + '</div>';
+            layer.appendChild(el); shareEl = el;
+            var card = el.querySelector('.ik-gm-card'), R = root.getBoundingClientRect(), b = btn.getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight;
+            var x = Math.max(10, Math.min(b.left - R.left - 6, R.width - w - 10)), up = b.top - R.top - h - 8 > 10, y = up ? b.top - R.top - h - 6 : b.bottom - R.top + 6;
+            card.style.left = x + 'px'; card.style.top = y + 'px';
+            // 닫힌 모양 = 버튼 크기 그대로 (그 자리에서 유리가 커짐)
+            var t = b.top - R.top - y, l = b.left - R.left - x;
+            card.style.setProperty('--ci', 'inset(' + t + 'px ' + (w - l - b.width) + 'px ' + (h - t - b.height) + 'px ' + l + 'px round 999px)');
+            card.style.transformOrigin = (l + b.width / 2) + 'px ' + (t + b.height / 2) + 'px';
+            void card.offsetWidth; el.classList.add('on');
+            el.querySelector('.ik-gm-bg').addEventListener('pointerdown', function (e) { e.preventDefault(); shareClose(); });
+            card.addEventListener('click', function (e) {
+                var it = e.target.closest('[data-gm]'); if (!it) return; var k = it.dataset.gm;
+                shareClose();
+                if (k === 'share') { if (navigator.share) navigator.share({ text: p.text || '' }).catch(function () {}); else copy(p.text || ''); return; }
+                if (k === 'copy') {
+                    var pr = img.then(function (r) { return r.blob; });
+                    if (navigator.clipboard && window.ClipboardItem) navigator.clipboard.write([new ClipboardItem({ 'image/png': pr })]).then(function () { toast('이미지를 복사했어요'); }, function () { toast('복사하지 못했어요'); });
+                    else toast('이 브라우저는 이미지 복사가 안 돼요');
+                    return;
+                }
+                var go = function (r) {
+                    var f = new File([r.blob], 'insta-' + (p.id || Date.now()) + '.png', { type: 'image/png' });
+                    var dl = function () { var a = document.createElement('a'); a.href = URL.createObjectURL(r.blob); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000); toast('이미지를 저장했어요'); };
+                    if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f] }).catch(function (er) { if (er && er.name === 'NotAllowedError') dl(); });   // 아이폰: 공유 창 → 이미지 저장
+                    else dl();
+                };
+                if (img.ready) go(img.ready); else img.then(go, function () { toast('이미지를 만들지 못했어요'); });
+            });
+        }
+        addEventListener('keydown', function (e) { if (e.key === 'Escape' && shareEl) shareClose(); });
+        // 게시물 한 장을 그대로 그림으로 (머리 · 사진 · 반응 막대 · 좋아요 · 글 · 날짜) · 1080px
+        function postImage(p, art) {
+            var W = 360, S = 3, F = '"Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", sans-serif', FG = '#0c1014', SUB = '#737373';
+            var load = function (src) {
+                if (!src) return Promise.resolve(null);
+                return fetch(src).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (b) { return createImageBitmap(b); })
+                    .catch(function () { return new Promise(function (ok) { var im = new Image(); im.crossOrigin = 'anonymous'; im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; im.src = src; }); });
+            };
+            var icon = function (n, on) {
+                var c = n === 'heart' && on ? '#ff3040' : FG, fill = on ? c : 'none';
+                var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="96" height="96" fill="' + fill + '" stroke="' + c + '" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="color:' + c + '">' + FI[n] + '</svg>';
+                return load('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
+            };
+            var avSrc = function (k) { var d = document.createElement('div'); d.innerHTML = av(k, 'xs'); var i = d.querySelector('img'); return i ? i.src : ''; };
+            var pics = art ? [].slice.call(art.querySelectorAll('.ik-car-tr img')) : [], tr = art && art.querySelector('.ik-car-tr');
+            var cur = pics.length ? pics[Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth))] || pics[0] : art && art.querySelector('.ik-pic img, img.fg');
+            var lk = likes(p), on = lk.indexOf(ME) >= 0, cm = p.comments || [], sv = (p.saved || []).indexOf(ME) >= 0;
+            var first = lk.length ? (on && lk.length > 1 ? lk.filter(function (k) { return k !== ME; })[0] : lk[0]) : null;
+            var pr = Promise.all([load(avSrc(p.by)), load(cur && cur.src), Promise.all(lk.slice(0, 3).map(function (k) { return load(avSrc(k)); })),
+                icon('heart', on), icon('comment'), icon('send'), icon('save', sv), document.fonts ? document.fonts.ready : null]).then(function (r) {
+                var pa = r[0], ph = r[1], la = r[2], ic = r.slice(3, 7);
+                var cv = document.createElement('canvas'), x = cv.getContext('2d');
+                var font = function (w, z) { x.font = w + ' ' + z + 'px ' + F; };
+                // 글 줄 나누기 (굵은 이름 + 글)
+                var segs = [[handle(p.by) + ' ', '600'], [String(p.text || ''), '400']], lines = [[]], lw = 0, MW = W - 28;
+                if (p.text) segs.forEach(function (sg) {
+                    font(sg[1], 12.5);
+                    Array.from(sg[0]).forEach(function (ch) {
+                        if (ch === '\n') { lines.push([]); lw = 0; return; }
+                        var cw = x.measureText(ch).width;
+                        if (lw + cw > MW && lines[lines.length - 1].length) { lines.push([]); lw = 0; if (ch === ' ') return; }
+                        var L = lines[lines.length - 1], last = L[L.length - 1];
+                        if (last && last[1] === sg[1]) last[0] += ch; else L.push([ch, sg[1]]);
+                        lw += cw;
+                    });
+                });
+                if (!p.text) lines = [];
+                var ih = ph ? Math.min(W * 1.6, W * ph.height / ph.width) : 0, LH = 18;
+                var H = 52 + ih + 44 + (first ? 24 : 0) + lines.length * LH + 26 + 14;
+                cv.width = W * S; cv.height = Math.round(H * S); x.scale(S, S);
+                x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.textBaseline = 'middle';
+                var circ = function (im, cx, cy, rr, k) {
+                    x.save(); x.beginPath(); x.arc(cx, cy, rr, 0, 7); x.closePath();
+                    if (im) { x.clip(); x.drawImage(im, cx - rr, cy - rr, rr * 2, rr * 2); }
+                    else { x.fillStyle = '#efefef'; x.fill(); x.fillStyle = SUB; font('600', rr); x.textAlign = 'center'; x.fillText(String(name(k) || '?').slice(0, 1), cx, cy + .5); x.textAlign = 'left'; }
+                    x.restore();
+                };
+                circ(pa, 30, 26, 16, p.by); x.fillStyle = FG; font('600', 13); x.fillText(handle(p.by), 54, 26);
+                var y = 52;
+                if (ph) { var sh = Math.min(ph.height, ph.width * 1.6); x.drawImage(ph, 0, (ph.height - sh) / 2, ph.width, sh, 0, y, W, ih); y += ih; }
+                else { x.fillStyle = '#efefef'; x.fillRect(0, y - .5, W, .5); }
+                // 반응 막대
+                var cy = y + 22, ax = 12, I = 24;
+                var put = function (im, n) { if (im) x.drawImage(im, ax, cy - I / 2, I, I); ax += I + 4; if (n) { font('600', 13); x.fillStyle = FG; x.fillText(n, ax, cy + .5); ax += x.measureText(n).width + 10; } else ax += 8; };
+                put(ic[0], lk.length ? String(lk.length) : ''); put(ic[1], cm.length ? String(cm.length) : ''); put(ic[2], '');
+                if (ic[3]) x.drawImage(ic[3], W - 12 - I, cy - I / 2, I, I);
+                y += 44;
+                if (first) {
+                    var lx = 14, cy2 = y + 9;
+                    la.forEach(function (im, i) { x.save(); x.beginPath(); x.arc(lx + 9 + i * 12, cy2, 10, 0, 7); x.fillStyle = '#fff'; x.fill(); x.restore(); circ(im, lx + 9 + i * 12, cy2, 8.6, lk[i]); });
+                    lx += 18 + (la.length - 1) * 12 + 7;
+                    [[handle(first), '600'], ['님' + (lk.length > 1 ? ' 외 ' : '이 좋아합니다'), '400']].concat(lk.length > 1 ? [[(lk.length - 1) + '명', '600'], ['이 좋아합니다', '400']] : []).forEach(function (t) {
+                        font(t[1], 12.5); x.fillStyle = FG; x.fillText(t[0], lx, cy2 + .5); lx += x.measureText(t[0]).width;
+                    });
+                    y += 24;
+                }
+                lines.forEach(function (L) {
+                    var lx = 14; L.forEach(function (t) { font(t[1], 12.5); x.fillStyle = FG; x.fillText(t[0], lx, y + LH / 2); lx += x.measureText(t[0]).width; });
+                    y += LH;
+                });
+                var d = new Date(p.at), yy = d.getFullYear() !== new Date().getFullYear();
+                font('400', 10.5); x.fillStyle = SUB; x.fillText((yy ? d.getFullYear() + '년 ' : '') + (d.getMonth() + 1) + '월 ' + d.getDate() + '일', 14, y + 14);
+                return new Promise(function (ok, no) { cv.toBlob(function (b) { b ? ok({ blob: b }) : no(); }, 'image/png'); });
+            });
+            pr.then(function (r) { pr.ready = r; }, function () {});
+            return pr;
+        }
         function sheet(title, html, cls) {
             closeSheet(true);
             var el = document.createElement('div'); el.className = 'ik-sheet ' + (cls || '');
@@ -445,6 +570,7 @@
         var navY = 0, navAcc = 0, navHid = false, navRaf = 0;
         function navHide(h) { if (navHid === h) return; navHid = h; nav.classList.toggle('ik-hide', h); }
         list.addEventListener('scroll', function () {
+            if (shareEl) shareClose();
             if (navRaf) return;
             navRaf = requestAnimationFrame(function () {
                 navRaf = 0;
@@ -935,7 +1061,7 @@
                 var id = x.dataset.save, sp = post(id);
                 if (sp && sp.fr) return editFr(sp, function (a) { a.saved = !a.saved; });
                 return save(function (d) { d.posts.forEach(function (y) { if (y.id === id) { var s = (y.saved || []).filter(function (k) { return k !== ME; }); if (s.length === (y.saved || []).length) s.push(ME); y.saved = s; } }); }); }
-            if ((x = t.closest('[data-sendp]'))) { var pp = post(x.dataset.sendp); if (pp) { if (navigator.share) navigator.share({ text: pp.text || '' }).catch(function () {}); else copy(pp.text || ''); } return; }
+            if ((x = t.closest('[data-sendp]'))) { var pp = post(x.dataset.sendp); if (pp) shareMenu(x, pp); return; }
             if ((x = t.closest('[data-moretx]'))) { more[x.dataset.moretx] = 1; return render(); }
             if ((x = t.closest('[data-prof]'))) { var k = x.dataset.prof; if (!page || page.p !== 'prof' || page.who !== k) go({ p: 'prof', who: k }); return; }
             if ((x = t.closest('.ik-tile[data-post]'))) return openFeed(x);
