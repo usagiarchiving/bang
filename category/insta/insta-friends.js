@@ -252,6 +252,28 @@
             }
             // 로그인 연장: 탭 · 창이 여러 개여도 한 번에 하나만 (연장 열쇠는 한 번 쓰면 바뀜 → 둘이 동시에 쓰면 하나가 튕겨서 로그아웃되던 것)
             //   튕겨도 바로 지우지 않음: 다른 창이 먼저 연장했으면 그걸 쓰고, 진짜 만료면 '다시 로그인' 안내 (서버의 친구 · 팔로우는 그대로)
+            /* 자동 로그인 (모든 기기): 한 기기에서 로그인하면 그 계정에 사이트만 아는 긴 비번을 걸고 (이메일 + 비번)
+               인스타 기록(minjung/insta.json · 잠금으로 암호화됨)의 ff.sba 에 둠 → 로그인 안 된 기기는 그걸로 알아서 로그인 */
+            var sbAutoAt = 0;
+            async function sbAuto() {
+                var a = F().sba; if (!a || !a.e || !a.p || Date.now() - sbAutoAt < 300000) return false;
+                sbAutoAt = Date.now();
+                try { var j = await sbAuth('token?grant_type=password', { email: a.e, password: a.p }); if (!j || !j.access_token) return false; sbSetTok(j); sbErr = ''; sbAutoAt = 0; return true; }
+                catch (e) { console.warn('feed server auto login', e.code || e); return false; }
+            }
+            async function sbKeep() {   // 로그인돼 있으면 한 번: 자동 로그인 열쇠 만들어 두기 (이메일이 있는 계정만)
+                if (sbKeep.done || !sbOn()) return; sbKeep.done = true;
+                try {
+                    var t = await sbTokOnce(); if (!t) return;
+                    var h = { apikey: SB_KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' };
+                    var u = await (await fetch(SB_URL + '/auth/v1/user', { headers: h })).json(), em = u && u.email;
+                    var a = F().sba; if (!em || (a && a.e === em && a.p)) return;
+                    var pw = Array.from(crypto.getRandomValues(new Uint8Array(24)), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('') + 'Aa1!';
+                    var r = await fetch(SB_URL + '/auth/v1/user', { method: 'PUT', headers: h, body: JSON.stringify({ password: pw }) });
+                    if (!r.ok) { console.warn('feed server keep', r.status); return; }
+                    await setF(function (f) { f.sba = { e: em, p: pw, at: H.stamp() }; });
+                } catch (e) { console.warn('feed server keep', e); }
+            }
             async function sbTokRaw() {
                 var s = sbSess(); if (!s) return null;
                 if (Date.now() < s.exp - 60000) return s.at;
@@ -310,13 +332,14 @@
                 return true;
             }
             async function sbLoad(force) {
+                if (!sbOn() && !sbBusy && await sbAuto()) { force = true; redraw(); }   // 로그인 안 됐으면 자동 로그인부터
                 if (!sbOn() || sbBusy || (!force && Date.now() - sbAt < 45000)) return;
                 sbBusy = true; sbAt = Date.now();
                 try {
                     await sbSetup();
                     sbSt = await sbRpc('zz_state', {});
                     if (await sbAccounts()) sbSt = await sbRpc('zz_state', {});
-                    sbBuild(); sbErr = ''; sbArm();
+                    sbBuild(); sbErr = ''; sbArm(); sbKeep();
                 } catch (e) { sbErr = e.code || 'error'; console.warn('feed server', e.code || 'error', e.status || ''); }
                 sbBusy = false; fdMerge(); H.render(); tellFriends();
                 redraw();

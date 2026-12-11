@@ -529,8 +529,10 @@ export function init() {
         // 제목줄 끌기
         const bar = el.querySelector('.dy-tb');
         let drag = null;
+        const homeHit = e => id === 'diary' && e.target.closest('.dy-tb > img, .dy-tb > .t');   // 다이어리: 아이콘 · 글자 누르면 토끼굴로
+        if (id === 'diary') bar.querySelectorAll(':scope > img, :scope > .t').forEach(x => { x.style.cursor = 'pointer'; x.title = '토끼굴로'; x.addEventListener('click', () => { if (window.loadPageByHash) window.loadPageByHash('home'); else location.hash = 'home'; }); });
         bar.addEventListener('pointerdown', e => {
-            if (e.target.closest('button') || isMobile()) return;
+            if (e.target.closest('button') || isMobile() || homeHit(e)) return;
             drag = { mode: 'move', sx: e.clientX, sy: e.clientY, ox: parseFloat(el.style.left), oy: parseFloat(el.style.top) };
             shield.style.display = 'block'; e.preventDefault();
         });
