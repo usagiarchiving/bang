@@ -2776,6 +2776,9 @@ CALL_FIRST = ("- 오늘 아직 전화 안 했고, 지금 목소리가 듣고 싶
               "그럴 땐 짧은 말풍선 하나(예: 전화할게)를 쓰고 마지막 줄에 [전화] 라고만 써. 평소엔 쓰지 마.")
 
 
+CALL_LEN = '- 한 번에 2~7줄. 줄마다 줄을 바꿔 (한 줄 = 한두 문장). 가볍게 받을 땐 2줄, 할 말이 많거나 마음이 움직일 땐 7줄까지.'
+
+
 CALL_RULE = ("- 민정이 전화하고 싶어 하거나, 목소리 듣고 싶다고 하거나, 지금은 통화가 더 어울릴 때만 시온이 전화를 걸 수 있어. "
              "그럴 땐 메시지 마지막 줄에 [전화] 라고만 써. 평소엔 쓰지 마.")
 
@@ -2805,11 +2808,13 @@ def make_call(store, cfg, call_id):
               f"# 오늘 민정의 기록 (참고)\n{REC_RULE}{clip(gather(day, upto=t.strftime('%H:%M')), 1500) or '(아직 없음)'}\n\n"
               f"# 최근 메시지\n{chat_history(store, 8, days=1) or '(없음)'}\n\n"
               f"# 지금까지 통화\n{talk or '(방금 연결됨)'}\n\n"
-              f"# 말하는 법\n{P(cfg, 'call', '전화로 말하는 대사만. 한두 문장. 숨소리나 행동 묘사, 괄호 금지.')}\n- 시온이 지금 할 말만 출력.")
+              f"# 말하는 법\n{P(cfg, 'call', '전화로 말하는 대사만. 숨소리나 행동 묘사, 괄호 금지.')}\n"
+              f"# 길이 (위보다 이걸 따라)\n{P(cfg, 'call_len', CALL_LEN)}\n- 시온이 지금 할 말만 출력.")
     # 통화: 생각 보통, 4번 키부터, 막히면 기다리지 않고 바로 다른 모델로
     models = list(dict.fromkeys(cfg['models']['light'] + cfg['models']['letter']))
     text, model = gemini(models, system_prompt(cfg), prompt, max_tokens=2048, think=TH(cfg, 'call'), key_first='GEMINI_API_KEY' + ('' if str(AI(cfg, 'call_key', '4')) == '1' else '_' + str(AI(cfg, 'call_key', '4'))), fast=True, cat='call', cfg=cfg)
-    text = re.sub(r'\s{2,}', ' ', re.sub(r'[(（][^)）]*[)）]', '', clean(text)).replace('\n', ' ')).strip() or '…여보?'   # 통화엔 괄호 묘사 없이
+    rows = [re.sub(r'\s{2,}', ' ', re.sub(r'[(（][^)）]*[)）]', '', x)).strip() for x in clean(text).split('\n')]   # 통화엔 괄호 묘사 없이 · 줄은 그대로 (2~7줄)
+    text = '\n'.join([x for x in rows if x][:12]) or '…여보?'
     return {'call_line': {'id': call_id, 'item': {'id': new_id('l'), 'from': 'ai', 'text': text, 'at': stamp(t), 'model': model}}}
 
 
