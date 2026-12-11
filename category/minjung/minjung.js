@@ -5654,7 +5654,7 @@ export function init() {
         const st = wins.sion && wins.sion.st, SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!sion.micOn || !st || st.view !== 'call') return;
         if (sion.rec && sion.rec.__hold) return sion.rec.__resume();
-        if (!sion.rec && SR) callRecStart(SR);
+        if (!sion.rec) { sion.micIdle = true; renderWin('sion'); }   // 마이크가 꺼져 있으면 새로 켜지 않음 (켜면 아이폰 소리) → '눌러서 말하기'
     }
     // 끄기 (말하기 버튼 다시 · 통화 끝): 들은 말이 남아 있으면 보내고 끔
     function callStopListen(drop) {
@@ -5691,7 +5691,7 @@ export function init() {
         if (!fresh.length) { if (hung) callRemoteEnd(c); return; }
         // 시온 말이 다 끝나면 '러브 메시지' 효과음 한 번 (스피커로 읽으면 읽기 끝난 뒤 · 아니면 바로)
         let rang = false, fb = 0;
-        const ding = () => { if (rang) return; rang = true; clearTimeout(fb); const st = wins.sion && wins.sion.st; if (st && st.view === 'call' && st.callId === c.id) { if (hung) return callRemoteEnd(c); sfxPlay('love', 0.7); setTimeout(callMicResume, 700); } };   // 효과음 끝나고 말하기 다시 (대기 중이었으면)
+        const ding = () => { if (rang) return; rang = true; clearTimeout(fb); const st = wins.sion && wins.sion.st; if (st && st.view === 'call' && st.callId === c.id) { if (hung) return callRemoteEnd(c); if (sion.micOn) callMicResume(); else sfxPlay('love', 0.7); } };   // 말하기 켜 둔 동안은 효과음 없이 바로 다시 받아 적기   // 효과음 끝나고 말하기 다시 (대기 중이었으면)
         const speak = sion.callSpeaker && window.speechSynthesis;
         fresh.forEach((l, i) => {
             sion.spoken.add(l.id);
