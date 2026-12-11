@@ -344,7 +344,7 @@ def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=
                 except urllib.error.HTTPError as e:
                     msg = e.read().decode(errors='replace')[:300]
                     errors.append(f'{model} · {name}: HTTP {e.code} {msg}')
-                    retry = e.code == 429 and name == VERTEX_KEY and attempt < 2 and 'PerDay' not in msg and 'per day' not in msg.lower()
+                    retry = e.code == 429 and name == VERTEX_KEY and attempt < (1 if fast else 2) and 'PerDay' not in msg and 'per day' not in msg.lower()
                     if not retry:   # 다시 해 볼 429 는 사용량에 실패로 안 남김 (돈도 안 나가고, 다시 해서 대개 됨)
                         usage.log(model, name, cat, err=f'HTTP {e.code} {usage_reason(e.code, msg)}', t0=t0, ask=ask, why=why_of(msg))
                     if e.code == 400 and 'thinkingConfig' in body['generationConfig'] and 'think' in msg.lower():
@@ -363,7 +363,7 @@ def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=
                         break
                     if retry:
                         # Vertex 429 = 대개 그 순간 구글 쪽 자리가 없음(공유 할당량) → 조금 기다렸다 다시 (바로 다른 키로 가면 거기선 이 모델을 못 써서 실패)
-                        wait = (2, 5)[attempt] if fast else (4, 12)[attempt]
+                        wait = 1.5 if fast else (4, 12)[attempt]   # 통화(fast): 한 번만 잠깐 → 안 되면 바로 다음 키 · 모델
                         print(f'[Vertex 붐빔] {model} → {wait}초 뒤 다시 ({msg[:160]!r})')
                         time.sleep(wait)
                         continue

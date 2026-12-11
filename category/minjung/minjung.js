@@ -6069,8 +6069,9 @@ export function init() {
             await sion.last;                                    // 내 글이 먼저 저장된 뒤에 실행
             const since = Date.now() - 5000;
             await repo.api(SION_WF + '/dispatches', { method: 'POST', body: { ref: 'main', inputs: Object.assign({ mode, date: date || '' }, slot ? { slot } : {}, id ? { id } : {}, force ? { force: 'true' } : {}) } });
-            for (let i = 0; i < 90; i++) {   // 4초마다 끝났는지 확인 (6분까지)
-                await new Promise(r => setTimeout(r, 4000));
+            const gap = mode === 'call' ? 1500 : 4000;   // 통화는 1.5초마다 (대답이 오자마자) · 나머지는 4초마다 (6분까지)
+            for (let i = 0; i < 360000 / gap; i++) {
+                await new Promise(r => setTimeout(r, gap));
                 if (!root.isConnected) return;
                 let run = null;
                 try { const j = await repo.api(SION_WF + '/runs?event=workflow_dispatch&per_page=5'); run = (j.workflow_runs || []).find(x => new Date(x.created_at).getTime() >= since); } catch (e) {}
