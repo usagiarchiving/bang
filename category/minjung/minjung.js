@@ -5437,7 +5437,7 @@ export function init() {
     }
     function endCall() {
         const st = wins.sion && wins.sion.st, c = st && callOf(st.callId);
-        clearInterval(sion.callTimer); callStopListen(); ringbackStop();
+        clearInterval(sion.callTimer); callStopListen(true); ringbackStop();
         if (st && st.view === 'call') sfxPlay('end');   // 뚜 뚜 뚜 (통화 끊김)
         if (window.speechSynthesis) speechSynthesis.cancel();
         if (st) st.view = 'chat';
@@ -5471,35 +5471,58 @@ export function init() {
         const i = wins.sion && wins.sion.el.querySelector('[data-call=in]');
         if (!i) return; const v = i.value; i.value = ''; callSay(v);
     }
-    // 말하기: 휴대폰 받아쓰기(음성 → 글자)로 한마디 듣고 보냄. 안 되는 기기면 키패드로
+    // 말하기: 한 번 켜면 통화 내내 계속 들음 (말하기 버튼을 다시 누르거나 끊을 때까지)
+    //  말이 멈추고 N초(Talk 탭 '통화 말 기다리기' · 기본 10초) 조용하면 그때까지 들은 말을 보내고 그대로 계속 들음
+    //  시온 목소리를 읽어 주는 동안 들린 건 버림 (시온 말이 내 말로 들어가지 않게) · 휴대폰이 듣기를 끝내 버리면 다시 켬
     function callListen() {
         const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SR) { sion.callKeypad = true; renderWin('sion'); return toast('이 기기에선 말하기가 안 돼요 · 키패드로 입력해요'); }
         if (sion.rec) { callStopListen(); return; }
         if (window.speechSynthesis) speechSynthesis.cancel();
-        // 말이 느려도 안 끊기게: 계속 듣다가 말이 멈추고 N초(Talk 탭 '통화 말 기다리기' · 기본 10초) 지나면 보냄 (아무 말 없으면 N+5초)
+        sion.micOn = true;
+        callRecStart(SR);
+    }
+    function callRecStart(SR) {
         const quietMs = Math.min(30, Math.max(2, Number(((sion.cfg || {}).ai || {}).call_silence) || 10)) * 1000;
         const r = new SR(); r.lang = 'ko-KR'; r.interimResults = true; r.continuous = true;
-        let finalText = '', quiet = 0;
-        const hush = ms => { clearTimeout(quiet); quiet = setTimeout(() => { if (sion.rec === r) { try { r.stop(); } catch (e) {} } }, ms); };
-        hush(quietMs + 5000);
-        r.onresult = e => {
-            hush(quietMs);
-            let interim = '';
-            finalText = '';   // 처음부터 다시 모음 (iOS 는 앞 결과를 또 보내기도 해서 겹치지 않게)
-            for (let i = 0; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) finalText += t; else interim += t; }
-            const box = wins.sion && wins.sion.el.querySelector('.kk-hear'); if (box) box.textContent = (finalText + interim) || '듣고 있어요…';
+        let base = 0, heard = '', last = null, quiet = 0;
+        const box = () => wins.sion && wins.sion.el.querySelector('.kk-hear');
+        const flush = () => {   // 지금까지 들은 말 보내기 (듣기는 그대로)
+            clearTimeout(quiet);
+            const t = heard.trim(); heard = sion.heard = '';
+            if (last) base = last.length;
+            const b = box(); if (b) b.textContent = '듣고 있어요…';
+            if (t) callSay(t);
         };
-        r.onerror = () => { if (sion.rec === r) callStopListen(); };
-        r.onend = () => { clearTimeout(quiet); if (sion.rec === r) sion.rec = null; renderWin('sion'); if (finalText.trim()) callSay(finalText); };
+        r.__flush = flush;
+        r.onresult = e => {
+            last = e.results;
+            if (window.speechSynthesis && speechSynthesis.speaking) { base = e.results.length; heard = ''; return; }   // 시온 목소리 → 버림
+            let fin = '', interim = '';
+            for (let i = base; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t; else interim += t; }
+            heard = sion.heard = fin + interim;
+            const b = box(); if (b) b.textContent = heard || '듣고 있어요…';
+            clearTimeout(quiet); if (heard.trim()) quiet = setTimeout(() => { if (sion.rec === r) flush(); }, quietMs);
+        };
+        r.onerror = e => { if (e && /not-allowed|service-not-allowed/.test(e.error || '')) { sion.micOn = false; if (sion.rec === r) { sion.rec = null; renderWin('sion'); } toast('마이크를 쓸 수 없어요'); } };
+        r.onend = () => {
+            clearTimeout(quiet);
+            if (sion.rec !== r) return;
+            if (heard.trim()) flush();
+            const st = wins.sion && wins.sion.st;
+            if (sion.micOn && st && st.view === 'call') { setTimeout(() => { if (sion.micOn && sion.rec === r) callRecStart(SR); }, 250); return; }   // 휴대폰이 끊어도 다시 켬
+            sion.rec = null; renderWin('sion');
+        };
         sion.rec = r;
-        try { r.start(); } catch (e) { sion.rec = null; }
+        try { r.start(); } catch (e) { sion.rec = null; sion.micOn = false; }
         renderWin('sion');
     }
-    // 끄기: 휴대폰이 끝났다는 신호(onend)를 안 줄 때도 있어서 바로 꺼진 걸로 (들은 말은 onend 가 오면 그때 보냄)
-    function callStopListen() {
+    // 끄기 (말하기 버튼 다시 · 통화 끝): 들은 말이 남아 있으면 보내고 끔
+    function callStopListen(drop) {
+        sion.micOn = false;
         const r = sion.rec; if (!r) return;
         sion.rec = null;
+        if (!drop) try { r.__flush && r.__flush(); } catch (e) {}
         try { r.stop(); } catch (e) { try { r.abort(); } catch (e2) {} }
         renderWin('sion');
     }
@@ -5593,7 +5616,7 @@ export function init() {
                 <div class="kk-ctop"><div class="kk-cav">${callAvatar('kk-avimg')}</div><b>${esc(contact())}</b>
                     <span class="kk-tmr">${ringing ? '연결 중…' : mmss(Math.floor((Date.now() - (sion.callStart || Date.now())) / 1000))}</span></div>
                 <div class="kk-lines">${lines.map(l => `<p class="${l.from === 'me' ? 'me' : 'you'}">${esc(l.text)}</p>`).join('')}
-                    ${sion.rec ? '<p class="me kk-hear">듣고 있어요…</p>' : waiting ? '<p class="you kk-dots"><i></i><i></i><i></i></p>' : ''}</div>
+                    ${waiting ? '<p class="you kk-dots"><i></i><i></i><i></i></p>' : ''}${sion.rec ? `<p class="me kk-hear">${esc(sion.heard || '듣고 있어요…')}</p>` : ''}</div>
                 ${sion.callKeypad ? `<div class="kk-type"><input data-call="in" type="text" enterkeyhint="send" autocomplete="off" aria-label="할 말"><button data-act="call-send" aria-label="보내기">${KK.up}</button></div>` : ''}
                 <div class="kk-ctl">
                     <button class="${sion.rec ? 'on' : ''}${SR ? '' : ' off'}" data-ctl="mic">${KK.mic}<span>${sion.rec ? '듣는 중' : '말하기'}</span></button>
