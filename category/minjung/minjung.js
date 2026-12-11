@@ -5293,6 +5293,7 @@ export function init() {
         clearInterval(sion.callTimer);
         sion.callRing = !!ring; sion.callStart = Date.now();
         if (ring) ringbackStart(); else ringbackStop();
+        sfxLoad('end');
         sion.callTimer = setInterval(() => {
             if (!wins.sion || wins.sion.st.view !== 'call') { clearInterval(sion.callTimer); ringbackStop(); return; }
             if (!sion.callRing) ringbackStop();
@@ -5331,6 +5332,16 @@ export function init() {
             RB.src = s; RB.gain = g;
         }).catch(e => console.warn('ringback', e));
     }
+    // 효과음 (통화 끊김 등): 한 번만 재생 · 통화 들어갈 때 미리 받아 둠
+    const SFX = { end: new URL('./sound/endcall.mp3?v=1', import.meta.url).href }, sfxBuf = {};
+    function sfxLoad(k) {
+        const ctx = rbCtx(); if (!ctx) return Promise.resolve(null);
+        return sfxBuf[k] || (sfxBuf[k] = fetch(SFX[k]).then(r => r.arrayBuffer()).then(ab => new Promise((ok, no) => { const p = ctx.decodeAudioData(ab, ok, no); if (p && p.then) p.then(ok, no); })).catch(e => { delete sfxBuf[k]; console.warn('sfx', e); return null; }));
+    }
+    function sfxPlay(k, vol = 0.8) {
+        const ctx = rbCtx(); if (!ctx) return;
+        sfxLoad(k).then(b => { if (!b) return; const g = ctx.createGain(); g.gain.value = vol; const s = ctx.createBufferSource(); s.buffer = b; s.connect(g).connect(ctx.destination); s.start(); });
+    }
     function ringbackStop() {
         RB.on = false;
         const s = RB.src, g = RB.gain, ctx = RB.ctx; RB.src = RB.gain = null;
@@ -5350,7 +5361,7 @@ export function init() {
         if (!c) return;
         if (!sion.callRing) return toast('시온 목소리가 끊겼어요 · 다시 말해 줘요');
         if (!c.retried) { c.retried = true; return sionRun('call', '', '', c.id); }
-        clearInterval(sion.callTimer); sion.callRing = false; ringbackStop();
+        clearInterval(sion.callTimer); sion.callRing = false; ringbackStop(); sfxPlay('end');
         c.status = 'noanswer';
         const m = callChat(c, 'noanswer');
         sion.data.chat.push(m);
@@ -5390,6 +5401,7 @@ export function init() {
     function endCall() {
         const st = wins.sion && wins.sion.st, c = st && callOf(st.callId);
         clearInterval(sion.callTimer); callStopListen(); ringbackStop();
+        if (st && st.view === 'call') sfxPlay('end');   // 뚜 뚜 뚜 (통화 끊김)
         if (window.speechSynthesis) speechSynthesis.cancel();
         if (st) st.view = 'chat';
         if (!c) { sionRefresh(); return; }
