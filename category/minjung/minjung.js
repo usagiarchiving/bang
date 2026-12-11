@@ -217,7 +217,7 @@ function shrink(file, max, type, q) {
 function plusLoad() {
     if (window.PlusSheet) { window.PlusSheet.slashWatch && window.PlusSheet.slashWatch(document, 'textarea[data-sn=msg]'); return; }
     if (document.getElementById('ps-js')) return;
-    const sc = document.createElement('script'); sc.id = 'ps-js'; sc.src = 'category/minjung/plus-sheet.js?v=9';
+    const sc = document.createElement('script'); sc.id = 'ps-js'; sc.src = 'category/minjung/plus-sheet.js?v=10';
     sc.onload = () => { window.PlusSheet.css(document); window.PlusSheet.config({ tmdb: TMDB_KEY }); window.PlusSheet.slashWatch(document, 'textarea[data-sn=msg]'); window.dispatchEvent(new Event('plussheet')); };
     document.head.appendChild(sc);
 }

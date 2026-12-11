@@ -46,40 +46,42 @@
 .ps-bg { position: fixed; inset: 0; z-index: 2147483000; background: rgba(20, 20, 22, 0); transition: background .32s ease; -webkit-tap-highlight-color: transparent; }
 .ps-bg.on { background: rgba(20, 20, 22, .32); }
 .ps { --ps-bg: #fff; --ps-panel: #f6f6f7; --ps-ink: #1d1d1f; --ps-sub: #8e8e93; --ps-line: rgba(0, 0, 0, .06); --ps-soft: #f2f2f4; --ps-sh: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 24px rgba(0, 0, 0, .05);
-  position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 520px; box-sizing: border-box; padding: 8px 0 calc(14px + env(safe-area-inset-bottom));
-  background: var(--ps-panel); color: var(--ps-ink); border-radius: 26px 26px 0 0; box-shadow: 0 -12px 40px rgba(0, 0, 0, .08);
+  position: fixed; left: 50%; top: 50%; width: min(300px, calc(100% - 40px)); max-height: 82vh; overflow-y: auto; scrollbar-width: none; box-sizing: border-box; padding: 12px 0 4px;
+  background: var(--ps-panel); color: var(--ps-ink); border-radius: 22px; box-shadow: 0 18px 50px rgba(0, 0, 0, .18);
   font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', sans-serif; letter-spacing: -.01em;
-  transform: translateY(100%); transition: transform .42s cubic-bezier(.32, .72, 0, 1), bottom .25s ease; will-change: transform; touch-action: none; }
-.ps-bg.on .ps { transform: translateY(var(--ps-y, 0px)); }
-.ps-bg.out .ps { transition-duration: .28s; transition-timing-function: cubic-bezier(.4, 0, 1, 1); }
+  opacity: 0; transform: translate(-50%, -50%) scale(.94); transition: transform .3s cubic-bezier(.32, .72, 0, 1), opacity .2s ease, top .25s ease; will-change: transform; }
+.ps-bg.on .ps { opacity: 1; transform: translate(-50%, -50%); }
+.ps-bg.out .ps { transition-duration: .18s; transition-timing-function: ease-in; }
+.ps::-webkit-scrollbar { display: none; }
+html body .ps-bg .ps, html body .ps-bg .ps :not(svg):not(path):not(circle):not(rect), html body .ps-slash, html body .ps-slash :not(svg):not(path):not(circle):not(rect) { font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', sans-serif !important; }
 .ps.drag { transition: none; }
 .ps.dark { --ps-bg: #232325; --ps-panel: #161617; --ps-ink: #f5f5f5; --ps-sub: #9a9a9e; --ps-line: rgba(255, 255, 255, .08); --ps-soft: #2c2c2e; --ps-sh: none; }
-.ps-grab { display: block; width: 36px; height: 4px; margin: 2px auto 14px; border-radius: 99px; background: rgba(0, 0, 0, .12); }
+.ps-grab { display: none; width: 36px; height: 4px; margin: 2px auto 14px; border-radius: 99px; background: rgba(0, 0, 0, .12); }
 .ps-view { transition: opacity .22s ease, transform .3s cubic-bezier(.23, 1, .32, 1); }
 .ps-view.hide { opacity: 0; transform: translateX(-14px); }
 .ps-view.from { opacity: 0; transform: translateX(14px); }
-.ps-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 16px 10px; }
+.ps-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; padding: 0 12px 8px; }
 .ps button, .ps input, .ps textarea { font-family: inherit; }
-.ps-tile svg { width: 17px; height: 17px; }
-.ps-row .ps-ic svg { width: 16px; height: 16px; }
-.ps-tile { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 12px; height: 66px; padding: 11px 12px; box-sizing: border-box; border: 0; border-radius: 18px; box-shadow: var(--ps-sh); background: var(--ps-bg); color: var(--ps-ink); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: transform .2s cubic-bezier(.23, 1, .32, 1), background .2s; }
+.ps-tile svg { width: 15px; height: 15px; }
+.ps-row .ps-ic svg { width: 14px; height: 14px; }
+.ps-tile { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 8px; height: 54px; padding: 9px 11px; box-sizing: border-box; border: 0; border-radius: 15px; box-shadow: var(--ps-sh); background: var(--ps-bg); color: var(--ps-ink); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; transition: transform .2s cubic-bezier(.23, 1, .32, 1), background .2s; }
 .ps-tile.ink { background: var(--ps-ink); color: var(--ps-bg); border-color: var(--ps-ink); }
 .ps-tile:active, .ps-row:active, .ps-hit:active, .ps-opt:active, .ps-addo:active { transform: scale(.97); }
-.ps-sec { margin: 0 16px 8px; padding: 3px 0; border-radius: 18px; background: var(--ps-bg); box-shadow: var(--ps-sh); }
-.ps-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 5px 13px; border: 0; background: none; color: var(--ps-ink); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; transition: background .15s, transform .2s cubic-bezier(.23, 1, .32, 1); }
+.ps-sec { margin: 0 12px 7px; padding: 2px 0; border-radius: 15px; background: var(--ps-bg); box-shadow: var(--ps-sh); }
+.ps-row { display: flex; align-items: center; gap: 9px; width: 100%; padding: 4px 11px; border: 0; background: none; color: var(--ps-ink); font: inherit; font-size: 11.5px; text-align: left; cursor: pointer; transition: background .15s, transform .2s cubic-bezier(.23, 1, .32, 1); }
 .ps-row:hover { background: var(--ps-soft); }
-.ps-ic { flex: none; display: grid; place-items: center; width: 27px; height: 27px; border-radius: 8px; border: 0; background: var(--ps-soft); color: var(--ps-ink); }
+.ps-ic { flex: none; display: grid; place-items: center; width: 23px; height: 23px; border-radius: 7px; border: 0; background: var(--ps-soft); color: var(--ps-ink); }
 .ps-row:active .ps-ic { background: var(--ps-ink); color: var(--ps-bg); border-color: var(--ps-ink); }
-.ps-ask { padding: 0 16px 4px; }
-.ps-head { display: flex; align-items: center; gap: 6px; margin: 0 0 12px -6px; font-size: 14.5px; font-weight: 700; }
+.ps-ask { padding: 0 14px 8px; }
+.ps-head { display: flex; align-items: center; gap: 6px; margin: 0 0 10px -6px; font-size: 13px; font-weight: 700; }
 .ps-head button { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: var(--ps-ink); cursor: pointer; }
 .ps-field { display: flex; align-items: center; gap: 8px; padding: 3px 6px 3px 18px; border: 1px solid var(--ps-line); border-radius: 999px; background: var(--ps-bg); box-shadow: var(--ps-sh); transition: border-color .2s; }
 .ps-field:focus-within { border-color: var(--ps-ink); }
-.ps-field input, .ps-field textarea { flex: 1; min-width: 0; height: 40px; border: 0; outline: 0; background: none; color: var(--ps-ink); font: inherit; font-size: 16px; }
+.ps-field input, .ps-field textarea { flex: 1; min-width: 0; height: 36px; border: 0; outline: 0; background: none; color: var(--ps-ink); font: inherit; font-size: 16px; }
 .ps-field.area { padding: 10px 12px 10px 16px; border-radius: 22px; }
 .ps-field.area textarea { height: auto; min-height: 120px; max-height: 40vh; resize: none; line-height: 1.5; }
 .ps-field.small { margin-top: 8px; }
-.ps-res { max-height: 46vh; overflow-y: auto; margin: 8px -6px 0; -webkit-overflow-scrolling: touch; }
+.ps-res { max-height: 42vh; overflow-y: auto; margin: 8px -6px 0; -webkit-overflow-scrolling: touch; }
 .ps-hint { margin: 14px 6px; font-size: 12.5px; color: var(--ps-sub); text-align: center; }
 .ps-hit { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px; border: 0; border-radius: 10px; background: none; color: var(--ps-ink); font: inherit; text-align: left; cursor: pointer; transition: background .15s; }
 .ps-hit:hover, .ps-hit:active { background: var(--ps-soft); }
@@ -91,7 +93,7 @@
 .ps-field b { font-size: 15px; color: var(--ps-sub); font-weight: 500; }
 .ps-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
 .ps-chips button { padding: 6px 12px; border: 1px solid var(--ps-line); border-radius: 99px; background: var(--ps-bg); color: var(--ps-ink); font: inherit; font-size: 13px; cursor: pointer; }
-.ps-send { display: block; width: 100%; height: 46px; margin: 14px 0 0; font-size: 14px !important; border: 0; border-radius: 999px; background: var(--ps-ink); color: var(--ps-bg); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; transition: opacity .2s, transform .2s cubic-bezier(.23, 1, .32, 1); }
+.ps-send { display: block; width: 100%; height: 40px; margin: 12px 0 0; font-size: 13px !important; border: 0; border-radius: 999px; background: var(--ps-ink); color: var(--ps-bg); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; transition: opacity .2s, transform .2s cubic-bezier(.23, 1, .32, 1); }
 .ps-send:disabled { opacity: .25; }
 .ps-send:active { transform: scale(.98); }
 /* 카드 말풍선 (메시지 · 대화) */
@@ -277,17 +279,34 @@
     }
 
     // 노래 찾기: iTunes 검색 (무료 · 키 없음 · JSONP 라 어디서든) → { k, t, a, al, art(공식 앨범 600px), pv(30초 미리듣기), url }
-    function songs(q) {
+    function jsonp(url, ms) {
         return new Promise((ok, no) => {
             const cb = 'psSong' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), sc = document.createElement('script');
             const end = () => { clearTimeout(tm); delete window[cb]; sc.remove(); };
-            const tm = setTimeout(() => { end(); no(new Error('timeout')); }, 9000);
-            window[cb] = d => { end(); ok((d.results || []).filter(r => r.trackName).slice(0, 12).map(r => ({ k: 'music', t: r.trackName, a: r.artistName || '', al: r.collectionName || '',
-                art: String(r.artworkUrl100 || '').replace(/\/\d+x\d+bb\./, '/600x600bb.'), pv: r.previewUrl || '', url: r.trackViewUrl || '' }))); };
+            const tm = setTimeout(() => { end(); no(new Error('timeout')); }, ms || 6000);
+            window[cb] = d => { end(); ok(d); };
             sc.onerror = () => { end(); no(new Error('net')); };
-            sc.src = 'https://itunes.apple.com/search?media=music&entity=song&limit=12&country=KR&term=' + encodeURIComponent(q) + '&callback=' + cb;
+            sc.src = url + (url.includes('?') ? '&' : '?') + 'callback=' + cb;
             document.head.appendChild(sc);
         });
+    }
+    const itunesMap = d => (d && d.results || []).filter(r => r.trackName).slice(0, 12).map(r => ({ k: 'music', t: r.trackName, a: r.artistName || '', al: r.collectionName || '',
+        art: String(r.artworkUrl100 || '').replace(/\/\d+x\d+bb\./, '/600x600bb.'), pv: r.previewUrl || '', url: r.trackViewUrl || '' }));
+    // iTunes (fetch → 안 되면 JSONP) → 그래도 없으면 Deezer (JSONP · 키 없음)
+    async function songs(q) {
+        const it = 'https://itunes.apple.com/search?media=music&entity=song&limit=12&country=KR&term=' + encodeURIComponent(q);
+        let list = null;
+        try { const r = await fetch(it); if (r.ok) list = itunesMap(await r.json()); } catch (e) {}
+        if (!list) try { list = itunesMap(await jsonp(it)); } catch (e) {}
+        if (list && list.length) return list;
+        try {
+            const d = await jsonp('https://api.deezer.com/search?limit=12&output=jsonp&q=' + encodeURIComponent(q));
+            const dz = (d && d.data || []).filter(r => r.title).slice(0, 12).map(r => ({ k: 'music', t: r.title, a: (r.artist || {}).name || '', al: (r.album || {}).title || '',
+                art: (r.album || {}).cover_big || (r.album || {}).cover_medium || '', pv: r.preview || '', url: r.link || '' }));
+            if (dz.length || list) return dz;
+        } catch (e) {}
+        if (list) return list;
+        throw new Error('net');
     }
     const HINT = { music: '제목이나 가수를 치면 찾아요', movie: '영화 · 드라마 제목을 치면 찾아요', book: '책 제목이나 작가를 치면 찾아요', map: '장소나 주소를 치면 찾아요' };
     // 영화 · 드라마: TMDB (사이트에 있는 키) → 포스터
@@ -352,7 +371,7 @@
         const sheet = bg.querySelector('.ps');
         // 글꼴은 늘 프리텐다드 (채팅방 글꼴 안 따라감)
         // 처음엔 화면 절반까지만 → 위로 끌어올리면 끝까지 (마우스 쓰는 PC 는 바로 끝까지)
-        let full = win.matchMedia && win.matchMedia('(pointer: fine)').matches;
+        let full = true;   // 가운데 팝업: 절반 · 끌기 없음
         const halfY = () => Math.max(0, sheet.offsetHeight - win.innerHeight * 0.5);
         const snap = f => { full = f; sheet.style.setProperty('--ps-y', (full ? 0 : halfY()) + 'px'); };
         snap(full);
@@ -366,7 +385,7 @@
         };
         // 키보드가 올라오면 시트도 같이 (아이폰)
         const vv = win.visualViewport;
-        const lift = () => { sheet.style.bottom = Math.max(0, win.innerHeight - vv.height - vv.offsetTop) + 'px'; };
+        const lift = () => { sheet.style.top = (vv.offsetTop + vv.height / 2) + 'px'; sheet.style.maxHeight = Math.round(vv.height * 0.9) + 'px'; };
         if (vv) vv.addEventListener('resize', lift);
         // 두 번째 화면: 한 줄 입력
         function ask(x) {
@@ -467,7 +486,7 @@
         });
         // 손잡이 · 위쪽을 끌어내리면 닫기
         let y0 = null, dy = 0;
-        sheet.addEventListener('touchstart', e => { if (e.target.closest('input, textarea, .ps-chips, .ps-res')) return; y0 = e.touches[0].clientY; dy = 0; }, { passive: true });
+        sheet.addEventListener('touchstart', e => { if (full || e.target.closest('input, textarea, .ps-chips, .ps-res')) return; y0 = e.touches[0].clientY; dy = 0; }, { passive: true });
         sheet.addEventListener('touchmove', e => {
             if (y0 == null) return; dy = e.touches[0].clientY - y0;
             if (Math.abs(dy) > 4) { const b = full ? 0 : halfY(), y = b + dy; sheet.classList.add('drag'); sheet.style.transform = `translateY(${y < 0 ? y / 4 : y}px)`; }
