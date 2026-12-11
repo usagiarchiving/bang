@@ -1102,6 +1102,7 @@
             me: function () { return ME; },
             render: render,
             toast: toast,
+            run: function (fn, label) { return hook(fn, label, []); },   // 나중에 부르는 반응도 '보는 중…' 표시
             setAccount: function (k, v) { return save(function (d) { d.accounts[k] = Object.assign({}, d.accounts[k] || {}, v); }); },
             addPost: function (p) {          // { by, text, img }  → 만든 게시물
                 var n = { id: p.id || uid('p'), by: p.by, at: p.at || stamp(), text: String(p.text || '').slice(0, 2200), likes: [], comments: [] };
