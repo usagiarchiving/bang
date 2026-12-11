@@ -2776,6 +2776,8 @@ CALL_FIRST = ("- 오늘 아직 전화 안 했고, 지금 목소리가 듣고 싶
               "그럴 땐 짧은 말풍선 하나(예: 전화할게)를 쓰고 마지막 줄에 [전화] 라고만 써. 평소엔 쓰지 마.")
 
 
+CALL_HANGUP = ('- 통화가 자연스럽게 끝날 때(잘 자 · 이제 들어가 봐야 해 · 할 말 다 했을 때 등)나 시온이 끊어야 하는 상황이면 시온이 먼저 끊어도 돼. '
+               '그럴 땐 인사로 마무리하고 맨 마지막 줄에 [끊기] 라고만 써. 평소엔 쓰지 마.')
 CALL_LEN = '- 한 번에 2~7줄. 줄마다 줄을 바꿔 (한 줄 = 한두 문장). 가볍게 받을 땐 2줄, 할 말이 많거나 마음이 움직일 땐 7줄까지.'
 
 
@@ -2809,13 +2811,25 @@ def make_call(store, cfg, call_id):
               f"# 최근 메시지\n{chat_history(store, 8, days=1) or '(없음)'}\n\n"
               f"# 지금까지 통화\n{talk or '(방금 연결됨)'}\n\n"
               f"# 말하는 법\n{P(cfg, 'call', '전화로 말하는 대사만. 숨소리나 행동 묘사, 괄호 금지.')}\n"
-              f"# 길이 (위보다 이걸 따라)\n{P(cfg, 'call_len', CALL_LEN)}\n- 시온이 지금 할 말만 출력.")
+              f"# 길이 (위보다 이걸 따라)\n{P(cfg, 'call_len', CALL_LEN)}\n"
+              + (f"# 먼저 끊기\n{P(cfg, 'call_hangup', CALL_HANGUP)}\n" if lines else '')
+              + "- 시온이 지금 할 말만 출력.")
     # 통화: 생각 보통, 4번 키부터, 막히면 기다리지 않고 바로 다른 모델로
     models = list(dict.fromkeys(cfg['models']['light'] + cfg['models']['letter']))
     text, model = gemini(models, system_prompt(cfg), prompt, max_tokens=2048, think=TH(cfg, 'call'), key_first='GEMINI_API_KEY' + ('' if str(AI(cfg, 'call_key', '4')) == '1' else '_' + str(AI(cfg, 'call_key', '4'))), fast=True, cat='call', cfg=cfg)
+    hang = bool(lines) and bool(re.search(r'\[\s*(끊기|끊음|전화\s*끊기)\s*\]', text))   # 시온이 먼저 끊음
+    text = re.sub(r'\[\s*(끊기|끊음|전화\s*끊기)\s*\]', '', text)
     rows = [re.sub(r'\s{2,}', ' ', re.sub(r'[(（][^)）]*[)）]', '', x)).strip() for x in clean(text).split('\n')]   # 통화엔 괄호 묘사 없이 · 줄은 그대로 (2~7줄)
     text = '\n'.join([x for x in rows if x][:12]) or '…여보?'
-    return {'call_line': {'id': call_id, 'item': {'id': new_id('l'), 'from': 'ai', 'text': text, 'at': stamp(t), 'model': model}}}
+    patch = {'call_line': {'id': call_id, 'item': {'id': new_id('l'), 'from': 'ai', 'text': text, 'at': stamp(t), 'model': model}}}
+    if hang:
+        first = next((l.get('at') for l in lines if l.get('from') == 'ai'), None) or c.get('at')
+        dur = max(1, int(_ago(first) * 60)) if first else 1
+        print(f'[시온이 끊음] {dur}초')
+        patch['call_end'] = {'id': call_id, 'dur': dur, 'end': stamp(t)}
+        patch['chat'] = [{'id': new_id('m'), 'from': 'me' if c.get('dir') == 'out' else 'ai', 'kind': 'call', 'status': 'done', 'call': call_id,
+                          'text': f'{dur // 60:02d}:{dur % 60:02d}', 'at': stamp(t)}]
+    return patch
 
 
 # ---------------------------------------------------------------- Status: 집에서 시온이 지금 뭘 하는지 정하고 민정에게 한마디
@@ -3212,6 +3226,11 @@ def apply(store, patch):
         c = next((x for x in calls if x.get('id') == cl['id']), None)
         if c is not None and cl['item']['id'] not in {x.get('id') for x in c.setdefault('lines', [])}:
             c['lines'].append(cl['item'])
+    ce = patch.get('call_end')   # 시온이 먼저 끊음
+    if ce:
+        c = next((x for x in calls if x.get('id') == ce['id']), None)
+        if c is not None and c.get('status') == 'live':
+            c.update({'status': 'done', 'dur': ce['dur'], 'end': ce['end'], 'by': 'ai'})
     store['calls'] = calls[-200:]
     if patch.get('status'):
         st = store.setdefault('status', {})
