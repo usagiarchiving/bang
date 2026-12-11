@@ -2426,7 +2426,7 @@
     const t0 = Date.now();
     talkAdd({ id: 'm' + t0.toString(36), from: 'me', text: '(이모티콘: ' + e.name + ')', img: e.img, stk: e.name, at: new Date(t0).toISOString() }, null, 'Status: 대화 이모티콘');
   }
-  const TALK_WAIT = 4000;   // 마지막 말 뒤 4초 (연달아 보낸 건 한 번에)
+  const TALK_WAIT = 60000;
   let talkTimer = null;
   // 시온이 쓰는 중: 여기서 부른 것 (thinking) + Actions 가 대화 답을 쓰는 중 (다른 화면 · 나갈 때 부른 것도)
   function talkBusy() { return thinking || talkHide.size > 0 || !!(P && P.ai && P.ai.busy && P.ai.busy()); }

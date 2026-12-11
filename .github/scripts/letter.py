@@ -3194,6 +3194,7 @@ def apply(store, patch):
         dg = patch['digest']
         days = store.setdefault('days', {})
         days[dg['date']] = dg
+        store['days'] = {k: days[k] for k in sorted(days)[-400:]}
     for d, marks in (patch.get('day_src') or {}).items():   # 결산 재료 지문 (지운 것 찾기용)
         if d in (store.get('days') or {}):
             store['days'][d]['_src'] = marks
@@ -3203,7 +3204,6 @@ def apply(store, patch):
     for d, v in (store.get('days') or {}).items():   # 오래된 지문은 버림 (파일 크기)
         if d < old_cut and isinstance(v, dict):
             v.pop('_src', None)
-        store['days'] = {k: days[k] for k in sorted(days)[-400:]}
     if patch.get('timeline'):   # 사건 연표 (그날 것 바꿔 넣음 · 내가 고정한 줄은 그대로)
         tp = patch['timeline']
         d = tp['date']
