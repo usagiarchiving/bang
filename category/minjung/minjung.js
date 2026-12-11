@@ -2923,7 +2923,8 @@ export function init() {
         }, true);
         onDoubleTap(el, '.sn-b[data-bi]', b => briefMenuFor(b.dataset.bk, Number(b.dataset.bi), b, sionRefresh));
         // 메시지 입력 중엔 보내 준 폰처럼 화면 전체를 고정 (아이폰이 위아래로 밀지 않게)
-        el.addEventListener('focusin', e => { if (e.target.matches('[data-sn=msg], [data-call=in]')) { document.documentElement.classList.add('sn-lock'); window.scrollTo(0, 0); } if (e.target.matches('[data-sn=msg]') && w.st.emo) emoPanel(w, false); });   // 키보드가 올라오면 이모티콘 칸은 부드럽게 내려감
+        el.addEventListener('focusin', e => { if (e.target.matches('[data-sn=msg], [data-call=in]')) { document.documentElement.classList.add('sn-lock'); window.scrollTo(0, 0); } });
+        el.addEventListener('pointerdown', e => { if (w.st.emo && e.target.closest('[data-sn=msg]')) emoPanel(w, false); });   // 입력칸을 직접 누르면 이모티콘 칸은 부드럽게 내려감 (다시 그릴 때 커서가 돌아오는 건 상관없음)
         el.addEventListener('focusout', e => { if (e.target.matches('[data-sn=msg], [data-call=in]')) document.documentElement.classList.remove('sn-lock'); });
         // Daily 목록: 꾹 누르면 그 날 지우기
         let lp = null;

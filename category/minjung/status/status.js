@@ -2051,7 +2051,7 @@
     box.querySelector('[data-tplus]').addEventListener('click', talkPlus);
     box.querySelector('[data-temo]').addEventListener('mousedown', e => e.preventDefault());
     box.querySelector('[data-temo]').addEventListener('click', () => talkEmoToggle());
-    ta.addEventListener('focus', () => { const em = box.querySelector('.st-emo'); if (em && !em.hidden) talkEmoToggle(false); });   // 키보드가 올라오면 이모티콘 칸은 부드럽게 내려감
+    ta.addEventListener('pointerdown', () => { const em = box.querySelector('.st-emo'); if (em && !em.hidden) talkEmoToggle(false); });   // 키보드가 올라오면 이모티콘 칸은 부드럽게 내려감
     // 이모티콘 칸이 열려 있을 때 위 대화 부분을 누르면 칸만 내려감 (그 누름은 말풍선에 안 감)
     box.querySelector('.st-talk-list').addEventListener('pointerdown', e => { const nl0 = e.currentTarget; const em = box.querySelector('.st-emo'); if (em && !em.hidden) { e.preventDefault(); e.stopPropagation(); talkEmoToggle(false); nl0.eat = Date.now(); } }, true);
     box.querySelector('.st-talk-list').addEventListener('click', e => { const t = e.currentTarget; if (t.eat && Date.now() - t.eat < 600) { t.eat = 0; e.preventDefault(); e.stopPropagation(); } }, true);
