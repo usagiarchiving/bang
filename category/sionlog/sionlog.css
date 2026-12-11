@@ -11,6 +11,9 @@
     word-break: keep-all; overflow-wrap: anywhere; -webkit-font-smoothing: antialiased;
     overflow-x: clip; touch-action: pan-y; /* 좌우로 밀리지 않게 — 화면 폭에 딱 */
 }
+/* Log 화면일 때 페이지 전체도 좌우 고정 (iOS 대각선 흔들림 막기) */
+html:has(.sl), body:has(.sl), body:has(.sl) #container, body:has(.sl) #main, body:has(.sl) .inner_index { overflow-x: hidden; overscroll-behavior-x: none; }
+body:has(.sl) { touch-action: pan-y; }
 .sl img, .sl video, .sl table, .sl pre { max-width: 100%; }
 .sl pre { white-space: pre-wrap; }
 .sl, .sl * { font-family: var(--font); box-sizing: border-box; }
