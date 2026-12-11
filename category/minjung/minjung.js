@@ -2807,13 +2807,17 @@ export function init() {
         const cb = c.getBoundingClientRect(), top = kids[first].getBoundingClientRect().top, bottom = kids[kids.length - 1].getBoundingClientRect().bottom;
         // 앞 말풍선이 실제로 밀려 올라간 만큼 (짧은 대화라 스크롤이 없으면 0) · 새 말풍선은 그보다 조금 더 아래에서
         // 아이메시지처럼: 새 말풍선은 입력칸 쪽에서 곧게 위로 (옆으로 안 흔들림) · 앞 말풍선은 같이 밀려 올라감
-        const H = Math.max(0, bottom - top), shift = Math.min(H, c.scrollTop), from = Math.min(shift + 64, cb.height);
-        const ease = 'cubic-bezier(.22, 1, .36, 1)', dur = 560;
+        // 새 말풍선은 대화칸 밖(아래)으로 안 나가게 조금만 (밖으로 나가면 아이폰이 화면 전체를 밀어 올렸다 내림)
+        const H = Math.max(0, bottom - top), shift = Math.min(H, c.scrollTop), from = Math.min(shift, 18);
+        const ease = 'cubic-bezier(.22, 1, .36, 1)', dur = 420;
         kids.forEach((el, i) => {
             const r = el.getBoundingClientRect(); if (r.bottom < cb.top - shift || r.top > cb.bottom + 4) return;
             if (i < first) { if (shift >= 2) el.animate([{ transform: `translateY(${shift}px)` }, { transform: 'none' }], { duration: dur, easing: ease }); }
-            else el.animate([{ transform: `translateY(${from + (i - first) * 10}px) scale(.97)`, opacity: 0, transformOrigin: '50% 100%' }, { opacity: 1, offset: .3 }, { transform: 'none', opacity: 1, transformOrigin: '50% 100%' }], { duration: dur + (i - first) * 40, easing: ease });
+            else el.animate([{ transform: `translateY(${from}px) scale(.96)`, opacity: 0, transformOrigin: '100% 100%' }, { opacity: 1, offset: .4 }, { transform: 'none', opacity: 1, transformOrigin: '100% 100%' }], { duration: dur + (i - first) * 40, easing: ease });
         });
+        // 그동안 창이 밀려 올라가면 바로 제자리 (키보드 떠 있을 때 아이폰)
+        const lock = win !== window || document.documentElement.classList.contains('sn-lock'), t0 = performance.now(), hold = () => { if (lock && win.scrollY || win.document.documentElement.scrollTop) win.scrollTo(0, 0); if (performance.now() - t0 < dur + 200) win.requestAnimationFrame(hold); };
+        win.requestAnimationFrame(hold);
     }
     window.__chSwoosh = swoosh;
     // 아래 칸(이모티콘) 부드럽게 열고 닫기: 높이를 시트처럼 (+ 시트와 같은 곡선) · 그동안 대화는 맨 아래 따라감
