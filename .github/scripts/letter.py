@@ -1867,9 +1867,18 @@ def make_message(store, cfg, slot):
               f"# 오늘 지금까지 민정의 기록\n{REC_RULE}{gather(day, upto=t.strftime('%H:%M')) or '(아직 없음)'}\n\n"
               + (f"# 최근 인스타 (참고 · 얘기 꺼내도 됨)\n{insta_recent(cfg)}\n\n" if insta_recent(cfg) else '')
               + f"# 쓰는 법\n- 말풍선마다 줄을 바꿔. 메시지 본문만.\n{photo_rule(cfg, True)}")
+    can_call = slot != 'dawn' and not call_busy(store) and not any(c.get('dir') == 'in' and (c.get('at') or '')[:10] == day for c in store.get('calls') or [])
+    if can_call:   # 선톡 대신 먼저 전화 (하루 한 번까지)
+        prompt += '\n' + P(cfg, 'callfirst', CALL_FIRST)
     text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, think=TH(cfg, 'proactive'), cat='proactive', cfg=cfg)
     at = stamp(t)
-    return {'chat': [{'id': new_id('s'), 'from': 'ai', 'text': b, 'at': at, 'slot': slot, 'model': model} for b in bubbles(text, 4)]}
+    ring = can_call and bool(re.search(r'\[\s*전화\s*\]', text))
+    text = re.sub(r'\[\s*전화\s*\]', '', text).strip() or '전화할게'
+    patch = {'chat': [{'id': new_id('s'), 'from': 'ai', 'text': b, 'at': at, 'slot': slot, 'model': model} for b in bubbles(text, 4)]}
+    if ring:
+        print('[먼저 전화]')
+        patch['call_new'] = {'id': new_id('k'), 'dir': 'in', 'status': 'ringing', 'at': stamp(), 'lines': []}
+    return patch
 
 
 # ---------------------------------------------------------------- 기념일 (아침 메시지는 무조건 이 이야기)
@@ -2511,7 +2520,7 @@ def make_chat(store, cfg):
         return None
     can_react = react_ok(store.get('chat_all') or chat)   # 공감은 가끔만 (이번엔 안 되면 프롬프트에도 안 넣음)
     imgs = new_photos(chat)   # 먼저 표시해 둬야 대화 기록에 '아래 첨부'가 붙음
-    ringing = any(c.get('status') in ('ringing', 'live') for c in store.get('calls') or [])
+    ringing = call_busy(store)
     prompt = (f"지금은 {date_label(day)} {t.strftime('%H:%M')}. 민정이 메시지를 보냈어. 이어서 답장해.\n\n"
               f"{together_note()}"
               f"{trip_note(cfg, day)}"
@@ -2591,7 +2600,7 @@ def finish_chat(patch, cfg, store=None):
     em = {e['name'].strip(): e['img'] for e in emoticons(cfg)}
     keep, shot = [], False
     for r in rows:
-        if r.get('from') != 'ai':
+        if r.get('from') != 'ai' or r.get('kind') == 'call':   # 통화 기록(부재중)은 그대로
             keep.append(r)
             continue
         t = r.get('text') or ''
@@ -2711,6 +2720,51 @@ REACT_RE = re.compile(r'\[\s*(?:반응|공감)\s*[:：]?\s*([^\]\n]{0,12}?)\s*\]
 
 
 # ---------------------------------------------------------------- 전화 (말은 글자로: 시온 대사를 만들고, 화면이 띄우거나 읽어 줌)
+def _ago(at):
+    try:
+        return (now() - datetime.fromisoformat(str(at).replace('Z', '+00:00'))).total_seconds() / 60
+    except Exception:
+        return 1e9
+
+
+def call_busy(store):
+    """지금 진짜로 울리거나 통화 중인 전화가 있나 (오래 멈춘 건 빼고: 울림 3분 · 통화는 마지막 말 20분)"""
+    for c in store.get('calls') or []:
+        if c.get('status') == 'ringing' and _ago(c.get('at')) < 3:
+            return True
+        if c.get('status') == 'live' and _ago(max([c.get('at') or ''] + [l.get('at') or '' for l in c.get('lines') or []])) < 20:
+            return True
+    return False
+
+
+def call_tidy(store):
+    """멈춘 전화 정리: 안 받고 3분 지난 시온 전화 → 부재중 (메시지에도 찍힘) · 앱을 닫아 끝 처리 못 한 통화 → 끝 · 첫마디 없이 멈춘 내 전화 → 응답 없음"""
+    sets, chat = [], []
+    has = {r.get('call') for r in store.get('chat_all') or store['chat'] if r.get('kind') == 'call'}
+    for c in store.get('calls') or []:
+        st = c.get('status')
+        if st == 'ringing' and _ago(c.get('at')) >= 3:
+            sets.append({'id': c['id'], 'status': 'missed'})
+            if c['id'] not in has:
+                chat.append({'id': new_id('m'), 'from': 'ai' if c.get('dir') == 'in' else 'me', 'kind': 'call', 'status': 'missed', 'call': c['id'], 'text': '', 'at': c.get('at') or stamp()})
+        elif st == 'live':
+            lines = c.get('lines') or []
+            last = max([c.get('at') or ''] + [l.get('at') or '' for l in lines])
+            if _ago(last) < 20:
+                continue
+            if not any(l.get('from') == 'ai' for l in lines):
+                sets.append({'id': c['id'], 'status': 'noanswer'})
+            else:
+                sets.append({'id': c['id'], 'status': 'done'})
+    if sets:
+        print(f'[전화 정리] ' + ', '.join(f"{x['id']}→{x['status']}" for x in sets))
+    return {'call_set': sets, 'chat': chat} if sets else {}
+
+
+CALL_FIRST = ("- 오늘 아직 전화 안 했고, 지금 목소리가 듣고 싶거나 말로 하는 게 더 어울리면 메시지 대신 전화를 걸어도 돼 (가끔만). "
+              "그럴 땐 짧은 말풍선 하나(예: 전화할게)를 쓰고 마지막 줄에 [전화] 라고만 써. 평소엔 쓰지 마.")
+
+
 CALL_RULE = ("- 민정이 전화하고 싶어 하거나, 목소리 듣고 싶다고 하거나, 지금은 통화가 더 어울릴 때만 시온이 전화를 걸 수 있어. "
              "그럴 땐 메시지 마지막 줄에 [전화] 라고만 써. 평소엔 쓰지 마.")
 
@@ -3133,6 +3187,10 @@ def apply(store, patch):
     calls = store.setdefault('calls', [])
     if patch.get('call_new') and not any(c.get('id') == patch['call_new']['id'] for c in calls):
         calls.append(patch['call_new'])
+    for cs in patch.get('call_set') or []:   # 멈춘 전화 정리 (부재중 · 끝 · 응답 없음)
+        c = next((x for x in calls if x.get('id') == cs['id']), None)
+        if c is not None and c.get('status') in ('ringing', 'live'):
+            c['status'] = cs['status']
     cl = patch.get('call_line')
     if cl:
         c = next((x for x in calls if x.get('id') == cl['id']), None)
@@ -3315,7 +3373,8 @@ def notices_of(patch, cfg):
         b = patch['brief']
         out += [{'title': title, 'body': '사진' if PHOTO.fullmatch(t) else clip(t, 180), 'tab': 'Notice', 'tag': f"sion-am-{b['date']}-{i}"} for i, t in enumerate(sion_lines(b))]
     out += [{'title': title, 'body': '사진' if PHOTO.fullmatch(r['text']) else '이모티콘' if r.get('stk') else clip(r['text'], 180), 'tab': 'Message', 'tag': 'sion-' + r['id']}
-            for r in patch.get('chat') or [] if r['from'] == 'ai' and not r.get('del')]
+            for r in patch.get('chat') or [] if r['from'] == 'ai' and not r.get('del') and r.get('kind') != 'call']
+    out += [{'title': title, 'body': '📞 부재중 전화', 'tab': 'Message', 'tag': 'sion-' + r['id']} for r in patch.get('chat') or [] if r.get('kind') == 'call' and r.get('status') == 'missed' and r['from'] == 'ai']
     out += [{'title': title, 'body': clip(r['text'], 180), 'tab': 'Status', 'tag': 'sion-' + r['id']}
             for r in patch.get('status_talk') or [] if r['from'] == 'ai' and r.get('kind') != 'act' and not r.get('del')]   # Status 대사는 늘 알림 (메시지처럼)
     if patch.get('letter'):
@@ -3454,6 +3513,11 @@ def main():
         patch = make_status(store, cfg)
     elif a.mode == 'tick':
         patch = make_tick(store, cfg)
+        tidy = call_tidy(store)   # 안 받은 시온 전화 → 부재중 · 멈춘 통화 정리
+        if tidy:
+            patch = patch or {}
+            patch.setdefault('chat', []).extend(tidy['chat'])
+            patch['call_set'] = tidy['call_set']
     elif a.mode == 'remind':
         patch = make_remind(store, cfg)
     elif a.mode == 'receipt':

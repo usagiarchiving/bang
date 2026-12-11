@@ -4206,7 +4206,7 @@ export function init() {
     const TALK_GROUPS = [
         ['쓰는 법', [['writing', '메시지·편지 공통 규칙'], ['msgex', '시간대·상황별 대사 예시 (메시지·알림)'], ['photo', '사진 보내기'], ['react', '공감 이모티콘 (말풍선에 반응 달기)']]],
         ['선톡', [['morning', '아침 (오늘의 알림)'], ['proactive', '선톡 공통'], ['lunch', '점심 선톡'], ['evening', '저녁 선톡'], ['night', '밤 선톡'], ['dawn', '새벽 선톡 (가끔)'], ['miss', '보고 싶을 때 선톡'], ['after', '일정 끝나고 (끝났어요?)'], ['midnight', '기념일 자정 정각'], ['trip', '여행·캠핑 중 (같이 안 있음)'], ['tripam', '여행·캠핑 날 아침 선톡']]],
-        ['답장 · 전화', [['chat', '내 메시지에 답장'], ['callmsg', '시온이 전화 걸기 (언제)'], ['call', '전화 통화 말투']]],
+        ['답장 · 전화', [['chat', '내 메시지에 답장'], ['callmsg', '시온이 전화 걸기 (언제)'], ['callfirst', '시온이 먼저 전화 (선톡 대신 · 하루 한 번까지)'], ['call', '전화 통화 말투']]],
         ['편지', [['letter', '밤 편지'], ['reply', '편지 답글']]]
     ];
     const promptRows = (st, groups) => groups.map(([g, items]) => `<div class="bg-group">${g}</div>` + items.map(([k, l]) => `<div class="mj-sec">${l}</div>
