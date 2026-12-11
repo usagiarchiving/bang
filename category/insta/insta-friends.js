@@ -231,7 +231,8 @@
             var SBK = 'sb_sess:' + REPO;
             function sbSess() { try { return JSON.parse(localStorage.getItem(SBK) || 'null'); } catch (e) { return null; } }
             function sbSave(s) { try { if (s) localStorage.setItem(SBK, JSON.stringify(s)); else localStorage.removeItem(SBK); } catch (e) {} }
-            function sbOn() { return !!sbSess(); }
+            function sbOn() { var x = sbSess(); return !!(x && !x.dead); }
+            function sbGone() { var x = sbSess(); return !!(x && x.dead); }   // 로그인이 풀림 (다시 로그인하면 친구 · 팔로우 그대로)
             function sbE(code, st) { var e = new Error('feed server ' + code); e.code = code; e.status = st; return e; }
             function sbBack() { return location.origin + location.pathname; }
             function sbLogin(pv) { location.href = SB_URL + '/auth/v1/authorize?provider=' + (pv || 'github') + '&redirect_to=' + encodeURIComponent(sbBack()); }
@@ -249,14 +250,20 @@
                 if (!r.ok) throw sbE(r.status === 429 ? 'many' : 'auth', r.status);
                 return j;
             }
-            async function sbTok() {
+            // 로그인 연장: 탭 · 창이 여러 개여도 한 번에 하나만 (연장 열쇠는 한 번 쓰면 바뀜 → 둘이 동시에 쓰면 하나가 튕겨서 로그아웃되던 것)
+            //   튕겨도 바로 지우지 않음: 다른 창이 먼저 연장했으면 그걸 쓰고, 진짜 만료면 '다시 로그인' 안내 (서버의 친구 · 팔로우는 그대로)
+            async function sbTokRaw() {
                 var s = sbSess(); if (!s) return null;
                 if (Date.now() < s.exp - 60000) return s.at;
                 var r = await fetch(SB_URL + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: s.rt }) });
-                if (r.status === 400 || r.status === 401) { sbSave(null); sbErr = 'login'; return null; }
+                if (r.status === 400 || r.status === 401) {
+                    var n = sbSess(); if (n && n.rt !== s.rt && Date.now() < n.exp - 60000) return n.at;   // 그새 다른 창이 연장함
+                    if (n) { n.dead = 1; n.exp = 0; sbSave(n); } sbErr = 'login'; return null;
+                }
                 if (!r.ok) throw sbE('net', r.status);
                 var j = await r.json(); sbSetTok(j); return j.access_token;
             }
+            function sbTok() { return navigator.locks && navigator.locks.request ? navigator.locks.request('ik-sb-refresh', sbTokRaw) : sbTokRaw(); }
             var sbTokP = null;
             function sbTokOnce() { if (!sbTokP) sbTokP = sbTok().finally(function () { sbTokP = null; }); return sbTokP; }
             async function sbRpc(fn, body) {
@@ -434,8 +441,8 @@
             function sbAccOf(k) { var p = fParse(k), d = p && sbData[p.id]; return d && d.accounts[p.a] ? d.accounts[p.a].aid : ''; }
             function sbFidAids(fid) { var d = sbData[fid]; return d ? Object.keys(d.accounts).map(function (k) { return d.accounts[k].aid; }) : []; }
             function sbBox(set) {           // 설정: 로그인 · 로그아웃 / 친구 창: 아이디로 찾기 (로그인 안 했으면 설정으로 안내)
-                if (!set && !sbOn()) return '<p class="ikf-h">공용 서버</p><div class="ikf-grp"><div class="ikf-li"><span><b>로그인 안 됨</b><small>내 프로필 오른쪽 위 ☰ → 설정에서 로그인하면 아이디로 친구를 찾아요</small></span></div></div>';
-                if (!sbOn()) return '<p class="ikf-h">공용 서버</p><p class="ikf-note" style="margin:0 4px 8px!important">로그인하면 아이디로 친구를 찾아 팔로우해요 (t · cotalk 키트 사람들과 같은 서버). 방법마다 서버 계정은 따로예요</p><div class="ikf-grp">' +
+                if (!set && !sbOn()) return '<p class="ikf-h">공용 서버</p><div class="ikf-grp"><div class="ikf-li"><span><b>' + (sbGone() ? '로그인이 풀렸어요 (친구는 서버에 그대로)' : '로그인 안 됨') + '</b><small>내 프로필 오른쪽 위 ☰ → 설정에서 로그인하면 아이디로 친구를 찾아요</small></span></div></div>';
+                if (!sbOn()) return '<p class="ikf-h">공용 서버</p><p class="ikf-note" style="margin:0 4px 8px!important">' + (sbGone() ? '<b>로그인이 풀렸어요.</b> 전에 쓰던 방법으로 다시 로그인하면 아이디로 찾은 친구 · 팔로우가 그대로 돌아와요. ' : '') + '로그인하면 아이디로 친구를 찾아 팔로우해요 (t · cotalk 키트 사람들과 같은 서버). 방법마다 서버 계정은 따로예요</p><div class="ikf-grp">' +
                     '<button type="button" class="ikf-li ikf-cs" data-sbin="github"><span><b>GitHub로 로그인</b></span></button>' +
                     '<button type="button" class="ikf-li ikf-cs" data-sbin="kakao"><span><b>카카오로 로그인</b></span></button>' +
                     '<button type="button" class="ikf-li ikf-cs" data-sbmail><span><b>이메일로 로그인</b><small>메일로 온 링크나 코드로</small></span></button></div><div class="ikf-sbmail"' + (sbMail ? '' : ' hidden') + '>' + sbMailHtml() + '</div>';
