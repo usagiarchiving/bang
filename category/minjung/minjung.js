@@ -3463,10 +3463,12 @@ export function init() {
     const XL_CP = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/></svg>';
     const xlPwBox = pw => `<div style="display:flex;align-items:center;gap:8px;margin:8px 0 12px;padding:10px 12px;border-radius:12px;background:#fff4f7"><span style="flex:1;min-width:0;font:700 17px/1.4 ui-monospace,Menlo,monospace;letter-spacing:.03em;word-break:break-all;user-select:all;-webkit-user-select:all">${esc(pw)}</span><button data-cp="${esc(pw)}" aria-label="복사" title="복사">${XL_CP}</button></div>`;
     const XL_SECRET_HOW = 'GitHub 저장소 → Settings → Secrets and variables → Actions → New repository secret<br>이름: <b>XLOCK_KEY</b> · 값: 붙여넣기 → Add secret';
-    function xlNewPw() {   // 아무도 못 외우는 20자 (X 비번 규칙에 맞게: 글자 · 숫자 · 기호)
-        const a = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%&*?', r = crypto.getRandomValues(new Uint32Array(20));
-        let p = ''; r.forEach(n => { p += a[n % a.length]; });
-        return p.slice(0, 16) + 'aZ7!'.split('').sort(() => r[0] % 2 - .5).join('');
+    function xlNewPw() {   // 13자 (X 비번 규칙에 맞게: 소문자 · 대문자 · 숫자 · 기호 하나씩은 꼭, 자리는 섞어서)
+        const sets = ['abcdefghijkmnpqrstuvwxyz', 'ABCDEFGHJKLMNPQRSTUVWXYZ', '23456789', '!@#$%&*?'], all = sets.join('');
+        const r = crypto.getRandomValues(new Uint32Array(26)), p = [];
+        for (let k = 0; k < 13; k++) { const set = k < 4 ? sets[k] : all; p.push(set[r[k] % set.length]); }
+        for (let k = 12; k > 0; k--) { const m = r[13 + k] % (k + 1); [p[k], p[m]] = [p[m], p[k]]; }
+        return p.join('');
     }
     async function xlEncrypt(pubB64, text) {
         const k = await crypto.subtle.importKey('spki', xlUnB64(pubB64), XL_ALG, false, ['encrypt']);
