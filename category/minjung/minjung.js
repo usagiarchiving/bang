@@ -1331,6 +1331,7 @@ export function init() {
         st.chatFromBottom = oldChat ? oldChat.scrollHeight - oldChat.scrollTop - oldChat.clientHeight : null;
         const oldLines = w.el.querySelector('.kk-lines');   // 통화 중 말: 아래에서 얼마나 떨어져 보고 있었는지
         st.linesFromBottom = oldLines ? oldLines.scrollHeight - oldLines.scrollTop - oldLines.clientHeight : null;
+        st.linesN = oldLines ? oldLines.querySelectorAll('p:not(.kk-dots):not(.kk-hear)').length : null;
         st.logTop = oldChat && oldChat.classList.contains('kk-log') ? oldChat.scrollTop : null;   // 통화 기록: 위에서부터 보던 자리
         if (st.logTop != null) { st.chatFromBottom = null; st.stick = true; }   // 통화 기록에서 대화로 돌아가면 대화는 맨 아래
         const tabs = tabsOf(id), canList = id === 'library' || id === 'daily' || id === 'food' || id === 'state';
@@ -2819,7 +2820,10 @@ export function init() {
     }
     function sionAfterRender(w) {
         const kl = w.el.querySelector('.kk-lines');   // 통화 중: 맨 아래 보고 있었으면 새 말 따라 내려가고, 위로 올려 보던 중이면 그 자리
-        if (kl) { const fb = w.st.linesFromBottom; kl.scrollTop = fb == null || fb < 40 ? kl.scrollHeight : kl.scrollHeight - kl.clientHeight - fb; }
+        if (kl) {   // 새 말(시온 · 내 말)이 들어오면 위를 보던 중이어도 맨 아래로
+            const fb = w.st.linesFromBottom, grew = w.st.linesN != null && kl.querySelectorAll('p:not(.kk-dots):not(.kk-hear)').length > w.st.linesN;
+            kl.scrollTop = grew || fb == null || fb < 40 ? kl.scrollHeight : kl.scrollHeight - kl.clientHeight - fb;
+        }
         sionFindFx(w);
         const c = w.el.querySelector('.sn-chat');
         placeRe(c);
