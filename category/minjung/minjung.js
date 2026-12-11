@@ -1434,7 +1434,7 @@ export function init() {
                 case 'sn-photo': sionPlus(st); break;
                 case 'sn-prof': sionProfile(); break;
                 case 'sn-cat': if (window.openSide) window.openSide(); break;   // 메시지 화면: 위 머리줄 = 카테고리 메뉴 (프로필은 프사)
-                case 'sn-emo': emoPanel(w, !st.emo); break;
+                case 'sn-emo': emoSlide(w, !st.emo); break;
                 case 'emo-add': emoAdd(); break;
                 case 'emo-tab': st.emoG = v; fresh(); break;
                 case 'emo-set': emoStudio(); break;
@@ -2830,7 +2830,7 @@ export function init() {
         a.onfinish = () => { if (done) done(); };
     }
     window.__chSlide = slidePanel;
-    function emoPanel(w, open) {
+    function emoSlide(w, open) {
         const st = w.st;
         if (open) {
             st.emo = true; st.emoPv = null; st.stick = true; renderWin('sion');
@@ -2873,7 +2873,7 @@ export function init() {
         // 보내기 버튼: 누르는 순간 입력칸 커서가 빠지지 않게 (키보드·입력칸 그대로 · 대화 창과 같게)
         el.addEventListener('mousedown', e => { if (e.target.closest('.sn-send, .sn-emo-btn, [data-act=emo-pv-send]')) e.preventDefault(); });
         // 이모티콘 칸이 열려 있을 때 위 대화 부분을 누르면 칸만 내려감 (그 누름은 말풍선에 안 감)
-        el.addEventListener('pointerdown', e => { if (w.st.emo && e.target.closest('.sn-chat')) { e.preventDefault(); e.stopPropagation(); w.eatClick = Date.now(); emoPanel(w, false); } }, true);
+        el.addEventListener('pointerdown', e => { if (w.st.emo && e.target.closest('.sn-chat')) { e.preventDefault(); e.stopPropagation(); w.eatClick = Date.now(); emoSlide(w, false); } }, true);
         el.addEventListener('click', e => { if (w.eatClick && Date.now() - w.eatClick < 600) { w.eatClick = 0; e.preventDefault(); e.stopPropagation(); } }, true);
         el.addEventListener('touchend', e => { const b = e.target.closest('.sn-send, [data-act=emo-pv-send]'), t = el.querySelector('[data-sn=msg]'); if (!b || !t || document.activeElement !== t) return; e.preventDefault(); b.click(); if (document.activeElement !== t) kbBack(t); });
         // 적던 글은 다시 그려도 남게, 칸 높이는 글 길이에 맞게, Enter = 보내기 (Shift+Enter 줄바꿈)
@@ -2924,7 +2924,7 @@ export function init() {
         onDoubleTap(el, '.sn-b[data-bi]', b => briefMenuFor(b.dataset.bk, Number(b.dataset.bi), b, sionRefresh));
         // 메시지 입력 중엔 보내 준 폰처럼 화면 전체를 고정 (아이폰이 위아래로 밀지 않게)
         el.addEventListener('focusin', e => { if (e.target.matches('[data-sn=msg], [data-call=in]')) { document.documentElement.classList.add('sn-lock'); window.scrollTo(0, 0); } });
-        el.addEventListener('pointerdown', e => { if (w.st.emo && e.target.closest('[data-sn=msg]')) emoPanel(w, false); });   // 입력칸을 직접 누르면 이모티콘 칸은 부드럽게 내려감 (다시 그릴 때 커서가 돌아오는 건 상관없음)
+        el.addEventListener('pointerdown', e => { if (w.st.emo && e.target.closest('[data-sn=msg]')) emoSlide(w, false); });   // 입력칸을 직접 누르면 이모티콘 칸은 부드럽게 내려감 (다시 그릴 때 커서가 돌아오는 건 상관없음)
         el.addEventListener('focusout', e => { if (e.target.matches('[data-sn=msg], [data-call=in]')) document.documentElement.classList.remove('sn-lock'); });
         // Daily 목록: 꾹 누르면 그 날 지우기
         let lp = null;
