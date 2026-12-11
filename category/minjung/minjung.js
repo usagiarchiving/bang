@@ -5543,12 +5543,14 @@ export function init() {
         if (!fresh.length) return;
         const q = fresh.slice(1); q.forEach(r => sion.rqHide.add(r.id));
         const flash = r => { if (!(r.typo || r.was)) return; sion.rqFlash.add(r.id); setTimeout(() => { sion.rqFlash.delete(r.id); if (wins.sion) renderWin('sion'); }, r.was ? 1500 : 1800); };
-        flash(fresh[0]);
+        // 올라올 때 톡 튀어오르는 애니메이션 (다시 그린 뒤 그 말풍선 줄에)
+        const pop = r => requestAnimationFrame(() => { if (wins.sion) wins.sion.el.querySelectorAll(`[data-mid="${CSS.escape(r.id)}"]`).forEach(e => { e.classList.remove('ch-pop'); void e.offsetWidth; e.classList.add('ch-pop'); }); });
+        flash(fresh[0]); pop(fresh[0]);
         let wait = 0;
         q.forEach((r, i) => {
             const prev = i ? q[i - 1] : fresh[0];
             wait += Math.min(3200, 700 + String(r.text || '').length * 55) + ((prev.typo || prev.was) ? 1900 : 0);
-            setTimeout(() => { sion.rqHide.delete(r.id); flash(r); if (wins.sion) { wins.sion.st.stick = true; renderWin('sion'); } }, wait);
+            setTimeout(() => { sion.rqHide.delete(r.id); flash(r); if (wins.sion) { wins.sion.st.stick = true; renderWin('sion'); pop(r); } }, wait);
         });
     }
     // 내 마지막 말 /수정 · /삭제 (메시지 · 대화 같은 명령): /수정 새 글 → 고치고 '수정됨' · /수정 만 → 입력칸에 그 글 · /삭제 → '메시지가 삭제되었습니다'
@@ -5588,8 +5590,8 @@ export function init() {
         return true;
     }
     // *OOC: 지시사항*: 메시지 안에 그대로 저장하되 대화창엔 안 보임 (수정을 열면 보임). 시온은 그 뒤 답부터 따름 · 메시지와 같이 90일 지나면 사라짐
-    // 답장 받기: 마지막으로 보낸 뒤 1분 동안 더 안 보내면 그때 한 번에 (글·사진 전부 읽고 생각 시작)
-    const REPLY_WAIT = 60000, PENDING = 'sion_reply_pending';
+    // 답장 받기: 마지막으로 보낸 뒤 4초 동안 더 안 보내면 바로 (연달아 보낸 건 한 번에) (글·사진 전부 읽고 생각 시작)
+    const REPLY_WAIT = 4000, PENDING = 'sion_reply_pending';
     /* 보내기 줄 (카톡처럼): 보낸 말은 차례대로 하나씩 저장 — 앞에 게 안 들어가면 뒤에 것도 기다림 (시온이 뒤엣말에 먼저 답하는 뒷북 없게)
        튕기면 같은 말(같은 id)로 두 번 더 → 그래도 안 되면 말풍선 옆 ↻(다시) ×(지우기) · 새로고침해도 남음 (sion_outbox)
        다시 받아 보니 이미 들어가 있던 건 줄에서 뺌 (두 번 안 들어감) · 답장 기다리기는 다 들어간 뒤부터 */

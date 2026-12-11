@@ -1533,3 +1533,8 @@ button.kk-smile.on { background: rgba(127, 127, 127, .32); color: inherit; }
 .emo-st .es-star.has::after { content: ''; position: absolute; top: 7px; right: 7px; width: 5px; height: 5px; border-radius: 50%; background: #f08aa8; }
 .emo-st .es-ic[disabled] { opacity: .28; pointer-events: none; }
 .sn-emo { overflow: hidden; } .sn-emo .emo-grid { will-change: transform; }
+
+/* 시온 말풍선 하나씩 올라올 때: 아래에서 톡 (sionStagger · talkStagger) */
+@keyframes chPop { 0% { opacity: 0; transform: translateY(14px) scale(.9); } 60% { opacity: 1; transform: translateY(-2px) scale(1.015); } 100% { opacity: 1; transform: none; } }
+.ch-pop { animation: chPop .42s cubic-bezier(.32, .72, 0, 1) both; transform-origin: 0 100%; }
+@media (prefers-reduced-motion: reduce) { .ch-pop { animation: none; } }

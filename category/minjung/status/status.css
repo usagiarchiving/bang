@@ -1112,3 +1112,8 @@ img.emo { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: 
 /* 이모티콘 칸: 그림이 적어도 늘 같은 높이 (입력칸이 오르내리지 않게 · 메시지와 같게) */
 .st-emo { height: 42vh; max-height: 42vh; }
 .st-emo { overflow: hidden; } .st-emo .emo-grid { will-change: transform; }
+
+/* 시온 말풍선 하나씩 올라올 때: 아래에서 톡 (sionStagger · talkStagger) */
+@keyframes chPop { 0% { opacity: 0; transform: translateY(14px) scale(.9); } 60% { opacity: 1; transform: translateY(-2px) scale(1.015); } 100% { opacity: 1; transform: none; } }
+.ch-pop { animation: chPop .42s cubic-bezier(.32, .72, 0, 1) both; transform-origin: 0 100%; }
+@media (prefers-reduced-motion: reduce) { .ch-pop { animation: none; } }

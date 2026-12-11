@@ -1937,13 +1937,14 @@
     list.forEach(r => talkSeen.add(r.id));
     if (!fresh.length) return;
     const flash = r => { if (!(r.typo || r.was)) return; talkFlash.add(r.id); setTimeout(() => { talkFlash.delete(r.id); talkRedraw(); }, r.was ? 1500 : 1800); };
-    flash(fresh[0]);
+    const pop = r => requestAnimationFrame(() => { const b = SHEETS.talk; if (b) b.querySelectorAll(`[data-tid="${CSS.escape(r.id)}"]`).forEach(e => { e.classList.remove('ch-pop'); void e.offsetWidth; e.classList.add('ch-pop'); }); });   // 톡 튀어오르기
+    flash(fresh[0]); setTimeout(() => pop(fresh[0]), 0);
     let wait = 0;
     fresh.slice(1).forEach((r, i, q) => {
       const prev = i ? q[i - 1] : fresh[0];
       talkHide.add(r.id);
       wait += Math.min(3200, 700 + String(r.text || '').length * 55) + ((prev.typo || prev.was) ? 1900 : 0);
-      setTimeout(() => { talkHide.delete(r.id); flash(r); talkRedraw(); }, wait);
+      setTimeout(() => { talkHide.delete(r.id); flash(r); talkRedraw(); pop(r); }, wait);
     });
   }
   function drawTalk(jump) {
@@ -2425,7 +2426,7 @@
     const t0 = Date.now();
     talkAdd({ id: 'm' + t0.toString(36), from: 'me', text: '(이모티콘: ' + e.name + ')', img: e.img, stk: e.name, at: new Date(t0).toISOString() }, null, 'Status: 대화 이모티콘');
   }
-  const TALK_WAIT = 60000;
+  const TALK_WAIT = 4000;   // 마지막 말 뒤 4초 (연달아 보낸 건 한 번에)
   let talkTimer = null;
   // 시온이 쓰는 중: 여기서 부른 것 (thinking) + Actions 가 대화 답을 쓰는 중 (다른 화면 · 나갈 때 부른 것도)
   function talkBusy() { return thinking || talkHide.size > 0 || !!(P && P.ai && P.ai.busy && P.ai.busy()); }
