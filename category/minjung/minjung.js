@@ -2544,11 +2544,12 @@ export function init() {
         b.classList.toggle('unread', sionUnread());
     }
     async function loadSion(quiet, force) {
+        let oldIds = null;   // 시온 새 말풍선 → 하나씩 (sionStagger) · try 밖에서도 씀
         try {
             const [d, c] = await Promise.all([repo.readJSON(SION_DATA, {}), repo.readJSON(SION_CFG, null)]);
             sion.lastServer = d;   // 보내기 줄: 이미 들어간 말 확인용
             // 방금 저장한 직후엔 GitHub가 잠깐 옛 내용을 줄 때가 있음 → 30초 동안은 화면을 되돌리지 않음 (시온 새 글은 force 로 바로)
-            const oldIds = sion.data ? new Set((sion.data.chat || []).map(r => r.id)) : null;   // 시온 새 말풍선 → 하나씩 (sionStagger)
+            oldIds = sion.data ? new Set((sion.data.chat || []).map(r => r.id)) : null;
             if (force || !(sion.writeAt && Date.now() - sion.writeAt < 30000)) { const oldSt = sion.data && sion.data.status; sion.data = Object.assign({ letters: {}, chat: [] }, d || {}); keepPending(oldSt); }
             if (c) { if (emoQ.length) emoQ.forEach(f => f(c)); sion.cfg = c; WIN.sion.title = contact(); stkApply(); }   // 아직 저장 줄에 있는 이모티콘 고친 것은 새로 받은 설정에도
             try { localStorage.setItem(SION_CACHE, JSON.stringify({ data: sion.data, cfg: sion.cfg })); } catch (e) {}
@@ -2815,9 +2816,6 @@ export function init() {
             if (i < first) { if (shift >= 2) el.animate([{ transform: `translateY(${shift}px)` }, { transform: 'none' }], { duration: dur, easing: ease }); }
             else el.animate([{ transform: `translateY(${from}px) scale(.96)`, opacity: 0, transformOrigin: '100% 100%' }, { opacity: 1, offset: .4 }, { transform: 'none', opacity: 1, transformOrigin: '100% 100%' }], { duration: dur + (i - first) * 40, easing: ease });
         });
-        // 그동안 창이 밀려 올라가면 바로 제자리 (키보드 떠 있을 때 아이폰)
-        const lock = win !== window || document.documentElement.classList.contains('sn-lock'), t0 = performance.now(), hold = () => { if (lock && win.scrollY || win.document.documentElement.scrollTop) win.scrollTo(0, 0); if (performance.now() - t0 < dur + 200) win.requestAnimationFrame(hold); };
-        win.requestAnimationFrame(hold);
     }
     window.__chSwoosh = swoosh;
     // 아래 칸(이모티콘) 부드럽게 열고 닫기: 높이를 시트처럼 (+ 시트와 같은 곡선) · 그동안 대화는 맨 아래 따라감
@@ -2927,9 +2925,17 @@ export function init() {
         }, true);
         onDoubleTap(el, '.sn-b[data-bi]', b => briefMenuFor(b.dataset.bk, Number(b.dataset.bi), b, sionRefresh));
         // 메시지 입력 중엔 보내 준 폰처럼 화면 전체를 고정 (아이폰이 위아래로 밀지 않게)
-        el.addEventListener('focusin', e => { if (e.target.matches('[data-sn=msg], [data-call=in]')) { document.documentElement.classList.add('sn-lock'); window.scrollTo(0, 0); } });
+        // 키보드가 떠 있는 동안: 창을 화면에 실제로 보이는 칸(키보드 위)에 딱 맞춤 → 아이폰이 화면을 밀어 올려도 입력칸은 늘 키보드 바로 위 (억지로 맨 위로 끌어내리지 않음)
+        const vv = window.visualViewport;
+        const kbFit = () => {
+            const on = document.documentElement.classList.contains('sn-lock') && window.innerWidth <= 743 && vv;
+            el.style.height = on ? vv.height + 'px' : ''; el.style.top = on ? vv.offsetTop + 'px' : '';
+        };
+        if (vv) { vv.addEventListener('resize', kbFit); vv.addEventListener('scroll', kbFit); }
+        el.addEventListener('focusin', e => { if (e.target.matches('[data-sn=msg], [data-call=in]')) { document.documentElement.classList.add('sn-lock'); kbFit(); } });
         el.addEventListener('pointerdown', e => { if (w.st.emo && e.target.closest('[data-sn=msg]')) emoSlide(w, false); });   // 입력칸을 직접 누르면 이모티콘 칸은 부드럽게 내려감 (다시 그릴 때 커서가 돌아오는 건 상관없음)
-        el.addEventListener('focusout', e => { if (e.target.matches('[data-sn=msg], [data-call=in]')) document.documentElement.classList.remove('sn-lock'); });
+        // 커서가 잠깐 숨은 칸(kb-hold)으로 갔다 오는 사이(보낼 때 다시 그리기)엔 고정을 풀지 않음 → 입력칸이 내려갔다 올라오지 않게
+        el.addEventListener('focusout', e => { if (!e.target.matches('[data-sn=msg], [data-call=in]')) return; setTimeout(() => { const a = document.activeElement; if (a && (a.id === 'kb-hold' || (el.contains(a) && a.matches('[data-sn=msg], [data-call=in]')))) return; document.documentElement.classList.remove('sn-lock'); kbFit(); }, 180); });
         // Daily 목록: 꾹 누르면 그 날 지우기
         let lp = null;
         el.addEventListener('pointerdown', e => {
