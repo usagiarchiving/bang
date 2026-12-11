@@ -5558,24 +5558,28 @@ export function init() {
         sion.micOn = true;
         callRecStart(SR);
     }
+    // 말하기 순서: 내가 눌러서 켬 → 말이 멈추고 N초면 보냄 → 시온이 생각하는 동안 꺼짐('대기 중') → 시온 대답이 끝나면 자동으로 다시 켜짐
+    //  → 내가 다시 누르면 꺼짐 (그 뒤론 자동으로 안 켜짐) · 듣는 중에 휴대폰이 혼자 끊으면(아직 아무 말 없을 때) 바로 다시 켬
     function callRecStart(SR) {
         const quietMs = Math.min(30, Math.max(2, Number(((sion.cfg || {}).ai || {}).call_silence) || 10)) * 1000;
         const r = new SR(); r.lang = 'ko-KR'; r.interimResults = true; r.continuous = true;
-        let base = 0, heard = '', last = null, quiet = 0;
+        let heard = '', quiet = 0;
+        sion.heard = '';
         const box = () => wins.sion && wins.sion.el.querySelector('.kk-hear');
-        const flush = () => {   // 지금까지 들은 말 보내기 (듣기는 그대로)
+        const flush = () => {   // 들은 말 보내고 듣기는 멈춤 (시온이 생각하는 동안 꺼짐)
             clearTimeout(quiet);
             const t = heard.trim(); heard = sion.heard = '';
-            if (last) base = last.length;
-            const b = box(); if (b) b.textContent = '듣고 있어요…';
-            if (t) callSay(t);
+            if (!t) return false;
+            r.__pause = true;
+            try { r.stop(); } catch (e) {}
+            if (sion.rec === r) sion.rec = null;
+            callSay(t);
+            return true;
         };
         r.__flush = flush;
         r.onresult = e => {
-            last = e.results;
-            if (window.speechSynthesis && speechSynthesis.speaking) { base = e.results.length; heard = ''; return; }   // 시온 목소리 → 버림
             let fin = '', interim = '';
-            for (let i = base; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t; else interim += t; }
+            for (let i = 0; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t; else interim += t; }   // 이 듣기에서 들은 것 전부 (한 번 보내면 새로 켜니까 겹치지 않음)
             heard = sion.heard = fin + interim;
             const b = box(); if (b) { b.textContent = heard || '듣고 있어요…'; const kl = b.parentNode; if (kl && kl.scrollHeight - kl.scrollTop - kl.clientHeight < 80) kl.scrollTop = kl.scrollHeight; }
             clearTimeout(quiet); if (heard.trim()) quiet = setTimeout(() => { if (sion.rec === r) flush(); }, quietMs);
@@ -5583,11 +5587,12 @@ export function init() {
         r.onerror = e => { if (e && /not-allowed|service-not-allowed/.test(e.error || '')) { sion.micOn = false; if (sion.rec === r) { sion.rec = null; renderWin('sion'); } toast('마이크를 쓸 수 없어요'); } };
         r.onend = () => {
             clearTimeout(quiet);
-            if (sion.rec !== r) return;
-            if (heard.trim()) flush();
+            if (r.__pause || sion.rec !== r) return;   // 보내서 멈춘 것 · 내가 끈 것
+            sion.rec = null;
+            if (heard.trim()) { flush(); return; }
             const st = wins.sion && wins.sion.st;
-            // 휴대폰이 듣기를 끝내면 바로 다시 켜지 않고 '대기' (말하기는 켜진 채) → 시온 말이 끝나면 그때 다시 켬 (callMicResume)
-            sion.rec = null; if (!(sion.micOn && st && st.view === 'call')) sion.micOn = false; renderWin('sion');
+            if (sion.micOn && st && st.view === 'call' && !sion.wait.call) { setTimeout(() => { if (sion.micOn && !sion.rec && !sion.wait.call) callRecStart(SR); }, 300); return; }   // 아직 아무 말 없을 때 휴대폰이 끊음 → 계속 듣기
+            renderWin('sion');
         };
         sion.rec = r;
         try { r.start(); } catch (e) { sion.rec = null; sion.micOn = false; }
