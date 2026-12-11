@@ -441,6 +441,21 @@
             var me = nav.querySelector('[data-nav="me"]'), mh = av(ME, 'xs') + (actNew() ? '<i class="ik-dot"></i>' : '');
             if (me.innerHTML !== mh) me.innerHTML = mh;
         }
+        // 스크롤 내리면 아래 메뉴가 스르르 내려가 숨고, 조금이라도 올리면 다시 올라옴 (실제 앱처럼)
+        var navY = 0, navAcc = 0, navHid = false, navRaf = 0;
+        function navHide(h) { if (navHid === h) return; navHid = h; nav.classList.toggle('ik-hide', h); }
+        list.addEventListener('scroll', function () {
+            if (navRaf) return;
+            navRaf = requestAnimationFrame(function () {
+                navRaf = 0;
+                var y = list.scrollTop, max = list.scrollHeight - list.clientHeight, d = y - navY; navY = y;
+                if (y <= 40) { navAcc = 0; return navHide(false); }   // 맨 위 근처: 늘 보임
+                if (y >= max - 2) return;                              // 맨 아래 튕김은 무시
+                if (d * navAcc < 0) navAcc = 0;                        // 방향 바뀌면 다시 셈
+                navAcc += d;
+                if (navAcc > 14) navHide(true); else if (navAcc < -10) navHide(false);
+            });
+        }, { passive: true });
         nav.addEventListener('click', function (e) {
             var b = e.target.closest('[data-nav]'); if (!b) return;
             if (b.dataset.nav === 'dm') return openDM();
@@ -524,6 +539,7 @@
                 top.classList.remove('in-fade'); void top.offsetWidth; top.classList.add('in-fade');
             }
             if (sf) { var si = top.querySelector('.ik-search input'); if (si) { si.focus(); si.setSelectionRange(si.value.length, si.value.length); } }
+            if (a) { navY = list.scrollTop; navAcc = 0; navHide(false); }   // 다른 화면으로 넘어가면 다시 보임
             renderNav();
             call('afterRender', [root]);
         }
