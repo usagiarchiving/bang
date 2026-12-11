@@ -261,11 +261,12 @@
             var el = shareEl; if (!el) return; shareEl = null;
             if (now === true) return el.remove();
             el.classList.remove('on'); el.classList.add('out');
-            setTimeout(function () { el.remove(); }, 260);
+            setTimeout(function () { el.remove(); }, 200);
         }
         function shareMenu(btn, p) {
             if (shareEl) return shareClose();
-            var art = btn.closest('[data-pid], .ik-reel') || btn.parentNode, img = postImage(p, art);   // 그림은 메뉴 뜨는 동안 미리 만들어 둠 (저장 · 복사 바로 되게)
+            var art = btn.closest('[data-pid], .ik-reel') || btn.parentNode, img0 = null, mk = function () { return img0 || (img0 = postImage(p, art)); };
+            setTimeout(function () { if (shareEl === el) mk(); }, 360);   // 그림은 메뉴가 다 펼쳐진 뒤에 미리 만듦 (펼치는 동안 버벅이지 않게)
             var el = document.createElement('div'); el.className = 'ik-gm';
             el.innerHTML = '<div class="ik-gm-bg"></div><div class="ik-gm-card" role="menu">' +
                 [['share', 'send', '공유'], ['copy', 'copy', '이미지 복사'], ['dl', 'dl', '이미지 저장']].map(function (m, i) {
@@ -275,9 +276,8 @@
             var card = el.querySelector('.ik-gm-card'), R = root.getBoundingClientRect(), b = btn.getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight;
             var x = Math.max(10, Math.min(b.left - R.left - 6, R.width - w - 10)), up = b.top - R.top - h - 8 > 10, y = up ? b.top - R.top - h - 6 : b.bottom - R.top + 6;
             card.style.left = x + 'px'; card.style.top = y + 'px';
-            // 닫힌 모양 = 버튼 크기 그대로 (그 자리에서 유리가 커짐)
+            // 버튼 자리에서 커짐
             var t = b.top - R.top - y, l = b.left - R.left - x;
-            card.style.setProperty('--ci', 'inset(' + t + 'px ' + (w - l - b.width) + 'px ' + (h - t - b.height) + 'px ' + l + 'px round 999px)');
             card.style.transformOrigin = (l + b.width / 2) + 'px ' + (t + b.height / 2) + 'px';
             void card.offsetWidth; el.classList.add('on');
             el.querySelector('.ik-gm-bg').addEventListener('pointerdown', function (e) { e.preventDefault(); shareClose(); });
@@ -286,7 +286,7 @@
                 shareClose();
                 if (k === 'share') { if (navigator.share) navigator.share({ text: p.text || '' }).catch(function () {}); else copy(p.text || ''); return; }
                 if (k === 'copy') {
-                    var pr = img.then(function (r) { return r.blob; });
+                    var img = mk(), pr = img.then(function (r) { return r.blob; });
                     if (navigator.clipboard && window.ClipboardItem) navigator.clipboard.write([new ClipboardItem({ 'image/png': pr })]).then(function () { toast('이미지를 복사했어요'); }, function () { toast('복사하지 못했어요'); });
                     else toast('이 브라우저는 이미지 복사가 안 돼요');
                     return;
@@ -297,7 +297,7 @@
                     if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f] }).catch(function (er) { if (er && er.name === 'NotAllowedError') dl(); });   // 아이폰: 공유 창 → 이미지 저장
                     else dl();
                 };
-                if (img.ready) go(img.ready); else img.then(go, function () { toast('이미지를 만들지 못했어요'); });
+                var img = mk(); if (img.ready) go(img.ready); else img.then(go, function () { toast('이미지를 만들지 못했어요'); });
             });
         }
         addEventListener('keydown', function (e) { if (e.key === 'Escape' && shareEl) shareClose(); });
