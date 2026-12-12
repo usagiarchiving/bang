@@ -263,7 +263,7 @@ def api_keys(first=None, paid_first=True):
     return out
 
 
-def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=False, think='high', key_first=None, fast=False, images=None, cat=None, cfg=None):
+def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=False, think='high', key_first=None, fast=False, images=None, cat=None, cfg=None, videos=None):
     """좋은 모델부터, 키를 차례로 써 봄. 한도가 차면(429) 다음 키로, 그 모델을 모든 키가 못 쓰면 다음 모델로"""
     note_of = lambda m: ''
     if cat and cfg is not None:   # 카테고리별 키·모델·생각 단계·유저 노트 (BANG → AI)
@@ -290,12 +290,15 @@ def gemini(models, system, prompt, max_tokens=4096, temperature=0.95, json_mode=
         sys.exit('GEMINI_API_KEY가 없어요. 저장소 Settings → Secrets and variables → Actions에 넣어 주세요.')
     body = {
         'systemInstruction': {'parts': [{'text': system}]},
-        'contents': [{'role': 'user', 'parts': [{'text': prompt}] + [{'inlineData': {'mimeType': m, 'data': d}} for m, d in images or []]}],
+        'contents': [{'role': 'user', 'parts': [{'text': prompt}] + [{'inlineData': {'mimeType': m, 'data': d}} for m, d in images or []]
+                      + [{'fileData': {'fileUri': u, 'mimeType': 'video/*'}, 'videoMetadata': {'endOffset': f'{YT_MAX_SEC}s'}} for u in videos or []]}],   # 유튜브: 앞 10분만
         'generationConfig': dict({'temperature': temperature, 'maxOutputTokens': max_tokens}, **gen),
         'safetySettings': SAFETY,
     }
     if json_mode:
         body['generationConfig']['responseMimeType'] = 'application/json'
+    if videos:
+        body['generationConfig']['mediaResolution'] = 'MEDIA_RESOLUTION_LOW'   # 영상은 낮은 화질로 (토큰 절약)
     # 생각(thinking)은 높게. 모델이 thinkingLevel 을 모르면 빼고 다시
     errors = []
     ask = ask_of(prompt)
@@ -2544,6 +2547,42 @@ def parse_json(text, kind):
 
 
 # ---------------------------------------------------------------- 내 메시지에 답장
+# 유튜브: 민정이 보낸 영상 링크 → 시온이 직접 봄 (Gemini 가 유튜브 링크를 영상으로 읽음) · 메시지 = 각자 보고 반응 · 대화 = 옆에서 같이 봄
+YT_RE = re.compile(r'https?://(?:www\.|m\.|music\.)?(?:youtube\.com/(?:watch\?[^\s)]*?v=|shorts/|live/|embed/)|youtu\.be/)([\w-]{11})')
+YT_MAX_SEC = 600
+
+
+def new_videos(rows):
+    """마지막 시온 말 뒤로 민정이 보낸 유튜브 → [(주소, 제목 · 채널)] (하나만)"""
+    for r in reversed(rows):
+        if r.get('from') == 'ai':
+            break
+        c = r.get('card') or {}
+        m = YT_RE.search(' '.join(str(x) for x in (r.get('text'), c.get('t'), c.get('u')) if x))
+        if m:
+            url = f'https://www.youtube.com/watch?v={m.group(1)}'
+            info = ''
+            try:
+                q = urllib.parse.quote(url, safe='')
+                with urllib.request.urlopen(f'https://www.youtube.com/oembed?url={q}&format=json', timeout=10) as f:
+                    o = json.loads(f.read().decode())
+                info = f"{o.get('title', '')} · {o.get('author_name', '')}".strip(' ·')
+            except Exception as e:
+                print(f'[유튜브 제목 못 읽음] {e}')
+            return [(url, info)]
+    return []
+
+
+def gemini_yt(*a, videos=None, **k):
+    """영상 같이 넣어 보고, 안 되면(영상 못 읽음 · 비공개 등) 영상 없이"""
+    if videos:
+        try:
+            return gemini(*a, videos=videos, **k)
+        except (SystemExit, Exception) as e:
+            print(f'[유튜브 영상 못 봄 → 제목만] {e}')
+    return gemini(*a, **k)
+
+
 def new_photos(chat, limit=3):
     """마지막 시온 말 뒤로 민정이 보낸 사진들 → (mime, base64)"""
     import base64
@@ -2745,6 +2784,10 @@ def make_chat(store, cfg):
               + (f"{react_rule(cfg)}\n- 공감을 달 때만 맨 첫 줄에 /공감 ❤️ 처럼 그 줄 하나만 따로 써 (민정의 마지막 메시지에 달림). 안 달면 쓰지 마.\n" if can_react else ''))
     if imgs:
         prompt += '\n- 민정이 사진을 보냈어 (첨부). 사진을 직접 보고 그 내용에 맞게 반응해.'
+    yts = new_videos(chat)
+    if yts:   # 메시지로 보낸 유튜브 → 시온도 자기 폰으로 봄
+        prompt += (f"\n- 민정이 유튜브 영상을 보냈어{' (' + yts[0][1] + ')' if yts[0][1] else ''}. 시온도 링크 눌러서 자기 폰으로 봤어 (영상 첨부). "
+                   '본 영상 내용(장면 · 말 · 노래)에 구체적으로 반응해 — 제목만 보고 아는 척 하지 말고. 영상이 안 열리면 제목만 보고 반응해.')
     pc = pending_card(chat)
     if pc:   # 민정이 보낸 송금 · 선물 → 받기 · 거절
         prompt += '\n' + take_rule(pc)
@@ -2755,7 +2798,7 @@ def make_chat(store, cfg):
         c = vt['card']
         prompt += (f"\n- 민정이 투표를 올렸어: {c.get('t')} — " + ' / '.join(f'{i + 1}) {o}' for i, o in enumerate(c.get('o') or []))
                    + "\n  시온도 하나 골라. 맨 첫 줄에 /표 번호 만 따로 쓰고, 그다음 말풍선에서 평소 말투로 왜 골랐는지.")
-    text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, think=TH(cfg, 'chat'), images=imgs, cat='chat', cfg=cfg)
+    text, model = gemini_yt(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, think=TH(cfg, 'chat'), images=imgs, cat='chat', cfg=cfg, videos=[u for u, _ in yts])
     text = slash_tags(text)   # / 명령 → 예전 꼴
     at = stamp(t)
     ring = bool(re.search(r'\[\s*전화\s*\]', text)) and not ringing
@@ -3201,12 +3244,18 @@ def make_status(store, cfg):
     imgs = new_photos([r for r in talk if r.get('kind') is None and not r.get('src')], 2) if said and said.get('img') and not said.get('stk') else None   # 대화에서 보여 준 사진 (첨부)
     if imgs:
         prompt += '\n민정이 옆에서 사진을 보여 줬어 (첨부). 사진을 직접 보고 그 내용에 맞게 말해.'
+    yts = new_videos([r for r in talk if r.get('kind') is None and not r.get('src')]) if typed else []
+    if yts:   # 대화에서 보낸 유튜브 → 둘이 같이 봄 (떨어져 있으면 각자)
+        ti = f" ({yts[0][1]})" if yts[0][1] else ''
+        prompt += ((f'\n민정이 유튜브 영상을 보냈어{ti}. 시온도 자기 폰으로 봤어 (영상 첨부). 본 내용에 구체적으로 반응해.') if apart else
+                   (f'\n민정이 유튜브 영상을 틀었어{ti} — 지금 둘이 나란히 붙어서 같이 보는 중 (영상 첨부). 같이 보면서 하는 말처럼: 장면 · 말 · 노래에 바로바로 반응하고, '
+                    '민정 반응도 살피고, 하는 일(act)도 같이 보는 걸로. 제목만 보고 아는 척 하지 말고 본 내용으로. 영상이 안 열리면 제목만 보고.'))
     pc = pending_card([r for r in talk if r.get('kind') is None])
     if pc and typed:
         prompt += '\n' + take_rule(pc, True) + ' (JSON 에 "take" 칸을 더해)'
     if typed and typo_on(cfg):
         prompt += '\n' + TYPO_RULE + ' ("line" 안에서 줄을 바꿔서)'
-    text, model = gemini(models, system_prompt(cfg), prompt, max_tokens=2048, json_mode=True, think=TH(cfg, 'status'), images=imgs,
+    text, model = gemini_yt(models, system_prompt(cfg), prompt, max_tokens=2048, json_mode=True, think=TH(cfg, 'status'), images=imgs, videos=[u for u, _ in yts],
                          key_first='GEMINI_API_KEY' + ('' if kn == '1' else '_' + kn), fast=True, cat='status', cfg=cfg)
     j = parse_json(text, dict)
     if j is None:   # JSON 이 아예 아니면 그냥 한 말로 (JSON 조각·키 이름은 절대 대사로 안 나가게)
