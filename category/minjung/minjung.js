@@ -5720,7 +5720,7 @@ export function init() {
         if (!fresh.length) { if (hung) callRemoteEnd(c); return; }
         // 시온 말이 다 끝나면 '러브 메시지' 효과음 한 번 (스피커로 읽으면 읽기 끝난 뒤 · 아니면 바로)
         let rang = false, fb = 0;
-        const ding = () => { if (rang) return; rang = true; clearTimeout(fb); const st = wins.sion && wins.sion.st; if (st && st.view === 'call' && st.callId === c.id) { if (hung) return callRemoteEnd(c); if (sion.micOn) callMicResume(); else sfxPlay('love', 0.7); } };   // 말하기 켜 둔 동안은 효과음 없이 바로 다시 받아 적기   // 효과음 끝나고 말하기 다시 (대기 중이었으면)
+        const ding = () => { if (rang) return; rang = true; clearTimeout(fb); const st = wins.sion && wins.sion.st; if (st && st.view === 'call' && st.callId === c.id) { if (hung) return callRemoteEnd(c); sfxPlay('love', 0.7); if (sion.micOn) setTimeout(() => { if (sion.micOn) callMicResume(); }, 900); } };   // 말하기 켜 둔 동안은 효과음 없이 바로 다시 받아 적기   // 효과음 끝나고 말하기 다시 (대기 중이었으면)
         const speak = sion.callSpeaker && window.speechSynthesis;
         fresh.forEach((l, i) => {
             sion.spoken.add(l.id);
