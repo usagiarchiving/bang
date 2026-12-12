@@ -757,6 +757,40 @@ def link_meta(u):
 CARD_SPLIT = re.compile(r'\(\s*(?:선물|송금|노래|영화|드라마|책|위치|일정|링크|글)\s*[:：]\s*[^()\n]+?\)')   # 말풍선 나눌 때 (투표는 안에 괄호가 있어서 빼고)
 
 
+SONG_JUNK = re.compile(r'karaoke|노래방|originally performed|in the style of|instrumental|\bmr\b|반주|cover|커버|tribute|lullaby|오르골|music box|remix|sped up|slowed', re.I)
+
+
+def song_pick(title, artist=''):
+    """iTunes 에서 그 노래 원곡 고르기: 제목 · 가수(한글 ↔ 영어 별명도) 맞는 것 · 노래방 · 커버 뒤로"""
+    nz = lambda x: re.sub(r"[\s\-_.·'’()\[\]]", '', str(x or '').lower())
+    names = {nz(artist)} if artist else set()
+    if artist:   # MusicBrainz 가수 별명 (방탄소년단 = BTS · 베스티 = BESTie)
+        try:
+            q = urllib.parse.quote(f'alias:"{artist}" OR artist:"{artist}"')
+            req = urllib.request.Request(f'https://musicbrainz.org/ws/2/artist?fmt=json&limit=3&query={q}', headers={'User-Agent': 'white-site/1.0 (personal)', 'Accept': 'application/json'})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                for a in json.loads(r.read().decode()).get('artists') or []:
+                    ns = [a.get('name'), a.get('sort-name')] + [x.get('name') for x in a.get('aliases') or []]
+                    if any(nz(n) == nz(artist) for n in ns if n):
+                        names |= {nz(n) for n in ns if n}
+        except Exception as e:
+            print(f'[가수 별명 못 찾음] {e}')
+    hits = []
+    for term in dict.fromkeys([f'{title} {artist}'.strip(), title]):
+        try:
+            with urllib.request.urlopen(f'https://itunes.apple.com/search?term={urllib.parse.quote(term)}&media=music&entity=song&limit=15&country=KR', timeout=15) as r:
+                hits += json.loads(r.read().decode('utf-8')).get('results') or []
+        except Exception as e:
+            print(f'[노래 찾기] {e}')
+    def sc(h):
+        t, a = nz(h.get('trackName')), nz(h.get('artistName'))
+        v = (60 if t == nz(title) else 15 if nz(title) in t else 0)
+        v += 80 if a and any(n and (n in a or a in n) for n in names) else 0
+        v -= 120 if SONG_JUNK.search(' '.join(str(h.get(k) or '') for k in ('trackName', 'collectionName', 'artistName'))) else 0
+        return v
+    return max(hits, key=sc) if hits else None
+
+
 def card_of(t):
     """시온 말풍선 '(노래: 제목 - 가수)' → 카드 (노래는 iTunes 에서 앨범 그림 · 미리듣기)"""
     m = CARD_RE.fullmatch((slash_card(t) or t).strip())
@@ -795,9 +829,7 @@ def card_of(t):
         c['t'], c['a'] = [x.strip() for x in v.split(' - ', 1)]
     if k == 'music':
         try:
-            q = urllib.parse.quote(f"{c['t']} {c.get('a', '')}".strip())
-            with urllib.request.urlopen(f'https://itunes.apple.com/search?term={q}&media=music&entity=song&limit=1&country=KR', timeout=15) as r:
-                hit = (json.loads(r.read().decode('utf-8')).get('results') or [None])[0]
+            hit = song_pick(c['t'], c.get('a', ''))
             if hit:
                 c.update({'t': hit.get('trackName') or c['t'], 'a': hit.get('artistName') or c.get('a', ''),
                           'art': (hit.get('artworkUrl100') or '').replace('100x100', '300x300'), 'pv': hit.get('previewUrl') or ''})

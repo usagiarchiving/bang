@@ -297,23 +297,67 @@ html body .ps-bg .ps, html body .ps-bg .ps :not(svg):not(path):not(circle):not(r
             document.head.appendChild(sc);
         });
     }
-    const itunesMap = d => (d && d.results || []).filter(r => r.trackName).slice(0, 12).map(r => ({ k: 'music', t: r.trackName, a: r.artistName || '', al: r.collectionName || '',
+    const itunesMap = d => (d && d.results || []).filter(r => r.trackName).slice(0, 25).map(r => ({ k: 'music', t: r.trackName, a: r.artistName || '', al: r.collectionName || '',
         art: String(r.artworkUrl100 || '').replace(/\/\d+x\d+bb\./, '/600x600bb.'), pv: r.previewUrl || '', url: r.trackViewUrl || '' }));
-    // iTunes (fetch → 안 되면 JSONP) → 그래도 없으면 Deezer (JSONP · 키 없음)
-    async function songs(q) {
-        const it = 'https://itunes.apple.com/search?media=music&entity=song&limit=12&country=KR&term=' + encodeURIComponent(q);
-        let list = null;
-        try { const r = await fetch(it); if (r.ok) list = itunesMap(await r.json()); } catch (e) {}
-        if (!list) try { list = itunesMap(await jsonp(it)); } catch (e) {}
-        if (list && list.length) return list;
+    // 노래 찾기: iTunes + Deezer 같이 → 합쳐서 정리 (같은 노래 하나로 · 원곡 먼저 · 노래방 · 커버 · MR 뒤로 · Deezer 인기순)
+    // 가수 이름은 한글 ↔ 영어 다 (방탄소년단 = BTS · 베스티 = BESTie): MusicBrainz 가수 별명으로 바꿔서 한 번 더 찾음
+    const SONG_CACHE = new Map(), nz = x => String(x || '').toLowerCase().replace(/[\s\-_.·'’()\[\]]/g, '');
+    async function itunes(q) {
+        const it = 'https://itunes.apple.com/search?media=music&entity=song&limit=25&country=KR&term=' + encodeURIComponent(q);
+        try { const r = await fetch(it); if (r.ok) return itunesMap(await r.json()); } catch (e) {}
+        try { return itunesMap(await jsonp(it)); } catch (e) {}
+        return null;
+    }
+    async function deezer(q) {
         try {
-            const d = await jsonp('https://api.deezer.com/search?limit=12&output=jsonp&q=' + encodeURIComponent(q));
-            const dz = (d && d.data || []).filter(r => r.title).slice(0, 12).map(r => ({ k: 'music', t: r.title, a: (r.artist || {}).name || '', al: (r.album || {}).title || '',
-                art: (r.album || {}).cover_big || (r.album || {}).cover_medium || '', pv: r.preview || '', url: r.link || '' }));
-            if (dz.length || list) return dz;
-        } catch (e) {}
-        if (list) return list;
-        throw new Error('net');
+            const d = await jsonp('https://api.deezer.com/search?limit=25&output=jsonp&q=' + encodeURIComponent(q));
+            return (d && d.data || []).filter(r => r.title).map(r => ({ k: 'music', t: r.title, a: (r.artist || {}).name || '', al: (r.album || {}).title || '',
+                art: (r.album || {}).cover_big || (r.album || {}).cover_medium || '', pv: r.preview || '', url: r.link || '', rk: r.rank || 0 }));
+        } catch (e) { return null; }
+    }
+    async function aliases(q) {   // 낱말마다 다른 글자로 된 가수 이름 { 낱말: [다른 이름 …] }
+        const words = [q].concat(q.split(/\s+/)).filter((w, i, a) => w.length >= 2 && a.indexOf(w) === i).slice(0, 5);
+        const lq = words.map(w => `alias:"${w.replace(/"/g, '')}" OR artist:"${w.replace(/"/g, '')}"`).join(' OR ');
+        try {
+            const r = await fetch('https://musicbrainz.org/ws/2/artist?fmt=json&limit=8&query=' + encodeURIComponent(lq), { headers: { Accept: 'application/json' } });
+            if (!r.ok) return {};
+            const out = {};
+            ((await r.json()).artists || []).filter(a => (a.score || 0) >= 60).forEach(a => {
+                const names = [a.name, a['sort-name']].concat((a.aliases || []).map(x => x.name)).filter(Boolean);
+                words.forEach(w => { if (names.some(n => nz(n) === nz(w))) out[w] = (out[w] || []).concat(names.filter(n => nz(n) !== nz(w) && !/,/.test(n))); });
+            });
+            Object.keys(out).forEach(w => { out[w] = [...new Set(out[w])].slice(0, 2); });
+            return out;
+        } catch (e) { return {}; }
+    }
+    const JUNK = /karaoke|노래방|originally performed|in the style of|inst\.?\b|instrumental|\bmr\b|반주|cover|커버|tribute|8[- ]?bit|lullaby|오르골|music box|remix|sped up|slowed/i;
+    async function songs(q) {
+        q = String(q || '').trim(); if (SONG_CACHE.has(q)) return SONG_CACHE.get(q);
+        const [it, dz, al] = await Promise.all([itunes(q), deezer(q), aliases(q)]);
+        let lists = [it, dz];
+        const alts = [];   // 가수 이름을 다른 글자로 바꾼 검색어 (예: '연애의 조건 베스티' → '연애의 조건 BESTie')
+        Object.entries(al).forEach(([w, ns]) => ns.forEach(n => alts.push(w === q ? n : q.replace(w, n))));
+        if (alts.length) lists = lists.concat(await Promise.all(alts.slice(0, 2).map(x => itunes(x))), await Promise.all(alts.slice(0, 2).map(x => deezer(x))));
+        if (lists.every(l => l === null)) throw new Error('net');
+        // 합치기: 같은 제목 + 같은 가수 = 한 곡 (iTunes 것 우선 · Deezer 인기 점수는 가져옴)
+        const by = new Map(), artistNames = new Set(Object.values(al).flat().concat(Object.keys(al)).map(nz));
+        lists.forEach(l => (l || []).forEach(x => {
+            const key = nz(x.t) + '|' + nz(x.a), had = by.get(key);
+            if (!had) by.set(key, x); else { had.rk = Math.max(had.rk || 0, x.rk || 0); if (!had.pv && x.pv) had.pv = x.pv; }
+        }));
+        const words = q.split(/\s+/).map(nz).filter(Boolean);
+        const score = x => {
+            const t = nz(x.t), a = nz(x.a);
+            let sc = 0;
+            if (words.some(w => t === w) || t === nz(q)) sc += 60;                                  // 제목이 딱 맞음
+            sc += words.filter(w => t.includes(w)).length * 12;
+            if (a && (words.some(w => a.includes(w) || w.includes(a)) || [...artistNames].some(n => n && (a.includes(n) || n.includes(a))))) sc += 80;   // 가수가 맞음 (한글 · 영어 다)
+            if (JUNK.test(x.t + ' ' + x.al + ' ' + x.a)) sc -= 120;                                // 노래방 · 커버 · MR …
+            return sc + Math.min(40, (x.rk || 0) / 25000);                                        // Deezer 인기
+        };
+        const out = [...by.values()].sort((a, b) => score(b) - score(a)).slice(0, 12);
+        SONG_CACHE.set(q, out);
+        return out;
     }
     const HINT = { music: '제목이나 가수를 치면 찾아요', movie: '영화 · 드라마 제목을 치면 찾아요', book: '책 제목이나 작가를 치면 찾아요', map: '장소나 주소를 치면 찾아요' };
     // 영화 · 드라마: TMDB (사이트에 있는 키) → 포스터
@@ -431,7 +475,7 @@ html body .ps-bg .ps, html body .ps-bg .ps :not(svg):not(path):not(circle):not(r
                         res.innerHTML = found === null ? '<p class="ps-hint">찾지 못했어요. 잠시 뒤 다시 해 주세요</p>' : !found.length ? '<p class="ps-hint">찾는 게 없어요</p>'
                             : found.map((s, i) => `<button type="button" class="ps-hit ${k}" data-hit="${i}">${k === 'map' ? `<span class="ps-hic">${ICON.map}</span>` : (s.art || s.img) ? `<img src="${esc(s.art || s.img)}" alt="" loading="lazy">` : `<span class="ps-hic">${ICON[k]}</span>`}<span><b>${esc(s.t)}</b><small>${esc(k === 'music' ? s.a + ' · ' + (s.al || '') : k === 'movie' ? [s.tv ? '드라마' : '영화', s.y].filter(Boolean).join(' · ') : k === 'book' ? [s.a, s.y].filter(Boolean).join(' · ') : s.ad || '')}</small></span></button>`).join('');
                         res.querySelectorAll('.ps-hit').forEach((b, i) => { b.style.transitionDelay = Math.min(i, 8) * 18 + 'ms'; requestAnimationFrame(() => b.classList.add('in')); });   // 결과가 살짝 차례로
-                    }, now ? 0 : 380);
+                    }, now ? 0 : 650);   // 치는 동안은 기다렸다가 (iTunes 가 자주 부르면 막음)
                 }
                 if (res) res.addEventListener('click', e => {
                     const h = e.target.closest('[data-hit]'); if (!h) return;
