@@ -683,6 +683,9 @@ def link_meta(u):
     return out
 
 
+CARD_SPLIT = re.compile(r'\(\s*(?:선물|송금|노래|영화|드라마|책|위치|일정|링크|글)\s*[:：]\s*[^()\n]+?\)')   # 말풍선 나눌 때 (투표는 안에 괄호가 있어서 빼고)
+
+
 def card_of(t):
     """시온 말풍선 '(노래: 제목 - 가수)' → 카드 (노래는 iTunes 에서 앨범 그림 · 미리듣기)"""
     m = CARD_RE.fullmatch(t.strip())
@@ -733,7 +736,7 @@ def card_of(t):
 
 
 PHOTO_RULE = ('- 아주 가끔(대화 몇 번에 한 번 정도) 사진을 보낼 수 있어. 그때는 말풍선 하나를 통째로 (사진: 무엇을 찍은 사진인지 짧은 설명) 형식으로 써. '
-              '괄호는 사진에만 써.')
+              '사진 · 이모티콘 · 카톡 + 기능 말고는 괄호를 쓰지 마.')
 
 
 # 시온이 카톡 그림 이모티콘 보내기: BANG → AI '이모티콘 보내기' % (답장마다 이번엔 보내도 되는 기회 · 0 = 안 보냄)
@@ -1016,6 +1019,7 @@ def photo_rule(cfg, proactive=False):
     if proactive and random.random() < num(AI(cfg, 'msg_photo_chance'), 15) / 100:
         out += '\n- 이번 메시지에는 지금 시온이 있는 곳 · 보고 있는 것 · 셀카 같은 사진 한 장을 꼭 같이 보내 (말풍선 하나를 통째로 (사진: …)).'
     out += '\n' + CARD_RULE
+    out += '\n- (위 괄호 형식 — 사진 · 이모티콘 · 선물 · 송금 · 노래 등 + 기능 — 은 다른 규칙에서 괄호를 막아도 써도 돼. 행동 · 표정 묘사에만 괄호 금지)'
     em = emoticons(cfg)
     if em and emo_go(cfg):
         out += ('\n' + emo_use(cfg) + ' 보낼 때는 말풍선 하나를 통째로 (이모티콘: 이름) 으로 써. 지금 어울릴 만한 것 (이름: 키워드 / 모양):\n'
@@ -1163,7 +1167,7 @@ def clean(text):
     lines = []
     for l in text.split('\n'):
         t = l.strip()
-        if re.fullmatch(r'\([^()]*\)', t) and not PHOTO.fullmatch(t) and not EMO.fullmatch(t):
+        if re.fullmatch(r'\([^()]*\)', t) and not PHOTO.fullmatch(t) and not EMO.fullmatch(t) and not CARD_RE.fullmatch(t):   # 카톡 + 기능 (선물 · 송금 …) 은 남김
             continue
         lines.append(l)
     return regex_apply('\n'.join(lines)).strip()
@@ -1173,6 +1177,7 @@ def bubbles(text, limit=4):
     """메시지 답을 말풍선 여러 개로 (줄바꿈 기준, 사진은 따로 한 칸)"""
     text = PHOTO.sub(lambda m: f'\n(사진: {m.group(1).strip()})\n', clean(text))
     text = EMO.sub(lambda m: f'\n(이모티콘: {m.group(1).strip()})\n', text)
+    text = CARD_SPLIT.sub(lambda m: f'\n{m.group(0).strip()}\n', text)   # 말 + (선물: …) 한 줄에 → 카드는 따로 한 칸
     text = BIO_RE.sub(lambda m: f'\n[한줄: {m.group(1).strip()}]\n', text)
     parts = [p.strip().strip('"“”').strip() for p in re.split(r'\n+', text) if p.strip().strip('"“”').strip()]
     bio = [p for p in parts if BIO_RE.fullmatch(p)][:1]   # 한줄소개 바꾸기는 말풍선 개수와 상관없이 (finish_chat 이 빼 감)
