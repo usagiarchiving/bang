@@ -1410,6 +1410,8 @@ button.kk-smile.on { background: rgba(127, 127, 127, .32); color: inherit; }
 .bg-io { display: flex; justify-content: flex-end; gap: 6px; margin: 22px 0 2px; }
 .bg-io button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--mj-line); border-radius: 2px; background: var(--mj-card); color: var(--mj-ink); cursor: pointer; transition: transform .16s cubic-bezier(.23, 1, .32, 1), border-color .2s; }
 .bg-io button:hover { border-color: var(--mj-ring); }
+.bg-io.bg-all { margin-top: 10px; }
+.bg-io.bg-all button { width: auto; padding: 0 12px; font-size: 11px; letter-spacing: .04em; color: inherit; }
 .bg-io button:active { transform: scale(.94); }
 .bg-io svg { width: 16px; height: 16px; }
 

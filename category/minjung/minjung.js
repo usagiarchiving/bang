@@ -1506,6 +1506,7 @@ export function init() {
                 case 'bg-pcancel': st.pd = null; st.lore = st.rx = null; fresh(); break;
                 case 'card-in': cardImport(w); break;
                 case 'io-in': if (v === 'Prompt') cardImport(w); else tabImport(w, v); break;
+                case 'io-all': allExport(); break;
                 case 'io-out': if (v === 'Prompt') cardExport('json').catch(e => mjAlert('내보내지 못했어요.\n' + (e.message || e))); else tabExport(w, v); break;
                 case 'bg-world': {   // 한 번 = 그 세계 내용 보기·고치기 (Save) · 보고 있는 걸 한 번 더 = 그 세계로 바꾸기 (바로 저장)
                     const wv = v || '';
@@ -4424,7 +4425,7 @@ export function init() {
         if (st.tab === 'Talk') return bangTalkView(st) + bangIO('Talk') + saveBar;
         if (st.tab === 'Status') return bangStatusView(st) + bangIO('Status') + saveBar;
         if (st.tab === 'Insta') return bangInstaView(st) + bangIO('Insta') + saveBar;
-        if (st.tab === 'etc.') return bangEtcView(st) + bangIO('etc.') + saveBar;
+        if (st.tab === 'etc.') return bangEtcView(st) + bangIO('etc.') + `<div class="bg-io bg-all"><button type="button" data-act="io-all" aria-label="모든 프롬프트 · 설정 내보내기">ALL 내보내기</button></div>` + saveBar;
         if (st.tab === 'Lore') return bangLoreView(st) + bangIO('Lore') + saveBar;
         const m = sion.data.memory || {}, every = sion.cfg.memory_every || 3;
         if (st.tab === 'Log') {
@@ -4751,6 +4752,14 @@ export function init() {
         if (tab === 'Lore' || tab === 'Insta') out.lore = clean(loreList(w.st).filter(x => tabLore(tab, x)));
         if (tab === 'Lore') out.regex = clean(rxList(w.st));
         download(((sion.cfg.name || 'sion') + '-' + tab).replace(/[\\/:*?"<>|]/g, '') + '.json', new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
+    }
+    // etc. → ALL 내보내기: 저장된 시온 설정 전부 (모든 탭 프롬프트 · AI 설정 · 로어북 · 정규식 · 이모티콘 목록) + 빈 칸이면 쓰는 기본 프롬프트 → JSON 하나
+    function allExport() {
+        if (!sion.cfg) return mjAlert('설정을 아직 못 불러왔어요.');
+        const drop = o => Array.isArray(o) ? o.map(drop) : o && typeof o === 'object'
+            ? Object.fromEntries(Object.entries(o).filter(([k]) => !/token|secret|password|apikey|api_key/i.test(k)).map(([k, v]) => [k, drop(v)])) : o;
+        const out = { white_all: 1, at: new Date().toISOString(), name: sion.cfg.name || '', cfg: drop(JSON.parse(JSON.stringify(sion.cfg))), prompt_defaults: PROMPT_DEF };
+        download(((sion.cfg.name || 'sion') + '-ALL-' + new Date().toISOString().slice(0, 10)).replace(/[\\/:*?"<>|]/g, '') + '.json', new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
     }
     function tabImport(w, tab) {
         pickFile(async f => {
