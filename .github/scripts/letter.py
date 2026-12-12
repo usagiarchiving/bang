@@ -741,9 +741,136 @@ EMO_USE = ('- 이번 답장엔 카톡 그림 이모티콘을 하나 곁들여도
            '시온 성격대로 담백하게 — 한 번에 하나만, 말 대신 이모티콘만 보내거나 연달아 보내지 말고, 어울리는 게 없으면 안 보내도 돼.')
 
 
+EMO_CTX = {'text': '', 'me': ''}   # 최근 대화 글 (이모티콘 고를 때 감정 검색용) — main 에서 채움
+# 대화 속 신호 → 이모티콘 키워드에서 찾을 감정 말
+EMO_FEEL = [
+    (r'ㅋ|ㅎㅎ|웃기|웃겨|웃음|재밌|장난|놀리', ['웃음', '웃김', '장난', '신남', '깔깔', '놀림']),
+    (r'ㅠ|ㅜ|슬프|슬퍼|속상|울었|울어|눈물|서운', ['슬픔', '울음', '위로', '토닥', '속상', '서운', '안쓰러움']),
+    (r'사랑|좋아해|보고\s*싶|뽀뽀|안아|껴안|애기|여보|자기', ['사랑', '하트', '애정', '보고싶음', '뽀뽀', '포옹', '애교']),
+    (r'잘\s*자|졸려|졸리|자요|잘게|잠|피곤|굿밤', ['잘자', '졸림', '잠', '피곤', '하품', '밤']),
+    (r'배고|밥|먹었|먹어|맛있|간식|커피', ['배고픔', '밥', '먹기', '맛있음', '냠냠']),
+    (r'화나|화났|짜증|미워|삐졌|삐짐|흥', ['화남', '삐짐', '짜증', '흥', '토라짐']),
+    (r'고마|감사|최고|잘했|대단', ['고마움', '감사', '최고', '칭찬', '엄지', '좋아']),
+    (r'안녕|굿모닝|일어났|잘\s*잤|좋은\s*아침|다녀|왔어', ['인사', '안녕', '아침', '반가움', '다녀와']),
+    (r'헐|대박|진짜\?|놀라|깜짝', ['놀람', '헐', '충격', '깜짝']),
+    (r'미안|죄송|잘못', ['미안', '사과', '시무룩']),
+    (r'힘들|지쳐|아파|아프|우울', ['위로', '토닥', '힘내', '걱정', '안쓰러움']),
+    (r'귀여|귀엽|깜찍', ['귀여움', '애교', '부끄']),
+    (r'설레|부끄|두근', ['설렘', '부끄', '두근']),
+    (r'심심|놀아|뭐\s*해', ['심심', '놀자', '기다림', '궁금']),
+]
+EMO_ASK = re.compile(r'(이모티콘|이모지|스티커|짤|이모콘|이티콘)')   # 민정이 보내 달라고 할 때
+
+
+def emo_ctx(store):
+    """최근 메시지 · 대화 10개 글 → 이모티콘 감정 검색용"""
+    rows = list((store or {}).get('chat') or [])[-10:] + list(((store or {}).get('status') or {}).get('talk') or [])[-10:]
+    rows = [r for r in rows if isinstance(r, dict) and r.get('text')]
+    rows.sort(key=lambda r: str(r.get('at') or ''))
+    rows = rows[-10:]
+    EMO_CTX['text'] = ' '.join(str(r.get('text') or '') for r in rows)
+    me = [r for r in rows if r.get('from') == 'me']
+    EMO_CTX['me'] = ' '.join(str(r.get('text') or '') for r in me[-2:])
+
+
+def emo_mode(cfg):
+    return 'chance' if str(AI(cfg, 'emo_mode', 'want')) == 'chance' else 'want'   # want: 시온이 보내고 싶을 때 (기본) · chance: 답장마다 %
+
+
+def emo_asked():
+    return bool(EMO_ASK.search(EMO_CTX['me'] or ''))
+
+
 def emo_go(cfg):
+    """이번 답에 이모티콘 목록을 줄지: 보내고 싶을 때 모드면 늘 · % 모드면 주사위 (민정이 보내 달라고 했으면 늘)"""
     import random
+    if emo_mode(cfg) == 'want' or emo_asked():
+        return True
     return random.random() < num(AI(cfg, 'emo_chance'), 20) / 100
+
+
+def emo_use(cfg):
+    """모드에 맞는 이모티콘 지시"""
+    ask = (' 민정이 방금 이모티콘을 보내 달라고 했어 — 시온 판단대로: 기꺼이 보내 주거나, "됐죠?" 하듯 장난스럽게 보내 주거나, 가끔은 튕겨도 돼.'
+           if emo_asked() else '')
+    if emo_mode(cfg) == 'chance' and not emo_asked():
+        return ('- 이번 답장엔 카톡 그림 이모티콘을 하나 곁들여. 지금 말·기분에 어울리는 걸로, 한 번에 하나만.' + ask)
+    return ('- 카톡 그림 이모티콘은 시온이 보내고 싶을 때 하나 곁들여도 돼 (장난칠 때 · 달래 줄 때 · 애정 표현 · 인사 등). '
+            '매번은 말고 가끔, 마음이 동할 때. 한 번에 하나만.' + ask)
+
+
+def emo_terms(e):
+    return [str(x).strip() for x in (e.get('kw') or []) if str(x).strip()] + [w for w in re.split(r'[\s,·/]+', str(e.get('look') or '')) if len(w) > 1] + [str(e.get('grp') or '').strip(), e['name']]
+
+
+def emo_pick(cfg, n=None):
+    """지금 감정에 맞는 이모티콘 후보 n개 (전부 보내면 토큰이 많아서): 최근 대화 감정 → 키워드 검색 · 모자라면 아무거나 섞어서"""
+    import random
+    allE = emoticons(cfg)
+    n = n or max(5, min(80, int(num(AI(cfg, 'emo_pick'), 20))))
+    if len(allE) <= n:
+        return allE
+    text = EMO_CTX['text'] or ''
+    feels = [w for pat, ws in EMO_FEEL if re.search(pat, text) for w in ws]
+    def score(e):
+        sc = 0
+        for t in emo_terms(e):
+            if not t or t == '-':
+                continue
+            if any(f in t or t in f for f in feels):
+                sc += 3
+            if len(t) > 1 and t in text:
+                sc += 2
+        return sc + random.random()
+    ranked = sorted(allE, key=score, reverse=True)
+    hit = [e for e in ranked if score(e) >= 1][: max(1, n * 2 // 3)]
+    rest = [e for e in allE if e not in hit]
+    random.shuffle(rest)
+    return hit + rest[: n - len(hit)]
+
+
+def emo_list(cfg):
+    """프롬프트에 넣을 이모티콘 목록 + 목록 밖도 쓸 수 있다는 말"""
+    pick = emo_pick(cfg)
+    more = len(emoticons(cfg)) - len(pick)
+    return ('\n'.join(emo_line(e) for e in pick)
+            + (f'\n  (이 밖에도 {more}개 더 있어 — 딱 맞는 게 없으면 이름 대신 감정 · 상황 한 단어를 써도 그에 맞는 걸 찾아 보내 줌)' if more > 0 else ''))
+
+
+def emo_find(cfg, q):
+    """시온이 쓴 이모티콘 이름 → 실제 이모티콘 (이름이 조금 달라도 · 감정 단어여도 찾음). (이름, 그림) 또는 None"""
+    allE = emoticons(cfg)
+    q = str(q or '').strip().strip('"\'')
+    if not allE or not q:
+        return None
+    nz = lambda x: re.sub(r'\s+', '', str(x)).lower()
+    qn = nz(q)
+    for test in (lambda e: e['name'].strip() == q, lambda e: nz(e['name']) == qn,
+                 lambda e: qn and (qn in nz(e['name']) or nz(e['name']) in qn)):
+        hit = [e for e in allE if test(e)]
+        if hit:
+            return hit[0]['name'], hit[0]['img']
+    qf = [w for pat, ws in EMO_FEEL if re.search(pat, q) for w in ws]   # '슬퍼' → 슬픔 · 울음 …
+    def sc(e):
+        s = 0
+        for t in emo_terms(e):
+            tn = nz(t)
+            if not tn or tn == '-':
+                continue
+            if tn == qn:
+                s += 5
+            elif tn in qn or qn in tn:
+                s += 3
+            elif any(f in tn or tn in f for f in qf):
+                s += 2
+        big = lambda x: {x[i:i + 2] for i in range(len(x) - 1)} or {x}
+        a, b = big(qn), big(nz(e['name']) + nz(' '.join(e.get('kw') or [])))
+        return s + 2 * len(a & b) / max(1, len(a))
+    best = max(allE, key=sc)
+    if sc(best) >= 0.5:
+        return best['name'], best['img']
+    top = emo_pick(cfg, 1)   # 그래도 없으면 지금 감정에 제일 맞는 것 (보냈는데 사라지지 않게)
+    return (top[0]['name'], top[0]['img']) if top else None
 
 
 def emoticons(cfg):
@@ -891,8 +1018,8 @@ def photo_rule(cfg, proactive=False):
     out += '\n' + CARD_RULE
     em = emoticons(cfg)
     if em and emo_go(cfg):
-        out += ('\n' + EMO_USE + ' 보낼 때는 말풍선 하나를 통째로 (이모티콘: 이름) 으로 써. 고를 수 있는 것 (이름: 키워드 / 모양):\n'
-                + '\n'.join(emo_line(e) for e in em[:40]))
+        out += ('\n' + emo_use(cfg) + ' 보낼 때는 말풍선 하나를 통째로 (이모티콘: 이름) 으로 써. 지금 어울릴 만한 것 (이름: 키워드 / 모양):\n'
+                + emo_list(cfg))
     if random.random() < num(AI(cfg, 'bio_chance'), 8) / 100:
         out += (f"\n- 카톡 프사 밑 한줄소개를 바꾸고 싶으면 (지금: {BIO[0] or '없음'}) 맨 끝 줄에 [한줄: 새 한줄소개] 라고 써. "
                 '지금 기분 · 민정 생각 · 요즘 일이 담긴 짧은 말. 바꾸고 싶을 때만, 평소엔 쓰지 마.')
@@ -2608,7 +2735,6 @@ def finish_chat(patch, cfg, store=None):
     rows = (patch or {}).get('chat') or []
     if not rows:
         return patch
-    em = {e['name'].strip(): e['img'] for e in emoticons(cfg)}
     keep, shot = [], False
     for r in rows:
         if r.get('from') != 'ai' or r.get('kind') == 'call':   # 통화 기록(부재중)은 그대로
@@ -2643,11 +2769,25 @@ def finish_chat(patch, cfg, store=None):
                 continue
             r['text'] = t
         e = EMO.fullmatch(t.strip())
+        if not e and EMO.search(t):   # 말 + (이모티콘: …) 한 말풍선에 → 말은 그대로 · 이모티콘은 뒤에 따로
+            e2 = EMO.search(t)
+            fe = emo_find(cfg, e2.group(1))
+            t = (t[:e2.start()] + t[e2.end():]).strip()
+            r['text'] = t
+            if fe:
+                extra = dict(r, id=str(r.get('id') or new_id('s')) + 'e', text=f'(이모티콘: {fe[0]})', img=fe[1], stk=fe[0])
+                extra.pop('q', None); extra.pop('card', None)
+                r.setdefault('_emo_after', extra)
+            if not t:
+                if fe:
+                    keep.append(r.pop('_emo_after'))
+                continue
         if e:
-            img = em.get(e.group(1).strip())
-            if not img:
-                continue   # 없는 이모티콘 → 빼기
-            r['img'], r['stk'] = img, e.group(1).strip()
+            fe = emo_find(cfg, e.group(1))   # 이름이 조금 달라도 · 감정 단어여도 찾아서
+            if not fe:
+                continue
+            r['text'] = f'(이모티콘: {fe[0]})'
+            r['img'], r['stk'] = fe[1], fe[0]
         cd = card_of(t)
         if cd:   # 시온이 보낸 + 카드 (선물 · 노래 …)
             r['card'] = cd
@@ -2658,7 +2798,10 @@ def finish_chat(patch, cfg, store=None):
                 r['img'], r['ar'] = got[0], got[2]   # ar: 화면에 그 비율 그대로
                 patch.setdefault('files', []).append(got[1])
                 shot = True
+        after = r.pop('_emo_after', None)
         keep.append(r)
+        if after:
+            keep.append(after)
     patch['chat'] = keep
     return patch
 
@@ -2959,8 +3102,8 @@ def make_status(store, cfg):
                  '그리고 시온이 지금 있는 곳을 "spot"에 하나: barracks=숙소(생활관·쉬기·자기·씻기·식사), field=훈련장(훈련·체력단련·작업), office=사무실(서류·회의·당직).\n' if au and ctx.get('si', 'home') != 'home' and ctx.get('mode') != 'together' else '')
               + '둘이 집에 같이 있으면 지금 있을 방도 하나 골라 (민정·시온이 하는 일, 메모, 방금 한 말을 보고 판단): living=거실(기본·쉬기·놀기), kitchen=부엌(요리·밥·저녁 준비·간식), study=서재(공부·작업·독서·과제), bedroom=침실(잘 자·자러 감·누워 쉬기·숙면). 애매하면 living.\n'
               + (f"{react_rule(cfg)} 달 거면 \"react\"에 이모티콘 하나, 아니면 빈 글자.\n" if can_react else '')
-              + ((EMO_USE + ' 보낼 거면 "emo"에 이름 하나를 써 (말 뒤에 그림 하나가 같이 감). 아니면 빈 글자. 고를 수 있는 것 (이름: 키워드 / 모양):\n'
-                  + '\n'.join(emo_line(e) for e in emoticons(cfg)[:40]) + '\n') if emo_on else '')
+              + ((emo_use(cfg) + ' 보낼 거면 "emo"에 이름 하나를 써 (말 뒤에 그림 하나가 같이 감). 아니면 빈 글자. 지금 어울릴 만한 것 (이름: 키워드 / 모양):\n'
+                  + emo_list(cfg) + '\n') if emo_on else '')
               + '아래 JSON만 출력: {"act": "시온이 지금 하는 일 (20자 안팎, 예: 소파에서 책 읽는 중)", "line": "민정에게 하는 말 (괄호·행동 묘사 없이, 위 말풍선 나누기대로 줄바꿈으로 나눠서)", "mood": "기분 이름 하나", "mj_kao": "민정 카오모지", "room": "living|kitchen|study|bedroom 중 하나"'
               + (', "spot": "barracks|field|office 중 하나"' if au else '')
               + (', "react": "민정의 방금 말에 달 공감 이모티콘 (안 달면 빈 글자)"' if can_react else '')
@@ -3017,7 +3160,8 @@ def make_status(store, cfg):
         rows += [dict({'id': new_id('t'), 'from': 'ai', 'text': b, 'at': out['at'], 'model': model}, **({'re': said.get('id')} if said else {})) for b in parts]
         out['line'] = ' '.join(parts)   # 대사창에는 전체를 한 번에
     en = str(j.get('emo') or '').strip()
-    eimg = {e['name'].strip(): e['img'] for e in emoticons(cfg)}.get(en) if en else None
+    fe = emo_find(cfg, en) if en else None   # 이름이 조금 달라도 찾아서 (사라지지 않게)
+    en, eimg = fe if fe else (en, None)
     if eimg and (parts or chat):   # 시온이 쓰고 싶을 때 보낸 이모티콘 (말 뒤에 그림 하나)
         er = {'from': 'ai', 'text': f'(이모티콘: {en})', 'img': eimg, 'stk': en, 'at': out['at'], 'model': model}
         if chat:
@@ -3532,6 +3676,10 @@ def main():
         return
     usage.start('letter', a.mode)
     store = load_store()
+    try:
+        emo_ctx(store)
+    except Exception as er:
+        print(f'[이모티콘 검색 준비 못 함] {er}')
     if a.mode == 'digest':   # 하루 결산: 날짜를 안 주면 어제
         patch = make_digest(store, cfg, a.date or (now() - timedelta(days=1)).strftime('%Y-%m-%d'), a.force)
     elif a.mode == 'letter':

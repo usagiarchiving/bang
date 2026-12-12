@@ -4482,7 +4482,7 @@ export function init() {
         ...Object.fromEntries(AI_CATS.map(([k]) => ['key_' + k, ''])), key_emo: 'free', think_emo: 'low', key_tr: 'free', think_tr: 'low', key_digest: 'free', think_digest: 'medium',
         slot_lunch: 'on', slot_evening: 'on', slot_night: 'on', slot_dawn: 'on', slot_trip: 'on', slot_remind: 'on', dawn_chance: '25', remind_min: '5',
         slot_miss: 'on', slot_nudge: 'on', typo_chance: '7', miss_chance: '20', miss_gap: '2', miss_max: '3', miss_quiet: '',
-        msg_img: 'on', msg_photo_chance: '15', emo_chance: '20', bio_chance: '8', gen_temp: '', gen_top_p: '', gen_top_k: '', gen_max: '', lore_depth: '10', lore_budget: '4000' };
+        msg_img: 'on', msg_photo_chance: '15', emo_chance: '20', emo_mode: 'want', emo_pick: '20', bio_chance: '8', gen_temp: '', gen_top_p: '', gen_top_k: '', gen_max: '', lore_depth: '10', lore_budget: '4000' };
     const aval = (st, k) => st.pd && st.pd['%' + k] != null ? st.pd['%' + k] : String(((sion.cfg || {}).ai || {})[k] ?? AI_DEF[k]);
     const mval = (st, k) => st.pd && st.pd['#' + k] != null ? st.pd['#' + k] : (((sion.cfg || {}).models || {})[k] || []).join('\n');
     const first = v => String(v || '').split(/\s*\n\s*/).filter(Boolean)[0] || '';
@@ -4578,7 +4578,9 @@ export function init() {
             <p class="bg-note" style="font-size:11px;color:var(--mj-sub)">시온 외형 · 의상 · 참고 사진은 Profile 탭 '외형' · 사진 모델은 Insta 탭과 같이 써요.</p>
             <div class="bg-group">이모티콘 · 프사</div>
             <div class="bg-pf bg-ai">
-                ${row('이모티콘 보내기', `<input type="number" inputmode="numeric" min="0" max="100" data-bf="%emo_chance" value="${esc(aval(st, 'emo_chance'))}">`, '% · 답장마다 카톡 그림 이모티콘을 하나 곁들일 기회 (메시지 · 대화) · 0 = 안 보냄 · 어울릴 때만 보내요')}
+                ${row('이모티콘 보내는 방식', sel('emo_mode', [['want', '시온이 보내고 싶을 때 (기본)'], ['chance', '확률 (아래 %)']]), '보내고 싶을 때: 매번 고를 수 있고 보낼지는 시온 마음 · 확률: 그 %만큼 꼭 하나 곁들임 (메시지 · 대화) · 보내 달라고 하면 어느 쪽이든 시온 판단대로')}
+                ${row('이모티콘 확률', `<input type="number" inputmode="numeric" min="0" max="100" data-bf="%emo_chance" value="${esc(aval(st, 'emo_chance'))}">`, '% · 확률 방식일 때만 · 0 = 안 보냄')}
+                ${row('이모티콘 후보 수', `<input type="number" inputmode="numeric" min="5" max="80" data-bf="%emo_pick" value="${esc(aval(st, 'emo_pick'))}">`, '개 · 지금 대화 감정으로 찾아서 이만큼만 AI에게 보여 줌 (토큰 절약) · 목록 밖 것도 감정 단어로 찾아 보냄')}
                 ${row('한줄소개 바꿀 기회', `<input type="number" inputmode="numeric" min="0" max="100" data-bf="%bio_chance" value="${esc(aval(st, 'bio_chance'))}">`, '% · 메시지마다 · 바꿀지는 시온 마음')}
             </div>` + promptRows(st, TALK_GROUPS);
     }
