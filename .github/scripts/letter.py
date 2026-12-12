@@ -665,6 +665,44 @@ SLASH_KIND = {'선물': '선물', '선물하기': '선물', '송금': '송금', 
 SLASH_RE = re.compile(r'^\s*[/／]\s*(' + '|'.join(sorted(SLASH_KIND, key=len, reverse=True)) + r')\s*[:：]?\s+(.+?)\s*$')
 
 
+# 시온의 / 명령 → 안에서 쓰는 예전 꼴 (사진 · 이모티콘 · 전화 · 끊기 · 답장 · 표 · 한줄 · 공감) — 예전 꼴로 써도 그대로 됨
+SL_LINE = re.compile(r'^\s*[/／]\s*(사진|셀카|이모티콘|이모지콘|스티커|전화|통화|끊기|끊음|답장|표|한줄|한줄소개|공감|반응)\b\s*[:：]?\s*(.*?)\s*$')
+
+
+def slash_tags(text):
+    """AI 답 글자에서 / 명령 줄을 예전 꼴로 바꿈 (/송금 같은 카드도)"""
+    out = []
+    for l in str(text or '').split('\n'):
+        m = SL_LINE.match(l)
+        if m:
+            k, v = m.group(1), m.group(2).strip()
+            if k in ('사진', '셀카') and v:
+                l = f'(사진: {v})'
+            elif k in ('이모티콘', '이모지콘', '스티커') and v:
+                l = f'(이모티콘: {v})'
+            elif k in ('전화', '통화') and not v:
+                l = '[전화]'
+            elif k in ('끊기', '끊음'):
+                l = '[끊기]'
+            elif k == '답장' and v:
+                q = re.split(r'\s*(?:→|->|=>|｜|\|)\s*', v, maxsplit=1)
+                l = f'[답장: {q[0]}] {q[1]}' if len(q) == 2 else f'[답장: {v}]'
+            elif k == '표' and re.fullmatch(r'\d+\s*번?', v):
+                l = f'[투표: {re.sub(r"[^0-9]", "", v)}]'
+            elif k in ('한줄', '한줄소개') and v:
+                l = f'[한줄: {v}]'
+            elif k in ('공감', '반응'):
+                l = f'[반응: {v}]'
+        else:
+            mv = re.match(r'^\s*[/／]\s*투표\s*[:：]?\s*(\d+)\s*번?\s*$', l)   # /투표 2 (번호만) = 민정 투표에 표
+            if mv:
+                l = f'[투표: {mv.group(1)}]'
+            else:
+                l = slash_card(l) or l
+        out.append(l)
+    return '\n'.join(out)
+
+
 def won_text(q):
     """'20000' · '3만' · '1만 5천원' · '30,000원' → '30,000원' (못 읽으면 그대로)"""
     r, n = str(q).replace(',', ''), 0
@@ -765,8 +803,8 @@ def card_of(t):
     return c
 
 
-PHOTO_RULE = ('- 아주 가끔(대화 몇 번에 한 번 정도) 사진을 보낼 수 있어. 그때는 말풍선 하나를 통째로 (사진: 무엇을 찍은 사진인지 짧은 설명) 형식으로 써. '
-              '사진 · 이모티콘 · 카톡 + 기능 말고는 괄호를 쓰지 마.')
+PHOTO_RULE = ('- 아주 가끔(대화 몇 번에 한 번 정도) 사진을 보낼 수 있어. 그때는 말풍선 하나를 통째로 /사진 무엇을 찍은 사진인지 짧은 설명 으로 써. '
+              '행동 · 표정 묘사에는 괄호를 쓰지 마.')
 
 
 # 시온이 카톡 그림 이모티콘 보내기: BANG → AI '이모티콘 보내기' % (답장마다 이번엔 보내도 되는 기회 · 0 = 안 보냄)
@@ -1047,15 +1085,15 @@ def photo_rule(cfg, proactive=False):
     import random
     out = P(cfg, 'photo', PHOTO_RULE)
     if proactive and random.random() < num(AI(cfg, 'msg_photo_chance'), 15) / 100:
-        out += '\n- 이번 메시지에는 지금 시온이 있는 곳 · 보고 있는 것 · 셀카 같은 사진 한 장을 꼭 같이 보내 (말풍선 하나를 통째로 (사진: …)).'
+        out += '\n- 이번 메시지에는 지금 시온이 있는 곳 · 보고 있는 것 · 셀카 같은 사진 한 장을 꼭 같이 보내 (말풍선 하나를 통째로 /사진 무엇을 찍은 사진인지)'
     out += '\n' + CARD_RULE
-    out += '\n- (사진 · 이모티콘의 괄호 형식과 / 카톡 기능 명령은 다른 규칙에서 괄호를 막아도 써도 돼. 행동 · 표정 묘사에만 괄호 금지)'
+    out += '\n- 카톡 기능은 전부 / 명령으로 (/사진 · /이모티콘 · /선물 · /송금 · /한줄 …). 다른 규칙에 예전 괄호 · [ ] 꼴이 적혀 있어도 / 명령으로 써. 행동 · 표정 묘사에는 괄호 금지'
     em = emoticons(cfg)
     if em and emo_go(cfg):
-        out += ('\n' + emo_use(cfg) + ' 보낼 때는 말풍선 하나를 통째로 (이모티콘: 이름) 으로 써. 지금 어울릴 만한 것 (이름: 키워드 / 모양):\n'
+        out += ('\n' + emo_use(cfg) + ' 보낼 때는 말풍선 하나를 통째로 /이모티콘 이름 으로 써. 지금 어울릴 만한 것 (이름: 키워드 / 모양):\n'
                 + emo_list(cfg))
     if random.random() < num(AI(cfg, 'bio_chance'), 8) / 100:
-        out += (f"\n- 카톡 프사 밑 한줄소개를 바꾸고 싶으면 (지금: {BIO[0] or '없음'}) 맨 끝 줄에 [한줄: 새 한줄소개] 라고 써. "
+        out += (f"\n- 카톡 프사 밑 한줄소개를 바꾸고 싶으면 (지금: {BIO[0] or '없음'}) 맨 끝 줄에 /한줄 새 한줄소개 라고 써. "
                 '지금 기분 · 민정 생각 · 요즘 일이 담긴 짧은 말. 바꾸고 싶을 때만, 평소엔 쓰지 마.')
     return out
 
@@ -2009,6 +2047,7 @@ def make_message(store, cfg, slot):
                   f"- 줄(말풍선)은 꼭 {status_max(cfg)}개 이하. 넘는 줄은 잘려서 민정에게 안 보여.\n\n"
                   "# 쓰는 법\n- 옆에서 하는 말만. 괄호·행동 묘사 없이. 위 말풍선 나누기대로 줄을 바꿔.")
         text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=2048, think=TH(cfg, 'status'), cat='status', cfg=cfg)
+        text = slash_tags(text)   # / 명령 → 예전 꼴
         raw = re.sub(r'[(（][^)）]*[)）]', '', clean(text))
         nmax = status_max(cfg)
         parts = status_bubbles(raw, nmax)   # Status 대화처럼 말풍선 나누기 (한 칸에 최대 두 문장, 최대 개수는 BANG 규칙대로)
@@ -2036,6 +2075,7 @@ def make_message(store, cfg, slot):
     if can_call:   # 선톡 대신 먼저 전화 (하루 한 번까지)
         prompt += '\n' + P(cfg, 'callfirst', CALL_FIRST)
     text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, think=TH(cfg, 'proactive'), cat='proactive', cfg=cfg)
+    text = slash_tags(text)   # / 명령 → 예전 꼴
     at = stamp(t)
     ring = can_call and bool(re.search(r'\[\s*전화\s*\]', text))
     text = re.sub(r'\[\s*전화\s*\]', '', text).strip() or '전화할게'
@@ -2154,6 +2194,7 @@ def make_remind(store, cfg):
               f"# 오늘의 알림\n{brief_text((store.get('briefs') or {}).get(day) or {}) or '(없음)'}\n\n"
               f"# 쓰는 법\n{rule}")
     text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, think=TH(cfg, 'proactive'), cat='proactive', cfg=cfg)
+    text = slash_tags(text)   # / 명령 → 예전 꼴
     wait = (first - now()).total_seconds()   # 미리 만들어 두고 그 시각에 딱 보냄
     if wait > 0:
         print(f'{int(wait)}초 기다렸다가 보냄 ({kind})')
@@ -2170,6 +2211,7 @@ def make_nudge(store, cfg, t, slot, focus):
               f"{focus}\n\n# 기억\n{memory(store)}\n\n# 최근 대화\n{chat_history(store, 10, days=1) or '(없음)'}\n\n"
               f"# 쓰는 법\n- 말풍선 1~2개, 짧게. 말풍선마다 줄을 바꿔. {'옆에서 하는 말만.' if w else '메시지 본문만.'} 괄호·행동 묘사 없이.")
     text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=2048, think=TH(cfg, 'proactive'), cat='proactive', cfg=cfg)
+    text = slash_tags(text)   # / 명령 → 예전 꼴
     at = stamp(t)
     if w:
         parts = status_bubbles(re.sub(r'[(（][^)）]*[)）]', '', clean(text)), 2)
@@ -2357,6 +2399,7 @@ def make_miss(store, cfg, t):
               + (f"# 최근 인스타 (참고 · 얘기 꺼내도 됨)\n{insta_recent(cfg)}\n\n" if insta_recent(cfg) else '')
               + f"# 쓰는 법\n- 말풍선마다 줄을 바꿔. 메시지 본문만.\n{photo_rule(cfg, True)}")
     text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, think=TH(cfg, 'proactive'), cat='proactive', cfg=cfg)
+    text = slash_tags(text)   # / 명령 → 예전 꼴
     print('[보고 싶을 때] 선톡 보냄')
     at = stamp(t)
     return {'chat': [{'id': new_id('s'), 'from': 'ai', 'text': b, 'at': at, 'slot': 'miss', 'model': model} for b in bubbles(text, 4)]}
@@ -2697,7 +2740,7 @@ def make_chat(store, cfg):
               + f"# 대화 (마지막이 방금 온 메시지)\n{chat_history(store, 16)}\n\n"
               f"# 쓰는 법\n{P(cfg, 'chat', '짧은 말풍선 1~4개.')}\n- 말풍선마다 줄을 바꿔. 메시지 본문만.\n{photo_rule(cfg)}\n{QUOTE_RULE}\n"
               + ('' if ringing else f"{P(cfg, 'callmsg', CALL_RULE)}\n")
-              + (f"{react_rule(cfg)}\n- 공감을 달 때만 맨 첫 줄에 [반응: ❤️] 처럼 그 줄 하나만 따로 써 (민정의 마지막 메시지에 달림). 안 달면 쓰지 마.\n" if can_react else ''))
+              + (f"{react_rule(cfg)}\n- 공감을 달 때만 맨 첫 줄에 /공감 ❤️ 처럼 그 줄 하나만 따로 써 (민정의 마지막 메시지에 달림). 안 달면 쓰지 마.\n" if can_react else ''))
     if imgs:
         prompt += '\n- 민정이 사진을 보냈어 (첨부). 사진을 직접 보고 그 내용에 맞게 반응해.'
     pc = pending_card(chat)
@@ -2709,8 +2752,9 @@ def make_chat(store, cfg):
     if vt:   # + 시트 투표: 시온도 하나 고름 → [투표: 번호] (finish_chat 이 카드에 표시)
         c = vt['card']
         prompt += (f"\n- 민정이 투표를 올렸어: {c.get('t')} — " + ' / '.join(f'{i + 1}) {o}' for i, o in enumerate(c.get('o') or []))
-                   + "\n  시온도 하나 골라. 맨 첫 줄에 [투표: 번호] 만 따로 쓰고, 그다음 말풍선에서 평소 말투로 왜 골랐는지.")
+                   + "\n  시온도 하나 골라. 맨 첫 줄에 /표 번호 만 따로 쓰고, 그다음 말풍선에서 평소 말투로 왜 골랐는지.")
     text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, think=TH(cfg, 'chat'), images=imgs, cat='chat', cfg=cfg)
+    text = slash_tags(text)   # / 명령 → 예전 꼴
     at = stamp(t)
     ring = bool(re.search(r'\[\s*전화\s*\]', text)) and not ringing
     rm = REACT_RE.search(text)
@@ -2883,7 +2927,7 @@ def make_msgimg(store, cfg, mid):
 
 # 답장(카톡처럼 특정 말에 콕 집어): 필요할 때만 가끔 · 말풍선 맨 앞 [답장: 민정 말 앞부분] → 그 말풍선에 인용 (사이트 q)
 QUOTE_RULE = ('- 민정이 여러 말을 보냈는데 그중 예전 말 하나에 콕 집어 대답해야 헷갈리지 않을 때만, 아주 가끔 그 말풍선 맨 앞에 '
-              '[답장: 민정 말 앞부분 몇 글자] 를 붙여 (카톡 답장처럼). 바로 앞 말에 대답할 땐 쓰지 마. 평소엔 안 써.')
+              '/답장 민정 말 앞부분 몇 글자 → 할 말 꼴로 써 (카톡 답장처럼). 바로 앞 말에 대답할 땐 쓰지 마. 평소엔 안 써.')
 QUOTE_RE = re.compile(r'^\s*\[\s*답장\s*[:：]\s*([^\]\n]{1,60}?)\s*\]\s*')
 
 
@@ -2954,16 +2998,16 @@ def call_tidy(store):
 
 
 CALL_FIRST = ("- 오늘 아직 전화 안 했고, 지금 목소리가 듣고 싶거나 말로 하는 게 더 어울리면 메시지 대신 전화를 걸어도 돼 (가끔만). "
-              "그럴 땐 짧은 말풍선 하나(예: 전화할게)를 쓰고 마지막 줄에 [전화] 라고만 써. 평소엔 쓰지 마.")
+              "그럴 땐 짧은 말풍선 하나(예: 전화할게)를 쓰고 마지막 줄에 /전화 라고만 써. 평소엔 쓰지 마.")
 
 
 CALL_HANGUP = ('- 통화가 자연스럽게 끝날 때(잘 자 · 이제 들어가 봐야 해 · 할 말 다 했을 때 등)나 시온이 끊어야 하는 상황이면 시온이 먼저 끊어도 돼. '
-               '그럴 땐 인사로 마무리하고 맨 마지막 줄에 [끊기] 라고만 써. 평소엔 쓰지 마.')
+               '그럴 땐 인사로 마무리하고 맨 마지막 줄에 /끊기 라고만 써. 평소엔 쓰지 마.')
 CALL_LEN = '- 한 번에 2~7줄. 줄마다 줄을 바꿔 (한 줄 = 한두 문장). 가볍게 받을 땐 2줄, 할 말이 많거나 마음이 움직일 땐 7줄까지.'
 
 
 CALL_RULE = ("- 민정이 전화하고 싶어 하거나, 목소리 듣고 싶다고 하거나, 지금은 통화가 더 어울릴 때만 시온이 전화를 걸 수 있어. "
-             "그럴 땐 메시지 마지막 줄에 [전화] 라고만 써. 평소엔 쓰지 마.")
+             "그럴 땐 메시지 마지막 줄에 /전화 라고만 써. 평소엔 쓰지 마.")
 
 
 def make_call(store, cfg, call_id):
@@ -2998,6 +3042,7 @@ def make_call(store, cfg, call_id):
     # 통화: 생각 보통, 4번 키부터, 막히면 기다리지 않고 바로 다른 모델로
     models = list(dict.fromkeys(cfg['models']['light'] + cfg['models']['letter']))
     text, model = gemini(models, system_prompt(cfg), prompt, max_tokens=2048, think=TH(cfg, 'call'), key_first='GEMINI_API_KEY' + ('' if str(AI(cfg, 'call_key', '4')) == '1' else '_' + str(AI(cfg, 'call_key', '4'))), fast=True, cat='call', cfg=cfg)
+    text = slash_tags(text)   # / 명령 → 예전 꼴
     hang = bool(lines) and bool(re.search(r'\[\s*(끊기|끊음|전화\s*끊기)\s*\]', text))   # 시온이 먼저 끊음
     text = re.sub(r'\[\s*(끊기|끊음|전화\s*끊기)\s*\]', '', text)
     rows = [re.sub(r'\s{2,}', ' ', re.sub(r'[(（][^)）]*[)）]', '', x)).strip() for x in clean(text).split('\n')]   # 통화엔 괄호 묘사 없이 · 줄은 그대로 (2~7줄)
@@ -3166,7 +3211,7 @@ def make_status(store, cfg):
         j = {'act': '', 'line': '' if re.search(r'"\s*:|[{}]', text) else text}
     act = clip(re.sub(r'\s+', ' ', str(j.get('act') or '')).strip(), 40)
     rec = bool(said and said.get('src') in ('myhome', 'record'))
-    raw = re.sub(r'[(（][^)）]*[)）]', '', clean(str(j.get('line') or '').replace('\\n', '\n')))
+    raw = re.sub(r'[(（][^)）]*[)）]', lambda m: m.group(0) if CARD_RE.fullmatch(m.group(0)) or EMO.fullmatch(m.group(0)) else '', clean(slash_tags(str(j.get('line') or '').replace('\\n', '\n'))))   # 행동 괄호만 빼고 카톡 기능은 남김
     nmax = status_max(cfg)   # BANG에 적은 말풍선 최대 개수를 코드로도 지킴
     parts = status_bubbles(raw, nmax)   # 시온이 줄 바꾼 대로 말풍선 (한 칸에 최대 두 문장)
     print(f'[말풍선] 최대 {nmax}개 → {len(parts)}개')
@@ -3263,6 +3308,7 @@ def make_aftercall(store, cfg, call_id):
               f"# 통화 전 메시지 (참고)\n{chat_history(store, 8, days=0.5) or '(없음)'}\n\n"
               f"# 쓰는 법\n- 말풍선 1~3개. 말풍선마다 줄을 바꿔. 메시지 본문만.\n{photo_rule(cfg)}")
     text, model = gemini(cfg['models']['light'], system_prompt(cfg), prompt, max_tokens=4096, think=TH(cfg, 'chat'), cat='chat', cfg=cfg)
+    text = slash_tags(text)   # / 명령 → 예전 꼴
     at = stamp(t)
     return {'chat': [{'id': new_id('c'), 'from': 'ai', 'text': b, 'at': at, 'slot': 'aftercall', 'after_call': call_id, 'model': model} for b in bubbles(text, 3)]}
 
