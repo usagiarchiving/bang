@@ -218,7 +218,14 @@ html body .ps-bg .ps, html body .ps-bg .ps :not(svg):not(path):not(circle):not(r
     }
     // '(송금: 50,000원)' → { k: 'money', t: '50,000원' } (시온이 글자로 보내도 카드로)
     const RE = new RegExp('^\\s*\\(\\s*(' + Object.keys(KIND).join('|') + ')\\s*[:：]\\s*([^()]{1,80}?)\\s*\\)\\s*$');
-    function of(text) { const m = RE.exec(String(text || '')); return m ? { k: KIND[m[1]], t: m[2] } : null; }
+    function of(text) {
+        const m = RE.exec(String(text || '')); if (m) return { k: KIND[m[1]], t: m[2] };
+        const s = /^\s*[\/／]\s*(\S+?)\s*[:：]?\s+(.{1,80}?)\s*$/.exec(String(text || ''));   // '/송금 20000' 꼴도 카드로
+        const k = s && SLASH[s[1].toLowerCase()];
+        if (!k || ['call', 'photo', 'camera', 'vote', 'link'].includes(k)) return null;
+        return { k, t: k === 'money' ? (wonOf(s[2]) || s[2]) : s[2] };
+    }
+    function wonOf(q) { let n = 0, r = String(q).replace(/,/g, ''); r = r.replace(/(\d+(?:\.\d+)?)\s*만/, (m, a) => { n += Math.round(parseFloat(a) * 10000); return ' '; }).replace(/(\d+(?:\.\d+)?)\s*천/, (m, a) => { n += Math.round(parseFloat(a) * 1000); return ' '; }); const d = (r.match(/\d+/) || [''])[0]; if (d) n += Number(d); return won(n); }
     // 시온이 읽는 글자
     const text = c => c.k === 'music' ? `(노래: ${c.t}${c.a ? ' - ' + c.a : ''})` : c.k === 'link' ? `(링크: ${c.ti ? c.ti + ' ' : ''}${c.t})`
         : c.k === 'movie' ? `(${c.tv ? '드라마' : '영화'}: ${c.t}${c.y ? ' (' + c.y + ')' : ''})` : c.k === 'book' ? `(책: ${c.t}${c.a ? ' - ' + c.a : ''})`
