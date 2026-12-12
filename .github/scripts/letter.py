@@ -2573,6 +2573,133 @@ def new_videos(rows):
     return []
 
 
+# 링크 읽기: X(트위터) 글 · 사진, 그 밖 사이트는 제목 · 설명 · 본문 앞부분 · 대표 그림 (인스타처럼 로그인 벽이면 보이는 만큼만)
+URL_RE = re.compile(r'https?://[^\s)\]>"\'<]+')
+LINK_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'
+
+
+def _fetch(url, limit=1500000, timeout=12, accept='*/*'):
+    req = urllib.request.Request(url, headers={'User-Agent': LINK_UA, 'Accept': accept, 'Accept-Language': 'ko,en;q=0.8'})
+    with urllib.request.urlopen(req, timeout=timeout) as f:
+        return f.read(limit), f.headers.get_content_type(), f.headers.get_content_charset() or '', f.geturl()
+
+
+def _img_b64(url):
+    import base64
+    try:
+        b, ct, _, _ = _fetch(url, 4000000)
+        if ct.startswith('image/') and ct in ('image/jpeg', 'image/png', 'image/webp') and len(b) < 4000000:
+            return (ct, base64.b64encode(b).decode())
+    except Exception as e:
+        print(f'[링크 그림 못 받음] {e}')
+    return None
+
+
+def _untag(h):
+    h = re.sub(r'(?is)<(script|style|noscript|svg|nav|footer|header)[^>]*>.*?</\1>', ' ', h)
+    h = re.sub(r'(?s)<[^>]+>', ' ', h)
+    return re.sub(r'\s+', ' ', html.unescape(h)).strip()
+
+
+def x_info(url):
+    """X 글 → (글, [그림 주소])"""
+    m = re.search(r'(?:x|twitter)\.com/[^/]+/status(?:es)?/(\d+)', url)
+    if not m:
+        return None
+    try:   # 공개 트윗 읽기 (FxTwitter API: 글 · 사진 · 인용)
+        b, _, _, _ = _fetch(f'https://api.fxtwitter.com/status/{m.group(1)}', accept='application/json')
+        t = (json.loads(b.decode()) or {}).get('tweet') or {}
+        if t.get('text') is not None:
+            au = t.get('author') or {}
+            q = t.get('quote') or {}
+            txt = f"X @{au.get('screen_name', '')} ({au.get('name', '')}): {t.get('text', '')}"
+            if q.get('text'):
+                txt += f"\n  (인용한 글 @{(q.get('author') or {}).get('screen_name', '')}: {q['text']})"
+            pics = [x.get('url') for x in ((t.get('media') or {}).get('photos') or []) if x.get('url')]
+            vids = [x.get('thumbnail_url') for x in ((t.get('media') or {}).get('videos') or []) if x.get('thumbnail_url')]
+            if vids:
+                txt += ' (영상 첨부 — 대표 장면만 보임)'
+            return txt, (pics + vids)[:2]
+    except Exception as e:
+        print(f'[X 글 못 읽음 · oEmbed 로] {e}')
+    try:   # 공식 oEmbed (글만)
+        q = urllib.parse.quote(url, safe='')
+        b, _, _, _ = _fetch(f'https://publish.twitter.com/oembed?url={q}&omit_script=1', accept='application/json')
+        o = json.loads(b.decode())
+        return f"X {o.get('author_name', '')}: {_untag(o.get('html', ''))[:800]}", []
+    except Exception as e:
+        print(f'[X oEmbed 못 읽음] {e}')
+    return None
+
+
+def page_info(url):
+    """일반 페이지 → (제목 · 설명 · 본문 앞부분, [대표 그림])"""
+    try:
+        b, ct, cs, final = _fetch(url, accept='text/html,*/*')
+    except Exception as e:
+        print(f'[링크 못 열림] {url}: {e}')
+        return None
+    if ct.startswith('image/'):
+        return f'(그림 링크) {url}', [url]
+    if 'html' not in ct and 'text' not in ct:
+        return None
+    h = b.decode(cs or 'utf-8', 'replace')
+    if not cs:
+        mc = re.search(r'(?i)<meta[^>]+charset=["\']?([\w-]+)', h[:3000])
+        if mc and mc.group(1).lower() not in ('utf-8', 'utf8'):
+            try:
+                h = b.decode(mc.group(1), 'replace')
+            except LookupError:
+                pass
+    def meta(*names):
+        for n in names:
+            m = (re.search(r'(?is)<meta[^>]+(?:property|name)=["\']' + re.escape(n) + r'["\'][^>]*content=["\']([^"\']*)', h)
+                 or re.search(r'(?is)<meta[^>]+content=["\']([^"\']*)["\'][^>]*(?:property|name)=["\']' + re.escape(n) + r'["\']', h))
+            if m and m.group(1).strip():
+                return html.unescape(m.group(1).strip())
+        return ''
+    title = meta('og:title', 'twitter:title') or _untag((re.search(r'(?is)<title[^>]*>(.*?)</title>', h) or [None, ''])[1])
+    desc = meta('og:description', 'twitter:description', 'description')
+    site = meta('og:site_name') or urllib.parse.urlparse(final).netloc.replace('www.', '')
+    body = _untag((re.search(r'(?is)<(article|main)[^>]*>(.*?)</\1>', h) or [None, None, h])[2])
+    img = meta('og:image', 'twitter:image')
+    if img and img.startswith('/'):
+        img = urllib.parse.urljoin(final, img)
+    txt = f'{site}: {title}' + (f'\n  설명: {desc[:400]}' if desc else '') + (f'\n  본문 앞부분: {body[:1200]}' if len(body) > 80 else '')
+    return txt, [img] if img else []
+
+
+def new_links(rows, n=2):
+    """마지막 시온 말 뒤로 민정이 보낸 링크 (유튜브 빼고) → (내용 글, [(mime, b64) 그림])"""
+    urls = []
+    for r in reversed(rows):
+        if r.get('from') == 'ai':
+            break
+        c = r.get('card') or {}
+        for u in URL_RE.findall(' '.join(str(x) for x in (r.get('text'), c.get('t'), c.get('u')) if x)):
+            u = u.rstrip('.,!?…')
+            if not YT_RE.search(u) and u not in urls:
+                urls.append(u)
+    urls = list(reversed(urls))[-n:]
+    if not urls:
+        return '', []
+    out, pics = [], []
+    for u in urls:
+        got = x_info(u) if re.search(r'//(?:www\.|mobile\.)?(?:x|twitter)\.com/', u) else None
+        got = got or page_info(u)
+        if not got:
+            out.append(f'- {u}: (안 열려서 내용은 못 봤어)')
+            continue
+        txt, ims = got
+        out.append(f'- {u}\n  {txt}')
+        for im in ims[:1]:
+            b = _img_b64(im)
+            if b:
+                pics.append(b)
+        print(f'[링크] {txt[:80]}')
+    return '\n'.join(out), pics[:2]
+
+
 def gemini_yt(*a, videos=None, **k):
     """영상 같이 넣어 보고, 안 되면(영상 못 읽음 · 비공개 등) 영상 없이"""
     if videos:
@@ -2784,6 +2911,11 @@ def make_chat(store, cfg):
               + (f"{react_rule(cfg)}\n- 공감을 달 때만 맨 첫 줄에 /공감 ❤️ 처럼 그 줄 하나만 따로 써 (민정의 마지막 메시지에 달림). 안 달면 쓰지 마.\n" if can_react else ''))
     if imgs:
         prompt += '\n- 민정이 사진을 보냈어 (첨부). 사진을 직접 보고 그 내용에 맞게 반응해.'
+    lk, lpics = new_links(chat)
+    if lk:   # 메시지로 보낸 링크 (X · 인스타 · 기사 …) → 시온도 눌러서 봄
+        imgs = (imgs or []) + lpics
+        prompt += ('\n- 민정이 링크를 보냈어. 시온도 눌러서 봤어' + (' (대표 그림 첨부)' if lpics else '') + f':\n{lk}\n'
+                   '  본 내용에 구체적으로 반응해 (아는 척 지어내지 말고, 못 열린 건 못 봤다고).')
     yts = new_videos(chat)
     if yts:   # 메시지로 보낸 유튜브 → 시온도 자기 폰으로 봄
         prompt += (f"\n- 민정이 유튜브 영상을 보냈어{' (' + yts[0][1] + ')' if yts[0][1] else ''}. 시온도 링크 눌러서 자기 폰으로 봤어 (영상 첨부). "
@@ -3244,6 +3376,11 @@ def make_status(store, cfg):
     imgs = new_photos([r for r in talk if r.get('kind') is None and not r.get('src')], 2) if said and said.get('img') and not said.get('stk') else None   # 대화에서 보여 준 사진 (첨부)
     if imgs:
         prompt += '\n민정이 옆에서 사진을 보여 줬어 (첨부). 사진을 직접 보고 그 내용에 맞게 말해.'
+    lk, lpics = new_links([r for r in talk if r.get('kind') is None and not r.get('src')]) if typed else ('', [])
+    if lk:   # 대화에서 보낸 링크 → 같이 있으면 같이 봄
+        imgs = (imgs or []) + lpics
+        prompt += (('\n민정이 링크를 보냈어. 시온도 자기 폰으로 봤어' if apart else '\n민정이 옆에서 링크를 보여 줬어 — 같이 들여다보는 중')
+                   + (' (대표 그림 첨부)' if lpics else '') + f':\n{lk}\n본 내용에 구체적으로 반응해 (지어내지 말고, 못 열린 건 못 봤다고).')
     yts = new_videos([r for r in talk if r.get('kind') is None and not r.get('src')]) if typed else []
     if yts:   # 대화에서 보낸 유튜브 → 둘이 같이 봄 (떨어져 있으면 각자)
         ti = f" ({yts[0][1]})" if yts[0][1] else ''
